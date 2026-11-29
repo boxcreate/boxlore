@@ -262,9 +262,8 @@ internal fun SettingsDurationSliderRow(
     var pendingValue by remember(value.seconds) {
         mutableFloatStateOf(value.seconds.toFloat())
     }
-    val snappedSeconds =
-        ((pendingValue / value.stepSeconds).roundToInt() * value.stepSeconds)
-            .coerceIn(value.range.first, value.range.last)
+    fun snapped(raw: Float): Int = ((raw / value.stepSeconds).roundToInt() * value.stepSeconds).coerceIn(value.range.first, value.range.last)
+    val snappedSeconds = snapped(pendingValue)
     val valueLabel = if (snappedSeconds == 0) stringResource(R.string.settings_duration_off) else secondsLabel(snappedSeconds)
 
     Column(
@@ -311,7 +310,9 @@ internal fun SettingsDurationSliderRow(
         Slider(
             value = pendingValue,
             onValueChange = { pendingValue = it },
-            onValueChangeFinished = { onValueCommitted(snappedSeconds) },
+            // Read the value when the change ends: an accessibility adjustment ends it before the row
+            // recomposes, so a value taken from the last composition would save the old length.
+            onValueChangeFinished = { onValueCommitted(snapped(pendingValue)) },
             valueRange = value.range.first.toFloat()..value.range.last.toFloat(),
             steps = 0,
             modifier =

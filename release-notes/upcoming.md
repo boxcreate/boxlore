@@ -35,3 +35,4 @@ Announcement title:
 ## Fixed
 
 - On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.
+- With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.

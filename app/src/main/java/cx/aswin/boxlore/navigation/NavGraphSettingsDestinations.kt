@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
@@ -309,8 +310,8 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
     val userPrefs = w.userPrefs
     val settingsState = w.settingsState
     val trimSilenceEnabled by userPrefs.trimSilenceEnabledStream.collectAsState(initial = false)
-    val rewindOnResumeMs by userPrefs.rewindOnResumeMsStream.collectAsState(
-        initial = cx.aswin.boxlore.core.prefs.PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
+    val rewindOnResumeMs by userPrefs.rewindOnResumeMsStream.collectAsStateWithLifecycle(
+        initialValue = cx.aswin.boxlore.core.prefs.PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
     )
 
     // Reported only when the value changes, so re-picking the current length sends nothing.
