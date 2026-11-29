@@ -211,8 +211,12 @@ internal class UnfinishedTidyUpController(
         val question = state.value.question ?: return
         val undo = question.undo ?: return
         state.update { it.copy(question = question.copy(undo = null)) }
+        // A failed restore puts the Undo back on the question, or on a snackbar once the question is gone.
         restore(undo, TidyUpSource.QUESTION, onFailed = {
-            state.update { s -> s.question?.takeIf { it.id == question.id }?.let { s.copy(question = it.copy(undo = undo)) } ?: s }
+            state.update { s ->
+                s.question?.takeIf { it.id == question.id }?.let { s.copy(question = it.copy(undo = undo)) }
+                    ?: s.copy(homeSnack = snack(TidyUpMessage.MARKED_ALL, undo))
+            }
         })
     }
 

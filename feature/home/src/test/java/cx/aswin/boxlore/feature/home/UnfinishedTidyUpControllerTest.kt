@@ -276,6 +276,28 @@ class UnfinishedTidyUpControllerTest {
     }
 
     @Test
+    fun `a question Undo that fails after the question closed moves to a snackbar`() = runTest(UnconfinedTestDispatcher()) {
+        store.idle = idle("a" to 10, "b" to 12, "c" to 20)
+        expectFailures = true
+        val tidyUp = controller()
+        tidyUp.onRankingPass(1L)
+        tidyUp.markAllPlayed(TidyUpSource.CARD)
+        advanceUntilIdle()
+        val undo = tidyUp.ui.value.question!!.undo
+
+        store.undoGate = CompletableDeferred()
+        store.failUndos = 1
+        tidyUp.undoFromQuestion()
+        tidyUp.answerQuestion(turnOn = false)
+        store.undoGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(tidyUp.ui.value.question)
+        assertEquals(undo, tidyUp.ui.value.homeSnack?.undo)
+        assertEquals(1, reported.size)
+    }
+
+    @Test
     fun `every write names the player's episode, so the store can skip it`() = runTest(UnconfinedTestDispatcher()) {
         store.idle = idle("a" to 10, "b" to 12, "c" to 20)
         val tidyUp = controller()
@@ -384,6 +406,9 @@ class UnfinishedTidyUpControllerTest {
         var failWrites = 0
         var failUndos = 0
 
+        /** When set, an undo waits for it before it runs (or fails). */
+        var undoGate: CompletableDeferred<Unit>? = null
+
         override suspend fun idleUnfinished(nowMs: Long, excludedEpisodeIds: Collection<String>): List<UnfinishedEpisode> {
             reads++
             val read = idle.filter { it.episodeId !in excludedEpisodeIds }.sortedBy { it.lastPlayedAt }
@@ -411,6 +436,7 @@ class UnfinishedTidyUpControllerTest {
         }
 
         override suspend fun undo(undo: UnfinishedTidyUpUndo, nowMs: Long): List<UnfinishedEpisode> {
+            undoGate?.await()
             if (failUndos > 0) {
                 failUndos--
                 throw java.io.IOException("undo failed")
