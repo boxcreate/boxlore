@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -36,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDropdownMenu
+import cx.aswin.boxlore.core.designsystem.components.BoxloreInlineSnackbarHost
 import cx.aswin.boxlore.core.designsystem.components.BoxloreModalBottomSheet
 import cx.aswin.boxlore.core.designsystem.components.OptimizedImage
 import cx.aswin.boxlore.core.designsystem.components.rememberBoxloreMenuState
@@ -135,7 +136,7 @@ internal fun UnfinishedEpisodesSheet(
             }
         }
         // A row's snackbar sits inside the sheet, above its scrim, and above the footer so it never covers the buttons.
-        SnackbarHost(snackbarHostState, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        BoxloreInlineSnackbarHost(snackbarHostState, Modifier.padding(horizontal = 12.dp))
         UnfinishedListFooter(count = ui.episodes.size, onStartAllOver = actions.onStartAllOver, onMarkAll = actions.onMarkAll)
     }
 }
@@ -207,6 +208,7 @@ private fun UnfinishedRow(
     modifier: Modifier = Modifier,
 ) {
     var dragX by remember { mutableFloatStateOf(0f) }
+    val dragState = rememberDraggableState { delta -> dragX += delta }
     val width = remember { IntArray(1) }
     val latestAct by rememberUpdatedState(onAct)
     val menu = rememberBoxloreMenuState(episode.episodeId)
@@ -220,7 +222,7 @@ private fun UnfinishedRow(
             .onSizeChanged { width[0] = it.width }
             .draggable(
                 orientation = Orientation.Horizontal,
-                state = rememberDraggableState { delta -> dragX += delta },
+                state = dragState,
                 onDragStopped = {
                     val widthPx = width[0].toFloat()
                     val action = UnfinishedSwipeLogic.actionFor(dragX, widthPx)
@@ -228,7 +230,9 @@ private fun UnfinishedRow(
                         null -> 0f
                         else -> if (dragX > 0f) widthPx else -widthPx
                     }
-                    animate(dragX, target) { value, _ -> dragX = value }
+                    // The settle runs as a drag, so a new swipe cancels it and owns the row; only a
+                    // settle that finishes acts.
+                    dragState.drag(MutatePriority.Default) { animate(dragX, target) { value, _ -> dragBy(value - dragX) } }
                     if (action != null) latestAct(action, true)
                 },
             )

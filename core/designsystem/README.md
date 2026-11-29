@@ -57,7 +57,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `BoxloreTextField`, `BoxloreSearchField`: the text field and search box; hints stay one line.
 - `ContentLanguagesSheet`: English can be switched off only when `ContentRegions.canSwitchEnglishOff` allows it.
 - `BoxloreDialog`, `BoxloreModalBottomSheet`, `BoxloreAlertDialog`, `EngagementBottomSheetScaffold`: phone dialogs and sheets that become bounded, fold-safe dialogs on tablets; `BoxloreDialogConfirmButton` (error-coloured when destructive), `BoxloreDialogDismissButton` and `BoxloreDialogIcon` give dialogs one look.
-- `BoxloreSnackbarHost`, `boxloreShowsOwnCopyConfirmation`, `BoxloreScrollableCenteredColumn`: snackbars above chrome; boxlore's own copy confirmation (before Android 13); centred panels that scroll when short.
+- `BoxloreSnackbarHost` (`BoxloreInlineSnackbarHost` in sheets), `boxloreShowsOwnCopyConfirmation`, `BoxloreScrollableCenteredColumn`: snackbars above chrome; own copy confirmation (pre-Android 13); centred panels scrolling when short.
 - `RemoveDownloadConfirmationDialog`, `PrivacyConsentDialog`, `RepairProgressPopup`: caller-shown confirmation, consent and repair status; `fromWatch` words the first for a copy on the watch.
 - `AddToPlaylistSheet` (draft in `AddToPlaylistSheetState`), `PlaylistNameDialog`, `DeletePlaylistDialog`, `PlaylistCover`: stateless playlist UI; `PlaylistCopy` and `AddToPlaylistCopy` hold its resources.
 - `SendToWatchIcon`, `WatchEpisodeActions`, `LocalWatchEpisodeActions`: Send to watch for one episode and its state there (`WatchEpisodeCopy`); a null local (no linked watch) hides the icon.

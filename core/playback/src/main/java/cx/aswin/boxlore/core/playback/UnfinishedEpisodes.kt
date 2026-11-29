@@ -42,6 +42,8 @@ data class UnfinishedTidyUpUndo(
     val action: UnfinishedTidyUpAction,
     val episodes: List<UnfinishedEpisode>,
     val previousRows: List<ListeningHistoryEntity> = emptyList(),
+    /** The play time the tidy-up wrote to each row, by row ID; a row whose time moved since was changed and is left alone. */
+    val tidiedPlayedAt: Map<String, Long> = emptyMap(),
 )
 
 /**

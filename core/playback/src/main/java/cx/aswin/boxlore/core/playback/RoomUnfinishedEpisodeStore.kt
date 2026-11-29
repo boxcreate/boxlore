@@ -112,7 +112,7 @@ internal class RoomUnfinishedEpisodeStore(private val database: BoxLoreDatabase)
         }
         dao.upsertAll(written)
         if (action == UnfinishedTidyUpAction.MARK_PLAYED) listeners.recordCompletions(written.map { it.episodeId }, completed = true, nowMs = nowMs)
-        return UnfinishedTidyUpUndo(action, kept, previous)
+        return UnfinishedTidyUpUndo(action, kept, previous, written.associate { it.episodeId to it.lastPlayedAt })
     }
 
     private fun rewritten(action: UnfinishedTidyUpAction, stored: ListeningHistoryEntity, projected: ListeningHistoryEntity,): ListeningHistoryEntity {
@@ -141,7 +141,7 @@ internal class RoomUnfinishedEpisodeStore(private val database: BoxLoreDatabase)
     private suspend fun restore(undo: UnfinishedTidyUpUndo, nowMs: Long): List<UnfinishedEpisode> {
         val restored = undo.episodes.zip(undo.previousRows).mapNotNull { (episode, before) ->
             val now = dao.getHistoryItem(before.episodeId) ?: return@mapNotNull null
-            if (!stillAsTidied(undo.action, now)) return@mapNotNull null
+            if (!stillAsTidied(undo, now)) return@mapNotNull null
             // Likes and archive decisions made since stay as they are now.
             episode.copy(lastPlayedAt = maxOf(episode.lastPlayedAt, now.lastPlayedAt + 1L)) to before.copy(
                 progressMs = episode.progressMs,
@@ -159,9 +159,14 @@ internal class RoomUnfinishedEpisodeStore(private val database: BoxLoreDatabase)
         return restored.map { it.first }
     }
 
-    private fun stillAsTidied(action: UnfinishedTidyUpAction, row: ListeningHistoryEntity): Boolean = when (action) {
-        UnfinishedTidyUpAction.MARK_PLAYED -> row.isCompleted && row.isBulkCompletion
-        UnfinishedTidyUpAction.START_OVER -> !row.isCompleted && row.progressMs == 0L
-        UnfinishedTidyUpAction.NOT_FOR_ME -> true
+    /** [row] is as [undo]'s tidy-up left it: nothing played or saved it since (a save at 0 moves its play time too). */
+    private fun stillAsTidied(undo: UnfinishedTidyUpUndo, row: ListeningHistoryEntity): Boolean {
+        val untouched = undo.tidiedPlayedAt[row.episodeId]?.let { it == row.lastPlayedAt } ?: true
+        val asLeft = when (undo.action) {
+            UnfinishedTidyUpAction.MARK_PLAYED -> row.isCompleted && row.isBulkCompletion
+            UnfinishedTidyUpAction.START_OVER -> !row.isCompleted && row.progressMs == 0L
+            UnfinishedTidyUpAction.NOT_FOR_ME -> true
+        }
+        return untouched && asLeft
     }
 }

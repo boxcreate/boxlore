@@ -138,6 +138,7 @@ internal class UnfinishedTidyUpController(
             return@serial
         }
         track("auto_cleanup_ran", undo.episodes.size, TidyUpSource.AUTO.wire)
+        onListeningChanged()
         state.update { it.copy(homeSnack = snack(TidyUpMessage.AUTO_MARKED, undo)) }
     }
 
@@ -176,11 +177,7 @@ internal class UnfinishedTidyUpController(
         state.update { it.copy(idle = it.idle.without(listOf(episode)), listChanged = true) }
         if (bySwipe) scope.launch { guarded { settings.countSwipe() } }
         serial {
-            val undo = try {
-                store.apply(action, listOf(episode), clock(), playingEpisodes())
-            } finally {
-                pending -= episode.episodeId
-            }
+            val undo = applyOrReread(action, listOf(episode), setOf(episode.episodeId))
             track(singleActionName(action, bySwipe), undo.episodes.size, TidyUpSource.LIST.wire)
             if (undo.episodes.isEmpty()) return@serial
             val raised = snack(singleMessage(action), undo)
@@ -195,7 +192,12 @@ internal class UnfinishedTidyUpController(
         val target = listOfNotNull(s.homeSnack, s.listSnack).firstOrNull { it.id == snackId } ?: return
         state.update { it.copy(homeSnack = it.homeSnack.unless(snackId), listSnack = it.listSnack.unless(snackId)) }
         val auto = target.message == TidyUpMessage.AUTO_MARKED
-        restore(target.undo, source = if (auto) TidyUpSource.AUTO else TidyUpSource.LIST) { restored ->
+        // A restore that fails offers its Undo again.
+        val offerAgain = {
+            val again = snack(target.message, target.undo)
+            state.update { if (it.listOpen) it.copy(listSnack = again) else it.copy(homeSnack = again) }
+        }
+        restore(target.undo, source = if (auto) TidyUpSource.AUTO else TidyUpSource.LIST, onFailed = offerAgain) { restored ->
             // Their place in time stays; the next daily run leaves them alone until they're played again.
             if (auto) settings.keepFromAutoCleanup(restored.associate { it.episodeId to it.lastPlayedAt })
         }
@@ -209,7 +211,9 @@ internal class UnfinishedTidyUpController(
         val question = state.value.question ?: return
         val undo = question.undo ?: return
         state.update { it.copy(question = question.copy(undo = null)) }
-        restore(undo, TidyUpSource.QUESTION)
+        restore(undo, TidyUpSource.QUESTION, onFailed = {
+            state.update { s -> s.question?.takeIf { it.id == question.id }?.let { s.copy(question = it.copy(undo = undo)) } ?: s }
+        })
     }
 
     /**
@@ -242,11 +246,7 @@ internal class UnfinishedTidyUpController(
         state.update { it.copy(idle = it.idle.without(targets), listOpen = false, listChanged = false, listSnack = null) }
         serial {
             // The store checks each one is still idle and not in the player, in the write's transaction.
-            val undo = try {
-                store.apply(action, targets, clock(), playingEpisodes())
-            } finally {
-                pending -= targetIds
-            }
+            val undo = applyOrReread(action, targets, targetIds)
             if (targets.any { target -> undo.episodes.none { it.episodeId == target.episodeId } }) refresh()
             if (undo.episodes.isNotEmpty()) afterBulk(action, source, undo)
         }
@@ -257,16 +257,59 @@ internal class UnfinishedTidyUpController(
         val markedPlayed = action == UnfinishedTidyUpAction.MARK_PLAYED
         track(if (markedPlayed) "mark_all" else "start_over_all", undo.episodes.size, source.wire)
         onListeningChanged()
-        val asks = markedPlayed && !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion()
+        val asks = markedPlayed && asksQuestion()
         val message = if (markedPlayed) TidyUpMessage.MARKED_ALL else TidyUpMessage.STARTED_OVER_ALL
         state.update { s ->
             if (asks) s.copy(question = TidyUpQuestion(ids.incrementAndGet(), undo.episodes.size, undo)) else s.copy(homeSnack = snack(message, undo))
         }
     }
 
-    private fun restore(undo: UnfinishedTidyUpUndo, source: TidyUpSource, then: suspend (List<UnfinishedEpisode>) -> Unit = {}) = serial {
+    /**
+     * The one-time question is due: the clean-up is off and the question not asked before. A failed
+     * read counts as not due, so the change keeps its snackbar and Undo.
+     */
+    private suspend fun asksQuestion(): Boolean = try {
+        !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        report(e)
+        false
+    }
+
+    /** [store]'s apply; a failed write changed nothing, so the list is read again to bring its rows back. */
+    private suspend fun applyOrReread(action: UnfinishedTidyUpAction, episodes: List<UnfinishedEpisode>, episodeIds: Set<String>): UnfinishedTidyUpUndo = try {
+        store.apply(action, episodes, clock(), playingEpisodes())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        refresh()
+        throw e
+    } finally {
+        pending -= episodeIds
+    }
+
+    private fun restore(
+        undo: UnfinishedTidyUpUndo,
+        source: TidyUpSource,
+        onFailed: () -> Unit = {},
+        then: suspend (List<UnfinishedEpisode>) -> Unit = {},
+    ) = serial {
         // Only the episodes Undo really put back return to the list; one played since stays as it is.
-        val restored = store.undo(undo, clock())
+        val restored = try {
+            store.undo(undo, clock())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            onFailed()
+            throw e
+        }
         state.update { s -> s.copy(idle = (s.idle + restored).sortedOldestFirst(), listChanged = s.listChanged || s.listOpen) }
         track("undo", restored.size, source.wire)
         then(restored)

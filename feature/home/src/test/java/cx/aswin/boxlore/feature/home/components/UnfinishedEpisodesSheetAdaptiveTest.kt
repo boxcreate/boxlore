@@ -116,6 +116,11 @@ class UnfinishedEpisodesSheetAdaptiveTest {
             assertTrue("$label: the Undo was dropped", dones.isEmpty() && undos.isEmpty())
         }
 
+        // After every window change, the snackbar's Undo still reaches the same pending Undo.
+        compose.onNodeWithText(text(R.string.home_unfinished_undo)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(7L), undos)
+
         compose.onNodeWithTag(UNFINISHED_LIST_MARK_ALL_TAG).performClick()
         assertEquals(1, markAlls)
     }

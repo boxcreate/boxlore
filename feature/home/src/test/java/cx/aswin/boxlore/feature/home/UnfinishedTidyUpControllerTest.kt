@@ -35,6 +35,10 @@ class UnfinishedTidyUpControllerTest {
     private var rankRequests = 0
     private val events = mutableListOf<Triple<String, Int, String>>()
 
+    /** Failures the test causes on purpose; any other one fails the test. */
+    private val reported = mutableListOf<Throwable>()
+    private var expectFailures = false
+
     private fun TestScope.controller(scope: CoroutineScope = backgroundScope) = UnfinishedTidyUpController(
         scope = scope,
         store = store,
@@ -43,7 +47,7 @@ class UnfinishedTidyUpControllerTest {
         onListeningChanged = { rankRequests++ },
         clock = { now },
         track = { action, count, source -> events += Triple(action, count, source) },
-        report = { throw AssertionError("tidy-up failed", it) },
+        report = { if (expectFailures) reported += it else throw AssertionError("tidy-up failed", it) },
     )
 
     @Test
@@ -216,6 +220,7 @@ class UnfinishedTidyUpControllerTest {
         tidyUp.onHomeStarted()
         advanceUntilIdle()
         assertEquals(listOf(UnfinishedTidyUpAction.MARK_PLAYED to listOf("old")), store.applied)
+        assertEquals(1, rankRequests, "one ranking pass so Daily Mix drops them")
         val snack = tidyUp.ui.value.homeSnack!!
         assertEquals(TidyUpMessage.AUTO_MARKED, snack.message)
         assertEquals(1, snack.count)
@@ -233,6 +238,41 @@ class UnfinishedTidyUpControllerTest {
         advanceUntilIdle()
         assertEquals(UnfinishedTidyUpAction.MARK_PLAYED to listOf("older"), store.applied.last())
         assertEquals(listOf("auto_cleanup_ran", "auto_cleanup_ran"), events.map { it.first })
+    }
+
+    @Test
+    fun `a failed write brings its row back, a failed Undo is offered again, and a failed question read keeps the snackbar`() = runTest(UnconfinedTestDispatcher()) {
+        store.idle = idle("a" to 10, "b" to 12, "c" to 20)
+        expectFailures = true
+        val tidyUp = controller()
+        tidyUp.onRankingPass(1L)
+        tidyUp.openList()
+
+        store.failWrites = 1
+        tidyUp.act("a", UnfinishedTidyUpAction.NOT_FOR_ME, bySwipe = true)
+        advanceUntilIdle()
+        assertEquals(listOf("c", "b", "a"), tidyUp.ui.value.episodes.map { it.episodeId })
+        assertNull(tidyUp.ui.value.listSnack)
+
+        tidyUp.act("a", UnfinishedTidyUpAction.NOT_FOR_ME, bySwipe = true)
+        advanceUntilIdle()
+        val snack = tidyUp.ui.value.listSnack!!
+        store.failUndos = 1
+        tidyUp.undo(snack.id)
+        advanceUntilIdle()
+        val again = tidyUp.ui.value.listSnack!!
+        assertTrue(again.id != snack.id && again.undo == snack.undo, "the same Undo, on a new snackbar")
+        tidyUp.undo(again.id)
+        advanceUntilIdle()
+        assertNull(tidyUp.ui.value.listSnack)
+        assertEquals(listOf("c", "b", "a"), tidyUp.ui.value.episodes.map { it.episodeId })
+
+        settings.failClaim = true
+        tidyUp.markAllPlayed(TidyUpSource.LIST)
+        advanceUntilIdle()
+        assertNull(tidyUp.ui.value.question)
+        assertEquals(TidyUpMessage.MARKED_ALL to 3, tidyUp.ui.value.homeSnack?.let { it.message to it.count })
+        assertEquals(3, reported.size)
     }
 
     @Test
@@ -340,6 +380,10 @@ class UnfinishedTidyUpControllerTest {
         /** When set, a read waits for it, as a slow database read would. */
         var readGate: CompletableDeferred<Unit>? = null
 
+        /** How many of the next writes and undos fail before changing anything. */
+        var failWrites = 0
+        var failUndos = 0
+
         override suspend fun idleUnfinished(nowMs: Long, excludedEpisodeIds: Collection<String>): List<UnfinishedEpisode> {
             reads++
             val read = idle.filter { it.episodeId !in excludedEpisodeIds }.sortedBy { it.lastPlayedAt }
@@ -355,6 +399,10 @@ class UnfinishedTidyUpControllerTest {
             nowMs: Long,
             excludedEpisodeIds: Collection<String>,
         ): UnfinishedTidyUpUndo {
+            if (failWrites > 0) {
+                failWrites--
+                throw java.io.IOException("write failed")
+            }
             excludedOnApply += excludedEpisodeIds
             val changed = episodes.filter { it.episodeId !in excludedEpisodeIds }
             applied += action to changed.map { it.episodeId }
@@ -363,6 +411,10 @@ class UnfinishedTidyUpControllerTest {
         }
 
         override suspend fun undo(undo: UnfinishedTidyUpUndo, nowMs: Long): List<UnfinishedEpisode> {
+            if (failUndos > 0) {
+                failUndos--
+                throw java.io.IOException("undo failed")
+            }
             undone += undo
             val back = undo.episodes.filter { it.episodeId !in playedSince }.map { it.copy(lastPlayedAt = it.lastPlayedAt + 2) }
             idle = idle + back
@@ -393,7 +445,12 @@ class UnfinishedTidyUpControllerTest {
             swipes.value++
         }
 
-        override suspend fun claimQuestion(): Boolean = !asked.also { asked = true }
+        var failClaim = false
+
+        override suspend fun claimQuestion(): Boolean {
+            if (failClaim) throw java.io.IOException("preferences unreadable")
+            return !asked.also { asked = true }
+        }
 
         override suspend fun claimAutoCleanupRun(nowMs: Long, isDue: (lastRunMs: Long) -> Boolean): Boolean {
             if (!isDue(lastRun)) return false

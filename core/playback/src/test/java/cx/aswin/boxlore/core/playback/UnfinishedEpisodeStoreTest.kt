@@ -164,6 +164,13 @@ class UnfinishedEpisodeStoreTest {
 
         assertEquals(1_200_000L, dao.getHistoryItem("long")!!.progressMs)
         assertEquals(listOf("long"), history.resumeSessions.first().map { it.episodeId })
+
+        // Started over again and then saved at 0 by a play: that newer save stays through Undo.
+        val again = store.apply(UnfinishedTidyUpAction.START_OVER, store.idleUnfinished(NOW, emptyList()), NOW + 2, emptyList())
+        assertEquals(listOf("long"), again.episodes.map { it.episodeId })
+        dao.updateProgress("long", progressMs = 0L, durationMs = 3_600_000L, lastPlayedAt = NOW + 3)
+        assertTrue(store.undo(again, NOW + 4).isEmpty())
+        assertEquals(0L, dao.getHistoryItem("long")!!.progressMs)
     }
 
     @Test
