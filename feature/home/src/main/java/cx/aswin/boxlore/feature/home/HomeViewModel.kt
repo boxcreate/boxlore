@@ -20,6 +20,7 @@ import cx.aswin.boxlore.core.playback.completedEpisodeIds
 import cx.aswin.boxlore.core.playback.dismissedEpisodeIds
 import cx.aswin.boxlore.core.playback.playQueue
 import cx.aswin.boxlore.core.playback.togglePlayPause
+import cx.aswin.boxlore.core.playback.unfinishedEpisodes
 import cx.aswin.boxlore.core.prefs.BoxcastPrefs
 import cx.aswin.boxlore.core.prefs.HomePinnedShows
 import cx.aswin.boxlore.core.ranking.AdaptiveCandidateScorer
@@ -224,6 +225,19 @@ class HomeViewModel(
         if (yourShowsRanker.shouldRequestRefresh(showsOrderRefreshGeneration.value, nowMs)) {
             showsOrderRefreshGeneration.update { it + 1L }
         }
+        unfinishedTidyUp.onHomeStarted()
+    }
+
+    /** Home's tidy-up of started episodes left idle: the card, the list and the automatic clean-up. */
+    internal val unfinishedTidyUp: UnfinishedTidyUpController by lazy {
+        UnfinishedTidyUpController(
+            scope = viewModelScope,
+            store = playbackRepository.unfinishedEpisodes,
+            settings = userPrefs.unfinishedTidyUp,
+            playingEpisodeId = { playbackRepository.playerState.value.currentEpisode?.id },
+            // A tidy-up changes Daily Mix's resumes: one ranking pass, as a return to Home after listening.
+            onListeningChanged = { showsOrderRefreshGeneration.update { it + 1L } },
+        )
     }
 
     // Subscription IDs we've already eagerly warmed episodes for (once per session).

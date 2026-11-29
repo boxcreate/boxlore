@@ -309,6 +309,7 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
     val userPrefs = w.userPrefs
     val settingsState = w.settingsState
     val trimSilenceEnabled by userPrefs.trimSilenceEnabledStream.collectAsState(initial = false)
+    val markOldEpisodesPlayed by userPrefs.unfinishedTidyUp.markOldEpisodesPlayedStream.collectAsState(initial = false)
 
     // Reported only when the value changes, so re-picking the current length sends nothing.
     fun trackAndPersistPlaybackDuration(eventName: String, value: Long, previous: Long, persist: suspend (Long) -> Unit) {
@@ -330,6 +331,7 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
             hideCompletedInSubs = settingsState.hideCompletedInSubs,
             hideCompletedInShowDetails = settingsState.hideCompletedInShowDetails,
             restartForgottenEpisodes = settingsState.restartForgottenEpisodes,
+            markOldEpisodesPlayed = markOldEpisodesPlayed,
             sameShowQueueOnly = settingsState.sameShowQueueOnly,
             trimSilenceEnabled = trimSilenceEnabled,
         ),
@@ -352,6 +354,13 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
             onSetHideCompletedInShowDetails = { hide -> scope.launch { userPrefs.setHideCompletedInShowDetails(hide) } },
             onSetRestartForgottenEpisodes = { enabled ->
                 scope.launch { userPrefs.setRestartForgottenEpisodes(enabled) }
+            },
+            onSetMarkOldEpisodesPlayed = { enabled ->
+                if (enabled != markOldEpisodesPlayed) {
+                    cx.aswin.boxlore.core.analytics.AnalyticsHelper
+                        .trackSettingsInteraction("mark_old_episodes_played_toggled", enabled.toString())
+                }
+                scope.launch { userPrefs.unfinishedTidyUp.setMarkOldEpisodesPlayed(enabled) }
             },
             onSetSameShowQueueOnly = { enabled ->
                 scope.launch { userPrefs.setSameShowQueueOnly(enabled) }

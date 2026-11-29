@@ -127,6 +127,8 @@ object AnalyticsGlossary {
             "feed_url_corrected",
             // Once per upgraded install, when the one-time upgrade repair finishes (P4 PR 18)
             "own_ids_upgrade_completed",
+            // Home's tidy-up of unfinished episodes: listener actions and automatic clean-up runs
+            "unfinished_tidy_up",
         )
 
     val PHASE_A_UNION_B_UNION_C: Set<String> = PHASE_A_UNION_B + PHASE_C

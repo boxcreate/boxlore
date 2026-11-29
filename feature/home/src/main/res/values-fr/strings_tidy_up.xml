@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="home_unfinished_title">
+        <item quantity="one">%1$d épisode inachevé</item>
+        <item quantity="many">%1$d épisodes inachevés</item>
+        <item quantity="other">%1$d épisodes inachevés</item>
+    </plurals>
+    <string name="home_unfinished_idle">Pas écouté depuis une semaine</string>
+    <string name="home_unfinished_total_left">Encore %1$s au total</string>
+    <string name="home_unfinished_hide">Masquer pour l’instant</string>
+    <string name="home_unfinished_review">Voir</string>
+    <string name="home_unfinished_mark_all">Tout marquer comme écouté</string>
+    <string name="home_unfinished_close">Fermer</string>
+    <string name="home_unfinished_swipe_hint">Vers la droite : écouté · Vers la gauche : pas pour moi</string>
+    <string name="home_unfinished_row_details">Encore %1$s · %2$s</string>
+    <string name="home_unfinished_played">Écouté</string>
+    <string name="home_unfinished_not_for_me">Pas pour moi</string>
+    <string name="home_unfinished_mark_played">Marquer comme écouté</string>
+    <string name="home_unfinished_start_over">Reprendre au début</string>
+    <string name="home_unfinished_row_actions">Afficher les actions</string>
+    <string name="home_unfinished_start_all_over">Tout reprendre au début</string>
+    <plurals name="home_unfinished_mark_all_count">
+        <item quantity="one">Marquer %1$d comme écouté</item>
+        <item quantity="many">Marquer les %1$d comme écoutés</item>
+        <item quantity="other">Marquer les %1$d comme écoutés</item>
+    </plurals>
+    <plurals name="home_unfinished_marked_all">
+        <item quantity="one">%1$d épisode marqué comme écouté</item>
+        <item quantity="many">%1$d épisodes marqués comme écoutés</item>
+        <item quantity="other">%1$d épisodes marqués comme écoutés</item>
+    </plurals>
+    <plurals name="home_unfinished_started_over_all">
+        <item quantity="one">Progression effacée pour %1$d épisode</item>
+        <item quantity="many">Progression effacée pour %1$d épisodes</item>
+        <item quantity="other">Progression effacée pour %1$d épisodes</item>
+    </plurals>
+    <string name="home_unfinished_marked_one">Marqué comme écouté</string>
+    <string name="home_unfinished_archived_one">Archivé</string>
+    <string name="home_unfinished_started_over_one">Progression effacée</string>
+    <plurals name="home_unfinished_auto_marked">
+        <item quantity="one">%1$d ancien épisode marqué comme écouté</item>
+        <item quantity="many">%1$d anciens épisodes marqués comme écoutés</item>
+        <item quantity="other">%1$d anciens épisodes marqués comme écoutés</item>
+    </plurals>
+    <string name="home_unfinished_undo">Annuler</string>
+    <string name="home_unfinished_question_title">Marquer les anciens épisodes comme écoutés pour vous ?</string>
+    <string name="home_unfinished_question_body">Quand un épisode commencé n’est pas écouté pendant 30 jours, boxlore le marque comme écouté, pour que les anciens ne s’accumulent plus.</string>
+    <string name="home_unfinished_question_note">Vous pouvez changer cela à tout moment dans Paramètres › Lecture.</string>
+    <string name="home_unfinished_question_not_now">Pas maintenant</string>
+    <string name="home_unfinished_question_turn_on">Activer</string>
+</resources>

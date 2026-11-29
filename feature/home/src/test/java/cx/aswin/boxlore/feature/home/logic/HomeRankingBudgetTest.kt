@@ -30,7 +30,11 @@ class HomeRankingBudgetTest {
         var scoreRuns = 0
         var mixBuilds = 0
         var discoveryRuns = 0
-        val expensiveRuns get() = scoreRuns + mixBuilds + discoveryRuns
+        private val tidyUpGate = HomeTidyUpRefreshGate()
+
+        /** Reads of the unfinished episodes behind the tidy-up card ([HomeTidyUpRefreshGate]). */
+        var tidyUpReads = 0
+        val expensiveRuns get() = scoreRuns + mixBuilds + discoveryRuns + tidyUpReads
 
         suspend fun pass(
             subs: List<Podcast>,
@@ -79,6 +83,7 @@ class HomeRankingBudgetTest {
                 refreshShowsOrderFromScores = plan.refreshOrder,
             )
             ranker.commit(plan, result.stablePodcastOrder, result.mixtapeCache, nowMs)
+            if (tidyUpGate.shouldRefresh(plan.discoveryPass)) tidyUpReads++
             return result
         }
 
@@ -88,6 +93,11 @@ class HomeRankingBudgetTest {
 
         /** What a settled catalog change does in Home: request one re-rank. */
         fun settledCatalogChange() {
+            generation++
+        }
+
+        /** What a tidy-up of unfinished episodes does in Home (a bulk action, or the list closing after changes). */
+        fun tidyUpAction() {
             generation++
         }
     }
@@ -104,7 +114,7 @@ class HomeRankingBudgetTest {
         val subs = List(12) { show(it) }
         home.pass(subs, listOf(listened("ep-0", 0, 0)))
         val firstPass = home.expensiveRuns
-        assertEquals(3, firstPass, "first pass scores, builds Daily Mix and ranks discovery once each")
+        assertEquals(4, firstPass, "first pass scores, builds Daily Mix, ranks discovery and reads unfinished episodes once each")
 
         // A progress save every second for an hour, with Home on screen the whole time.
         repeat(3_600) { second ->
@@ -121,18 +131,37 @@ class HomeRankingBudgetTest {
         home.pass(subs, listOf(listened("ep-0", 10_000, 1)))
         repeat(50) { home.homeStarted(nowMs = 60_000L + it) }
         home.pass(subs, listOf(listened("ep-0", 90_000, 2)), nowMs = 61_000)
-        assertEquals(3, home.expensiveRuns, "progress alone never requests a re-rank")
+        assertEquals(4, home.expensiveRuns, "progress alone never requests a re-rank")
 
         val started = listOf(listened("ep-0", 90_000, 2), listened("ep-1", 1_000, 3))
         home.pass(subs, started, nowMs = 62_000)
-        assertEquals(3, home.expensiveRuns, "listening changes wait for a return to Home")
+        assertEquals(4, home.expensiveRuns, "listening changes wait for a return to Home")
         repeat(20) { home.homeStarted(nowMs = 63_000L + it) }
         home.pass(subs, started, nowMs = 64_000)
-        assertEquals(6, home.expensiveRuns, "one return re-ranks shows, Daily Mix and discovery once")
+        assertEquals(8, home.expensiveRuns, "one return re-ranks shows, Daily Mix and discovery and reads unfinished episodes once")
 
         repeat(20) { home.homeStarted(nowMs = 65_000L + it) }
         home.pass(subs, started, nowMs = 66_000)
-        assertEquals(6, home.expensiveRuns)
+        assertEquals(8, home.expensiveRuns)
+    }
+
+    @Test
+    fun `a tidy-up ranks and reads unfinished episodes once, and the ticks after it read nothing`() = runTest {
+        val home = HomePipelineDriver()
+        val subs = List(6) { show(it) }
+        home.pass(subs, listOf(listened("ep-0", 0, 0)))
+        val firstPass = home.expensiveRuns
+        assertEquals(1, home.tidyUpReads)
+
+        home.tidyUpAction()
+        home.pass(subs, listOf(listened("ep-0", 0, 0)), nowMs = 1_000)
+        assertEquals(firstPass + 4, home.expensiveRuns)
+        assertEquals(2, home.tidyUpReads)
+
+        repeat(3_600) { second ->
+            home.pass(subs, listOf(listened("ep-0", second * 1_000L, second * 1_000L)), nowMs = 2_000L + second * 1_000L)
+        }
+        assertEquals(2, home.tidyUpReads, "playback progress never reads the unfinished episodes again")
     }
 
     @Test
@@ -151,7 +180,7 @@ class HomeRankingBudgetTest {
 
         home.settledCatalogChange()
         val settled = home.pass(subs.toList(), emptyList())
-        assertEquals(firstPass + 3, home.expensiveRuns)
+        assertEquals(firstPass + 4, home.expensiveRuns)
         assertEquals(302, settled.latestEpisodes.size, "the settled pass adds the imported shows to Daily Mix")
     }
 
@@ -171,7 +200,7 @@ class HomeRankingBudgetTest {
         home.homeStarted(nowMs = 1_000)
         home.homeStarted(nowMs = 1_001)
         home.pass(subs, restored.toList(), nowMs = 1_002)
-        assertEquals(firstPass + 3, home.expensiveRuns)
+        assertEquals(firstPass + 4, home.expensiveRuns)
     }
 
     @Test

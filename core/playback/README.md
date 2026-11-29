@@ -10,10 +10,10 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 
 ### PlaybackRepository and player state
 
-- `PlaybackRepository`: the one UI-scoped playback entry point, built by `AppContainer`. Routes, view models and workers use that instance and never construct a second one.
+- `PlaybackRepository`: the one UI-scoped playback entry point, built by `AppContainer`; nothing constructs a second one.
 - `PlayerState`, `PlaybackSession`, `SleepTimerHolder` and `PlaybackLifecycleSignals`: state that screens, widgets and the app shell observe.
 - The rest of the API lives in same-package extension files: `PlaybackRepositoryQueueApi.kt`, `…TransportApi.kt` (with `isTransportReady()`), `…CastApi.kt`, `…HistoryApi.kt` and `…SleepApi.kt`.
-- `PlaybackRepository` implements `ListeningHistoryPort` and `ListeningHistoryBackupPort` by delegation to `PlaybackHistoryStore`.
+- `PlaybackRepository` delegates `ListeningHistoryPort` and `ListeningHistoryBackupPort` to `PlaybackHistoryStore`.
 - It implements `ActivePlaybackSyncPort`: cloud sync never overwrites the playing episode, and an account switch stops playback and clears the in-memory queue.
 - `PlaybackActivationRequest` carries a one-shot start position; `PlaybackIntroOutroController` applies resume, intro skip and outro trim to automatic starts, while explicit positions and route transfers keep theirs.
 - `PlaybackSkipPolicy`: with "Restart forgotten episodes" on, implicit plays restart an episode not played for `STALE_RESUME_MS`; Jump Back In and History always resume. Progress is never wiped.
@@ -26,20 +26,21 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 
 - `QueueRepository`: the saved queue and the `QueueSyncPort` for cloud sync. Each mutation is one Room transaction that calls `QueueDao.bumpQueueVersion` (version, device, dirty mark, removal tombstones).
 - `QueueManager` orchestrates screen queues: `playContextEpisodes` (New Episodes), `playPlaylist`, `upNextSnapshot`/`restoreUpNext` (Undo).
-- The queue holds at most `PlaybackRepository.QUEUE_LIMIT` (50) episodes. `addToQueue` returns false past the limit or for an episode already queued; screens read the constant to say which.
+- The queue holds at most `PlaybackRepository.QUEUE_LIMIT` (50) episodes; `addToQueue` returns false past it or for an episode already queued.
 - "Play next" on a queued episode moves it after the current item (`QueueMath.placeNext`).
-- `QueueShowPolicy`: every entry plays under its own show; another show's fields only fill gaps. An entry with no show plays under "Unknown Podcast".
+- `QueueShowPolicy`: every entry plays under its own show, another show's fields only filling gaps.
 - `PlaybackQueueCoordinator`, `PlaybackTransportHelper` and `PlaybackMediaControllerBridge` build media items, follow transitions and save the current entry's show.
 - `SmartQueueEngine`, `SmartQueueSources`, `SmartQueueRefillPolicy`, `QueueSkipMemory`, `MixtapeEngine` and `MixtapeResumePolicy` choose refill and mixtape episodes.
 - Same-show continuation reads a bounded window around the current episode, never a whole feed; `SmartQueueEngine.SHOW_BINGE_SOURCES` lists sources allowed deep same-show runs. Trailers (`Episode.isTrailer`) and episodes without audio are never refilled.
-- With the Smart Queue setting off, refill offers same-show continuation only; turning it on again refills at once when the queue is low.
+- With Smart Queue off, refill offers same-show continuation only; turning it on refills at once when the queue is low.
 - `SameShowContinuation*`: the optional "more from this show" offer, capped at `MAX_CONTINUATION_OFFER`.
 - Only `BoxLorePlaybackService` refills (`service.SmartQueueRefillCoordinator`, `ContextQueueContinuationCoordinator`, `PlaylistQueueContinuation`), never screens or workers.
 - A context queue (New Episodes, playlists) refills only after its last episode completes and saves, ignoring late results once paused, sleeping or replaced. A playlist tops up from itself, then Smart Queue.
 
 ### History and listening records
 
-- `PlaybackHistoryStore` (mappers in `PlaybackHistoryMappings.kt`): history reads and writes, likes, completion, archive (`setEpisodesDismissed`; playing unarchives) and removal with Undo.
+- `PlaybackHistoryStore` (mappers in `PlaybackHistoryMappings.kt`): history reads and writes, likes, completion, archive (`setEpisodesDismissed`; playing unarchives; never a recommendation seed) and removal with Undo.
+- `UnfinishedEpisodeStore` (`PlaybackRepository.unfinishedEpisodes`), `UnfinishedEpisodeRules`: episodes idle a week, once across IDs, never the playing one; Home's tidy-up with Undo: played (bulk, progress kept), archived or started over, a millisecond after the latest play.
 - `PlaybackProgressCoordinator` and `PlaybackProgressPersistencePolicy`: sequence-stamped saves, so an older write never replaces a later seek or restart.
 - `PlaybackSessionRestoreHelper`, `PlaybackControllerStatePolicy` and `logic.PlaybackHistorySeedPolicy`: restores never replace Room's progress with an empty controller's; missing rows are seeded from service metadata.
 - `IdleSessionHandoff`: a newer cloud session takes the idle mini-player only when empty or for a different, more recently played episode.
@@ -57,12 +58,12 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 - `service.BoxLorePlaybackService`: the Media3 `MediaLibraryService` owning the players, progress saves, telemetry, completions, Smart Queue refill, the sleep timer and the notification.
 - Session buttons come from one list, `playbackButtonPreferences` (`service.PlaybackServicePlayerFactory`): rewind in `SLOT_BACK`, forward in `SLOT_FORWARD`, then Mark played and Next episode in `SLOT_OVERFLOW`.
 - Next episode (`AutoBrowseContract.COMMAND_SKIP_NEXT`) runs `seekToNext` and is listed only while a next item exists.
-- Headset and car next/previous keys seek forward/back (`AutoBrowseLibraryCallback.onMediaButtonEvent`); they never change episode.
+- Headset and car next/previous keys seek, never change episode (`AutoBrowseLibraryCallback.onMediaButtonEvent`).
 - `service.ForegroundSafeNotificationProvider` wraps Media3's `DefaultMediaNotificationProvider`: when Android refuses a late foreground start, it posts an ordinary notification instead of crashing.
-- The service guards `PendingIntent` creation against `SecurityException` and stops itself when the player cannot be created.
+- The service guards `PendingIntent` creation against `SecurityException` and stops when the player can't be created.
 - `PlaybackErrorSkipGuard` skips a failed episode only while the listener wants playback; after `DEFAULT_MAX_CONSECUTIVE_FAILURES` in a row it pauses on that episode and keeps the queue.
-- `service.MediaDownloadService`: the Media3 `DownloadService` for offline downloads. It schedules only below API 31, and a failed start still calls `startForeground` before stopping.
-- `:core:downloads` starts it through the `DownloadServiceLauncher` port that `AppContainer` installs.
+- `service.MediaDownloadService`: the Media3 `DownloadService` for offline downloads; it schedules only below API 31, and a failed start still calls `startForeground` first.
+- `:core:downloads` starts it through `AppContainer`'s `DownloadServiceLauncher` port.
 
 ### Android Auto
 
@@ -83,12 +84,12 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 - `BoxLorePlaybackService` keeps one Media3 `CastPlayer` over the local `ExoPlayer`, so queue, sleep, refill, notification, widgets and Auto follow the active route without a second playback graph.
 - `CastMediaEligibility` admits public HTTP(S) sources only; `BoxLoreCastMediaItemConverter` swaps local download URIs for the stream URL.
 - Cast gets fetchable episodes (`service.CastTransferPolicy`); the saved queue keeps the rest (`CastSkippedEpisodes`) and outlasts partial receiver snapshots (`CastQueueSnapshotPolicy`).
-- `stopCasting` clears the route at once and stops remote playback before ending the receiver session.
+- `stopCasting` clears the route at once, stopping remote playback before ending the session.
 
 ### Artwork decoding
 
 - `service.CoilBitmapLoader` decodes and loads on IO in the service scope, returning a cancellable future at once; it tries each item's alternative sources with a per-fetch timeout.
-- `service.RecoveringBitmapLoader` keeps one successful or in-flight request, expires failures after a short cooldown and retries cancelled work immediately.
+- `service.RecoveringBitmapLoader` keeps one successful or in-flight request, expires failures after a cooldown and retries cancelled work at once.
 
 ### Episodes under several IDs
 

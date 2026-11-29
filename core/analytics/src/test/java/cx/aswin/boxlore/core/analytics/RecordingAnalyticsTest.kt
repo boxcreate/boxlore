@@ -188,7 +188,9 @@ class AnalyticsGlossaryAllowlistTest {
         // Plus the five Wear OS events the phone sends for the watch.
         assertTrue(AnalyticsGlossary.isAllowedEvent("watch_linked"))
         assertTrue(AnalyticsGlossary.isAllowedEvent("watch_changes_merged"))
-        assertEquals(18, AnalyticsGlossary.PHASE_C.size)
+        // Plus Home's tidy-up of unfinished episodes.
+        assertTrue(AnalyticsGlossary.isAllowedEvent("unfinished_tidy_up"))
+        assertEquals(19, AnalyticsGlossary.PHASE_C.size)
     }
 
     @Test

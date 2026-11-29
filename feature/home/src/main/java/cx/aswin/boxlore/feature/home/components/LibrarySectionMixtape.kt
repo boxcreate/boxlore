@@ -176,6 +176,12 @@ internal fun HomeMixModule(
                 onViewDownloads = onViewDownloads,
             )
         }
+        // Started episodes left for a week sit at the foot of Daily Mix, caught up or not.
+        val unfinished = LocalUnfinishedCard.current
+        if (mode == HomeMixMode.DAILY && unfinished != null) {
+            Spacer(modifier = Modifier.height(HomeMixLayout.CardGap))
+            UnfinishedEpisodesCard(unfinished, Modifier.padding(horizontal = HomeMixLayout.ContentInset))
+        }
     }
 }
 

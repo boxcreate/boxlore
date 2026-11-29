@@ -99,3 +99,6 @@ suspend fun PlaybackRepository.getRecentHistoryList(limit: Int): List<ListeningH
 suspend fun PlaybackRepository.markAllEpisodesUncompleted(episodes: List<Episode>) = historyStore.markAllEpisodesUncompleted(episodes)
 
 suspend fun PlaybackRepository.getHistoryForRecommendations(limit: Int = 15): List<HistoryItem> = historyStore.getHistoryForRecommendations(limit)
+
+/** Started episodes left idle, and the tidy-up writes for them (played, not for me, start over). */
+val PlaybackRepository.unfinishedEpisodes: UnfinishedEpisodeStore get() = historyStore.unfinishedEpisodes

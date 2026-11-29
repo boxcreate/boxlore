@@ -64,6 +64,11 @@ internal class PlaybackHistoryStore(internal val player: PlaybackHistoryPlayerDe
         data.listenerStore ?: BoxLoreDatabase.getDatabase(player.context).episodeListenerStore()
     }
 
+    /** Idle unfinished episodes and Home's tidy-up writes, on the app database. */
+    internal val unfinishedEpisodes: UnfinishedEpisodeStore by lazy {
+        RoomUnfinishedEpisodeStore(BoxLoreDatabase.getDatabase(player.context))
+    }
+
     /** Mirrors the current episode's projected like and completion into the player state. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun monitorLikeState() {
