@@ -491,6 +491,17 @@ class UserPreferencesRepositoryTest {
 
         repository.setSeekForwardMs(999_999_999L)
         assertEquals(PlaybackSkipBounds.MAX_SEEK_MS, repository.seekForwardMsStream.first())
+
+        // Rewind on resume: 30 s by default, 0 turns it off, and writes snap to 5-second steps up to a minute.
+        assertEquals(30_000L, repository.rewindOnResumeMsStream.first())
+        repository.setRewindOnResumeMs(0L)
+        assertEquals(0L, repository.rewindOnResumeMsStream.first())
+        repository.setRewindOnResumeMs(13_000L)
+        assertEquals(15_000L, repository.rewindOnResumeMsStream.first())
+        repository.setRewindOnResumeMs(999_999L)
+        assertEquals(60_000L, repository.rewindOnResumeMsStream.first())
+        repository.setRewindOnResumeMs(-1L)
+        assertEquals(0L, repository.rewindOnResumeMsStream.first())
     }
 
     @Test

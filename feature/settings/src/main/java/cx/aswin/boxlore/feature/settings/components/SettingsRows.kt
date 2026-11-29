@@ -256,15 +256,15 @@ internal fun SettingsDurationSliderRow(
     modifier: Modifier = Modifier,
     supportingText: String? = null,
     icon: SettingsDurationSliderIcon? = null,
-    zeroLabel: String = stringResource(R.string.settings_duration_off),
+    /** The value above zero; zero always reads "Off". */
+    secondsLabel: @Composable (seconds: Int) -> String = { pluralStringResource(R.plurals.settings_duration_seconds, it, it) },
 ) {
     var pendingValue by remember(value.seconds) {
         mutableFloatStateOf(value.seconds.toFloat())
     }
-    val snappedSeconds =
-        ((pendingValue / value.stepSeconds).roundToInt() * value.stepSeconds)
-            .coerceIn(value.range.first, value.range.last)
-    val valueLabel = if (snappedSeconds == 0) zeroLabel else pluralStringResource(R.plurals.settings_duration_seconds, snappedSeconds, snappedSeconds)
+    fun snapped(raw: Float): Int = ((raw / value.stepSeconds).roundToInt() * value.stepSeconds).coerceIn(value.range.first, value.range.last)
+    val snappedSeconds = snapped(pendingValue)
+    val valueLabel = if (snappedSeconds == 0) stringResource(R.string.settings_duration_off) else secondsLabel(snappedSeconds)
 
     Column(
         modifier =
@@ -310,7 +310,9 @@ internal fun SettingsDurationSliderRow(
         Slider(
             value = pendingValue,
             onValueChange = { pendingValue = it },
-            onValueChangeFinished = { onValueCommitted(snappedSeconds) },
+            // Read the value when the change ends: an accessibility adjustment ends it before the row
+            // recomposes, so a value taken from the last composition would save the old length.
+            onValueChangeFinished = { onValueCommitted(snapped(pendingValue)) },
             valueRange = value.range.first.toFloat()..value.range.last.toFloat(),
             steps = 0,
             modifier =

@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
@@ -309,6 +310,9 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
     val userPrefs = w.userPrefs
     val settingsState = w.settingsState
     val trimSilenceEnabled by userPrefs.trimSilenceEnabledStream.collectAsState(initial = false)
+    val rewindOnResumeMs by userPrefs.rewindOnResumeMsStream.collectAsStateWithLifecycle(
+        initialValue = cx.aswin.boxlore.core.prefs.PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
+    )
 
     // Reported only when the value changes, so re-picking the current length sends nothing.
     fun trackAndPersistPlaybackDuration(eventName: String, value: Long, previous: Long, persist: suspend (Long) -> Unit) {
@@ -330,6 +334,7 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
             hideCompletedInSubs = settingsState.hideCompletedInSubs,
             hideCompletedInShowDetails = settingsState.hideCompletedInShowDetails,
             restartForgottenEpisodes = settingsState.restartForgottenEpisodes,
+            rewindOnResumeMs = rewindOnResumeMs,
             sameShowQueueOnly = settingsState.sameShowQueueOnly,
             trimSilenceEnabled = trimSilenceEnabled,
         ),
@@ -352,6 +357,9 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
             onSetHideCompletedInShowDetails = { hide -> scope.launch { userPrefs.setHideCompletedInShowDetails(hide) } },
             onSetRestartForgottenEpisodes = { enabled ->
                 scope.launch { userPrefs.setRestartForgottenEpisodes(enabled) }
+            },
+            onSetRewindOnResumeMs = { value ->
+                trackAndPersistPlaybackDuration("rewind_on_resume_changed", value, rewindOnResumeMs, userPrefs::setRewindOnResumeMs)
             },
             onSetSameShowQueueOnly = { enabled ->
                 scope.launch { userPrefs.setSameShowQueueOnly(enabled) }

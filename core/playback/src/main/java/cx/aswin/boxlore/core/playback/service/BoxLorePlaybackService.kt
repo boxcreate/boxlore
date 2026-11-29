@@ -168,6 +168,8 @@ open class BoxLorePlaybackService :
 
     @Volatile private var cachedRestartForgottenEpisodes = true
 
+    @Volatile private var cachedRewindOnResumeMs = cx.aswin.boxlore.core.playback.ResumeRewindPolicy.DEFAULT_MAX_MS
+
     @Volatile private var cachedSameShowQueueOnly = false
 
     /** The last value `onIsPlayingChanged` reported, so a pause during rebuffering still ends the listen. */
@@ -232,6 +234,7 @@ open class BoxLorePlaybackService :
             onContextQueueExhausted = { player -> contextQueueContinuation.onExhausted(player) },
             onClearEndOfEpisodeSleep = this::clearEndOfEpisodeSleep,
             onShowPlaybackResolved = { show -> showPlayback.onShowResolved(show) },
+            maxRewindOnResumeMs = { cachedRewindOnResumeMs },
         ).also { introOutroControllerRef = it }
     }
 
@@ -334,6 +337,11 @@ open class BoxLorePlaybackService :
         serviceScope.launch {
             userPreferencesRepository.restartForgottenEpisodesStream.collectLatest { enabled ->
                 cachedRestartForgottenEpisodes = enabled
+            }
+        }
+        serviceScope.launch {
+            userPreferencesRepository.rewindOnResumeMsStream.collectLatest { value ->
+                cachedRewindOnResumeMs = value
             }
         }
         serviceScope.launch {
@@ -602,6 +610,15 @@ open class BoxLorePlaybackService :
             },
         )
 
+        player.addListener(
+            ResumeRewindListener(
+                maxRewindMs = { cachedRewindOnResumeMs },
+                skipBeginningMs = { introOutroController.activeSkipBeginningMs },
+                canRewind = { !introOutroController.isEffectiveEndLatched },
+                // Through the session's player, so the seek's brief buffering isn't reported (SeekSettleWindow).
+                rewindTo = { target, targetMs -> introOutroController.rewindOnResume(mediaSession?.player ?: target, targetMs) },
+            ),
+        )
         initMediaSession(player)
     }
 

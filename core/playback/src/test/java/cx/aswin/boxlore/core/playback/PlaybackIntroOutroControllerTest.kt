@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -65,6 +66,7 @@ class PlaybackIntroOutroControllerTest {
         resolvePodcast: suspend () -> String? = { null },
         callbacks: CompletionCallbacks = CompletionCallbacks(),
         playbackType: Int = DeviceInfo.PLAYBACK_TYPE_LOCAL,
+        rewindOnResumeMs: Long = 0L,
     ): Pair<PlaybackIntroOutroController, Player> {
         val dao = mock(ListeningHistoryDao::class.java)
         val db = mock(BoxLoreDatabase::class.java)
@@ -85,6 +87,7 @@ class PlaybackIntroOutroControllerTest {
             onNaturalCompletion = callbacks.onCompletion,
             onClearEndOfEpisodeSleep = { SleepTimerHolder.sleepAtEndOfEpisode = false },
             onContextQueueExhausted = callbacks.onExhausted,
+            maxRewindOnResumeMs = { rewindOnResumeMs },
         )
         val extras = android.os.Bundle().apply { entryPoint?.let { putString("entry_point", it) } }
         val item = MediaItem.Builder().setMediaId("123").setMediaMetadata(
@@ -114,6 +117,37 @@ class PlaybackIntroOutroControllerTest {
         advanceUntilIdle()
         verify(tv, never()).seekTo(50_000L)
         verify(fromStart).seekTo(50_000L)
+    }
+
+    @Test fun `resuming saved progress steps back by how long the episode was left`() = runTest {
+        val now = System.currentTimeMillis()
+        // Saved at 50 s with a 30 s maximum: a minute away goes back 10 s, a day away all 30 s.
+        val (_, minuteAway) = fixture(saved = history(now - 60_000L), rewindOnResumeMs = 30_000L)
+        val (_, dayAway) = fixture(saved = history(now - 24L * 3_600_000L), rewindOnResumeMs = 30_000L)
+        // The app resumed it (a saved-progress request): the player already sits at 50 s.
+        PlaybackActivationRequest.set("123", 50_000L, resumesSavedProgress = true)
+        val (_, appResumed) = fixture(positionMs = 50_000L, rewindOnResumeMs = 30_000L)
+        // A position the listener picked (chapter, timestamp link) is never rewound.
+        PlaybackActivationRequest.set("123", 50_000L)
+        val (_, picked) = fixture(positionMs = 50_000L, rewindOnResumeMs = 30_000L)
+        advanceUntilIdle()
+        verify(minuteAway).seekTo(40_000L)
+        verify(dayAway).seekTo(20_000L)
+        verify(appResumed).seekTo(40_000L)
+        verify(picked, never()).seekTo(anyLong())
+    }
+
+    @Test fun `cold rewind stops at zero or the skip point and never follows a restart`() = runTest {
+        val now = System.currentTimeMillis()
+        val (_, pastIntro) = fixture(trimMs = 45_000L, saved = history(now - 3_600_000L), rewindOnResumeMs = 30_000L)
+        PlaybackActivationRequest.set("123", 8_000L, resumesSavedProgress = true)
+        val (_, nearStart) = fixture(positionMs = 8_000L, saved = history(now - 3_600_000L).copy(progressMs = 8_000L), rewindOnResumeMs = 30_000L)
+        // Restart forgotten episodes starts it over: nothing to rewind.
+        val (_, forgotten) = fixture(saved = history(now - PlaybackSkipPolicy.STALE_RESUME_MS - 60_000L), rewindOnResumeMs = 30_000L)
+        advanceUntilIdle()
+        verify(pastIntro).seekTo(45_000L)
+        verify(nearStart).seekTo(0L)
+        verify(forgotten, never()).seekTo(anyLong())
     }
 
     @Test fun `implicit seven day boundary is correct`() {
