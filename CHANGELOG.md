@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Explore's topic search, collections and For you say they need the quick check and let you start it, instead of showing no results. ([#1320](https://github.com/boxcreate/boxlore/pull/1320)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - `SettingsDurationSliderRow` commits the snapped value at the end of the change, so accessibility adjustments save the new length. ([#1322](https://github.com/boxcreate/boxlore/pull/1322)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Cloud sync carries `isManualCompletion` and `isBulkCompletion` on history rows (`ListeningHistorySyncDto`, `UserSyncCoordinator`, `ListeningSync` dates-only rows), and `HistorySyncResolver` applies them with the play time, so marked-played episodes don't count as listening on other devices. ([#1324](https://github.com/boxcreate/boxlore/pull/1324)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - `EpisodeMetadata` keeps the episode's details on one marquee line with the Archived and Mark played pills fixed at its end, moving the pills below only when less than `MinDetailsWidth` of details would fit. ([#1318](https://github.com/boxcreate/boxlore/pull/1318)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ## [v0.0.33] - 2026-11-24
 
