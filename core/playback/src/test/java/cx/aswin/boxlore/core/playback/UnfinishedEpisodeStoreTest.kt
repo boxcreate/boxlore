@@ -135,7 +135,8 @@ class UnfinishedEpisodeStoreTest {
 
         val undo = store.apply(UnfinishedTidyUpAction.NOT_FOR_ME, store.idleUnfinished(NOW, emptyList()).filter { it.episodeId == "dull" }, NOW, emptyList())
 
-        assertTrue("dull" in history.dismissedEpisodeIds.first())
+        // Read directly: a shared flow would keep a background reader on the database during the writes.
+        assertTrue("dull" in database.episodeListenerStore().dismissedIds())
         assertEquals(listOf("kept"), history.getHistoryForRecommendations(15).map { it.episodeId })
         assertEquals(listOf("kept"), store.idleUnfinished(NOW, emptyList()).map { it.episodeId })
         // Progress and completion stay: an archived episode never counts as listened.
@@ -143,7 +144,7 @@ class UnfinishedEpisodeStoreTest {
 
         store.undo(undo, NOW + 1)
 
-        assertFalse("dull" in history.dismissedEpisodeIds.first())
+        assertFalse("dull" in database.episodeListenerStore().dismissedIds())
         assertEquals(setOf("dull", "kept"), history.getHistoryForRecommendations(15).map { it.episodeId }.toSet())
     }
 
