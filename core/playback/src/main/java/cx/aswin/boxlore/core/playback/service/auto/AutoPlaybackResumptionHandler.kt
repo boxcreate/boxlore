@@ -101,7 +101,12 @@ internal class AutoPlaybackResumptionHandler(
             "Resumption prepared: case=${decision.case}, target=$targetEpisodeId, index=$startIndex, pos=$startPositionMs, count=${resolvedMediaItems.size}",
         )
 
-        PlaybackActivationRequest.set(targetEpisodeId.stripEpisodePrefix(), startPositionMs, applyIntroTrim = startPositionMs == 0L)
+        PlaybackActivationRequest.set(
+            targetEpisodeId.stripEpisodePrefix(),
+            startPositionMs,
+            applyIntroTrim = startPositionMs == 0L,
+            resumesSavedProgress = startPositionMs > 0L,
+        )
         return MediaSession.MediaItemsWithStartPosition(
             resolvedMediaItems,
             startIndex,

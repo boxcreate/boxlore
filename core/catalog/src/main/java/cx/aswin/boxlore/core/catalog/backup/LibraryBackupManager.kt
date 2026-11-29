@@ -66,6 +66,8 @@ data class GlobalPreferencesBackup(
     val restartForgottenEpisodes: Boolean? = null,
     /** Mark started episodes played after 30 days without a listen; absent in older backups, which leave it as it is. */
     val markOldEpisodesPlayed: Boolean? = null,
+    /** Rewind on resume's longest step back; absent in older backups, which leave the setting as it is. */
+    val rewindOnResumeMs: Long? = null,
     val sameShowQueueOnly: Boolean? = null,
     /** Trim silence; absent in older backups, which leave the setting as it is. */
     val trimSilenceEnabled: Boolean? = null,
@@ -171,6 +173,7 @@ class LibraryBackupManager(
                     hideCompletedInSubs = userPrefs.hideCompletedInSubsStream.first(),
                     restartForgottenEpisodes = userPrefs.restartForgottenEpisodesStream.first(),
                     markOldEpisodesPlayed = userPrefs.unfinishedTidyUp.markOldEpisodesPlayedStream.first(),
+                    rewindOnResumeMs = userPrefs.rewindOnResumeMsStream.first(),
                     sameShowQueueOnly = userPrefs.sameShowQueueOnlyStream.first(),
                     trimSilenceEnabled = userPrefs.trimSilenceEnabledStream.first(),
                     homeShortcutsInLibrary = userPrefs.homeShortcutsInLibraryStream.first(),
@@ -353,6 +356,7 @@ class LibraryBackupManager(
         prefs.hideCompletedInSubs.writePref { up.setHideCompletedInSubs(it) }
         prefs.restartForgottenEpisodes.writePref { up.setRestartForgottenEpisodes(it) }
         prefs.markOldEpisodesPlayed.writePref { up.unfinishedTidyUp.setMarkOldEpisodesPlayed(it) }
+        prefs.rewindOnResumeMs.writePref { up.setRewindOnResumeMs(it) }
         prefs.sameShowQueueOnly.writePref { up.setSameShowQueueOnly(it) }
         prefs.trimSilenceEnabled.writePref { up.setTrimSilenceEnabled(it) }
         prefs.homeShortcutsInLibrary.writePref { up.setHomeShortcutsInLibrary(it) }

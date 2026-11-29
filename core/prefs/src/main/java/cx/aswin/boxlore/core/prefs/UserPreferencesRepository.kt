@@ -503,29 +503,21 @@ class UserPreferencesRepository(context: Context,) {
     val trimSilenceEnabledStream: Flow<Boolean> = playbackAudio.trimSilenceEnabled
     suspend fun setTrimSilenceEnabled(enabled: Boolean) = playbackAudio.setTrimSilenceEnabled(enabled)
 
-    val skipBeginningMsStream: Flow<Long> =
-        playbackDurationStream(
-            Keys.SKIP_BEGINNING_MS,
-            PlaybackSkipBounds.DEFAULT_SKIP_BEGINNING_MS,
-        ) { PlaybackSkipBounds.sanitizeTrim(it) }
+    private val playbackDurations = PlaybackDurationPreferences(dataStore)
 
-    val skipEndingMsStream: Flow<Long> =
-        playbackDurationStream(
-            Keys.SKIP_ENDING_MS,
-            PlaybackSkipBounds.DEFAULT_SKIP_ENDING_MS,
-        ) { PlaybackSkipBounds.sanitizeTrim(it) }
+    val skipBeginningMsStream: Flow<Long> = playbackDurations.skipBeginningMs
+    val skipEndingMsStream: Flow<Long> = playbackDurations.skipEndingMs
+    val seekBackwardMsStream: Flow<Long> = playbackDurations.seekBackwardMs
+    val seekForwardMsStream: Flow<Long> = playbackDurations.seekForwardMs
 
-    val seekBackwardMsStream: Flow<Long> =
-        playbackDurationStream(
-            Keys.SEEK_BACKWARD_MS,
-            PlaybackSkipBounds.DEFAULT_SEEK_BACKWARD_MS,
-        ) { PlaybackSkipBounds.sanitizeSeekBackward(it) }
+    /** Rewind on resume: the most a resume steps back, in 5-second steps; 0 is off. 30 seconds by default. */
+    val rewindOnResumeMsStream: Flow<Long> = playbackDurations.rewindOnResumeMs
 
-    val seekForwardMsStream: Flow<Long> =
-        playbackDurationStream(
-            Keys.SEEK_FORWARD_MS,
-            PlaybackSkipBounds.DEFAULT_SEEK_FORWARD_MS,
-        ) { PlaybackSkipBounds.sanitizeSeekForward(it) }
+    suspend fun setSkipBeginningMs(valueMs: Long) = playbackDurations.setSkipBeginningMs(valueMs)
+    suspend fun setSkipEndingMs(valueMs: Long) = playbackDurations.setSkipEndingMs(valueMs)
+    suspend fun setSeekBackwardMs(valueMs: Long) = playbackDurations.setSeekBackwardMs(valueMs)
+    suspend fun setSeekForwardMs(valueMs: Long) = playbackDurations.setSeekForwardMs(valueMs)
+    suspend fun setRewindOnResumeMs(valueMs: Long) = playbackDurations.setRewindOnResumeMs(valueMs)
 
     /** Extra mini-player transport controls are opt-in; full-player seeking is always available. */
     val miniPlayerSeekButtonsEnabledStream: Flow<Boolean> = dataStore.data
@@ -537,42 +529,6 @@ class UserPreferencesRepository(context: Context,) {
     suspend fun setMiniPlayerSeekButtonsEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[Keys.MINI_PLAYER_SEEK_BUTTONS_ENABLED] = enabled
-        }
-    }
-
-    suspend fun setSkipBeginningMs(valueMs: Long) {
-        setPlaybackDuration(Keys.SKIP_BEGINNING_MS, valueMs) {
-            PlaybackSkipBounds.sanitizeTrim(it)
-        }
-    }
-
-    suspend fun setSkipEndingMs(valueMs: Long) {
-        setPlaybackDuration(Keys.SKIP_ENDING_MS, valueMs) {
-            PlaybackSkipBounds.sanitizeTrim(it)
-        }
-    }
-
-    suspend fun setSeekBackwardMs(valueMs: Long) {
-        setPlaybackDuration(Keys.SEEK_BACKWARD_MS, valueMs) {
-            PlaybackSkipBounds.sanitizeSeekBackward(it)
-        }
-    }
-
-    suspend fun setSeekForwardMs(valueMs: Long) {
-        setPlaybackDuration(Keys.SEEK_FORWARD_MS, valueMs) {
-            PlaybackSkipBounds.sanitizeSeekForward(it)
-        }
-    }
-
-    private fun playbackDurationStream(key: Preferences.Key<Long>, defaultValue: Long, sanitize: (Long) -> Long,): Flow<Long> = dataStore.data
-        .map { preferences -> sanitize(preferences[key] ?: defaultValue) }
-        .catch { exception ->
-            if (exception is IOException) emit(defaultValue) else throw exception
-        }.distinctUntilChanged()
-
-    private suspend fun setPlaybackDuration(key: Preferences.Key<Long>, valueMs: Long, sanitize: (Long) -> Long,) {
-        dataStore.edit { preferences ->
-            preferences[key] = sanitize(valueMs)
         }
     }
 

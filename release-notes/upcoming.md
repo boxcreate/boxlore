@@ -24,6 +24,7 @@ Announcement title:
 
 ## New
 
+- Pressing play after a pause now goes back a little so you catch the last sentence again: nothing after a few seconds, up to 30 seconds after a long break. Change how far, or turn it off, in Settings › Playback › Rewind on resume.
 - When half-played episodes pile up, Home shows a card under Daily Mix: mark them all played in one tap, or open the list and swipe right for played, left for not for me. Every change has Undo, and marking played this way doesn’t count as listening.
 - boxlore can mark episodes played for you after 30 days without a listen. Turn on Mark old episodes played in Settings › Playback.
 
@@ -37,3 +38,4 @@ Announcement title:
 ## Fixed
 
 - On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.
+- With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.
