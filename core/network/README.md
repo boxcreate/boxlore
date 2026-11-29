@@ -48,7 +48,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 
 - `RecommendationsV2Request.contractVersion` has no default; pass `RecommendationsV2Request.CONTRACT_VERSION` on every recommendations request, v1 and `/v2`.
 - `BootstrapRequest.include` lists the reply parts the app uses (`INCLUDE_*`); null means every part.
-- Cloud sync (`UserSyncModels.kt`): `SyncPushRequest`, `SyncPullRequest` and their responses, with optional episode identity (`recipeId`, `catalogKey`, rich queue removals) and listening days. `SyncEpisodeIdentityFields` treats out-of-range values as unknown. Semantics: [listening and cloud sync](../catalog/README.md#cloud-sync).
+- Cloud sync (`UserSyncModels.kt`): `SyncPushRequest`, `SyncPullRequest` and their responses, with optional episode identity (`recipeId`, `catalogKey`, rich queue removals), listening days and history rows' completion kind (`isManualCompletion`, `isBulkCompletion`; null means the server doesn't store it). `SyncEpisodeIdentityFields` treats out-of-range values as unknown. Semantics: [listening and cloud sync](../catalog/README.md#cloud-sync).
 - Onboarding (`OnboardingModels.kt`): opt-in fields (`responseFormat` for `GuidedOnboardingTurn` answers, `features`, `languages`, `recommendationFormat`, `probeReactions`) are omitted when null, so older request shapes are unchanged. `OnboardingProbeCard.toPodcast()` maps a show-deck card.
 - `SupportModels.kt`, `SyncModels.kt`, `PodcastIndexModels.kt`, `CuratedCuriosityModels.kt` and `ITunesResponse.kt` hold the remaining wire models.
 
