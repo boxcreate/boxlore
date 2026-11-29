@@ -24,6 +24,7 @@ It does not own analytics event storage, playback behaviour, ranking storage, ca
 - `HomePinnedShows`: sanitizes Home pins (distinct, at most `MAX`) and returns a `ToggleResult` (`Pinned`, `Unpinned`, `AtCapacity`).
 - `PreferenceIdList`: encodes ordered ID lists in one string, safe for `rss:` URLs containing commas.
 - `HiddenShowsPreferences` (`UserPreferencesRepository.hiddenShows`): the shows hidden everywhere, newest first, at most 500, with `matchIdsStream` for filters; kept on an account switch.
+- `UnfinishedTidyUpSettings` (`UserPreferencesRepository.unfinishedTidyUp`, stored by `UnfinishedTidyUpPreferences`): Mark old episodes played (off by default, in file backups), and what Home's tidy-up remembers: the card's hide time, swipes, the one-time question, the clean-up's last run (both claimed in one edit) and the episodes whose clean-up was undone (at most 200).
 - `AutoDownloadBackgroundSettings`: installation-local consent for background auto-download checks (off, unmetered-only, charging optional by default).
 - `NpsSurveySchedule`, `NpsSurveyRule`, `NpsSurveyStore`: pure survey timing rules and their backup-excluded store.
 - `AutoBackupStore`, `AutoBackupSettings`, `AutoBackupFrequency`, `AutoBackupProblem`: the automatic backup's folder link, schedule (daily or weekly, keep 3, 5 or 10), last result and problem codes, in a backup-excluded store.
@@ -50,6 +51,7 @@ src/main/java/cx/aswin/boxlore/core/prefs/
   LibraryPreferences.kt              # sorting, manual order, pins, legacy RSS repair journal
   HomePinnedShows.kt, PreferenceIdList.kt
   HiddenShowsPreferences.kt          # shows hidden everywhere
+  UnfinishedTidyUpPreferences.kt     # Home's tidy-up of unfinished episodes
   DiscoverySections.kt, DiscoverySectionPreferences.kt, DiscoverySectionLoader.kt
   BriefingEdition.kt
   EngagementPreferences.kt           # tips, review prompt, engagement timing

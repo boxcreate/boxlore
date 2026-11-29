@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ data class PlaybackUiState(
     val hideCompletedInSubs: Boolean,
     val hideCompletedInShowDetails: Boolean,
     val restartForgottenEpisodes: Boolean = true,
+    val markOldEpisodesPlayed: Boolean = false,
     /** Rewind on resume's longest step back; 0 is off. */
     val rewindOnResumeMs: Long = PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
     val sameShowQueueOnly: Boolean = false,
@@ -57,6 +59,7 @@ data class PlaybackActions(
     val onSetHideCompletedInSubs: (Boolean) -> Unit,
     val onSetHideCompletedInShowDetails: (Boolean) -> Unit,
     val onSetRestartForgottenEpisodes: (Boolean) -> Unit = {},
+    val onSetMarkOldEpisodesPlayed: (Boolean) -> Unit = {},
     val onSetRewindOnResumeMs: (Long) -> Unit = {},
     val onSetSameShowQueueOnly: (Boolean) -> Unit = {},
     val onSetTrimSilenceEnabled: (Boolean) -> Unit = {},
@@ -183,6 +186,14 @@ internal fun PlaybackSettingsPage(
                 checked = state.restartForgottenEpisodes,
                 onCheckedChange = actions.onSetRestartForgottenEpisodes,
                 icon = Icons.Rounded.Update,
+            )
+            SettingsDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_playback_mark_old_played),
+                supportingText = stringResource(R.string.settings_playback_mark_old_played_description),
+                checked = state.markOldEpisodesPlayed,
+                onCheckedChange = actions.onSetMarkOldEpisodesPlayed,
+                icon = Icons.Rounded.TaskAlt,
             )
         }
 

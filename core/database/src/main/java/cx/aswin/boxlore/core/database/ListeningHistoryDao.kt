@@ -93,6 +93,24 @@ interface ListeningHistoryDao {
     )
     fun getResumeItems(): Flow<List<ListeningHistoryEntity>>
 
+    /**
+     * Started, unfinished, unarchived rows last played at or before [playedAtOrBefore], oldest
+     * first, without descriptions: the stored rows behind the idle unfinished episodes Home offers
+     * to tidy up. Callers project them per episode and filter again on the projected values.
+     */
+    @Query(
+        """
+        SELECT episodeId, podcastId, episodeTitle, episodeImageUrl, podcastImageUrl,
+               episodeAudioUrl, podcastName, progressMs, durationMs, isCompleted,
+               isLiked, likedAt, lastPlayedAt, isDirty, syncedAt, enclosureType,
+               isManualCompletion, isBulkCompletion, NULL as episodeDescription, firstPlayedAt, finishedAt, dismissedAt
+        FROM listening_history
+        WHERE isCompleted = 0 AND progressMs > 0 AND dismissedAt <= 0 AND lastPlayedAt <= :playedAtOrBefore
+        ORDER BY lastPlayedAt ASC, episodeId ASC
+    """,
+    )
+    suspend fun getIdleUnfinished(playedAtOrBefore: Long): List<ListeningHistoryEntity>
+
     // Suspend version for Android Auto browse tree (non-Flow, one-shot)
     @Query("SELECT * FROM listening_history WHERE isCompleted = 0 AND progressMs > 0 AND dismissedAt <= 0 ORDER BY lastPlayedAt DESC LIMIT 20")
     suspend fun getResumeItemsList(): List<ListeningHistoryEntity>
@@ -495,13 +513,14 @@ interface ListeningHistoryDao {
 
     /**
      * The newest [limit] rows a recommendation can learn from: played for at least a minute or
-     * finished by listening, never only marked played. Filtered before the limit, so marked rows
-     * can't leave the request with nothing.
+     * finished by listening, never only marked played or archived. Filtered before the limit, so
+     * marked or archived rows can't leave the request with nothing.
      */
     @Query(
         """
         SELECT * FROM listening_history
-        WHERE isManualCompletion = 0 AND isBulkCompletion = 0 AND (isCompleted = 1 OR progressMs >= $MIN_RECOMMENDATION_PROGRESS_MS)
+        WHERE isManualCompletion = 0 AND isBulkCompletion = 0 AND dismissedAt <= 0
+          AND (isCompleted = 1 OR progressMs >= $MIN_RECOMMENDATION_PROGRESS_MS)
         ORDER BY lastPlayedAt DESC
         LIMIT :limit
         """,

@@ -340,6 +340,8 @@ internal fun HomeViewModel.loadData() {
                             )
 
                         yourShowsRanker.commit(rankingPlan, assembled.stablePodcastOrder, assembled.mixtapeCache, rankingNowMs)
+                        // Unfinished episodes are read again with each ranking pass, never per playback tick.
+                        unfinishedTidyUp.onRankingPass(rankingPlan.discoveryPass)
                         assembled.mixtapeCache?.let { currentUnplayedEpisodes = it.episodes }
 
                         if (assembled.shouldUpdateForYouCache) {

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home card under Daily Mix: started episodes not played for a week. -->
+    <plurals name="home_unfinished_title">
+        <item quantity="one">%1$d unfinished episode</item>
+        <item quantity="other">%1$d unfinished episodes</item>
+    </plurals>
+    <string name="home_unfinished_idle">Not played in a week</string>
+    <!-- %1$s is a length such as "4h 29m". -->
+    <string name="home_unfinished_total_left">%1$s left in total</string>
+    <!-- The card's close button: hides it for two weeks. -->
+    <string name="home_unfinished_hide">Hide for now</string>
+    <!-- Opens the list of unfinished episodes. -->
+    <string name="home_unfinished_review">Review</string>
+    <string name="home_unfinished_mark_all">Mark all played</string>
+
+    <!-- The list of unfinished episodes (a sheet, or a dialog on tablets). -->
+    <string name="home_unfinished_close">Close</string>
+    <string name="home_unfinished_swipe_hint">Swipe right: played · Swipe left: not for me</string>
+    <!-- One row: %1$s is the time left ("39m"), %2$s when it was last played ("7 weeks ago"). -->
+    <string name="home_unfinished_row_details">%1$s left · %2$s</string>
+    <!-- Shown behind a row swiped right. -->
+    <string name="home_unfinished_played">Played</string>
+    <!-- Shown behind a row swiped left, and in its menu: archives the episode. -->
+    <string name="home_unfinished_not_for_me">Not for me</string>
+    <string name="home_unfinished_mark_played">Mark played</string>
+    <!-- Forgets the place in the episode, so it plays from the beginning. -->
+    <string name="home_unfinished_start_over">Start over</string>
+    <!-- Screen reader label for tapping a row. -->
+    <string name="home_unfinished_row_actions">Show actions</string>
+    <string name="home_unfinished_start_all_over">Start all over</string>
+    <plurals name="home_unfinished_mark_all_count">
+        <item quantity="one">Mark %1$d played</item>
+        <item quantity="other">Mark all %1$d played</item>
+    </plurals>
+
+    <!-- Snackbars after a tidy-up, each with Undo. -->
+    <plurals name="home_unfinished_marked_all">
+        <item quantity="one">%1$d episode marked played</item>
+        <item quantity="other">%1$d episodes marked played</item>
+    </plurals>
+    <plurals name="home_unfinished_started_over_all">
+        <item quantity="one">Progress cleared for %1$d episode</item>
+        <item quantity="other">Progress cleared for %1$d episodes</item>
+    </plurals>
+    <string name="home_unfinished_marked_one">Marked played</string>
+    <string name="home_unfinished_archived_one">Archived</string>
+    <string name="home_unfinished_started_over_one">Progress cleared</string>
+    <!-- After the automatic clean-up marked episodes not played for 30 days. -->
+    <plurals name="home_unfinished_auto_marked">
+        <item quantity="one">Marked %1$d old episode played</item>
+        <item quantity="other">Marked %1$d old episodes played</item>
+    </plurals>
+    <string name="home_unfinished_undo">Undo</string>
+
+    <!-- Asked once, after the first Mark all played: turn on the automatic clean-up. -->
+    <string name="home_unfinished_question_title">Mark old episodes played for you?</string>
+    <string name="home_unfinished_question_body">When a started episode goes 30 days without a listen, boxlore marks it played, so old ones don’t pile up again.</string>
+    <string name="home_unfinished_question_note">You can change this any time in Settings › Playback.</string>
+    <string name="home_unfinished_question_not_now">Not now</string>
+    <string name="home_unfinished_question_turn_on">Turn on</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_mark_old_played">Marcar episódios antigos como ouvidos</string>
+    <string name="settings_playback_mark_old_played_description">Após 30 dias sem ouvir</string>
+</resources>

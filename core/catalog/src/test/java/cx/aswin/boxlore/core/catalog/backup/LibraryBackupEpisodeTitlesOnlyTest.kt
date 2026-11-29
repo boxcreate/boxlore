@@ -91,9 +91,11 @@ class LibraryBackupEpisodeTitlesOnlyTest {
     @Test
     fun anOlderBackupLeavesTheCurrentChoiceAlone() = runTest {
         prefs.setEpisodeTitlesOnly(true)
+        prefs.unfinishedTidyUp.setMarkOldEpisodesPlayed(true)
         manager.importLibraryFromJson("""{"version":10,"subscriptions":[],"history":[],"globalPreferences":{"region":"de","hideCompletedInShowDetails":true}}""")
         assertTrue(prefs.episodeTitlesOnlyStream.first())
         assertTrue(prefs.hideCompletedInShowDetailsStream.first())
+        assertTrue("Mark old episodes played stays on", prefs.unfinishedTidyUp.markOldEpisodesPlayedStream.first())
     }
 
     @Test

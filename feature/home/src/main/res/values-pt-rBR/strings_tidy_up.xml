@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="home_unfinished_title">
+        <item quantity="one">%1$d episódio inacabado</item>
+        <item quantity="many">%1$d episódios inacabados</item>
+        <item quantity="other">%1$d episódios inacabados</item>
+    </plurals>
+    <string name="home_unfinished_idle">Sem ouvir há uma semana</string>
+    <string name="home_unfinished_total_left">Faltam %1$s no total</string>
+    <string name="home_unfinished_hide">Ocultar por enquanto</string>
+    <string name="home_unfinished_review">Revisar</string>
+    <string name="home_unfinished_mark_all">Marcar todos como ouvidos</string>
+    <string name="home_unfinished_close">Fechar</string>
+    <string name="home_unfinished_swipe_hint">Deslize para a direita: ouvido · Para a esquerda: não é pra mim</string>
+    <string name="home_unfinished_row_details">Faltam %1$s · %2$s</string>
+    <string name="home_unfinished_played">Ouvido</string>
+    <string name="home_unfinished_not_for_me">Não é pra mim</string>
+    <string name="home_unfinished_mark_played">Marcar como ouvido</string>
+    <string name="home_unfinished_start_over">Recomeçar</string>
+    <string name="home_unfinished_row_actions">Mostrar ações</string>
+    <string name="home_unfinished_start_all_over">Recomeçar todos</string>
+    <plurals name="home_unfinished_mark_all_count">
+        <item quantity="one">Marcar %1$d como ouvido</item>
+        <item quantity="many">Marcar os %1$d como ouvidos</item>
+        <item quantity="other">Marcar os %1$d como ouvidos</item>
+    </plurals>
+    <plurals name="home_unfinished_marked_all">
+        <item quantity="one">%1$d episódio marcado como ouvido</item>
+        <item quantity="many">%1$d episódios marcados como ouvidos</item>
+        <item quantity="other">%1$d episódios marcados como ouvidos</item>
+    </plurals>
+    <plurals name="home_unfinished_started_over_all">
+        <item quantity="one">Progresso apagado de %1$d episódio</item>
+        <item quantity="many">Progresso apagado de %1$d episódios</item>
+        <item quantity="other">Progresso apagado de %1$d episódios</item>
+    </plurals>
+    <string name="home_unfinished_marked_one">Marcado como ouvido</string>
+    <string name="home_unfinished_archived_one">Arquivado</string>
+    <string name="home_unfinished_started_over_one">Progresso apagado</string>
+    <plurals name="home_unfinished_auto_marked">
+        <item quantity="one">%1$d episódio antigo marcado como ouvido</item>
+        <item quantity="many">%1$d episódios antigos marcados como ouvidos</item>
+        <item quantity="other">%1$d episódios antigos marcados como ouvidos</item>
+    </plurals>
+    <string name="home_unfinished_undo">Desfazer</string>
+    <string name="home_unfinished_question_title">Marcar episódios antigos como ouvidos para você?</string>
+    <string name="home_unfinished_question_body">Quando um episódio começado fica 30 dias sem ser ouvido, o boxlore o marca como ouvido, para que os antigos não se acumulem de novo.</string>
+    <string name="home_unfinished_question_note">Você pode mudar isso quando quiser em Configurações › Reprodução.</string>
+    <string name="home_unfinished_question_not_now">Agora não</string>
+    <string name="home_unfinished_question_turn_on">Ativar</string>
+</resources>

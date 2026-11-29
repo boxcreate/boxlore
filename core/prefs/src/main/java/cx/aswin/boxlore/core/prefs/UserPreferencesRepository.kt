@@ -453,6 +453,9 @@ class UserPreferencesRepository(context: Context,) {
     /** The shows the listener hid everywhere; kept on an account switch. */
     val hiddenShows = HiddenShowsPreferences(dataStore)
 
+    /** Home's tidy-up of unfinished episodes: the automatic clean-up setting and what the card and list remember. */
+    val unfinishedTidyUp: UnfinishedTidyUpSettings = UnfinishedTidyUpPreferences(dataStore)
+
     suspend fun legacyRssRepairVersion(): Int = library.legacyRssRepairVersion()
 
     suspend fun markLegacyRssRepairVersion(version: Int) = library.markLegacyRssRepairVersion(version)

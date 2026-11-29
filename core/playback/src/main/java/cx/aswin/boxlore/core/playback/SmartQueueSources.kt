@@ -154,11 +154,12 @@ class DefaultSmartQueueSources(
 
     /**
      * Same shaping as PlaybackRepository.getHistoryForRecommendations: recent meaningful
-     * listens (>= 60s progress or naturally completed), excluding manual/bulk completions.
+     * listens (>= 60s progress or naturally completed), excluding manual/bulk completions and
+     * archived episodes.
      */
     override suspend fun getHistoryForRecommendations(limit: Int): List<HistoryItem> {
         val podcastDao = database.podcastDao()
-        val rawHistory = database.episodeListenerStore().projectRows(database.listeningHistoryDao().getRecommendationHistoryList(limit * 3))
+        val rawHistory = database.episodeListenerStore().projectRows(database.listeningHistoryDao().getRecommendationHistoryList(limit * 3)) { !it.isDismissed }
         val filtered =
             rawHistory
                 .filter { entity ->

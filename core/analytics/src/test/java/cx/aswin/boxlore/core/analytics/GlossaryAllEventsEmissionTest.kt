@@ -390,6 +390,7 @@ class GlossaryAllEventsEmissionTest {
                 "own_ids_upgrade_completed" to {
                     AnalyticsHelper.trackOwnIdsUpgradeCompleted(UpgradeRepairReport(12, 1, 3, 11, 2, 7_200_000L))
                 },
+                "unfinished_tidy_up" to { TidyUpAnalyticsTracks.trackUnfinishedTidyUp("mark_all", episodeCount = 6, source = "card") },
                 "support_page_viewed" to {
                     AnalyticsHelper.trackSupportPageViewed()
                 },
