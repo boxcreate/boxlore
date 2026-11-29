@@ -154,7 +154,8 @@ class PlaybackTransportHelperTest {
         advanceUntilIdle()
 
         verify(controller).seekTo(1, 50_000L)
-        assertEquals(PlaybackActivationRequest.Position(50_000L, false), PlaybackActivationRequest.consume("123"))
+        // Saved progress, not a picked position: rewind on resume applies to it.
+        assertEquals(PlaybackActivationRequest.Position(50_000L, applyIntroTrim = false, resumesSavedProgress = true), PlaybackActivationRequest.consume("123"))
         assertNull(PlaybackActivationRequest.consume("123"))
     }
 

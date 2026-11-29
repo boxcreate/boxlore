@@ -51,6 +51,7 @@ import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroCoverShade
 import cx.aswin.boxlore.feature.home.components.LocalHeroTideProgress
 import cx.aswin.boxlore.feature.home.components.LocalLastSeenEpisodes
+import cx.aswin.boxlore.feature.home.components.LocalUnfinishedCard
 import cx.aswin.boxlore.feature.home.components.MarqueeTopTone
 import cx.aswin.boxlore.feature.home.components.TopControlBar
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
@@ -358,7 +359,9 @@ fun HomeRoute(
             )
         }
 
+    val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
         LocalHeroCardStyle provides homeHeroStyle(heroCardStyle, LocalBoxloreWindowLayout.current.usesTabletLayout),
         LocalHeroCoverShade provides heroCoverShade,
@@ -391,6 +394,7 @@ fun HomeRoute(
             modifier = modifier,
         )
         NpsSurveyHost(viewModel.npsSurvey, isPlaying = isPlaying)
+        UnfinishedTidyUpHost(viewModel.unfinishedTidyUp, tidyUp, snackbarHostState)
     }
 }
 

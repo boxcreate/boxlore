@@ -377,7 +377,8 @@ internal suspend fun PlaybackHistoryStore.getHistoryForRecommendations(limit: In
     val database = BoxLoreDatabase.getDatabase(player.context)
     val podcastDao = database.podcastDao()
     // Filtered before the limit, so episodes only marked played can't crowd out the listening.
-    val rawHistory = listenerStore.projectRows(data.listeningHistoryDao.getRecommendationHistoryList(limit * 3))
+    // An episode archived under another of its IDs (or in its group settings) is left out too.
+    val rawHistory = listenerStore.projectRows(data.listeningHistoryDao.getRecommendationHistoryList(limit * 3)) { !it.isDismissed }
     return HistoryRecommendationLogic
         .selectEligible(
             raw = rawHistory,

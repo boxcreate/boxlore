@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="home_unfinished_title">
+        <item quantity="one">%1$d angefangene Folge</item>
+        <item quantity="other">%1$d angefangene Folgen</item>
+    </plurals>
+    <string name="home_unfinished_idle">Seit einer Woche nicht gehört</string>
+    <string name="home_unfinished_total_left">Insgesamt noch %1$s</string>
+    <string name="home_unfinished_hide">Vorerst ausblenden</string>
+    <string name="home_unfinished_review">Ansehen</string>
+    <string name="home_unfinished_mark_all">Alle als gehört markieren</string>
+    <string name="home_unfinished_close">Schließen</string>
+    <string name="home_unfinished_swipe_hint">Nach rechts: gehört · Nach links: nichts für mich</string>
+    <string name="home_unfinished_row_details">Noch %1$s · %2$s</string>
+    <string name="home_unfinished_played">Gehört</string>
+    <string name="home_unfinished_not_for_me">Nichts für mich</string>
+    <string name="home_unfinished_mark_played">Als gehört markieren</string>
+    <string name="home_unfinished_start_over">Von vorn beginnen</string>
+    <string name="home_unfinished_row_actions">Aktionen zeigen</string>
+    <string name="home_unfinished_start_all_over">Alle von vorn</string>
+    <plurals name="home_unfinished_mark_all_count">
+        <item quantity="one">%1$d als gehört markieren</item>
+        <item quantity="other">Alle %1$d als gehört markieren</item>
+    </plurals>
+    <plurals name="home_unfinished_marked_all">
+        <item quantity="one">%1$d Folge als gehört markiert</item>
+        <item quantity="other">%1$d Folgen als gehört markiert</item>
+    </plurals>
+    <plurals name="home_unfinished_started_over_all">
+        <item quantity="one">Fortschritt von %1$d Folge gelöscht</item>
+        <item quantity="other">Fortschritt von %1$d Folgen gelöscht</item>
+    </plurals>
+    <string name="home_unfinished_marked_one">Als gehört markiert</string>
+    <string name="home_unfinished_archived_one">Archiviert</string>
+    <string name="home_unfinished_started_over_one">Fortschritt gelöscht</string>
+    <plurals name="home_unfinished_auto_marked">
+        <item quantity="one">%1$d alte Folge als gehört markiert</item>
+        <item quantity="other">%1$d alte Folgen als gehört markiert</item>
+    </plurals>
+    <string name="home_unfinished_undo">Rückgängig</string>
+    <string name="home_unfinished_question_title">Alte Folgen für dich als gehört markieren?</string>
+    <string name="home_unfinished_question_body">Wenn du eine angefangene Folge 30 Tage nicht hörst, markiert boxlore sie als gehört, damit sich alte Folgen nicht wieder stapeln.</string>
+    <string name="home_unfinished_question_note">Du kannst das jederzeit unter Einstellungen › Wiedergabe ändern.</string>
+    <string name="home_unfinished_question_not_now">Nicht jetzt</string>
+    <string name="home_unfinished_question_turn_on">Einschalten</string>
+</resources>

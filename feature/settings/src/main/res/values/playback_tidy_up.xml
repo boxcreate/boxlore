@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Playback › Resume: boxlore marks a started episode played once it goes 30 days without a listen. -->
+    <string name="settings_playback_mark_old_played">Mark old episodes played</string>
+    <string name="settings_playback_mark_old_played_description">After 30 days without a listen</string>
+</resources>

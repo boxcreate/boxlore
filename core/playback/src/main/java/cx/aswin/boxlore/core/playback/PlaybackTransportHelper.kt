@@ -131,7 +131,7 @@ internal class PlaybackTransportHelper(
                                 ).build()
                         }
 
-                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L)
+                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L, resumesSavedProgress = savedPosition > 0L)
                     controller.setMediaItems(mediaItems, startIndex, savedPosition.coerceAtLeast(0L))
                     controller.prepare()
                     applyResumeSource("resume_restore")
@@ -140,7 +140,7 @@ internal class PlaybackTransportHelper(
                     // Fallback: single episode resume (no queue available)
                     Log.d("PlaybackRepo", "resume(): No queue, loading single episode")
                     val mediaItem = singleEpisodeItem(currentEpisode, podcast, entryPointContext, cacheIds[currentEpisode.id])
-                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L)
+                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L, resumesSavedProgress = savedPosition > 0L)
                     controller.setMediaItem(mediaItem, savedPosition.coerceAtLeast(0L))
                     controller.prepare()
                     applyResumeSource("resume_restore")
@@ -215,7 +215,7 @@ internal class PlaybackTransportHelper(
             )
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 if (mediaIndex != controller.currentMediaItemIndex) {
-                    PlaybackActivationRequest.set(targetEpisodeId, savedPosMs, applyIntroTrim = savedPosMs == 0L)
+                    PlaybackActivationRequest.set(targetEpisodeId, savedPosMs, applyIntroTrim = savedPosMs == 0L, resumesSavedProgress = savedPosMs > 0L)
                 } else {
                     PlaybackActivationRequest.clear()
                 }

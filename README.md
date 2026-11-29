@@ -63,6 +63,10 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+<b>🆕 New:</b>
+<ul align="left">
+<li>Pressing play after a pause now goes back a little so you catch the last sentence again: nothing after a few seconds, up to 30 seconds after a long break. Change how far, or turn it off, in Settings › Playback › Rewind on resume.</li>
+</ul>
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>When Google Play can’t confirm your phone, boxlore now runs Cloudflare’s quick check as it opens, not only during setup, so sync, feedback, recommendations and signing in your watch or TV keep working. Most of the time you won’t see it. If you skip it, topic search, collections and For you in Explore say so and let you start it, instead of showing nothing.</li>
@@ -72,6 +76,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>🐛 Fixed:</b>
 <ul align="left">
 <li>On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.</li>
+<li>With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.</li>
 </ul>
 <!-- release-upcoming:end -->
 

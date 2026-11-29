@@ -53,6 +53,21 @@ fun BoxloreSnackbarHost(
     ) { data -> BoxloreSnackbar(data) }
 }
 
+/**
+ * [BoxloreSnackbarHost]'s card inside a sheet or panel: the same look and width, placed where the
+ * caller puts it instead of above the bottom bar and mini player.
+ */
+@Composable
+fun BoxloreInlineSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .widthIn(max = SNACKBAR_MAX_WIDTH + MATERIAL_SNACKBAR_PADDING * 2),
+    ) { data -> BoxloreSnackbar(data) }
+}
+
 @Composable
 private fun BoxloreSnackbar(data: SnackbarData) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {

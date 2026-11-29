@@ -107,11 +107,30 @@ class RecentHistoryReadsTest {
         val listened = (0 until 20).map { history("heard-$it", progress = 120_000L, playedAt = 100L + it) }
         val short = history("short", progress = 30_000L, playedAt = 500L)
         val manual = history("manual", completed = true, playedAt = 600L).copy(isManualCompletion = true)
-        dao.upsertAll(listened + short + manual + markedPlayed(BULK_ROWS))
+        // Regression: an episode the listener archived ("Not for me") kept seeding recommendations.
+        val archived = history("archived", progress = 900_000L, playedAt = 700L).copy(dismissedAt = dismissedAtValue(dismissed = true, at = 800L))
+        val unarchived = history("unarchived", progress = 900_000L, playedAt = 1_000L).copy(dismissedAt = dismissedAtValue(dismissed = false, at = 800L))
+        dao.upsertAll(listened + short + manual + archived + unarchived + markedPlayed(BULK_ROWS))
 
-        val seeds = dao.getRecommendationHistoryList(15).map { it.episodeId }
+        val seeds = dao.getRecommendationHistoryList(16).map { it.episodeId }
 
-        assertEquals((19 downTo 5).map { "heard-$it" }, seeds)
+        assertEquals(listOf("unarchived") + (19 downTo 5).map { "heard-$it" }, seeds)
+    }
+
+    @Test
+    fun idleUnfinishedRowsAreStartedUnfinishedUnarchivedAndOldestFirst() = runTest {
+        dao.upsertAll(
+            listOf(
+                history("idle-new", progress = 10_000L, playedAt = 90L),
+                history("idle-old", progress = 10_000L, playedAt = 10L),
+                history("recent", progress = 10_000L, playedAt = 101L),
+                history("never-started", progress = 0L, playedAt = 5L),
+                history("done", completed = true, playedAt = 5L),
+                history("archived", progress = 10_000L, playedAt = 5L).copy(dismissedAt = 50L),
+            ),
+        )
+
+        assertEquals(listOf("idle-old", "idle-new"), dao.getIdleUnfinished(playedAtOrBefore = 100L).map { it.episodeId })
     }
 
     @Test
