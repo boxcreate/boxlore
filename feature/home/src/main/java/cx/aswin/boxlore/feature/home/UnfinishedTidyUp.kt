@@ -247,20 +247,20 @@ internal class UnfinishedTidyUpController(
             } finally {
                 pending -= targetIds
             }
-            val skipped = targets.filter { target -> undo.episodes.none { it.episodeId == target.episodeId } }
-            if (skipped.isNotEmpty()) refresh()
-            if (undo.episodes.isEmpty()) return@serial
-            track(if (action == UnfinishedTidyUpAction.MARK_PLAYED) "mark_all" else "start_over_all", undo.episodes.size, source.wire)
-            onListeningChanged()
-            val asks = action == UnfinishedTidyUpAction.MARK_PLAYED && !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion()
-            state.update { s ->
-                if (asks) {
-                    s.copy(question = TidyUpQuestion(ids.incrementAndGet(), undo.episodes.size, undo))
-                } else {
-                    val message = if (action == UnfinishedTidyUpAction.MARK_PLAYED) TidyUpMessage.MARKED_ALL else TidyUpMessage.STARTED_OVER_ALL
-                    s.copy(homeSnack = snack(message, undo))
-                }
-            }
+            if (targets.any { target -> undo.episodes.none { it.episodeId == target.episodeId } }) refresh()
+            if (undo.episodes.isNotEmpty()) afterBulk(action, source, undo)
+        }
+    }
+
+    /** What follows a bulk change: the one-time question after the first Mark all played, else its snackbar. */
+    private suspend fun afterBulk(action: UnfinishedTidyUpAction, source: TidyUpSource, undo: UnfinishedTidyUpUndo) {
+        val markedPlayed = action == UnfinishedTidyUpAction.MARK_PLAYED
+        track(if (markedPlayed) "mark_all" else "start_over_all", undo.episodes.size, source.wire)
+        onListeningChanged()
+        val asks = markedPlayed && !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion()
+        val message = if (markedPlayed) TidyUpMessage.MARKED_ALL else TidyUpMessage.STARTED_OVER_ALL
+        state.update { s ->
+            if (asks) s.copy(question = TidyUpQuestion(ids.incrementAndGet(), undo.episodes.size, undo)) else s.copy(homeSnack = snack(message, undo))
         }
     }
 
