@@ -519,6 +519,8 @@ open class UserSyncCoordinator(
             firstPlayedAt = h.firstPlayedAt,
             finishedAt = h.finishedAt,
             dismissedAt = h.dismissedAt,
+            isManualCompletion = h.isManualCompletion,
+            isBulkCompletion = h.isBulkCompletion,
         )
 
     private suspend fun buildQueueDto(

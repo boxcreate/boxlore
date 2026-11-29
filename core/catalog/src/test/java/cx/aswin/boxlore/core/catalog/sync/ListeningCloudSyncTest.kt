@@ -252,10 +252,13 @@ class ListeningCloudSyncTest {
     @Test
     fun datesOfRowsAlreadyInTheCloudGoUpOnceToAServerThatStoresThem() = runTest(testDispatcher) {
         // Synced before the update (not waiting for a push), dated on this phone since.
-        database.listeningHistoryDao().upsert(history("ep-1").copy(isDirty = false, syncedAt = 1L, firstPlayedAt = 500L))
+        // ep-1 was marked played in bulk, ep-4 finished by listening.
+        database.listeningHistoryDao().upsert(history("ep-1").copy(isDirty = false, syncedAt = 1L, firstPlayedAt = 500L, isCompleted = true, isBulkCompletion = true))
         database.listeningHistoryDao().upsert(history("ep-2").copy(isDirty = false, syncedAt = 1L))
-        // Played before boxlore recorded dates: known too, and the cloud may hold nothing for it.
-        database.listeningHistoryDao().upsert(history("ep-3").copy(isDirty = false, syncedAt = 1L, firstPlayedAt = 0L, finishedAt = 0L))
+        // Played before boxlore recorded dates and marked played from the player: known too, and the
+        // cloud may hold nothing for it.
+        database.listeningHistoryDao().upsert(history("ep-3").copy(isDirty = false, syncedAt = 1L, firstPlayedAt = 0L, finishedAt = 0L, isCompleted = true, isManualCompletion = true))
+        database.listeningHistoryDao().upsert(history("ep-4").copy(isDirty = false, syncedAt = 1L, finishedAt = 700L, isCompleted = true))
         serverStoresListening = false
 
         coordinator.syncNow()
@@ -264,8 +267,13 @@ class ListeningCloudSyncTest {
         // Only the dated rows, and again after an older server ignored them. Their playback clock is 1,
         // never 0: the JSON leaves 0 out, and the server stores a row without a clock at its own time,
         // which would replace another phone's newer progress.
-        assertEquals(listOf("ep-1", "ep-3", "ep-1", "ep-3"), pushes.flatMap { push -> push.history.map { it.episodeId } })
+        assertEquals(listOf("ep-1", "ep-3", "ep-4", "ep-1", "ep-3", "ep-4"), pushes.flatMap { push -> push.history.map { it.episodeId } })
         assertTrue(pushes.first().history.all { it.updatedAt == ListeningSync.DATES_ONLY_UPDATED_AT })
+        // How each was completed goes too, so a row the cloud doesn't hold is stored as the mark it is.
+        assertEquals(
+            listOf(Triple("ep-1", false, true), Triple("ep-3", true, false), Triple("ep-4", false, false)),
+            pushes.first().history.map { Triple(it.episodeId, it.isManualCompletion, it.isBulkCompletion) },
+        )
         assertTrue(Json.encodeToString(pushes.first()).contains("\"updatedAt\":1"))
 
         serverStoresListening = true
@@ -273,7 +281,7 @@ class ListeningCloudSyncTest {
         coordinator.syncNow()
         coordinator.syncNow()
 
-        assertEquals(listOf("ep-1", "ep-3"), pushes.flatMap { push -> push.history.map { it.episodeId } })
+        assertEquals(listOf("ep-1", "ep-3", "ep-4"), pushes.flatMap { push -> push.history.map { it.episodeId } })
         assertTrue(prefs.areListeningDatesSent())
     }
 

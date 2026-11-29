@@ -73,6 +73,8 @@ class HistorySyncResolver(
             isDirty = false,
             syncedAt = syncedAt,
             dismissedAt = remote.dismissedAt,
+            isManualCompletion = remote.isCompleted && remote.isManualCompletion == true,
+            isBulkCompletion = remote.isCompleted && remote.isBulkCompletion == true,
         ).withListeningDatesOf(remote)
         listeningHistoryDao.upsert(newEntity)
     }
@@ -123,6 +125,10 @@ class HistorySyncResolver(
                 progressMs = remote.progressMs,
                 durationMs = if (remote.durationMs > 0) remote.durationMs else local.durationMs,
                 isCompleted = remote.isCompleted,
+                // How the completion was made goes with the play; a server that doesn't store it
+                // sends null, and this device's own kind stays while the episode stays completed.
+                isManualCompletion = remote.isCompleted && (remote.isManualCompletion ?: local.isManualCompletion),
+                isBulkCompletion = remote.isCompleted && (remote.isBulkCompletion ?: local.isBulkCompletion),
                 lastPlayedAt = remote.lastPlayedAt,
                 isLiked = finalIsLiked,
                 likedAt = finalLikedAt,

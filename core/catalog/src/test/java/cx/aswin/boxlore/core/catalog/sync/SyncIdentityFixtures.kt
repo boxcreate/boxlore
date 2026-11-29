@@ -230,7 +230,11 @@ internal class FakeSyncServer(var now: Long = 10_000L) {
             }
             val sent = item.copy(recipeId = recipeId ?: stored?.recipeId, catalogKey = key ?: stored?.catalogKey)
             history[item.episodeId] = when {
-                stored == null -> sent.copy(updatedAt = if (item.updatedAt == DATES_ONLY_UPDATED_AT) DATES_ONLY_UPDATED_AT else now)
+                stored == null -> sent.copy(
+                    updatedAt = if (item.updatedAt == DATES_ONLY_UPDATED_AT) DATES_ONLY_UPDATED_AT else now,
+                    isManualCompletion = sent.isManualCompletion?.let { it && sent.isCompleted },
+                    isBulkCompletion = sent.isBulkCompletion?.let { it && sent.isCompleted },
+                )
                 else -> merged(stored, sent)
             }
         }
@@ -259,8 +263,20 @@ internal class FakeSyncServer(var now: Long = 10_000L) {
         return row.copy(updatedAt = if (changed || stored.updatedAt == DATES_ONLY_UPDATED_AT) now else stored.updatedAt)
     }
 
-    /** The newer play's playback values and episode details (empty text keeps the stored one). */
-    private fun ListeningHistorySyncDto.withPlaybackOf(sent: ListeningHistorySyncDto) = copy(
+    /**
+     * The newer play's playback values and episode details (empty text keeps the stored one), with
+     * how its completion was made; a push without that keeps the stored kind at the same play time.
+     */
+    private fun ListeningHistorySyncDto.withPlaybackOf(sent: ListeningHistorySyncDto): ListeningHistorySyncDto {
+        val kindSent = sent.isManualCompletion != null || sent.isBulkCompletion != null
+        val keepStoredKind = !kindSent && sent.isCompleted && sent.lastPlayedAt == lastPlayedAt
+        return copy(
+            isManualCompletion = if (keepStoredKind) isManualCompletion else sent.isCompleted && sent.isManualCompletion == true,
+            isBulkCompletion = if (keepStoredKind) isBulkCompletion else sent.isCompleted && sent.isBulkCompletion == true,
+        ).withPlaybackValuesOf(sent)
+    }
+
+    private fun ListeningHistorySyncDto.withPlaybackValuesOf(sent: ListeningHistorySyncDto) = copy(
         podcastId = sent.podcastId,
         episodeTitle = sent.episodeTitle.orKept(episodeTitle),
         episodeImageUrl = sent.episodeImageUrl ?: episodeImageUrl,
@@ -284,8 +300,19 @@ internal class FakeSyncServer(var now: Long = 10_000L) {
 
     private fun String?.orKept(other: String?): String? = this?.takeIf { it.isNotEmpty() } ?: other
 
-    /** The values other devices read: everything but identity, listening dates and the change time. */
-    private fun ListeningHistorySyncDto.readValues() = copy(recipeId = null, catalogKey = null, firstPlayedAt = null, finishedAt = null, updatedAt = 0L)
+    /**
+     * The values other devices read: everything but identity, listening dates and the change time.
+     * A completion kind never sent reads as false, as the server stores it.
+     */
+    private fun ListeningHistorySyncDto.readValues() = copy(
+        recipeId = null,
+        catalogKey = null,
+        firstPlayedAt = null,
+        finishedAt = null,
+        updatedAt = 0L,
+        isManualCompletion = isManualCompletion == true,
+        isBulkCompletion = isBulkCompletion == true,
+    )
 
     /** Every stored queue ID a rich removal names: its own, and rows of its show with its recipe ID or key. */
     private fun expanded(rich: QueueRemovalSyncDto): List<String> {
