@@ -19,7 +19,10 @@
     <string name="settings_playback_mark_complete">Marcar como terminado y saltar</string>
     <string name="settings_playback_mark_complete_description">Marca primero el episodio actual como terminado</string>
     <string name="settings_playback_resume_title">Reanudar</string>
-    <string name="settings_playback_resume_footer">Si está activado, la cola y el mixtape empiezan desde el principio si no has escuchado un episodio en 7 días. Retoma donde lo dejaste y el Historial siempre continúan donde lo dejaste.</string>
+    <string name="settings_playback_resume_footer">Si «Reiniciar episodios olvidados» está activado, la cola y el mixtape empiezan desde el principio si no has escuchado un episodio en 7 días. Retoma donde lo dejaste y el Historial siempre continúan donde lo dejaste.</string>
+    <string name="settings_playback_rewind_on_resume">Retroceder al reanudar</string>
+    <string name="settings_playback_rewind_on_resume_description">Cuanto más larga la pausa, más retrocede</string>
+    <string name="settings_playback_rewind_on_resume_value">Hasta %1$s</string>
     <string name="settings_playback_restart_forgotten">Reiniciar episodios olvidados</string>
     <string name="settings_playback_restart_forgotten_description">Cola y mixtape tras 7 días sin actividad</string>
     <string name="settings_playback_queue_title">Cola</string>

@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.text.currentLocale
+import cx.aswin.boxlore.core.model.text.LocaleFormats
+import cx.aswin.boxlore.core.prefs.PlaybackSkipBounds
 import cx.aswin.boxlore.feature.settings.R
 import cx.aswin.boxlore.feature.settings.components.SettingsChoiceRow
 import cx.aswin.boxlore.feature.settings.components.SettingsDivider
@@ -37,6 +40,8 @@ data class PlaybackUiState(
     val hideCompletedInSubs: Boolean,
     val hideCompletedInShowDetails: Boolean,
     val restartForgottenEpisodes: Boolean = true,
+    /** Rewind on resume's longest step back; 0 is off. */
+    val rewindOnResumeMs: Long = PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
     val sameShowQueueOnly: Boolean = false,
     val trimSilenceEnabled: Boolean = false,
 )
@@ -52,6 +57,7 @@ data class PlaybackActions(
     val onSetHideCompletedInSubs: (Boolean) -> Unit,
     val onSetHideCompletedInShowDetails: (Boolean) -> Unit,
     val onSetRestartForgottenEpisodes: (Boolean) -> Unit = {},
+    val onSetRewindOnResumeMs: (Long) -> Unit = {},
     val onSetSameShowQueueOnly: (Boolean) -> Unit = {},
     val onSetTrimSilenceEnabled: (Boolean) -> Unit = {},
 )
@@ -166,6 +172,11 @@ internal fun PlaybackSettingsPage(
             footer =
             stringResource(R.string.settings_playback_resume_footer),
         ) {
+            RewindOnResumeRow(
+                rewindOnResumeMs = state.rewindOnResumeMs,
+                onSetRewindOnResumeMs = actions.onSetRewindOnResumeMs,
+            )
+            SettingsDivider()
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_playback_restart_forgotten),
                 supportingText = stringResource(R.string.settings_playback_restart_forgotten_description),
@@ -218,4 +229,28 @@ internal fun PlaybackSettingsPage(
             )
         }
     }
+}
+
+/** Rewind on resume: how far back playback may step when it resumes, up to a minute in 5-second steps. */
+@Composable
+private fun RewindOnResumeRow(rewindOnResumeMs: Long, onSetRewindOnResumeMs: (Long) -> Unit) {
+    val locale = currentLocale()
+    SettingsDurationSliderRow(
+        title = stringResource(R.string.settings_playback_rewind_on_resume),
+        supportingText = stringResource(R.string.settings_playback_rewind_on_resume_description),
+        value =
+        SettingsDurationSliderValue(
+            seconds = (rewindOnResumeMs / 1_000L).toInt(),
+            range = 0..60,
+            stepSeconds = 5,
+        ),
+        onValueCommitted = { onSetRewindOnResumeMs(it * 1_000L) },
+        icon = SettingsDurationSliderIcon(Icons.Rounded.Replay),
+        secondsLabel = { seconds ->
+            stringResource(
+                R.string.settings_playback_rewind_on_resume_value,
+                LocaleFormats.duration(seconds.toLong(), locale, LocaleFormats.DurationWidth.SHORT),
+            )
+        },
+    )
 }

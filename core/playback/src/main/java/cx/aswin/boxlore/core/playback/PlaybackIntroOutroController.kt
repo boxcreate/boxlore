@@ -20,6 +20,9 @@ private const val OUTRO_REARM_HYSTERESIS_MS = 1_000L
 private const val EFFECTIVE_END_WATCHDOG_MS = 1_250L
 private const val TRUE_END_SEEK_MARGIN_MS = 250L
 
+/** Seek source of a rewind on resume ([ResumeRewindPolicy]): a lifecycle seek, never the listener's own. */
+internal const val RESUME_REWIND_SEEK_SOURCE = "resume_rewind"
+
 @Suppress("LongParameterList")
 internal class PlaybackIntroOutroController(
     private val scope: CoroutineScope,
@@ -38,6 +41,9 @@ internal class PlaybackIntroOutroController(
      * stale result never arrives); null for a briefing or an episode whose show isn't known.
      */
     private val onShowPlaybackResolved: (ShowPlaybackOverrides?) -> Unit = {},
+    /** Rewind on resume's longest step back (0 is off), applied when an episode resumes its saved progress. */
+    private val maxRewindOnResumeMs: () -> Long = { 0L },
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     data class SeekDiscontinuityResult(val isLifecycleSeek: Boolean,)
 
@@ -47,6 +53,7 @@ internal class PlaybackIntroOutroController(
     private var activeLifecycleDurationMs = 0L
     private var activationExplicitPositionMs: Long? = null
     private var activationRestartWithIntroTrim = false
+    private var activationResumesSavedProgress = false
     private var effectiveSkipBeginningMs = 0L
     private var effectiveSkipEndingMs = 0L
     private var introTargetResolved = false
@@ -75,6 +82,10 @@ internal class PlaybackIntroOutroController(
     val isEffectiveEndLatched: Boolean
         get() = effectiveEndLatch
 
+    /** The playing episode's Skip beginning point, once its show's trim is resolved. */
+    val activeSkipBeginningMs: Long
+        get() = effectiveSkipBeginningMs
+
     fun isActiveMediaItem(mediaItem: MediaItem): Boolean = lifecycleEpisodeId(mediaItem) == activeLifecycleEpisodeId &&
         mediaItem === activeLifecycleMediaItem
 
@@ -87,6 +98,7 @@ internal class PlaybackIntroOutroController(
         activeLifecycleDurationMs = 0L
         activationExplicitPositionMs = explicitPositionMs
         activationRestartWithIntroTrim = false
+        activationResumesSavedProgress = false
         effectiveSkipBeginningMs = 0L
         effectiveSkipEndingMs = 0L
         introTargetResolved = false
@@ -111,6 +123,7 @@ internal class PlaybackIntroOutroController(
         val explicitPosition = requestedPosition?.positionMs ?: player.currentPosition.takeIf { keepPosition }
         reset(mediaItem, player.currentPosition, explicitPosition)
         activationRestartWithIntroTrim = requestedPosition?.let { it.positionMs == 0L && it.applyIntroTrim } == true
+        activationResumesSavedProgress = requestedPosition?.resumesSavedProgress == true
         refreshActiveSkipConfiguration(player, preferenceChanged = false)
     }
 
@@ -140,7 +153,8 @@ internal class PlaybackIntroOutroController(
                 source == "resume" ||
                 source == "transition" ||
                 source == "skip_beginning_auto" ||
-                source == "skip_ending_auto"
+                source == "skip_ending_auto" ||
+                source == RESUME_REWIND_SEEK_SOURCE
         automaticSeekSource = null
         if (
             isLifecycleSeek &&
@@ -172,7 +186,9 @@ internal class PlaybackIntroOutroController(
         introApplied = true
         pendingIntroTargetMs = null
         pendingIntroSeekSource = null
-        if (targetMs == null || targetMs <= 0L) return
+        // A rewind on resume may land on zero: the player is still at the saved position.
+        val mayStartAtZero = source == RESUME_REWIND_SEEK_SOURCE
+        if (targetMs == null || (targetMs <= 0L && !mayStartAtZero)) return
         if (
             source == "skip_beginning_auto" &&
             !PlaybackSkipPolicy.hasSafePlayableWindow(
@@ -184,8 +200,17 @@ internal class PlaybackIntroOutroController(
             return
         }
         val clampedTargetMs = targetMs.coerceAtMost((durationMs - 1L).coerceAtLeast(0L))
-        if (clampedTargetMs <= 0L || player.currentPosition == clampedTargetMs) return
+        if ((clampedTargetMs <= 0L && !mayStartAtZero) || player.currentPosition == clampedTargetMs) return
         performAutomaticSeek(player, clampedTargetMs, source ?: "resume")
+    }
+
+    /**
+     * Steps back to [targetMs] as playback resumes in the session ([ResumeRewindPolicy]). Like the
+     * other lifecycle seeks it is not counted as the listener's seek, but the outro re-arms as after one.
+     */
+    fun rewindOnResume(player: Player, targetMs: Long) {
+        performAutomaticSeek(player, targetMs, RESUME_REWIND_SEEK_SOURCE)
+        updateOutroArmingAfterManualSeek(targetMs, player.duration)
     }
 
     private fun canApplyPendingIntro(player: Player): Boolean {
@@ -390,6 +415,29 @@ internal class PlaybackIntroOutroController(
         introApplied =
             initialPosition.reason == PlaybackSkipPolicy.InitialPositionReason.EXPLICIT
         introTargetResolved = true
+        applyColdResumeRewind(initialPosition, history?.lastPlayedAt)
+    }
+
+    /**
+     * Rewind on resume for an episode starting from its saved progress, resolved by the service
+     * (RESUME) or by the app's request ([PlaybackActivationRequest.Position.resumesSavedProgress]).
+     * The time since the episode was last played is the pause. A position the listener picked
+     * (chapter, timestamp, deep link) or a restart from the beginning never rewinds.
+     */
+    private fun applyColdResumeRewind(initialPosition: PlaybackSkipPolicy.InitialPosition, lastPlayedAtMs: Long?) {
+        val resumedAtMs =
+            when (initialPosition.reason) {
+                PlaybackSkipPolicy.InitialPositionReason.RESUME -> initialPosition.positionMs
+                PlaybackSkipPolicy.InitialPositionReason.EXPLICIT -> initialPosition.positionMs.takeIf { activationResumesSavedProgress }
+                PlaybackSkipPolicy.InitialPositionReason.SKIP_BEGINNING,
+                PlaybackSkipPolicy.InitialPositionReason.START,
+                -> null
+            } ?: return
+        val rewindMs = ResumeRewindPolicy.rewindMs(maxRewindOnResumeMs(), ResumeRewindPolicy.pausedSinceMs(lastPlayedAtMs, nowMs()))
+        val targetMs = ResumeRewindPolicy.targetPositionMs(resumedAtMs, rewindMs, effectiveSkipBeginningMs) ?: return
+        pendingIntroTargetMs = targetMs
+        pendingIntroSeekSource = RESUME_REWIND_SEEK_SOURCE
+        introApplied = false
     }
 
     private fun performAutomaticSeek(player: Player, targetMs: Long, source: String,) {

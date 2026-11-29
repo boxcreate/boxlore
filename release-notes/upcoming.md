@@ -24,6 +24,8 @@ Announcement title:
 
 ## New
 
+- Pressing play after a pause now goes back a little so you catch the last sentence again: nothing after a few seconds, up to 30 seconds after a long break. Change how far, or turn it off, in Settings › Playback › Rewind on resume.
+
 ## Improved
 
 - When Google Play can’t confirm your phone, boxlore now runs Cloudflare’s quick check as it opens, not only during setup, so sync, feedback, recommendations and signing in your watch or TV keep working. Most of the time you won’t see it. If you skip it, topic search, collections and For you in Explore say so and let you start it, instead of showing nothing.

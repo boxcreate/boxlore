@@ -42,7 +42,13 @@ internal object QueueStartState {
             PlaybackLifecycleSignals.markPendingZeroStart(startEpisodeId)
         }
         if (startEpisodeId != null) {
-            PlaybackActivationRequest.set(startEpisodeId, startPosMs, applyIntroTrim = initialPositionMs == null && startPosMs == 0L)
+            PlaybackActivationRequest.set(
+                startEpisodeId,
+                startPosMs,
+                applyIntroTrim = initialPositionMs == null && startPosMs == 0L,
+                // With no position asked for, a start past zero is saved progress (checkSavedProgress).
+                resumesSavedProgress = initialPositionMs == null && startPosMs > 0L,
+            )
         }
     }
 

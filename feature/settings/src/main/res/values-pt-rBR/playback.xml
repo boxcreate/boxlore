@@ -20,7 +20,10 @@
     <string name="settings_playback_mark_complete">Marcar como concluído e pular</string>
     <string name="settings_playback_mark_complete_description">Marca o episódio atual como concluído antes</string>
     <string name="settings_playback_resume_title">Continuar</string>
-    <string name="settings_playback_resume_footer">Quando ativado, a fila e a mixtape recomeçam do início se você não ouvir um episódio por 7 dias. Continue de onde parou e Histórico sempre retomam de onde você parou.</string>
+    <string name="settings_playback_resume_footer">Com “Recomeçar episódios esquecidos” ativado, a fila e a mixtape recomeçam do início se você não ouvir um episódio por 7 dias. Continue de onde parou e Histórico sempre retomam de onde você parou.</string>
+    <string name="settings_playback_rewind_on_resume">Voltar ao retomar</string>
+    <string name="settings_playback_rewind_on_resume_description">Quanto maior a pausa, mais volta</string>
+    <string name="settings_playback_rewind_on_resume_value">Até %1$s</string>
     <string name="settings_playback_restart_forgotten">Recomeçar episódios esquecidos</string>
     <string name="settings_playback_restart_forgotten_description">Fila e mixtape após 7 dias parados</string>
     <string name="settings_playback_queue_title">Fila</string>

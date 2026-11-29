@@ -15,7 +15,8 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 - The rest of the API lives in same-package extension files: `PlaybackRepositoryQueueApi.kt`, `…TransportApi.kt` (with `isTransportReady()`), `…CastApi.kt`, `…HistoryApi.kt` and `…SleepApi.kt`.
 - `PlaybackRepository` implements `ListeningHistoryPort` and `ListeningHistoryBackupPort` by delegation to `PlaybackHistoryStore`.
 - It implements `ActivePlaybackSyncPort`: cloud sync never overwrites the playing episode, and an account switch stops playback and clears the in-memory queue.
-- `PlaybackActivationRequest` carries a one-shot start position; `PlaybackIntroOutroController` applies resume, intro skip and outro trim to automatic starts, while explicit positions and route transfers keep theirs.
+- `PlaybackActivationRequest` carries a one-shot start position and whether it is saved progress; `PlaybackIntroOutroController` applies resume, intro skip and outro trim to automatic starts, while explicit positions and route transfers keep theirs.
+- Rewind on resume (`ResumeRewindPolicy`): a start from saved progress steps back by the time since the episode was last played, and `service.ResumeRewindListener` does the same for a resume in the session from any controller.
 - `PlaybackSkipPolicy`: with "Restart forgotten episodes" on, implicit plays restart an episode not played for `STALE_RESUME_MS`; Jump Back In and History always resume. Progress is never wiped.
 - `PlaybackChaptersTranscriptController`: chapters and transcripts, a download's saved copy before the network; a briefing missing its links gets them from `:core:catalog`'s `BriefingLinks`.
 - `PlaybackRouteState` mirrors the active route's device name (`displayNameText` if unnamed) and volume into `PlayerState`; `PlaybackControlSync` keeps speed and skip lengths aligned with Media3.

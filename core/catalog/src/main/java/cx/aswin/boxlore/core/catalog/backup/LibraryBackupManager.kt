@@ -64,6 +64,8 @@ data class GlobalPreferencesBackup(
     val hideCompletedInHome: Boolean? = null,
     val hideCompletedInSubs: Boolean? = null,
     val restartForgottenEpisodes: Boolean? = null,
+    /** Rewind on resume's longest step back; absent in older backups, which leave the setting as it is. */
+    val rewindOnResumeMs: Long? = null,
     val sameShowQueueOnly: Boolean? = null,
     /** Trim silence; absent in older backups, which leave the setting as it is. */
     val trimSilenceEnabled: Boolean? = null,
@@ -168,6 +170,7 @@ class LibraryBackupManager(
                     hideCompletedInHome = userPrefs.hideCompletedInHomeStream.first(),
                     hideCompletedInSubs = userPrefs.hideCompletedInSubsStream.first(),
                     restartForgottenEpisodes = userPrefs.restartForgottenEpisodesStream.first(),
+                    rewindOnResumeMs = userPrefs.rewindOnResumeMsStream.first(),
                     sameShowQueueOnly = userPrefs.sameShowQueueOnlyStream.first(),
                     trimSilenceEnabled = userPrefs.trimSilenceEnabledStream.first(),
                     homeShortcutsInLibrary = userPrefs.homeShortcutsInLibraryStream.first(),
@@ -349,6 +352,7 @@ class LibraryBackupManager(
         prefs.hideCompletedInHome.writePref { up.setHideCompletedInHome(it) }
         prefs.hideCompletedInSubs.writePref { up.setHideCompletedInSubs(it) }
         prefs.restartForgottenEpisodes.writePref { up.setRestartForgottenEpisodes(it) }
+        prefs.rewindOnResumeMs.writePref { up.setRewindOnResumeMs(it) }
         prefs.sameShowQueueOnly.writePref { up.setSameShowQueueOnly(it) }
         prefs.trimSilenceEnabled.writePref { up.setTrimSilenceEnabled(it) }
         prefs.homeShortcutsInLibrary.writePref { up.setHomeShortcutsInLibrary(it) }

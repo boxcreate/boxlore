@@ -524,6 +524,13 @@ class UserPreferencesRepository(context: Context,) {
             PlaybackSkipBounds.DEFAULT_SEEK_FORWARD_MS,
         ) { PlaybackSkipBounds.sanitizeSeekForward(it) }
 
+    /** Rewind on resume: the most a resume steps back, in 5-second steps; 0 is off. 30 seconds by default. */
+    val rewindOnResumeMsStream: Flow<Long> =
+        playbackDurationStream(
+            Keys.REWIND_ON_RESUME_MS,
+            PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
+        ) { PlaybackSkipBounds.sanitizeRewindOnResume(it) }
+
     /** Extra mini-player transport controls are opt-in; full-player seeking is always available. */
     val miniPlayerSeekButtonsEnabledStream: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[Keys.MINI_PLAYER_SEEK_BUTTONS_ENABLED] ?: false }
@@ -558,6 +565,12 @@ class UserPreferencesRepository(context: Context,) {
     suspend fun setSeekForwardMs(valueMs: Long) {
         setPlaybackDuration(Keys.SEEK_FORWARD_MS, valueMs) {
             PlaybackSkipBounds.sanitizeSeekForward(it)
+        }
+    }
+
+    suspend fun setRewindOnResumeMs(valueMs: Long) {
+        setPlaybackDuration(Keys.REWIND_ON_RESUME_MS, valueMs) {
+            PlaybackSkipBounds.sanitizeRewindOnResume(it)
         }
     }
 

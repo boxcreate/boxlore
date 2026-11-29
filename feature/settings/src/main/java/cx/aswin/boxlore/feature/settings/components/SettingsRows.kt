@@ -256,7 +256,8 @@ internal fun SettingsDurationSliderRow(
     modifier: Modifier = Modifier,
     supportingText: String? = null,
     icon: SettingsDurationSliderIcon? = null,
-    zeroLabel: String = stringResource(R.string.settings_duration_off),
+    /** The value above zero; zero always reads "Off". */
+    secondsLabel: @Composable (seconds: Int) -> String = { pluralStringResource(R.plurals.settings_duration_seconds, it, it) },
 ) {
     var pendingValue by remember(value.seconds) {
         mutableFloatStateOf(value.seconds.toFloat())
@@ -264,7 +265,7 @@ internal fun SettingsDurationSliderRow(
     val snappedSeconds =
         ((pendingValue / value.stepSeconds).roundToInt() * value.stepSeconds)
             .coerceIn(value.range.first, value.range.last)
-    val valueLabel = if (snappedSeconds == 0) zeroLabel else pluralStringResource(R.plurals.settings_duration_seconds, snappedSeconds, snappedSeconds)
+    val valueLabel = if (snappedSeconds == 0) stringResource(R.string.settings_duration_off) else secondsLabel(snappedSeconds)
 
     Column(
         modifier =

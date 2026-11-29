@@ -5,7 +5,11 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** One-shot positions chosen by a transport request, including an intentional zero start. */
 internal object PlaybackActivationRequest {
-    data class Position(val positionMs: Long, val applyIntroTrim: Boolean)
+    /**
+     * [resumesSavedProgress]: the position is where the listener left off (saved progress), not one
+     * they picked, so rewind on resume applies ([ResumeRewindPolicy]).
+     */
+    data class Position(val positionMs: Long, val applyIntroTrim: Boolean, val resumesSavedProgress: Boolean = false)
 
     private data class Request(val episodeId: String, val position: Position)
 
@@ -13,8 +17,8 @@ internal object PlaybackActivationRequest {
     private val sessionGeneration = AtomicLong()
     val generation: Long get() = sessionGeneration.get()
 
-    fun set(episodeId: String, positionMs: Long, applyIntroTrim: Boolean = false) {
-        pending.set(Request(episodeId, Position(positionMs.coerceAtLeast(0L), applyIntroTrim)))
+    fun set(episodeId: String, positionMs: Long, applyIntroTrim: Boolean = false, resumesSavedProgress: Boolean = false) {
+        pending.set(Request(episodeId, Position(positionMs.coerceAtLeast(0L), applyIntroTrim, resumesSavedProgress)))
         sessionGeneration.incrementAndGet()
     }
 
