@@ -58,6 +58,14 @@ data class ListeningHistorySyncDto(
      * keeps its own decision.
      */
     @SerialName("dismissedAt") val dismissedAt: Long = 0L,
+    /**
+     * How the completion was made: marked played from the player ([isManualCompletion]) or in bulk,
+     * such as Mark all played ([isBulkCompletion]), so it never counts as listening on another
+     * device. Both go with the play time and only a completed row keeps one. This device always sends
+     * both; on a pull, null means the server doesn't store them, and this device keeps its own.
+     */
+    @SerialName("isManualCompletion") val isManualCompletion: Boolean? = null,
+    @SerialName("isBulkCompletion") val isBulkCompletion: Boolean? = null,
 )
 
 @Serializable

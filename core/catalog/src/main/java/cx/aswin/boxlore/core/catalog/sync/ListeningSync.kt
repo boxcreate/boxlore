@@ -249,6 +249,9 @@ internal class ListeningSync(
             updatedAt = DATES_ONLY_UPDATED_AT,
             firstPlayedAt = firstPlayedAt,
             finishedAt = finishedAt,
+            // A row the cloud doesn't hold is stored as sent: a quiet completion stays one.
+            isManualCompletion = isManualCompletion,
+            isBulkCompletion = isBulkCompletion,
         )
     }
 }
