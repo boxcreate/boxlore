@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The tidy-up's button pairs: side by side while both labels fit, stacked at full width with the
  * main action on top when they don't (a small phone's card), and back again as the space changes.
+ * The card also fans one cover fewer when narrow, leaving its words room.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w800dp-h1200dp-mdpi", application = Application::class)
@@ -33,12 +36,12 @@ class TidyUpButtonPairTest {
     @get:Rule val compose = createComposeRule()
 
     private val cardWidth = mutableStateOf(256.dp)
-    private val episodes = List(3) { index ->
+    private val episodes = List(4) { index ->
         UnfinishedEpisode("ep-$index", "show", "Episode $index", "Show", null, null, 60_000L, 600_000L, lastPlayedAt = 1_000L)
     }
 
     @Test
-    fun `the card's buttons stack with Mark all played on top when they don't fit side by side, and sit side by side when they do`() {
+    fun `a narrow card fans two covers and stacks its buttons with Mark all played on top, a wide one fans three side by side`() {
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 Box(Modifier.width(cardWidth.value)) {
@@ -46,11 +49,13 @@ class TidyUpButtonPairTest {
                 }
             }
         }
-        // A 320dp phone's card: stacked, the same width, Mark all played first.
+        // A 320dp phone's card: two covers, stacked, the same width, Mark all played first.
+        assertCovers(2)
         assertStacked()
 
         cardWidth.value = 420.dp
         compose.waitForIdle()
+        assertCovers(3)
         val review = bounds(UNFINISHED_REVIEW_TAG)
         val markAll = bounds(UNFINISHED_MARK_ALL_TAG)
         assertEquals("side by side", review.top, markAll.top)
@@ -58,6 +63,7 @@ class TidyUpButtonPairTest {
 
         cardWidth.value = 256.dp
         compose.waitForIdle()
+        assertCovers(2)
         assertStacked()
     }
 
@@ -74,6 +80,8 @@ class TidyUpButtonPairTest {
         assertTrue("Mark all played above Review", markAll.bottom <= review.top)
         assertEquals("full width each", (review.right - review.left).value, (markAll.right - markAll.left).value, 0.5f)
     }
+
+    private fun assertCovers(count: Int) = compose.onAllNodesWithTag(UNFINISHED_COVER_TAG, useUnmergedTree = true).assertCountEquals(count)
 
     private fun bounds(tag: String): DpRect = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
 }

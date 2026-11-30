@@ -170,7 +170,8 @@ private fun FannedCovers(episodes: List<UnfinishedEpisode>, ringColor: androidx.
                     .rotate(tilt)
                     .size(COVER_SIZE)
                     .border(2.dp, ringColor, shape)
-                    .clip(shape),
+                    .clip(shape)
+                    .testTag(UNFINISHED_COVER_TAG),
             )
         }
     }
@@ -191,5 +192,6 @@ private val FAN_STEP: Dp = 21.dp
 private val FAN_TILTS = listOf(-9f, 0f, 9f)
 
 internal const val UNFINISHED_CARD_TAG = "home_unfinished_card"
+internal const val UNFINISHED_COVER_TAG = "home_unfinished_cover"
 internal const val UNFINISHED_REVIEW_TAG = "home_unfinished_review"
 internal const val UNFINISHED_MARK_ALL_TAG = "home_unfinished_mark_all"

@@ -73,6 +73,7 @@ class UnfinishedTidyUpAuditCaptureTest(private val configuration: PhoneGoldenCon
 
     @Test
     fun card() {
+        fixture.prepare()
         fixture.setContent {
             Themed {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -97,6 +98,7 @@ class UnfinishedTidyUpAuditCaptureTest(private val configuration: PhoneGoldenCon
 
     @Test
     fun question() {
+        fixture.prepare()
         fixture.setContent {
             Themed {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -110,6 +112,7 @@ class UnfinishedTidyUpAuditCaptureTest(private val configuration: PhoneGoldenCon
     private fun ui(showSwipeHint: Boolean) = UnfinishedTidyUpUi(episodes = episodes, totalRemainingMs = totalLeftMs, listOpen = true, showSwipeHint = showSwipeHint)
 
     private fun list(name: String, ui: UnfinishedTidyUpUi) {
+        fixture.prepare()
         fixture.setContent {
             Themed {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
