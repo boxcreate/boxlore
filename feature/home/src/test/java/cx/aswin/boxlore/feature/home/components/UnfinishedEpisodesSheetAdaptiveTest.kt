@@ -12,12 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -99,7 +98,8 @@ class UnfinishedEpisodesSheetAdaptiveTest {
     @Test
     fun `the list keeps its place and pending Undo across 840dp and 480dp both ways`() {
         render()
-        compose.onNodeWithTag(UNFINISHED_LIST_TAG).performScrollToNode(hasTestTag("${UNFINISHED_ROW_TAG_PREFIX}ep-10"))
+        // Row ep-10 at the top of the list, so a shorter list in another window still shows it while the place is kept.
+        compose.onNodeWithTag(UNFINISHED_LIST_TAG).performScrollToKey("ep-10")
         val snack = TidyUpSnack(7L, TidyUpMessage.ARCHIVED_ONE, 1, UnfinishedTidyUpUndo(UnfinishedTidyUpAction.NOT_FOR_ME, episodes.take(1)))
         ui.value = ui.value.copy(listSnack = snack)
         compose.waitForIdle()
@@ -110,8 +110,8 @@ class UnfinishedEpisodesSheetAdaptiveTest {
             window.value = layout
             compose.waitForIdle()
             val label = "${layout.widthDp}x${layout.heightDp}"
-            compose.onNodeWithTag("${UNFINISHED_ROW_TAG_PREFIX}ep-10").assertIsDisplayed()
-            compose.onNodeWithText(archived()).assertIsDisplayed()
+            runCatching { compose.onNodeWithTag("${UNFINISHED_ROW_TAG_PREFIX}ep-10").assertIsDisplayed() }.onFailure { throw AssertionError("$label: the row left the screen", it) }
+            runCatching { compose.onNodeWithText(archived()).assertIsDisplayed() }.onFailure { throw AssertionError("$label: the Undo left the screen", it) }
             assertEquals("$label: the list closed", 0, closes)
             assertTrue("$label: the Undo was dropped", dones.isEmpty() && undos.isEmpty())
         }

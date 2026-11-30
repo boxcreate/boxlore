@@ -35,6 +35,9 @@ interface UnfinishedTidyUpSettings {
 
     suspend fun countSwipe()
 
+    /** Whether the automatic clean-up question was asked; it is asked once ever. */
+    val questionAskedStream: Flow<Boolean>
+
     /** Records that the automatic clean-up question was asked. True only the first time: it is asked once ever. */
     suspend fun claimQuestion(): Boolean
 
@@ -86,6 +89,8 @@ class UnfinishedTidyUpPreferences internal constructor(private val dataStore: Da
     override suspend fun countSwipe() {
         dataStore.edit { it[Keys.SWIPE_COUNT] = ((it[Keys.SWIPE_COUNT] ?: 0) + 1).coerceAtMost(MAX_SWIPES_COUNTED) }
     }
+
+    override val questionAskedStream: Flow<Boolean> = preferences.map { it[Keys.QUESTION_ASKED] == true }.distinctUntilChanged()
 
     override suspend fun claimQuestion(): Boolean {
         var claimed = false

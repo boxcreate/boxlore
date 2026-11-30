@@ -31,13 +31,16 @@ internal enum class TidyUpMessage { MARKED_ALL, STARTED_OVER_ALL, MARKED_ONE, AR
 /** Where a tidy-up started, for analytics. */
 internal enum class TidyUpSource(val wire: String) { CARD("card"), LIST("list"), QUESTION("question"), AUTO("auto") }
 
-/** A snackbar with Undo for one tidy-up; [undo] is what Undo puts back. */
+/**
+ * A snackbar with Undo for one tidy-up; [undo] is what Undo puts back. [brief] snackbars show for a
+ * shorter time because the automatic clean-up question follows them.
+ */
 @Immutable
-internal data class TidyUpSnack(val id: Long, val message: TidyUpMessage, val count: Int, val undo: UnfinishedTidyUpUndo)
+internal data class TidyUpSnack(val id: Long, val message: TidyUpMessage, val count: Int, val undo: UnfinishedTidyUpUndo, val brief: Boolean = false)
 
-/** The one-time automatic clean-up question, after the first Mark all played; [undo] is null once undone. */
+/** The one-time automatic clean-up question, shown once the first Mark all played's snackbar has gone. */
 @Immutable
-internal data class TidyUpQuestion(val id: Long, val count: Int, val undo: UnfinishedTidyUpUndo?)
+internal data class TidyUpQuestion(val id: Long)
 
 /** Home's tidy-up of unfinished episodes as the card, the list and the question show it. */
 @Immutable
@@ -85,6 +88,8 @@ internal class UnfinishedTidyUpController(
         val homeSnack: TidyUpSnack? = null,
         val listSnack: TidyUpSnack? = null,
         val question: TidyUpQuestion? = null,
+        /** The snackbar whose quiet end opens the question; Undo on it leaves the question for next time. */
+        val questionAfterSnack: Long? = null,
     )
 
     private val state = MutableStateFlow(State())
@@ -190,7 +195,13 @@ internal class UnfinishedTidyUpController(
     fun undo(snackId: Long) {
         val s = state.value
         val target = listOfNotNull(s.homeSnack, s.listSnack).firstOrNull { it.id == snackId } ?: return
-        state.update { it.copy(homeSnack = it.homeSnack.unless(snackId), listSnack = it.listSnack.unless(snackId)) }
+        state.update {
+            it.copy(
+                homeSnack = it.homeSnack.unless(snackId),
+                listSnack = it.listSnack.unless(snackId),
+                questionAfterSnack = it.questionAfterSnack.takeUnless { after -> after == snackId },
+            )
+        }
         val auto = target.message == TidyUpMessage.AUTO_MARKED
         // A restore that fails offers its Undo again.
         val offerAgain = {
@@ -203,32 +214,25 @@ internal class UnfinishedTidyUpController(
         }
     }
 
-    /** Snackbar [snackId] went away without Undo. */
-    fun snackDone(snackId: Long) = state.update { it.copy(homeSnack = it.homeSnack.unless(snackId), listSnack = it.listSnack.unless(snackId)) }
-
-    /** Undo on the question's result row: puts the episodes back; the question stays, without the result row. */
-    fun undoFromQuestion() {
-        val question = state.value.question ?: return
-        val undo = question.undo ?: return
-        state.update { it.copy(question = question.copy(undo = null)) }
-        // A failed restore puts the Undo back on the question, or on a snackbar once the question is gone.
-        restore(undo, TidyUpSource.QUESTION, onFailed = {
-            state.update { s ->
-                s.question?.takeIf { it.id == question.id }?.let { s.copy(question = it.copy(undo = undo)) }
-                    ?: s.copy(homeSnack = snack(TidyUpMessage.MARKED_ALL, undo))
-            }
-        })
+    /** Snackbar [snackId] went away without Undo; after the first Mark all played, the question follows. */
+    fun snackDone(snackId: Long) {
+        var asksNow = false
+        state.update {
+            asksNow = it.questionAfterSnack == snackId
+            it.copy(
+                homeSnack = it.homeSnack.unless(snackId),
+                listSnack = it.listSnack.unless(snackId),
+                questionAfterSnack = if (asksNow) null else it.questionAfterSnack,
+            )
+        }
+        if (asksNow) {
+            serial { if (claimsQuestion()) state.update { it.copy(question = TidyUpQuestion(ids.incrementAndGet())) } }
+        }
     }
 
-    /**
-     * The question's answer: Turn on ([turnOn]) or Not now (also closing the sheet). It is never asked
-     * again either way. A Mark all played the sheet didn't undo keeps its Undo, on a snackbar.
-     */
+    /** The question's answer: Turn on ([turnOn]) or Not now (also closing the sheet). It is never asked again either way. */
     fun answerQuestion(turnOn: Boolean) {
-        state.update { s ->
-            val undo = s.question?.undo
-            s.copy(question = null, homeSnack = if (undo != null) snack(TidyUpMessage.MARKED_ALL, undo) else s.homeSnack)
-        }
+        state.update { it.copy(question = null) }
         if (!turnOn) return
         scope.launch {
             guarded { settings.setMarkOldEpisodesPlayed(true) }
@@ -256,24 +260,28 @@ internal class UnfinishedTidyUpController(
         }
     }
 
-    /** What follows a bulk change: the one-time question after the first Mark all played, else its snackbar. */
+    /**
+     * What follows a bulk change: its snackbar with Undo. After the first Mark all played the snackbar
+     * is brief, and the one-time question opens once it has gone without Undo ([snackDone]).
+     */
     private suspend fun afterBulk(action: UnfinishedTidyUpAction, source: TidyUpSource, undo: UnfinishedTidyUpUndo) {
         val markedPlayed = action == UnfinishedTidyUpAction.MARK_PLAYED
         track(if (markedPlayed) "mark_all" else "start_over_all", undo.episodes.size, source.wire)
         onListeningChanged()
-        val asks = markedPlayed && asksQuestion()
-        val message = if (markedPlayed) TidyUpMessage.MARKED_ALL else TidyUpMessage.STARTED_OVER_ALL
-        state.update { s ->
-            if (asks) s.copy(question = TidyUpQuestion(ids.incrementAndGet(), undo.episodes.size, undo)) else s.copy(homeSnack = snack(message, undo))
-        }
+        val asksAfter = markedPlayed && questionDue()
+        val raised = snack(if (markedPlayed) TidyUpMessage.MARKED_ALL else TidyUpMessage.STARTED_OVER_ALL, undo).copy(brief = asksAfter)
+        state.update { it.copy(homeSnack = raised, questionAfterSnack = if (asksAfter) raised.id else it.questionAfterSnack) }
     }
 
-    /**
-     * The one-time question is due: the clean-up is off and the question not asked before. A failed
-     * read counts as not due, so the change keeps its snackbar and Undo.
-     */
-    private suspend fun asksQuestion(): Boolean = try {
-        !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion()
+    /** The question would be asked now: the clean-up is off and the question not asked before. A failed read counts as not due. */
+    private suspend fun questionDue(): Boolean = reading { !settings.markOldEpisodesPlayedStream.first() && !settings.questionAskedStream.first() }
+
+    /** [questionDue], recorded as asked; false when it was already asked or the clean-up got turned on meanwhile. */
+    private suspend fun claimsQuestion(): Boolean = reading { !settings.markOldEpisodesPlayedStream.first() && settings.claimQuestion() }
+
+    /** [read]'s answer, or false (reported) when the preferences can't be read. */
+    private suspend fun reading(read: suspend () -> Boolean): Boolean = try {
+        read()
     } catch (e: CancellationException) {
         throw e
     } catch (

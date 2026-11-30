@@ -59,7 +59,5 @@ internal fun UnfinishedTidyUpHost(
         }
         UnfinishedEpisodesSheet(ui, listState, listSnackbar, actions)
     }
-    ui.question?.let { question ->
-        UnfinishedQuestionSheet(question, onUndo = controller::undoFromQuestion, onAnswer = controller::answerQuestion)
-    }
+    if (ui.question != null) UnfinishedQuestionSheet(onAnswer = controller::answerQuestion)
 }

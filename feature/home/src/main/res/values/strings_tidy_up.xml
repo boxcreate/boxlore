@@ -6,8 +6,8 @@
         <item quantity="other">%1$d unfinished episodes</item>
     </plurals>
     <string name="home_unfinished_idle">Not played in a week</string>
-    <!-- %1$s is a length such as "4h 29m". -->
-    <string name="home_unfinished_total_left">%1$s left in total</string>
+    <!-- The card and the list: how long they have waited and, %1$s, the time left in total ("6h 25m"). -->
+    <string name="home_unfinished_details">Not played in a week · %1$s\u00A0left</string>
     <!-- The card's close button: hides it for two weeks. -->
     <string name="home_unfinished_hide">Hide for now</string>
     <!-- Opens the list of unfinished episodes. -->
@@ -16,7 +16,10 @@
 
     <!-- The list of unfinished episodes (a sheet, or a dialog on tablets). -->
     <string name="home_unfinished_close">Close</string>
-    <string name="home_unfinished_swipe_hint">Swipe right: played · Swipe left: not for me</string>
+    <!-- The guide above the list: what each swipe does, and where archived episodes go. -->
+    <string name="home_unfinished_hint_played">Swipe right to mark it played</string>
+    <string name="home_unfinished_hint_not_for_me">Swipe left if it’s not for me</string>
+    <string name="home_unfinished_hint_not_for_me_detail">It’s archived, not deleted. You’ll find it on the show’s page under Sort and view.</string>
     <!-- One row: %1$s is the time left ("39m"), %2$s when it was last played ("7 weeks ago"). -->
     <string name="home_unfinished_row_details">%1$s left · %2$s</string>
     <!-- Shown behind a row swiped right. -->
@@ -44,7 +47,7 @@
         <item quantity="other">Progress cleared for %1$d episodes</item>
     </plurals>
     <string name="home_unfinished_marked_one">Marked played</string>
-    <string name="home_unfinished_archived_one">Archived</string>
+    <string name="home_unfinished_archived_one">Archived. Find it on the show’s page.</string>
     <string name="home_unfinished_started_over_one">Progress cleared</string>
     <!-- After the automatic clean-up marked episodes not played for 30 days. -->
     <plurals name="home_unfinished_auto_marked">
