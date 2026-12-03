@@ -67,6 +67,7 @@ androidx-wear-compose-material3 = { group = "androidx.wear.compose", name = "com
 androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
 androidx-wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wearCompose" }
 androidx-wear-input = { group = "androidx.wear", name = "wear-input", version = "1.2.0" }
+androidx-wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version = "1.1.1" }
 androidx-tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }

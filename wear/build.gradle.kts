@@ -122,6 +122,8 @@ dependencies {
     implementation(libs.androidx.wear.compose.foundation)
     implementation(libs.androidx.wear.compose.navigation)
     implementation(libs.androidx.wear.input)
+    // Marks playback as an ongoing activity, so the watch face shows boxlore while it plays.
+    implementation(libs.androidx.wear.ongoing)
     // The tile and the watch-face shortcut.
     implementation(libs.androidx.wear.tiles)
     implementation(libs.androidx.wear.protolayout)

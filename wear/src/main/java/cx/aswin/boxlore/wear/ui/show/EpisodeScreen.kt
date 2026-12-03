@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AlertDialog
@@ -43,7 +45,6 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.data.WatchDownloadProblem
@@ -52,9 +53,11 @@ import cx.aswin.boxlore.wear.model.WatchEpisode
 import cx.aswin.boxlore.wear.ui.components.Artwork
 import cx.aswin.boxlore.wear.ui.components.LocalPlayingEpisode
 import cx.aswin.boxlore.wear.ui.components.NameWithTail
+import cx.aswin.boxlore.wear.ui.components.OneLineText
 import cx.aswin.boxlore.wear.ui.components.PlayingEpisode
 import cx.aswin.boxlore.wear.ui.components.ScreenFit
 import cx.aswin.boxlore.wear.ui.components.rememberScreenScale
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 
 /** What the episode page's main button does. */
 internal enum class EpisodeButton {
@@ -96,7 +99,7 @@ internal fun EpisodeScreen(
 ) {
     DownloadProblemDialog(problem, onProblemSeen)
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     val button = EpisodeButton.of(episode, LocalPlayingEpisode.current)
     val (label, icon) =
         when (button) {
@@ -183,7 +186,9 @@ private fun EpisodeActionRow(episode: WatchEpisode, actions: EpisodeActions, mod
     val third = remember { MutableInteractionSource() }
     var confirmRemove by remember { mutableStateOf(false) }
     val stored = episode.download != WatchDownload.None
-    ButtonGroup(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+    // On a small watch the outer tiles would reach the curve at full width.
+    val inset = if (ScreenFit.isCompact(rememberScreenScale())) 8.dp else 0.dp
+    ButtonGroup(modifier = modifier.fillMaxWidth().padding(horizontal = inset), contentPadding = PaddingValues(0.dp)) {
         ActionTile(
             look = downloadLook(episode.download),
             shape = StartShape,
@@ -269,13 +274,9 @@ private fun ActionTile(
                 Icon(imageVector = look.icon, contentDescription = null, modifier = Modifier.size(if (compact) 24.dp else 20.dp))
             }
             if (!compact || look.icon == Icons.Rounded.Downloading) {
-                Text(
-                    text = look.label,
-                    style = MaterialTheme.typography.bodyExtraSmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // A large text size shrinks the label to fit the tile rather than cutting it short.
+                // The icon says what the tile does, so its label may go down to the smallest size for secondary text.
+                OneLineText(text = look.label, style = MaterialTheme.typography.bodyExtraSmall, modifier = Modifier.fillMaxWidth(), minFontSize = 10.sp)
             }
         }
     }

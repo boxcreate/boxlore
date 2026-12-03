@@ -6,10 +6,11 @@ The boxlore app for Wear OS watches: a second application module that installs u
 application ID and signature. It owns the watch screens, the watch's own player, its downloads and
 storage rules, its saved library, and its own connection to boxlore's API.
 
-It plays on its own, with no phone nearby. With the phone app linked it is one more device of
-the listener's library. It uses boxlore's API only once signed in through the phone, and then also
-syncs with the listener's account by itself; until then it shows a sign-in screen, and downloads
-already on the watch still play.
+It needs the phone app to sign in, so its manifest is not standalone; once signed in it plays on
+its own, with no phone nearby. With the phone app linked it is one more device of the listener's
+library. It uses boxlore's API only once signed in through the phone, and then also syncs with the
+listener's account by itself; until then it shows a sign-in screen, and downloads already on the
+watch still play.
 
 ## Public API
 
@@ -128,8 +129,8 @@ src/release/java/...         # release WatchContainerFactory
   on `:wear`.
 - Wear Compose Material 3, Foundation and Navigation, which bring a newer Compose than the phone
   modules use: keep `:wear` away from any module that carries Compose UI.
-- Media3 ExoPlayer and Session, OkHttp, kotlinx-serialization, Wear Input, Coil, Palette, Wear
-  Tiles with ProtoLayout Material 3, and the watch-face complication data source.
+- Media3 ExoPlayer and Session, OkHttp, kotlinx-serialization, Wear Input, Wear Ongoing, Coil,
+  Palette, Wear Tiles with ProtoLayout Material 3, and the watch-face complication data source.
 - The Google Sans Flex font file is a copy of the one in `:core:designsystem`.
 
 ## Threading / lifecycle
@@ -139,7 +140,8 @@ src/release/java/...         # release WatchContainerFactory
 - `LiveWatchPlayback` and the media controller run on the main thread. API calls, feed reads,
   downloads and file writes run on IO.
 - `WatchPlaybackService` is a foreground media service: playback continues with the app closed and
-  stops with the task only when nothing is playing.
+  stops with the task only when nothing is playing. While audio plays, its notification is a Wear
+  OS ongoing activity, so the watch face shows boxlore.
 - Downloads run while the app's process is alive. One cut short is forgotten at the next start and
   starts again when asked.
 - The watch has no device attestation: until signed in it holds a limited API session, used only to

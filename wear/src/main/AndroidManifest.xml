@@ -22,10 +22,11 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 
-        <!-- The watch plays its own downloads, so it works with no phone app installed. -->
+        <!-- A new watch is signed in by boxlore on the phone before it shows a library, so the phone app is needed.
+             Once signed in, the watch plays its downloads with the phone away. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
-            android:value="true" />
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"

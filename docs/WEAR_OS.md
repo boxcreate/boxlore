@@ -40,11 +40,11 @@ boxlore is on Wear OS watches. The watch app is out now on [GitHub Releases](htt
 ## Where can I get it?
 
 - **GitHub Releases: out now.** Every boxlore release from 0.0.32 on includes the watch app next to the phone app.
-- **Google Play: very soon.** The watch app is on its way to Google Play. If your phone app is from Google Play, you can wait for it there, or install the watch app from GitHub now and use it on its own (see [why](#get-both-apps-from-the-same-place)).
+- **Google Play: very soon.** The watch app is on its way to Google Play. If your phone app is from Google Play, wait for the watch app there: your phone signs the watch in, and the two link only when both come from the same place (see [why](#get-both-apps-from-the-same-place)).
 
 ## How to install it
 
-The watch needs Wear OS 4 or later. boxlore on your phone is optional: the watch app also works on its own.
+The watch needs Wear OS 4 or later, and boxlore on your phone to sign it in to your account the first time. After that, the watch plays with your phone left at home.
 
 ### Get both apps from the same place
 
@@ -55,7 +55,7 @@ The watch app and the phone app link only when both come from the same place:
 | Google Play | Google Play (very soon) |
 | GitHub Releases or Obtainium | GitHub Releases |
 
-If the two don't match, each app still works on its own, but they can't share shows and progress, control each other's player, or sign the watch in.
+If the two don't match, they can't link, so your phone can't sign the watch in, share shows and progress, or control the watch's player.
 
 ### From GitHub Releases
 

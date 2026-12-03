@@ -20,7 +20,6 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.model.WatchDownload
@@ -32,6 +31,7 @@ import cx.aswin.boxlore.wear.ui.components.RowDetail
 import cx.aswin.boxlore.wear.ui.components.ScreenFit
 import cx.aswin.boxlore.wear.ui.components.WatchRow
 import cx.aswin.boxlore.wear.ui.components.rememberScreenScale
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 import cx.aswin.boxlore.wear.ui.fileSizeText
 
 /** What an episode list says when it has nothing in it. */
@@ -51,7 +51,7 @@ internal fun EpisodeListScreen(
     subtitle: String? = null,
 ) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item {

@@ -32,12 +32,12 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.cloud.SignInProblem
 import cx.aswin.boxlore.wear.cloud.WatchAccountState
 import cx.aswin.boxlore.wear.ui.components.EmptyMessage
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 import kotlinx.coroutines.delay
 
 /** What the sign-in screen's line under the title and its button say. */
@@ -94,7 +94,7 @@ internal fun PairingScreen(
     }
     val signingIn = state == WatchAccountState.SigningIn
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     ScreenScaffold(
         scrollState = listState,
         edgeButton = {

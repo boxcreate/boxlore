@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -33,6 +32,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -47,6 +49,7 @@ import androidx.wear.compose.material3.Text
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.model.WatchShow
 import cx.aswin.boxlore.wear.ui.components.Artwork
+import cx.aswin.boxlore.wear.ui.components.RoundEdge
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -127,7 +130,7 @@ internal fun HoneycombShows(
             }
             // Artwork alone does not always say which show it is, so the one in the middle is named.
             bubbles.maxByOrNull { it.diameter }?.let { centred ->
-                ShowCaption(shows[centred.index].title, Modifier.align(Alignment.BottomCenter))
+                ShowCaption(shows[centred.index].title, screenPx = radiusPx * 2, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -175,22 +178,44 @@ private fun Bubble(
     }
 }
 
-/** The name of the show in the middle. Each bubble already says its own name to a screen reader. */
+/** How far above the bottom of the screen the name sits, as a share of the screen. */
+private const val CAPTION_LIFT = 0.12f
+private val CaptionMaxWidth = 160.dp
+private val CaptionEdgeMargin = 4.dp
+
+/**
+ * The name of the show in the middle. On a round watch it is as wide as the curve allows at its
+ * height, so larger text makes it shorter rather than pushing it past the edge. Each bubble already
+ * says its own name to a screen reader.
+ */
 @Composable
-private fun ShowCaption(title: String, modifier: Modifier) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            modifier
-                .padding(bottom = 9.dp)
-                .widthIn(max = 132.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(horizontal = 10.dp, vertical = 3.dp)
-                .clearAndSetSemantics { },
-    )
+private fun ShowCaption(title: String, screenPx: Float, modifier: Modifier) {
+    val round = LocalConfiguration.current.isScreenRound
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                        .clearAndSetSemantics { },
+            )
+        },
+    ) { measurables, constraints ->
+        val pill = measurables.single()
+        val lift = screenPx * CAPTION_LIFT
+        val margin = CaptionEdgeMargin.toPx()
+        val height = pill.minIntrinsicHeight(constraints.maxWidth).toFloat()
+        val room = if (round) RoundEdge.pillWidth(screenPx, lift, height, margin) else constraints.maxWidth - 2 * margin
+        val maxWidth = minOf(room, CaptionMaxWidth.toPx(), constraints.maxWidth.toFloat()).toInt().coerceAtLeast(0)
+        val placeable = pill.measure(Constraints(maxWidth = maxWidth))
+        layout(placeable.width, placeable.height + lift.roundToInt()) { placeable.place(0, 0) }
+    }
 }

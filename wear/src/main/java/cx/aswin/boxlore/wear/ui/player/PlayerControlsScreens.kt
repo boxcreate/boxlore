@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.wear.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
@@ -31,12 +33,13 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.model.NowPlaying
@@ -44,9 +47,12 @@ import cx.aswin.boxlore.wear.model.PlaybackPlace
 import cx.aswin.boxlore.wear.model.PlaybackSpeeds
 import cx.aswin.boxlore.wear.model.SleepTimerChoice
 import cx.aswin.boxlore.wear.ui.components.IconDisc
+import cx.aswin.boxlore.wear.ui.components.OneLineText
 import cx.aswin.boxlore.wear.ui.components.ScreenFit
 import cx.aswin.boxlore.wear.ui.components.WatchRow
+import cx.aswin.boxlore.wear.ui.components.fit
 import cx.aswin.boxlore.wear.ui.components.rememberScreenScale
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 
 /** The list behind the player's three-dot button. */
 @Composable
@@ -57,7 +63,7 @@ internal fun PlayerMoreScreen(
     onSwitchPlace: (() -> Unit)?,
 ) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     val onPhone = nowPlaying.place == PlaybackPlace.Phone
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
@@ -137,7 +143,7 @@ internal fun SleepTimerScreen(selected: SleepTimerChoice, onSelect: (SleepTimerC
                 onClick = { onSelect(SleepTimerChoice.EndOfEpisode) },
                 colors = if (endOfEpisode) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
             ) {
-                Text(stringResource(R.string.wear_sleep_end_of_episode), textAlign = TextAlign.Center)
+                OneLineText(text = stringResource(R.string.wear_sleep_end_of_episode), style = LocalTextStyle.current, modifier = Modifier.fillMaxWidth())
             }
         },
     ) { contentPadding ->
@@ -148,7 +154,7 @@ internal fun SleepTimerScreen(selected: SleepTimerChoice, onSelect: (SleepTimerC
             TimerRows.forEach { row ->
                 item {
                     // On a small watch the outer buttons would reach past the curve of the screen.
-                    val inset = if (ScreenFit.isCompact(rememberScreenScale())) 12.dp else 0.dp
+                    val inset = if (ScreenFit.isCompact(rememberScreenScale())) 24.dp else 0.dp
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         row.forEach { choice -> TimerChoiceButton(choice, choice == selected, onSelect, Modifier.weight(1f)) }
                     }
@@ -172,44 +178,52 @@ private fun TimerChoiceButton(
         colors = if (picked) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Text(text = sleepLabel(choice), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        OneLineText(text = sleepLabel(choice), style = LocalTextStyle.current, modifier = Modifier.fillMaxWidth())
     }
 }
 
 /** Steps through the phone player's speeds. */
 @Composable
 internal fun SpeedScreen(speed: Float, onSpeed: (Float) -> Unit) {
+    val scale = rememberScreenScale()
+    // On a small watch the row would reach past the sides of the screen at full size.
+    val buttonSize = if (ScreenFit.isCompact(scale)) 48.dp else IconButtonDefaults.DefaultButtonSize
     ScreenScaffold {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(text = stringResource(R.string.wear_playback_speed), style = MaterialTheme.typography.titleMedium)
+            Text(text = stringResource(R.string.wear_playback_speed), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Row(
                 modifier = Modifier.padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilledTonalIconButton(
                     onClick = { onSpeed(PlaybackSpeeds.step(speed, up = false)) },
                     enabled = speed > PlaybackSpeeds.all.first(),
+                    modifier = Modifier.size(buttonSize),
                 ) {
                     Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.wear_speed_slower))
                 }
-                Text(
-                    text = speedLabel(speed),
-                    style = MaterialTheme.typography.displaySmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.size(width = 72.dp, height = 40.dp),
-                )
+                SpeedValue(speedLabel(speed), Modifier.size(width = 72.dp.fit(scale), height = 44.dp))
                 FilledTonalIconButton(
                     onClick = { onSpeed(PlaybackSpeeds.step(speed, up = true)) },
                     enabled = speed < PlaybackSpeeds.all.last(),
+                    modifier = Modifier.size(buttonSize),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.wear_speed_faster))
                 }
             }
         }
+    }
+}
+
+/** The speed between the buttons. It keeps one width, so the buttons never move, and shrinks to fit a long value or large text. */
+@Composable
+private fun SpeedValue(text: String, modifier: Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        OneLineText(text = text, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface, minFontSize = 14.sp)
     }
 }
