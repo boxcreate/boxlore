@@ -2,10 +2,8 @@ package cx.aswin.boxlore.wear.playback
 
 import android.app.PendingIntent
 import android.content.Intent
-import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -20,7 +18,6 @@ import cx.aswin.boxlore.wear.ui.WatchRoutes
 class WatchPlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
-    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val speech = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
@@ -33,7 +30,6 @@ class WatchPlaybackService : MediaSessionService() {
                 .setSeekForwardIncrementMs(NowPlaying.DEFAULT_SEEK_FORWARD_SECONDS * MILLIS)
                 .build()
         session = MediaSession.Builder(this, player).setSessionActivity(openPlayer()).build()
-        setMediaNotificationProvider(OngoingPlaybackNotificationProvider(this, openPlayer()))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
