@@ -10,7 +10,7 @@
 <!-- download-play:end -->
 &nbsp;&nbsp;
 <!-- download-apk:start -->
-<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.33.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
+<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.34.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
 <!-- download-apk:end -->
 &nbsp;&nbsp;
 <!-- download-obtainium:start -->
@@ -63,6 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+New features and improvements for the next release are currently in development.
+<!-- release-upcoming:end -->
+
+
+### What's New · `v0.0.34` · 2026-12-04
+
+<!-- release-whats-new:start -->
+<!-- release-meta: version=v0.0.34 date=2026-12-04 -->
 <b>🆕 New:</b>
 <ul align="left">
 <li>Pressing play after a pause now goes back a little so you catch the last sentence again: nothing after a few seconds, up to 30 seconds after a long break. Change how far, or turn it off, in Settings › Playback › Rewind on resume.</li>
@@ -81,83 +89,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.</li>
 <li>With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.</li>
 <li>Episodes you mark played without listening, in the player or with Mark all played, no longer count as listened on your other devices.</li>
-</ul>
-<!-- release-upcoming:end -->
-
-
-### What's New · `v0.0.33` · 2026-11-24
-
-<!-- release-whats-new:start -->
-<!-- release-meta: version=v0.0.33 date=2026-11-24 -->
-<b>✨ Highlights:</b>
-<ul align="left">
-<li>Your curiosity now goes wherever you go: boxlore runs on Android TV and Wear OS with or without your phone, and works better in Android Auto. Casting has a new look and fewer glitches, and the boxlore.in web app is open to everyone (beta).</li>
-<li>And it fits every screen: the boxlore app and boxlore.in now adapt to phones turned sideways, foldables, tablets and split screen. The new layouts are in beta, so if anything looks off, tell us with Send feedback.</li>
-</ul>
-<b>🆕 New:</b>
-<ul align="left">
-<li>To bring your shows to your TV, open Cloud Sync & Backups on your phone, choose Sign in on a TV, and enter the code your TV shows.</li>
-</ul>
-<b>⚡ Improved:</b>
-<ul align="left">
-<li>The Marquee style on Home now scrolls with the page in one go, and its cover stays clear behind the words.</li>
-<li>The Daily's show page now opens under the dawn sky from its cover, with the sun peeking over the horizon, and its latest episode shows its whole picture beside the episode description.</li>
-<li>In Android Auto, a show's page now lists its episodes from newest to oldest. Episodes you've started stay in their place and show the time left.</li>
-<li>Episodes you archive on one phone are now archived on your other signed-in phones and tablets too.</li>
-<li>On a half-open foldable, pages now use the whole screen, and the sleep timer prompt and playback notices stay clear of the fold. Half-open on a table, the full-screen transcript sits above the fold with its controls below.</li>
-<li>On a phone turned sideways, more show posters fit in each row, and the bottom bar and mini player stay clear of the navigation buttons and camera.</li>
-<li>The player fits more screens: on a phone turned sideways the Standard player style shows the cover beside the controls, an unfolded foldable shows Up next beside the player, and on tablets Up next fills the space under the controls.</li>
-<li>Getting started with boxlore fits more screens: Echo's questions and show cards always show in full, the welcome screen fits the Galaxy Z Fold cover, and it sits beside its picture on sideways phones and tablets.</li>
-<li>Picking your language now flows straight into the welcome screen.</li>
-<li>While you get started, search keeps more shows in view on sideways phones, and Shows for you lays its shows out in rows on tablets.</li>
-<li>On Home, the next top card peeks in as a picture instead of cut-off words, time left is rounded the same way as in the mini player, and the menus, show picker, genre picker and rating sheets match the rest of boxlore.</li>
-<li>Episode pages now fit sideways phones, foldables and tablets, with the cover beside the title on wide or short screens and an outline while they load. Show pages in a show's own style keep their latest-episode card at a comfortable width on wide screens.</li>
-<li>Library's cards now say what's inside, Liked episodes has a Play all button, every show's long-press menu in Subscriptions offers Pin to Home and Unsubscribe, and loading or empty Library pages look finished.</li>
-<li>Listening history fits large text and German better, uses two columns of Insights on large tablets, and its menus, loading screens and Clear all confirmation now match the rest of boxlore.</li>
-<li>The monthly story now waits for you when part of a card is off screen, and shows previous, pause and next buttons beside it on tablets.</li>
-<li>On tablets and unfolded foldables, the Brief now shows every story beside the edition, and on a tablet held upright it lists the stories one after another.</li>
-<li>The Brief's back button is now at the top left, its edition menu marks the edition you're on, and each story's play button is smaller so Listen stands out.</li>
-<li>Settings fits short screens, phones turned sideways and large text better: page headers start slim and line up with the page, wide screens show the categories two by two, and long names and the Support price show in full instead of being cut off.</li>
-<li>Smart Downloads now looks like the other Settings pages, and the Settings hub tells you whether you're signed in and synced.</li>
-<li>Show pages now fit sideways phones, foldables and tablets: the cover sits beside the title on wide or short screens, on wide screens each episode's picture, details and buttons sit side by side, and the sort button opens Sort and view, where you choose the order and what the list shows.</li>
-<li>The connection check now shows a small loader while its box loads, instead of an empty box, and fits in one half of a half-open foldable without scrolling.</li>
-<li>On tablets and foldables, the import page now fills the whole screen, so nothing behind it can be tapped by mistake.</li>
-<li>On tablets, announcements now open as one card over a dimmed screen instead of a card inside a second frame.</li>
-<li>The updates page now shows one loading indicator at a time, and its buttons match the rest of boxlore.</li>
-<li>When a new episode starts, the mini player now shows its whole title once, then settles back to one line.</li>
-<li>Explore's Top charts now number each show and read as a ranked list on tablets, Find a show results are an easy-to-scan list that says who makes each show, and Ask anything results name each episode's show.</li>
-<li>Lore now opens on a card-shaped placeholder, says how long each episode is and sits centred on tall tablets. Lore history is grouped by day, with filters for queued and skipped cards.</li>
-</ul>
-<b>🐛 Fixed:</b>
-<ul align="left">
-<li>Importing an OPML file that lists a show you already follow no longer turns off that show's new-episode notifications and auto-download.</li>
-<li>Importing an OPML file that lists a show twice now adds every show in the file in one go.</li>
-<li>When you use boxlore on more than one device, one that was offline or signed out no longer sets your progress or likes back to an older point, and devices that showed different progress now agree.</li>
-<li>Shows you unfollow on another device or on your watch are now cleared from this phone's saved shows, just as when you unfollow them here.</li>
-<li>Casting to a TV or speaker no longer leaves your phone on "Connecting…" once the episode is playing there. The device list now shows which one you're casting to.</li>
-<li>Reopening boxlore while it's casting no longer pauses the episode on your TV, jumps it back or resets its speed.</li>
-<li>An episode boxlore picked up where you left off now shows its cover when you cast it to a TV, instead of a placeholder.</li>
-<li>Turning your phone sideways and back, unfolding it or resizing boxlore's window no longer opens the full player by itself.</li>
-<li>Sheets and dialogs now scroll on short screens, like the Galaxy Z Fold cover screen and phones turned sideways, so their last button stays in reach.</li>
-<li>Sheets keep what you picked, typed or scrolled to when a tablet or foldable changes shape.</li>
-<li>Long button, tab and side navigation names in other languages or at large text sizes now fit instead of being cut off.</li>
-<li>After a video plays full screen, your phone turns with you again instead of staying upright.</li>
-<li>The player keeps an open speed or sleep panel when you fold, unfold or turn your phone, and its place on the page when you turn it. A running sleep timer stays highlighted when you open the sleep options again, and an episode you remove from Up next stays removed even if you fold or unfold before Undo goes away.</li>
-<li>Pick topics instead now keeps the topics you already chose with Echo.</li>
-<li>If you skip the quick check before similar shows, boxlore now says so instead of asking you to check your connection.</li>
-<li>On the Galaxy Z Fold cover screen, tablets, split-screen windows and phones turned sideways, Home's top cards keep their title and a whole Play button, Home keeps your place and open menus when the window changes shape, its buttons stay clear of the navigation buttons and camera, and the pin message shows above the bottom bar.</li>
-<li>Episode and show pages that don't load now offer Try again and Back, and on an episode page the date no longer scrolls sideways and an open Share sheet stays open when the screen changes size.</li>
-<li>Library now fits sideways phones, foldables and tablets, long titles in other languages fit, and lists, selections and open menus stay as you left them when you fold, unfold or resize boxlore.</li>
-<li>Undo after removing an episode from Listening history now shows above the bottom bar, where you can tap it.</li>
-<li>On sideways phones and the Galaxy Z Fold cover, Listening history and the Brief keep their buttons clear of the system buttons and the bottom bar, and the Brief's error page scrolls to Try again.</li>
-<li>Turning off Smart Downloads now asks first, because it also removes the episodes Smart Downloads saved.</li>
-<li>On show pages, Back, Share and More stay clear of the side buttons on a sideways phone, open menus and Undo stay put when a foldable folds or unfolds, and a long support message no longer pushes the other details away.</li>
-<li>A library import or backup restore now keeps going when you change the text or display size, or switch screens on a foldable.</li>
-<li>Tapping Start Lore queue now always starts your Lore queue, and the "Start a Lore queue?" question stays open when you change the text or display size.</li>
-<li>When your phone is in dark mode, boxlore no longer flashes purple as it opens.</li>
-<li>On Android 13 and later, copying your privacy ID, a link or your logs no longer shows a second "copied" message on top of Android's own.</li>
-<li>Lore cards no longer cut off their question on folded or sideways screens; long text scrolls instead.</li>
-<li>Explore's More genres sheet stays open when you rotate, unfold or resize the window, and a mood collection that couldn't load now offers Try again.</li>
+<li>On Wear OS, screens now fit small round watches and the largest text size: list rows, Your shows, Home, episode pages, the player, playback speed and the sleep timer no longer run past the edge of the screen.</li>
 </ul>
 <!-- release-whats-new:end -->
 

@@ -19,9 +19,9 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 
 /**
  * Asked when Play is pressed here while the phone is playing: the watch could be meant as the
@@ -31,7 +31,7 @@ import cx.aswin.boxlore.wear.R
 @Composable
 internal fun PlayWhereScreen(episodeTitle: String, onWatch: () -> Unit, onPhone: () -> Unit) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item {

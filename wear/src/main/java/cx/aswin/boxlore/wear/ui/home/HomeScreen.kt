@@ -2,10 +2,13 @@ package cx.aswin.boxlore.wear.ui.home
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,12 +49,12 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.material3.TimeTextDefaults
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.model.NowPlaying
 import cx.aswin.boxlore.wear.ui.components.ScreenFit
 import cx.aswin.boxlore.wear.ui.components.rememberScreenScale
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 
 /** The places Home leads to. */
 internal enum class HomeLink { Shows, JumpBackIn, NewEpisodes, Search, DailyMix, Downloads, Settings }
@@ -88,7 +91,7 @@ internal fun HomeScreen(
     onOpen: (HomeLink) -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
     // Another episode can make the dome taller. A list resting near the top goes back to the very
     // top then, or the taller dome would push its own first line off the screen.
@@ -140,8 +143,9 @@ private fun TilePair(
 ) {
     val firstSource = remember { MutableInteractionSource() }
     val secondSource = remember { MutableInteractionSource() }
+    // Both tiles take the taller one's height, so a label that wraps at a large text size keeps the pair even.
     ButtonGroup(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
         contentPadding = PaddingValues(horizontal = 6.dp),
         transformation = transformation,
     ) {
@@ -160,7 +164,7 @@ private fun HomeTile(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.height(TileHeight),
+        modifier = modifier.heightIn(min = TileHeight).fillMaxHeight(),
         shape = shape,
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
@@ -172,7 +176,8 @@ private fun HomeTile(
                 text = stringResource(link.label()),
                 style = if (ScreenFit.isCompact(rememberScreenScale())) MaterialTheme.typography.bodyExtraSmall else MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                // A large text size wraps the label onto a second line rather than cutting it short.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
