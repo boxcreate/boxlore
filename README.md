@@ -10,7 +10,7 @@
 <!-- download-play:end -->
 &nbsp;&nbsp;
 <!-- download-apk:start -->
-<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.34.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
+<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.35.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
 <!-- download-apk:end -->
 &nbsp;&nbsp;
 <!-- download-obtainium:start -->
@@ -63,6 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+New features and improvements for the next release are currently in development.
+<!-- release-upcoming:end -->
+
+
+### What's New · `v0.0.35` · 2026-12-04
+
+<!-- release-whats-new:start -->
+<!-- release-meta: version=v0.0.35 date=2026-12-04 -->
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>The unfinished episodes list on Home now explains each swipe: Not for me archives the episode, which stays on the show’s page under Sort and view. After your first Mark all played, you see its confirmation first, then the question about marking old episodes played for you. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
@@ -70,33 +78,6 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>🐛 Fixed:</b>
 <ul align="left">
 <li>On Home, the unfinished episodes card and list no longer cut off their buttons on small phones, with large text or in longer languages. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
-</ul>
-<!-- release-upcoming:end -->
-
-
-### What's New · `v0.0.34` · 2026-12-04
-
-<!-- release-whats-new:start -->
-<!-- release-meta: version=v0.0.34 date=2026-12-04 -->
-<b>🆕 New:</b>
-<ul align="left">
-<li>Pressing play after a pause now goes back a little so you catch the last sentence again: nothing after a few seconds, up to 30 seconds after a long break. Change how far, or turn it off, in Settings › Playback › Rewind on resume.</li>
-<li>When half-played episodes pile up, Home shows a card under Daily Mix: mark them all played in one tap, or open the list and swipe right for played, left for not for me. Every change has Undo, and marking played this way doesn’t count as listening.</li>
-<li>boxlore can mark episodes played for you after 30 days without a listen. Turn on Mark old episodes played in Settings › Playback.</li>
-</ul>
-<b>⚡ Improved:</b>
-<ul align="left">
-<li>When Google Play can’t confirm your phone, boxlore now runs Cloudflare’s quick check as it opens, not only during setup, so sync, feedback, recommendations and signing in your watch or TV keep working. Most of the time you won’t see it. If you skip it, topic search, collections and For you in Explore say so and let you start it, instead of showing nothing.</li>
-<li>boxlore on Android TV now starts with signing in: in boxlore on your phone, go to Settings › Cloud Sync & Backups, open your account, choose Sign in on a TV, and enter the code the TV shows. After about half an hour without a sign-in, choose Show a new code.</li>
-<li>boxlore on Wear OS now signs in through your phone before it shows your library: open boxlore on your phone and the watch signs in by itself. Episodes already downloaded keep playing meanwhile.</li>
-<li>Episodes you archive no longer shape your recommendations.</li>
-</ul>
-<b>🐛 Fixed:</b>
-<ul align="left">
-<li>On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.</li>
-<li>With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.</li>
-<li>Episodes you mark played without listening, in the player or with Mark all played, no longer count as listened on your other devices.</li>
-<li>On Wear OS, screens now fit small round watches and the largest text size: list rows, Your shows, Home, episode pages, the player, playback speed and the sleep timer no longer run past the edge of the screen.</li>
 </ul>
 <!-- release-whats-new:end -->
 
