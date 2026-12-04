@@ -88,7 +88,8 @@ internal fun EpisodeCardSkeleton(modifier: Modifier = Modifier) {
                     }
                 } else {
                     Column(Modifier.padding(14.dp)) {
-                        Row {
+                        // Centred like the card's picture beside its two-line title and notes.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Block(76.dp, 76.dp, MaterialTheme.shapes.medium)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) { CardTextLines() }

@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -54,9 +60,12 @@ import cx.aswin.boxlore.feature.info.PodcastInfoScreen
 import cx.aswin.boxlore.feature.info.PodcastInfoUiState
 import cx.aswin.boxlore.feature.info.PodcastInfoViewModel
 import cx.aswin.boxlore.feature.info.branded.conspiracy.ConspiracyPage
+import cx.aswin.boxlore.feature.info.branded.daily.DailyPage
 import cx.aswin.boxlore.feature.info.branded.rottenmango.RottenMangoPage
 import cx.aswin.boxlore.feature.info.branded.sherlock.SherlockPage
 import cx.aswin.boxlore.feature.info.branded.waveform.WaveformPage
+import cx.aswin.boxlore.feature.info.components.EPISODE_PLAY_BUTTON_TAG
+import cx.aswin.boxlore.feature.info.components.brandedSelectionColors
 import cx.aswin.boxlore.feature.info.components.infoReadingSide
 import cx.aswin.boxlore.feature.info.logic.PodcastInfoPageShow
 import cx.aswin.boxlore.feature.info.stubArchive
@@ -269,21 +278,34 @@ internal class BrandedPagesAdaptiveTransitionTest(private val page: BrandedShowP
             fixture.compose.onNodeWithTag(LIST_TAG).performScrollToNode(hasTestTag(PODCAST_INFO_BRANDED_SPOTLIGHT_TAG))
             val spotlight = fixture.compose.onNodeWithTag(PODCAST_INFO_BRANDED_SPOTLIGHT_TAG).getBoundsInRoot()
             val width = spotlight.right.value - spotlight.left.value
+            val list = fixture.compose.onNodeWithTag(LIST_TAG).getBoundsInRoot()
+            // On a tablet the page's edge is the reading column's, inside the full-width list.
+            val column = if (size.usesTabletLayout) infoReadingSide((list.right - list.left)).value else 0f
             if (size == BoxloreTestWindows.PHONE) {
                 // Some spotlights keep their own 16dp sides inside the tagged card.
                 assertTrue("A phone's spotlight spans the page, was $width", width >= size.widthDp - 32.5f)
             } else {
                 assertTrue("At most 512dp at $size, was $width", width <= 512.5f)
-                val list = fixture.compose.onNodeWithTag(LIST_TAG).getBoundsInRoot()
                 val leftGap = spotlight.left.value - list.left.value
                 val rightGap = list.right.value - spotlight.right.value
                 if (page.spotlightIsCard) {
                     assertEquals("A card sits in the middle at $size", leftGap, rightGap, 1f)
                 } else {
-                    // An open spotlight keeps the page's start edge, lined up with the list above and below;
-                    // on a tablet that edge is the reading column's, inside the full-width list.
-                    val column = if (size.usesTabletLayout) infoReadingSide((list.right - list.left)).value else 0f
+                    // An open spotlight keeps the page's start edge, lined up with the list above and below.
                     assertTrue("An open spotlight starts at the page edge at $size, was $leftGap in", leftGap - column <= 16.5f)
+                }
+            }
+            if (!page.spotlightIsCard) {
+                // Regression: The Daily's press and selection ran right up to its words, and their
+                // rounded corners cut into them. An open spotlight keeps its words well inside both.
+                val inStory = hasAnyAncestor(hasTestTag(PODCAST_INFO_BRANDED_SPOTLIGHT_TAG))
+                val title = fixture.compose.onNode(hasText("Episode 0") and inStory, useUnmergedTree = true).getBoundsInRoot()
+                val play = fixture.compose.onNode(hasTestTag(EPISODE_PLAY_BUTTON_TAG) and inStory, useUnmergedTree = true).getBoundsInRoot()
+                assertTrue("The title sits inside the pressed story at $size", title.left.value - spotlight.left.value >= 11.5f)
+                assertTrue("Play sits inside the pressed story at $size", play.left.value - spotlight.left.value >= 11.5f)
+                assertTrue("Play ends above the pressed story's foot at $size", spotlight.bottom.value - play.bottom.value >= 11.5f)
+                if (page === DailyPage) {
+                    assertEquals("The Daily's words keep the page's 16dp edge at $size", 16f, title.left.value - list.left.value - column, 0.5f)
                 }
             }
             // The spotlight on screen holds the newest episode, and the list never repeats it.
@@ -292,6 +314,30 @@ internal class BrandedPagesAdaptiveTransitionTest(private val page: BrandedShowP
                 .assertExists("The spotlight shows Episode 0 at $size")
             spotlightOnce()
         }
+    }
+
+    @Test
+    fun `a held story on The Daily is selected like the episode cards under it, across window changes`() {
+        // Regression: held, the story filled with its buttons' own colour, so Like, Download and Queue
+        // sank into it, with no ring like a held episode card's.
+        assumeTrue(page === DailyPage)
+        render()
+        val story = hasTestTag(PODCAST_INFO_BRANDED_SPOTLIGHT_TAG)
+        fixture.compose.onNodeWithTag(LIST_TAG).performScrollToNode(story)
+        fixture.compose.onNode(story).performTouchInput { longClick() }
+        val selected = brandedSelectionColors(DailyPage.style(lightColorScheme(), dark = false).colors).container.toArgb()
+        fixture.compose.walkWindows(window, TABLET, COMPACT) { size ->
+            fixture.compose.onNodeWithTag(LIST_TAG).performScrollToNode(story)
+            val image = fixture.compose.onNode(story).captureToImage().asAndroidBitmap()
+            // Inside the ring, beside the words: the fill alone.
+            val beside = with(fixture.compose.density) { 7.dp.roundToPx() }
+            assertSameColour("The held story's fill at $size", selected, image.getPixel(beside, image.height / 2))
+        }
+    }
+
+    private fun assertSameColour(message: String, expected: Int, actual: Int) {
+        val near = listOf(24, 16, 8, 0).all { shift -> kotlin.math.abs((expected shr shift and 0xFF) - (actual shr shift and 0xFF)) <= 2 }
+        assertTrue("$message: expected ${Integer.toHexString(expected)}, was ${Integer.toHexString(actual)}", near)
     }
 
     private fun descriptionOpen(): Boolean {
