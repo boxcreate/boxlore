@@ -26,4 +26,8 @@ Announcement title:
 
 ## Improved
 
+- On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
+
 ## Fixed
+
+- On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.

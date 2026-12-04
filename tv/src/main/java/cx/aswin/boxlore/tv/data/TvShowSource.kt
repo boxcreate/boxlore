@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.tv.data
 
+import cx.aswin.boxlore.core.network.model.EpisodeItem
 import cx.aswin.boxlore.core.network.model.V2PodcastResponse
 import cx.aswin.boxlore.tv.model.TvEpisode
 import cx.aswin.boxlore.tv.model.TvShow
@@ -50,6 +51,15 @@ internal class TvShowSource(
         val state = store.state.value
         return found.map { TvMapping.show(it, state.isSubscribed(it.id.toString())) }.also { shows -> described.update { it + shows.associateBy(TvShow::id) } }
     }
+
+    /** Episodes matching [query] as the API lists them, or null when the API could not be reached. */
+    suspend fun findEpisodes(query: String): List<EpisodeItem>? = catalog.searchEpisodes(query, country())
+
+    /**
+     * [found] episodes as the TV shows them, named after the shows known by now, so map them once the
+     * same search's shows are in; ones with no audio are left out.
+     */
+    fun episodes(found: List<EpisodeItem>): List<TvEpisode> = found.mapNotNull { item -> TvMapping.episode(item, item.feedId?.let { named(it.toString()) }) }
 
     /**
      * Loads the chart for [genre] (null for all genres) unless it is loaded or already loading, so

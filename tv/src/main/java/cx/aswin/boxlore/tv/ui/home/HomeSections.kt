@@ -63,6 +63,9 @@ private val CoverShrunk = YourShowsRules.SHRUNK.dp
 private val CoverGap = YourShowsRules.GAP.dp
 private const val COVER_MOTION_MS = 160
 
+/** A show cover's shape: rounded at a share of its size, so it keeps its look as it shrinks. */
+private val CoverShape = RoundedCornerShape(percent = 20)
+
 /** Two wide cards fit beside each other with a slice of the third showing, so the row reads as sliding. */
 private val WideCardWidth = 340.dp
 
@@ -192,15 +195,17 @@ private fun ShowCover(show: TvShow, modifier: Modifier, focused: Boolean, rowFoc
         label = "cover width"
     )
     val size by animateDpAsState(if (rowFocused && !focused) CoverShrunk else CoverSize, motion, label = "cover size")
+    // Covers rest as rounded squares, not circles, which cut off the show names many covers print in a corner.
     ContentSurface(
         onClick = onClick,
         modifier = modifier.width(width).height(size).onFocusChanged { onFocus(it.hasFocus) },
-        shape = CircleShape,
+        shape = if (focused) CircleShape else CoverShape,
         restingColor = Color.Transparent,
         focusScale = 1f,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Artwork(show.artworkUrl, Modifier.padding(if (focused) 6.dp else 0.dp).size(if (focused) 68.dp else size), CircleShape)
+            // In the pill the cover is inset far enough that its rounded corners stay inside the pill's round end.
+            Artwork(show.artworkUrl, Modifier.padding(if (focused) 10.dp else 0.dp).size(if (focused) 60.dp else size), CoverShape)
             if (focused) {
                 Column(Modifier.padding(start = 12.dp, end = 16.dp)) {
                     Text(show.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

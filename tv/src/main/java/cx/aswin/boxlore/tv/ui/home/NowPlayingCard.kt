@@ -3,13 +3,10 @@ package cx.aswin.boxlore.tv.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +28,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -77,8 +76,9 @@ fun NowPlayingCard(episode: TvEpisode, playback: TvPlayback, first: Modifier, on
         }
     val shape = RoundedCornerShape(28.dp)
     // At least as tall as the artwork, taller when a long title needs it, so the buttons always keep their room.
-    Row(Modifier.fillMaxWidth().heightIn(min = CardHeight).height(IntrinsicSize.Min).clip(shape).background(CardColor)) {
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 30.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    // The cover is a square as tall as the card, so the words beside it get what the cover leaves.
+    CardLayout(Modifier.fillMaxWidth().clip(shape).background(CardColor)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(stringResource(eyebrow, timeLeftText(minutesLeft)), style = MaterialTheme.typography.bodySmall, color = CardSoftColor)
             Text(
                 episode.title,
@@ -93,7 +93,28 @@ fun NowPlayingCard(episode: TvEpisode, playback: TvPlayback, first: Modifier, on
             CardButtons(mode, first, onMain = { NowPlayingCardRules.press(mode, playback, episode.id) }, playback, onOpenPlayer, onOpenEpisode)
         }
         // The card's own clip rounds the art's outer corners; a plain inner edge avoids a second, path-shaped clip.
-        Artwork(episode.artworkUrl, Modifier.width(CardHeight).fillMaxHeight(), RectangleShape)
+        Artwork(episode.artworkUrl, Modifier, RectangleShape)
+    }
+}
+
+/**
+ * The card's words, then its cover as a square as tall as the card. The height and the cover's side
+ * are settled together ([NowPlayingCardRules.cardHeight]), so the words are measured at the width
+ * they are finally given and a title that wraps there never pushes the buttons out of the card.
+ */
+@Composable
+private fun CardLayout(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val (words, cover) = measurables
+        val width = constraints.maxWidth
+        val height = NowPlayingCardRules.cardHeight(width, CardHeight.roundToPx()) { wordsWidth -> words.minIntrinsicHeight(wordsWidth) }
+        val side = minOf(height, width)
+        val wordsPlaced = words.measure(Constraints.fixed((width - side).coerceAtLeast(0), height))
+        val coverPlaced = cover.measure(Constraints.fixed(side, side))
+        layout(width, height) {
+            wordsPlaced.place(0, 0)
+            coverPlaced.place(width - side, 0)
+        }
     }
 }
 
@@ -148,5 +169,24 @@ object NowPlayingCardRules {
     /** The main button: Resume starts the episode here, then it pauses and plays in place. */
     fun press(mode: CardMode, playback: TvPlayback, episodeId: String) {
         if (mode == CardMode.Resting) playback.play(episodeId) else playback.togglePlayPause()
+    }
+
+    /** Rounds of settling the card's height; a two-line title cap settles it within two. */
+    private const val HEIGHT_ROUNDS = 4
+
+    /**
+     * The card's height in a row [width] wide: at least [minHeight], and tall enough for the words
+     * ([wordsHeight] at a given width) beside a square cover as tall as the card. A taller card
+     * means a wider cover and narrower words, which may wrap and need more height, so the two are
+     * settled together: the result is the height the words need at the width they finally get.
+     */
+    fun cardHeight(width: Int, minHeight: Int, wordsHeight: (wordsWidth: Int) -> Int): Int {
+        var height = minHeight
+        repeat(HEIGHT_ROUNDS) {
+            val needed = maxOf(minHeight, wordsHeight((width - minOf(height, width)).coerceAtLeast(0)))
+            if (needed <= height) return height
+            height = needed
+        }
+        return height
     }
 }

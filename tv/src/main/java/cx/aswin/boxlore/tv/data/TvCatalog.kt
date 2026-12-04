@@ -14,6 +14,9 @@ import retrofit2.Call
 interface TvCatalog {
     suspend fun search(query: String): List<SearchFeed>?
 
+    /** Episodes about [query], the search the phone uses for episodes, ranked for [country] (two letters, lower case). */
+    suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem>?
+
     /** A show's details, with the feed address to read and its episode namespace. */
     suspend fun show(showId: Long): V2PodcastResponse?
 
@@ -28,6 +31,8 @@ interface TvCatalog {
 object NoTvCatalog : TvCatalog {
     override suspend fun search(query: String): List<SearchFeed>? = null
 
+    override suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem>? = null
+
     override suspend fun show(showId: Long): V2PodcastResponse? = null
 
     override suspend fun episodes(showId: Long): List<EpisodeItem>? = null
@@ -40,6 +45,8 @@ class ApiTvCatalog(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : TvCatalog {
     override suspend fun search(query: String): List<SearchFeed>? = call { api.search(query, SEARCH_LIMIT) }?.feeds
+
+    override suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem>? = call { api.searchSemantic(query, country) }?.items
 
     override suspend fun show(showId: Long): V2PodcastResponse? = call { api.getPodcast(showId) }
 
@@ -66,6 +73,8 @@ class ApiTvCatalog(
  */
 class SignedInTvCatalog(private val catalog: TvCatalog, private val signedIn: () -> Boolean) : TvCatalog {
     override suspend fun search(query: String): List<SearchFeed>? = if (signedIn()) catalog.search(query) else null
+
+    override suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem>? = if (signedIn()) catalog.searchEpisodes(query, country) else null
 
     override suspend fun show(showId: Long): V2PodcastResponse? = if (signedIn()) catalog.show(showId) else null
 

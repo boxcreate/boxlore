@@ -125,14 +125,11 @@ private fun DrawScope.drawSeekTrack(progress: Float, focused: Boolean, palette: 
     val x = (size.width * progress.coerceIn(0f, 1f)).coerceIn(handleWidth / 2f, size.width - handleWidth / 2f)
     val corner = CornerRadius(trackHeight / 2f)
     val top = y - trackHeight / 2f
-    val playedEnd = x - handleWidth / 2f - gap
-    if (playedEnd > 0f) drawRoundRect(Color(palette.primary), Offset(0f, top), Size(playedEnd, trackHeight), corner)
-    val restStart = x + handleWidth / 2f + gap
-    if (restStart < size.width) {
+    val parts = SeekTrackRules.parts(size.width, x, handleWidth, gap, trackHeight)
+    parts.playedEnd?.let { drawRoundRect(Color(palette.primary), Offset(0f, top), Size(it, trackHeight), corner) }
+    parts.restStart?.let { restStart ->
         drawRoundRect(Color(palette.track), Offset(restStart, top), Size(size.width - restStart, trackHeight), corner)
-        if (restStart < size.width - trackHeight) {
-            drawCircle(Color(palette.primary), trackHeight / 4f, Offset(size.width - trackHeight / 2f, y))
-        }
+        drawCircle(Color(palette.primary), trackHeight / 4f, Offset(size.width - trackHeight / 2f, y))
     }
     drawRoundRect(
         Color(if (focused) palette.focus else palette.primary),
@@ -140,6 +137,27 @@ private fun DrawScope.drawSeekTrack(progress: Float, focused: Boolean, palette: 
         Size(handleWidth, handleHeight),
         CornerRadius(handleWidth / 2f),
     )
+}
+
+/** Which parts of the seek bar to draw on either side of the handle, in pixels. */
+object SeekTrackRules {
+    /** Where the played part ends and the rest begins; null for a part too short to draw. */
+    data class Parts(val playedEnd: Float?, val restStart: Float?)
+
+    /** A part shorter than this many track heights reads as a stray dot beside the handle, not a bar. */
+    private const val SHORTEST_PART = 3f
+
+    /**
+     * Each part keeps [gap] clear of the handle at [x]. Just after the start, or just before the end,
+     * the part left over is too short to read as a bar, so only the handle shows on that side. The
+     * end stop belongs to the rest of the track and shows with it.
+     */
+    fun parts(width: Float, x: Float, handleWidth: Float, gap: Float, trackHeight: Float): Parts {
+        val shortest = trackHeight * SHORTEST_PART
+        val playedEnd = (x - handleWidth / 2f - gap).takeIf { it >= shortest }
+        val restStart = (x + handleWidth / 2f + gap).takeIf { width - it >= shortest }
+        return Parts(playedEnd, restStart)
+    }
 }
 
 /**
