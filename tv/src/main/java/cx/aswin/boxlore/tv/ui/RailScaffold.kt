@@ -198,7 +198,8 @@ private fun NowPlayingRailItem(nowPlaying: StateFlow<NowPlaying?>, open: Boolean
     ) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp)) {
-                Artwork(shown.artworkUrl, Modifier.fillMaxSize(), CircleShape)
+                // A rounded square, like the covers on Home: a circle cut off the show names in their corners.
+                Artwork(shown.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(10.dp))
                 Box(
                     Modifier.align(Alignment.BottomEnd).size(18.dp).background(TvColors.surfaceHighest, CircleShape),
                     contentAlignment = Alignment.Center,

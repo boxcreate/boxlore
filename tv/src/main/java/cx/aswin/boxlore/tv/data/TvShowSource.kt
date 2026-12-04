@@ -51,6 +51,10 @@ internal class TvShowSource(
         return found.map { TvMapping.show(it, state.isSubscribed(it.id.toString())) }.also { shows -> described.update { it + shows.associateBy(TvShow::id) } }
     }
 
+    /** Episodes matching [query], or null when the API could not be reached; ones with no audio are left out. */
+    suspend fun searchEpisodes(query: String): List<TvEpisode>? =
+        catalog.searchEpisodes(query, country())?.mapNotNull { item -> TvMapping.episode(item, item.feedId?.let { named(it.toString()) }) }
+
     /**
      * Loads the chart for [genre] (null for all genres) unless it is loaded or already loading, so
      * two asks for one chart load it once; a failed load leaves no chart, so the next ask tries again.

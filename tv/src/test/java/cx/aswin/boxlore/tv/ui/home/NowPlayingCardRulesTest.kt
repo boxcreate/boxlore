@@ -22,4 +22,17 @@ class NowPlayingCardRulesTest {
         assertEquals(CardMode.Resting, NowPlayingCardRules.mode("1", now(isPlaying = false, loaded = false)))
         assertEquals(CardMode.Resting, NowPlayingCardRules.mode("1", now(isPlaying = true, id = "2")))
     }
+
+    @Test
+    fun `the cover stays square when a long title makes the card taller`() {
+        // Regression: the cover kept the short card's width at the taller card's height, cropping it to a strip.
+        assertEquals(482, NowPlayingCardRules.coverSide(height = 482, room = 1200, fallback = 420))
+        assertEquals(420, NowPlayingCardRules.coverSide(height = 420, room = 1200, fallback = 420))
+    }
+
+    @Test
+    fun `the cover never takes more room than the card has, and has a size while the height is unknown`() {
+        assertEquals(300, NowPlayingCardRules.coverSide(height = 482, room = 300, fallback = 420))
+        assertEquals(420, NowPlayingCardRules.coverSide(height = null, room = 1200, fallback = 420))
+    }
 }

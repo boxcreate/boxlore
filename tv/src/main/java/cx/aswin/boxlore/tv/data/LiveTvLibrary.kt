@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,10 +111,23 @@ class LiveTvLibrary(
 
     override fun sortedShows(sort: ShowSort): Flow<List<TvShow>> = store.state.map { TvLibraryRules.sorted(it.shows, it, sort) }.distinctUntilChanged()
 
+    /**
+     * Shows and episodes for [query], asked for together. Found episodes are kept like a show page's,
+     * so playing one or opening its page works; a copy already read from its show's feed stays.
+     */
     override suspend fun search(query: String): TvSearchResult {
         if (source.charts.value[ALL_GENRES] == null) scope.launch { source.loadChart(null) }
-        val found = source.search(query) ?: return TvSearchResult.NoConnection(query)
-        return TvSearchResult.Found(query, found, emptyList())
+        return coroutineScope {
+            val episodeSearch = async { source.searchEpisodes(query) }
+            val shows = source.search(query)
+            val episodes = episodeSearch.await()
+            if (shows == null && episodes == null) return@coroutineScope TvSearchResult.NoConnection(query)
+            val found = episodes.orEmpty().distinctBy(TvEpisode::id).take(SEARCH_EPISODES)
+            fetchedEpisodes.update { known -> known + found.filterNot { it.id in known }.associateBy(TvEpisode::id) }
+            val kept = fetchedEpisodes.value
+            val state = store.state.value
+            TvSearchResult.Found(query, shows.orEmpty(), found.map { state.shown(kept[it.id] ?: it) })
+        }
     }
 
     /** A show's name and artwork from the API, for a show followed elsewhere; null when that failed. */
@@ -217,6 +232,9 @@ class LiveTvLibrary(
         const val PARALLEL_READS = 3
         const val NEWEST_ONLY = 3
         const val PAGE_EPISODES = 50
+
+        // A short list under the shows: a remote scrolls a long one slowly.
+        const val SEARCH_EPISODES = 12
 
         // Every episode the feed lists; the feed reader still stops at its size limit.
         const val WHOLE_FEED = Int.MAX_VALUE

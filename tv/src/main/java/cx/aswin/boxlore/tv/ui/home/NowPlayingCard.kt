@@ -31,8 +31,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -93,7 +96,7 @@ fun NowPlayingCard(episode: TvEpisode, playback: TvPlayback, first: Modifier, on
             CardButtons(mode, first, onMain = { NowPlayingCardRules.press(mode, playback, episode.id) }, playback, onOpenPlayer, onOpenEpisode)
         }
         // The card's own clip rounds the art's outer corners; a plain inner edge avoids a second, path-shaped clip.
-        Artwork(episode.artworkUrl, Modifier.width(CardHeight).fillMaxHeight(), RectangleShape)
+        Artwork(episode.artworkUrl, Modifier.fillMaxHeight().squareToHeight(CardHeight), RectangleShape)
     }
 }
 
@@ -149,4 +152,24 @@ object NowPlayingCardRules {
     fun press(mode: CardMode, playback: TvPlayback, episodeId: String) {
         if (mode == CardMode.Resting) playback.play(episodeId) else playback.togglePlayPause()
     }
+
+    /**
+     * The cover's side: as tall as the card, so a card grown for a two-line title shows the whole
+     * square cover instead of cropping it to a strip; never wider than the room left; [fallback]
+     * while the card's height is still being worked out.
+     */
+    fun coverSide(height: Int?, room: Int, fallback: Int): Int = minOf(height ?: fallback, room).coerceAtLeast(0)
 }
+
+/** A square as tall as the space it is given (see [NowPlayingCardRules.coverSide]). */
+private fun Modifier.squareToHeight(fallback: Dp): Modifier =
+    layout { measurable, constraints ->
+        val side =
+            NowPlayingCardRules.coverSide(
+                height = if (constraints.hasBoundedHeight) constraints.maxHeight else null,
+                room = constraints.maxWidth,
+                fallback = fallback.roundToPx(),
+            ).coerceAtLeast(constraints.minWidth)
+        val placeable = measurable.measure(Constraints.fixed(side, side))
+        layout(side, side) { placeable.place(0, 0) }
+    }

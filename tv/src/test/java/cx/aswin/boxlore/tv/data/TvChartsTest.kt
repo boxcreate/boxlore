@@ -29,6 +29,8 @@ class TvChartsTest {
 
         override suspend fun search(query: String): List<SearchFeed>? = null
 
+        override suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem>? = null
+
         override suspend fun show(showId: Long): V2PodcastResponse? = null
 
         override suspend fun episodes(showId: Long): List<EpisodeItem>? = null
@@ -83,6 +85,49 @@ class TvChartsTest {
             work.advanceUntilIdle()
             assertEquals(listOf("1"), (page.getCompleted() as ShowEpisodes.Loaded).episodes.map { it.id })
             mixRead.complete(null)
+        }
+
+    @Test
+    fun `search finds episodes as well as shows, and a found episode can be opened`(@TempDir folder: File) =
+        runTest {
+            val work = TestScope(StandardTestDispatcher(testScheduler))
+            val store = TvLibraryStore(File(folder, "library.json"), work, StandardTestDispatcher(testScheduler))
+            val countries = mutableListOf<String>()
+            val catalog = object : TvCatalog by Charts() {
+                override suspend fun search(query: String) = listOf(SearchFeed(id = 7, title = "Space Show"))
+
+                override suspend fun searchEpisodes(query: String, country: String): List<EpisodeItem> {
+                    countries += country
+                    return listOf(
+                        EpisodeItem(id = 70, title = "Mars", feedId = 7, feedTitle = "Space Show", enclosureUrl = "https://example.com/mars.mp3"),
+                        EpisodeItem(id = 71, title = "No audio", feedId = 7),
+                        EpisodeItem(id = 70, title = "Mars again", feedId = 7, enclosureUrl = "https://example.com/mars.mp3"),
+                    )
+                }
+            }
+            val library = LiveTvLibrary(store, catalog, feeds = null, scope = work, country = { "in" })
+
+            val found = library.search("space") as TvSearchResult.Found
+            assertEquals(listOf("7"), found.shows.map { it.id })
+            assertEquals(listOf("70"), found.episodes.map { it.id }, "an episode with no audio is left out, and one listed twice shows once")
+            assertEquals(listOf("in"), countries, "episodes are ranked for the TV's country")
+            assertEquals("Mars", library.episode("70").first()?.title, "a found episode can be opened and played")
+        }
+
+    @Test
+    fun `search still shows episodes when the show search fails`(@TempDir folder: File) =
+        runTest {
+            val work = TestScope(StandardTestDispatcher(testScheduler))
+            val store = TvLibraryStore(File(folder, "library.json"), work, StandardTestDispatcher(testScheduler))
+            val catalog = object : TvCatalog by Charts() {
+                override suspend fun searchEpisodes(query: String, country: String) =
+                    listOf(EpisodeItem(id = 80, title = "Black holes", feedId = 8, enclosureUrl = "https://example.com/bh.mp3"))
+            }
+            val library = LiveTvLibrary(store, catalog, feeds = null, scope = work, country = { "us" })
+
+            val found = library.search("black holes") as TvSearchResult.Found
+            assertEquals(emptyList<String>(), found.shows.map { it.id })
+            assertEquals(listOf("80"), found.episodes.map { it.id })
         }
 
     @Test
