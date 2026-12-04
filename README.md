@@ -63,7 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
-New features and improvements for the next release are currently in development.
+<b>⚡ Improved:</b>
+<ul align="left">
+<li>On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.</li>
+</ul>
+<b>🐛 Fixed:</b>
+<ul align="left">
+<li>On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.</li>
+</ul>
 <!-- release-upcoming:end -->
 
 
