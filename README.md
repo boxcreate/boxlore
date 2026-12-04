@@ -81,6 +81,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>On episode pages, Mark played stays at the end of the date and length line again, and long details scroll beside it instead of pushing it onto a line of its own.</li>
 <li>With TalkBack, changing Skip beginning, Skip ending, Seek backward or Seek forward in Settings › Playback now saves the new length instead of keeping the old one.</li>
 <li>Episodes you mark played without listening, in the player or with Mark all played, no longer count as listened on your other devices.</li>
+<li>On Wear OS, screens now fit small round watches and the largest text size: list rows, Your shows, Home, episode pages, the player, playback speed and the sleep timer no longer run past the edge of the screen.</li>
 </ul>
 <!-- release-upcoming:end -->
 
