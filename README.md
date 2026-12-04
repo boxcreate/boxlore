@@ -63,7 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
-New features and improvements for the next release are currently in development.
+<b>⚡ Improved:</b>
+<ul align="left">
+<li>The unfinished episodes list on Home now explains each swipe: Not for me archives the episode, which stays on the show’s page under Sort and view. After your first Mark all played, you see its confirmation first, then the question about marking old episodes played for you. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
+</ul>
+<b>🐛 Fixed:</b>
+<ul align="left">
+<li>On Home, the unfinished episodes card and list no longer cut off their buttons on small phones, with large text or in longer languages. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
+</ul>
 <!-- release-upcoming:end -->
 
 
