@@ -134,7 +134,6 @@ class AppContainerSmokeTest {
         assertFalse(switches.feedFirst())
         assertTrue(switches.upgradeRepair())
         assertTrue(switches.addressCheck())
-        assertTrue(switches.v2Discovery())
     }
 
     @Test
@@ -162,7 +161,6 @@ class AppContainerSmokeTest {
         assertTrue(next.feedFirst())
         assertFalse(next.upgradeRepair())
         assertTrue(next.addressCheck())
-        assertTrue(next.v2Discovery())
     }
 
     @Test

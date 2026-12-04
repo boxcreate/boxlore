@@ -29,7 +29,6 @@ class FeedFixSwitchesTest {
             listOf(
                 FeedFixSwitches.UPGRADE_REPAIR_OFF to "upgrade-repair-off",
                 FeedFixSwitches.ADDRESS_CHECK_OFF to "address-check-off",
-                FeedFixSwitches.V2_DISCOVERY_OFF to "v2-discovery-off",
             )
         flags.forEach { (flag, key) ->
             val asked = mutableListOf<String>()

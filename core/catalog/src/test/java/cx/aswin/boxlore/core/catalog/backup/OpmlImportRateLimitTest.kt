@@ -62,7 +62,7 @@ class OpmlImportRateLimitTest {
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val path = request.path.orEmpty().substringBefore('?')
-                    if (path == "/search") {
+                    if (path == "/v2/search") {
                         searches += path
                         return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"status":"true","feeds":[]}""")
                     }

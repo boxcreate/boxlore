@@ -166,7 +166,6 @@ class PodcastRepositoryHiddenShowsTest {
             rssRepository = RssPodcastRepository.createForTests(context, database),
             boxLoreApi = NetworkModule.createBoxLoreApi(base, client),
             boxLoreApiV2 = NetworkModule.createBoxLoreApiV2(base, client),
-            rolloutSwitches = RolloutSwitches(v2Discovery = { true }),
             hiddenShows = {
                 if (hiddenFails) error("DataStore unreadable")
                 hidden

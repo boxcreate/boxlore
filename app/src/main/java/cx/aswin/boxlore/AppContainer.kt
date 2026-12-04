@@ -331,16 +331,6 @@ class AppContainer(
     }
 
     /**
-     * Fail-open kill switch for the v2 discovery routes; uses the saved answer before PostHog is ready.
-     *
-     * LEGACY(own-ids): fallback to the v1 discovery routes. Remove at sunset step S7
-     * (MIGRATION.md §6) once the v1 API client methods are removed.
-     */
-    internal val v2DiscoverySwitch: SavedKillSwitch by lazy {
-        SavedKillSwitch.create(appContext, FeedFixSwitches.V2_DISCOVERY_OFF)
-    }
-
-    /**
      * Saves each loaded answer of the switches above for the next process; called from
      * `PostHogAndroidConfig.onFeatureFlags`. Added in P4 (own episode IDs, plan section 11, Rollback).
      *
@@ -350,18 +340,17 @@ class AppContainer(
     internal val rolloutFlagMemory: RolloutFlagMemory by lazy {
         RolloutFlagMemory(
             feedFirst = feedFirstSwitch,
-            killSwitches = listOf(upgradeRepairSwitch, addressCheckSwitch, v2DiscoverySwitch),
+            killSwitches = listOf(upgradeRepairSwitch, addressCheckSwitch),
         )
     }
 
     /**
      * The v2 build's rollout switches handed to :core:catalog: `feed_first` (off without an answer,
-     * fixed per process) and the fail-open kill switches for upgrade repair, the daily address
-     * check and v2 discovery. Added in P4 (own episode IDs, plan section 11, Rollback).
+     * fixed per process) and the fail-open kill switches for upgrade repair and the daily address
+     * check. Added in P4 (own episode IDs, plan section 11, Rollback).
      *
-     * LEGACY(own-ids): the `feedFirst` and `v2Discovery` wiring is the staged rollout and the v1
-     * discovery fallback. Remove both at sunset step S7 (MIGRATION.md §6) once `feed_first` has been
-     * at 100% for 30 days and the v1 API client methods are removed.
+     * LEGACY(own-ids): the `feedFirst` wiring is the staged rollout. Remove it at sunset step S7
+     * (MIGRATION.md §6) once `feed_first` has been at 100% for 30 days.
      */
     val rolloutSwitches: RolloutSwitches by lazy {
         RolloutSwitches(
@@ -369,15 +358,13 @@ class AppContainer(
             feedFirst = { feedFirstSwitch.isOn() },
             upgradeRepair = { upgradeRepairSwitch.isOn() },
             addressCheck = { addressCheckSwitch.isOn() },
-            // LEGACY(own-ids): v1 discovery fallback; remove at S7.
-            v2Discovery = { v2DiscoverySwitch.isOn() },
         )
     }
 
     init {
-        // Briefing link builders and chapters run outside PodcastRepository (features, playback);
-        // they follow the same v2 discovery switch and translator. Nothing is opened here.
-        DiscoveryRouting.install(v2Discovery = { rolloutSwitches.v2Discovery() }, episodeIds = discoveryEpisodeIds)
+        // Briefing chapters run outside PodcastRepository (features, playback); they use the same
+        // translator. Nothing is opened here.
+        DiscoveryRouting.install(episodeIds = discoveryEpisodeIds)
     }
 
     /**

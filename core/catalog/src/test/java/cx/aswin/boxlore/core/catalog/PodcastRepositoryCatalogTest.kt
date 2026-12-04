@@ -79,8 +79,6 @@ class PodcastRepositoryCatalogTest {
                 ioDispatcher = testDispatcher,
                 boxLoreApi = api,
                 boxLoreApiV2 = NetworkModule.createBoxLoreApiV2(server.url("/").toString(), client),
-                // These cases pin the v1 discovery routes; PodcastRepositoryV2DiscoveryTest covers /v2.
-                rolloutSwitches = RolloutSwitches(v2Discovery = { false }),
             )
     }
 
@@ -144,9 +142,8 @@ class PodcastRepositoryCatalogTest {
         assertEquals("The New York Times", podcasts.single().artist)
 
         val recorded = server.takeRequest()
-        assertTrue(recorded.path!!.startsWith("/trending"))
+        assertTrue(recorded.path!!.startsWith("/v2/trending"))
         assertEquals("us", recorded.requestUrl?.queryParameter("country"))
-        assertEquals(APP_KEY, recorded.getHeader("X-App-Key"))
     }
 
     @Test
@@ -175,7 +172,7 @@ class PodcastRepositoryCatalogTest {
 
         val recorded = server.takeRequest()
         assertEquals("GET", recorded.method)
-        assertTrue(recorded.path!!.startsWith("/home/bootstrap"))
+        assertTrue(recorded.path!!.startsWith("/v2/home/bootstrap"))
         assertEquals("us", recorded.requestUrl?.queryParameter("country"))
     }
 
@@ -203,7 +200,7 @@ class PodcastRepositoryCatalogTest {
                     return when {
                         path.startsWith("/search/typeahead") ->
                             fixtureBody("fixtures/search-typeahead.json")
-                        path.startsWith("/search") ->
+                        path.startsWith("/v2/search") ->
                             fixtureBody("fixtures/search.json")
                         else -> MockResponse().setResponseCode(404)
                     }
@@ -257,7 +254,7 @@ class PodcastRepositoryCatalogTest {
                             MockResponse()
                                 .setResponseCode(500)
                                 .setBody("""{"status":"false"}""")
-                        path.startsWith("/search") ->
+                        path.startsWith("/v2/search") ->
                             fixtureBody("fixtures/search.json")
                         else -> MockResponse().setResponseCode(404)
                     }

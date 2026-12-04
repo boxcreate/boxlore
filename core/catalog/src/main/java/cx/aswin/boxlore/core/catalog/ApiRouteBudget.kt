@@ -102,7 +102,7 @@ class ApiRouteBudget(
         /** `GET /podcast`: one show's details, by ID, feed address or GUID. */
         const val PODCAST = "podcast"
 
-        /** `GET /search`: the OPML import's title search. */
+        /** `GET /v2/search`: the OPML import's title search. */
         const val SEARCH = "search"
 
         /** `GET /v2/episodes`: one page of a show's episode list. */

@@ -22,10 +22,8 @@ import retrofit2.awaitResponse
  * rank, dedupe or show them. A failed request keeps the last good answer of the same request in this
  * process, and recommendations keep the last good picks across restarts ([RecommendationsLastGood]);
  * with neither, the answer is empty and, for Home's bootstrap and picks, marked failed so Home and
- * Explore keep what they show. Discovery never falls back to the v1 routes on a failure; only the
- * app's `v2Discovery` switch ([RolloutSwitches.v2Discovery]) sends it back to them. Show search
- * stays on v1 `/search`: shows carry no episode IDs, and `/v2/search` has no Apple or Podcast Index
- * results.
+ * Explore keep what they show. Discovery never falls back to the v1 routes. Show search is on
+ * `/v2/search`, which gives the same shows as v1 `/search` (catalog, Apple and Podcast Index).
  *
  * Added in P4 PR 12 of the own-episode-IDs plan (plan section 9, v2 discovery routes).
  */
