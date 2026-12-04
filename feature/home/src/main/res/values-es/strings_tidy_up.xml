@@ -6,12 +6,14 @@
         <item quantity="other">%1$d episodios sin terminar</item>
     </plurals>
     <string name="home_unfinished_idle">Sin escuchar desde hace una semana</string>
-    <string name="home_unfinished_total_left">Quedan %1$s en total</string>
+    <string name="home_unfinished_details">Sin escuchar desde hace una semana · quedan\u00A0%1$s</string>
     <string name="home_unfinished_hide">Ocultar por ahora</string>
     <string name="home_unfinished_review">Revisar</string>
     <string name="home_unfinished_mark_all">Marcar todos como escuchados</string>
     <string name="home_unfinished_close">Cerrar</string>
-    <string name="home_unfinished_swipe_hint">Desliza a la derecha: escuchado · A la izquierda: no es para mí</string>
+    <string name="home_unfinished_hint_played">Desliza a la derecha para marcarlo como escuchado</string>
+    <string name="home_unfinished_hint_not_for_me">Desliza a la izquierda si no es para ti</string>
+    <string name="home_unfinished_hint_not_for_me_detail">Se archiva, no se borra. Lo encontrarás en la página del podcast, en Ordenar y ver.</string>
     <string name="home_unfinished_row_details">Quedan %1$s · %2$s</string>
     <string name="home_unfinished_played">Escuchado</string>
     <string name="home_unfinished_not_for_me">No es para mí</string>
@@ -35,7 +37,7 @@
         <item quantity="other">Progreso borrado de %1$d episodios</item>
     </plurals>
     <string name="home_unfinished_marked_one">Marcado como escuchado</string>
-    <string name="home_unfinished_archived_one">Archivado</string>
+    <string name="home_unfinished_archived_one">Archivado. Lo encontrarás en la página del podcast.</string>
     <string name="home_unfinished_started_over_one">Progreso borrado</string>
     <plurals name="home_unfinished_auto_marked">
         <item quantity="one">%1$d episodio antiguo marcado como escuchado</item>

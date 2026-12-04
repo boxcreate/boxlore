@@ -50,7 +50,9 @@ class UnfinishedTidyUpPreferencesTest {
     @Test
     fun `the question is claimed once ever and a clean-up run only when due`() = runTest {
         val tidyUp = UserPreferencesRepository(context).unfinishedTidyUp
+        assertFalse(tidyUp.questionAskedStream.first())
         assertTrue(tidyUp.claimQuestion())
+        assertTrue(tidyUp.questionAskedStream.first())
         assertFalse(tidyUp.claimQuestion())
         assertFalse(UserPreferencesRepository(context).unfinishedTidyUp.claimQuestion())
 

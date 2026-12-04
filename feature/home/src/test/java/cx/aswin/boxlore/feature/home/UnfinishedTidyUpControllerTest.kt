@@ -95,7 +95,7 @@ class UnfinishedTidyUpControllerTest {
     }
 
     @Test
-    fun `the first Mark all played asks the question once, and later ones show a snackbar whose Undo puts the episodes back`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the first Mark all played shows its snackbar first and asks the question once it has gone`() = runTest(UnconfinedTestDispatcher()) {
         store.idle = idle("a" to 10, "b" to 12, "c" to 20)
         val tidyUp = controller()
         tidyUp.onRankingPass(1L)
@@ -104,54 +104,70 @@ class UnfinishedTidyUpControllerTest {
         advanceUntilIdle()
         assertEquals(listOf(UnfinishedTidyUpAction.MARK_PLAYED to listOf("c", "b", "a")), store.applied)
         assertTrue(tidyUp.ui.value.episodes.isEmpty())
-        assertEquals(3, tidyUp.ui.value.question?.count)
-        assertNull(tidyUp.ui.value.homeSnack)
         assertEquals(1, rankRequests, "one ranking pass so Daily Mix drops them")
+        // The result comes first, on its own; the question waits for it.
+        val first = tidyUp.ui.value.homeSnack!!
+        assertEquals(TidyUpMessage.MARKED_ALL to 3, first.message to first.count)
+        assertTrue(first.brief, "brief, because the question follows")
+        assertNull(tidyUp.ui.value.question)
 
+        tidyUp.snackDone(first.id)
+        advanceUntilIdle()
+        assertNull(tidyUp.ui.value.homeSnack)
+        assertTrue(tidyUp.ui.value.question != null)
         tidyUp.answerQuestion(turnOn = false)
         advanceUntilIdle()
         assertNull(tidyUp.ui.value.question)
         assertFalse(settings.markOld.value)
-        // The first Mark all played keeps its Undo once the question is answered.
-        assertEquals(TidyUpMessage.MARKED_ALL to 3, tidyUp.ui.value.homeSnack?.let { it.message to it.count })
 
         store.idle = idle("d" to 9, "e" to 11, "f" to 13)
         tidyUp.onRankingPass(2L)
         tidyUp.markAllPlayed(TidyUpSource.CARD)
         advanceUntilIdle()
-        assertNull(tidyUp.ui.value.question, "never asked again")
         val snack = tidyUp.ui.value.homeSnack!!
-        assertEquals(TidyUpMessage.MARKED_ALL, snack.message)
-        assertEquals(3, snack.count)
-
-        tidyUp.undo(snack.id)
+        assertEquals(TidyUpMessage.MARKED_ALL to 3, snack.message to snack.count)
+        assertFalse(snack.brief)
+        tidyUp.snackDone(snack.id)
         advanceUntilIdle()
-        assertEquals(listOf(snack.undo), store.undone)
-        assertEquals(listOf("f", "e", "d"), tidyUp.ui.value.episodes.map { it.episodeId })
+        assertNull(tidyUp.ui.value.question, "never asked again")
+
+        store.idle = idle("g" to 9, "h" to 11, "i" to 13)
+        tidyUp.onRankingPass(4L)
+        tidyUp.markAllPlayed(TidyUpSource.CARD)
+        advanceUntilIdle()
+        val last = tidyUp.ui.value.homeSnack!!
+        tidyUp.undo(last.id)
+        advanceUntilIdle()
+        assertEquals(listOf(last.undo), store.undone)
+        assertEquals(listOf("i", "h", "g"), tidyUp.ui.value.episodes.map { it.episodeId })
         assertNull(tidyUp.ui.value.homeSnack)
-        assertEquals(3, rankRequests)
-        assertEquals(listOf("mark_all", "mark_all", "undo"), events.map { it.first })
+        assertEquals(listOf("mark_all", "mark_all", "mark_all", "undo"), events.map { it.first })
     }
 
     @Test
-    fun `Turn on in the question switches the clean-up on, and its Undo keeps the question open`() = runTest(UnconfinedTestDispatcher()) {
+    fun `Undo on the first snackbar leaves the question for next time, and Turn on switches the clean-up on`() = runTest(UnconfinedTestDispatcher()) {
         store.idle = idle("a" to 10, "b" to 12, "c" to 20)
         val tidyUp = controller()
         tidyUp.onRankingPass(1L)
         tidyUp.markAllPlayed(TidyUpSource.LIST)
         advanceUntilIdle()
 
-        tidyUp.undoFromQuestion()
+        tidyUp.undo(tidyUp.ui.value.homeSnack!!.id)
         advanceUntilIdle()
         assertEquals(1, store.undone.size)
         assertEquals(3, tidyUp.ui.value.episodes.size)
-        assertNull(tidyUp.ui.value.question!!.undo, "the result row goes; the question stays")
+        assertNull(tidyUp.ui.value.question, "undone: no question")
 
+        tidyUp.markAllPlayed(TidyUpSource.CARD)
+        advanceUntilIdle()
+        val again = tidyUp.ui.value.homeSnack!!
+        assertTrue(again.brief, "still not asked")
+        tidyUp.snackDone(again.id)
+        advanceUntilIdle()
         tidyUp.answerQuestion(turnOn = true)
         advanceUntilIdle()
         assertTrue(settings.markOld.value)
         assertNull(tidyUp.ui.value.question)
-        assertNull(tidyUp.ui.value.homeSnack, "already undone in the sheet: no second Undo")
         assertTrue(Triple("auto_cleanup_on", 0, "question") in events)
     }
 
@@ -267,34 +283,16 @@ class UnfinishedTidyUpControllerTest {
         assertNull(tidyUp.ui.value.listSnack)
         assertEquals(listOf("c", "b", "a"), tidyUp.ui.value.episodes.map { it.episodeId })
 
+        // The result still shows with Undo; a question that can't be recorded isn't asked.
         settings.failClaim = true
         tidyUp.markAllPlayed(TidyUpSource.LIST)
         advanceUntilIdle()
+        val marked = tidyUp.ui.value.homeSnack!!
+        assertEquals(TidyUpMessage.MARKED_ALL to 3, marked.message to marked.count)
+        tidyUp.snackDone(marked.id)
+        advanceUntilIdle()
         assertNull(tidyUp.ui.value.question)
-        assertEquals(TidyUpMessage.MARKED_ALL to 3, tidyUp.ui.value.homeSnack?.let { it.message to it.count })
         assertEquals(3, reported.size)
-    }
-
-    @Test
-    fun `a question Undo that fails after the question closed moves to a snackbar`() = runTest(UnconfinedTestDispatcher()) {
-        store.idle = idle("a" to 10, "b" to 12, "c" to 20)
-        expectFailures = true
-        val tidyUp = controller()
-        tidyUp.onRankingPass(1L)
-        tidyUp.markAllPlayed(TidyUpSource.CARD)
-        advanceUntilIdle()
-        val undo = tidyUp.ui.value.question!!.undo
-
-        store.undoGate = CompletableDeferred()
-        store.failUndos = 1
-        tidyUp.undoFromQuestion()
-        tidyUp.answerQuestion(turnOn = false)
-        store.undoGate!!.complete(Unit)
-        advanceUntilIdle()
-
-        assertNull(tidyUp.ui.value.question)
-        assertEquals(undo, tidyUp.ui.value.homeSnack?.undo)
-        assertEquals(1, reported.size)
     }
 
     @Test
@@ -308,7 +306,7 @@ class UnfinishedTidyUpControllerTest {
         advanceUntilIdle()
         assertEquals(listOf("b"), store.excludedOnApply.single().toList())
         assertEquals(UnfinishedTidyUpAction.MARK_PLAYED to listOf("c", "a"), store.applied.single())
-        assertEquals(2, tidyUp.ui.value.question?.count)
+        assertEquals(2, tidyUp.ui.value.homeSnack?.count)
     }
 
     @Test
@@ -406,9 +404,6 @@ class UnfinishedTidyUpControllerTest {
         var failWrites = 0
         var failUndos = 0
 
-        /** When set, an undo waits for it before it runs (or fails). */
-        var undoGate: CompletableDeferred<Unit>? = null
-
         override suspend fun idleUnfinished(nowMs: Long, excludedEpisodeIds: Collection<String>): List<UnfinishedEpisode> {
             reads++
             val read = idle.filter { it.episodeId !in excludedEpisodeIds }.sortedBy { it.lastPlayedAt }
@@ -436,7 +431,6 @@ class UnfinishedTidyUpControllerTest {
         }
 
         override suspend fun undo(undo: UnfinishedTidyUpUndo, nowMs: Long): List<UnfinishedEpisode> {
-            undoGate?.await()
             if (failUndos > 0) {
                 failUndos--
                 throw java.io.IOException("undo failed")
@@ -452,7 +446,7 @@ class UnfinishedTidyUpControllerTest {
         val markOld = MutableStateFlow(false)
         val hiddenUntil = MutableStateFlow(0L)
         val swipes = MutableStateFlow(0)
-        private var asked = false
+        private val asked = MutableStateFlow(false)
         private var lastRun = 0L
         val kept = MutableStateFlow<Map<String, Long>>(emptyMap())
 
@@ -473,9 +467,11 @@ class UnfinishedTidyUpControllerTest {
 
         var failClaim = false
 
+        override val questionAskedStream = asked
+
         override suspend fun claimQuestion(): Boolean {
             if (failClaim) throw java.io.IOException("preferences unreadable")
-            return !asked.also { asked = true }
+            return !asked.value.also { asked.value = true }
         }
 
         override suspend fun claimAutoCleanupRun(nowMs: Long, isDue: (lastRunMs: Long) -> Boolean): Boolean {

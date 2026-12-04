@@ -21,16 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -125,6 +124,8 @@ internal fun UnfinishedEpisodesSheet(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            // The guide scrolls with the rows, so short windows keep room for the list.
+            if (ui.showSwipeHint) item(key = SWIPE_GUIDE_KEY) { SwipeGuide(Modifier.padding(bottom = 12.dp).testTag(UNFINISHED_HINT_TAG)) }
             val count = ui.episodes.size
             itemsIndexed(ui.episodes, key = { _, episode -> episode.episodeId }) { index, episode ->
                 UnfinishedRow(
@@ -143,56 +144,86 @@ internal fun UnfinishedEpisodesSheet(
 
 @Composable
 private fun UnfinishedListHeader(ui: UnfinishedTidyUpUi, onClose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp).testTag(UNFINISHED_SHEET_TAG), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = pluralStringResource(R.plurals.home_unfinished_title, ui.episodes.size, ui.episodes.size),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            if (ui.totalRemainingMs > 0L) {
+    Column(Modifier.fillMaxWidth().testTag(UNFINISHED_SHEET_TAG)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stringResource(R.string.home_unfinished_total_left, tidyUpDurationText(ui.totalRemainingMs)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    text = pluralStringResource(R.plurals.home_unfinished_title, ui.episodes.size, ui.episodes.size),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = GoogleSansWeight.semiBold,
                 )
+                Text(unfinishedDetailsText(ui.totalRemainingMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (ui.showSwipeHint) {
-                Row(Modifier.padding(top = 8.dp).testTag(UNFINISHED_HINT_TAG), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Swipe, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.home_unfinished_swipe_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            IconButton(onClick = onClose, modifier = Modifier.testTag(UNFINISHED_CLOSE_TAG)) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.home_unfinished_close), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = onClose, modifier = Modifier.testTag(UNFINISHED_CLOSE_TAG)) {
-            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.home_unfinished_close), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** What each swipe does, in the colours of its swipe; Not for me says it archives and where archived episodes are. */
+@Composable
+private fun SwipeGuide(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SwipeGuideRow(
+            icon = Icons.Rounded.Check,
+            container = MaterialTheme.colorScheme.primary,
+            content = MaterialTheme.colorScheme.onPrimary,
+            title = stringResource(R.string.home_unfinished_hint_played),
+        )
+        SwipeGuideRow(
+            icon = Icons.Rounded.ThumbDown,
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            content = MaterialTheme.colorScheme.onTertiaryContainer,
+            title = stringResource(R.string.home_unfinished_hint_not_for_me),
+            detail = stringResource(R.string.home_unfinished_hint_not_for_me_detail),
+        )
+    }
+}
+
+@Composable
+private fun SwipeGuideRow(icon: ImageVector, container: Color, content: Color, title: String, detail: String? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(32.dp).background(container, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.weight(1f).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = GoogleSansWeight.medium)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun UnfinishedListFooter(count: Int, onStartAllOver: () -> Unit, onMarkAll: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FilledTonalButton(
-            onClick = onStartAllOver,
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag(UNFINISHED_START_ALL_OVER_TAG),
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-        ) {
-            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.home_unfinished_start_all_over), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Button(
-            onClick = onMarkAll,
-            modifier = Modifier.weight(1.3f).heightIn(min = 56.dp).testTag(UNFINISHED_LIST_MARK_ALL_TAG),
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-        ) {
-            Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(pluralStringResource(R.plurals.home_unfinished_mark_all_count, count, count), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    TidyUpButtonPair(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+        secondary = {
+            FilledTonalButton(
+                onClick = onStartAllOver,
+                modifier = Modifier.heightIn(min = 52.dp).testTag(UNFINISHED_START_ALL_OVER_TAG),
+                contentPadding = FOOTER_BUTTON_PADDING,
+            ) {
+                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.home_unfinished_start_all_over), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        primary = {
+            Button(
+                onClick = onMarkAll,
+                modifier = Modifier.heightIn(min = 52.dp).testTag(UNFINISHED_LIST_MARK_ALL_TAG),
+                contentPadding = FOOTER_BUTTON_PADDING,
+            ) {
+                Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(pluralStringResource(R.plurals.home_unfinished_mark_all_count, count, count), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        },
+    )
 }
 
 /**
@@ -347,7 +378,7 @@ internal fun segmentShape(index: Int, count: Int): Shape {
     )
 }
 
-/** Shows [snack] on [hostState] with Undo; reports Undo or its end once. Shown again after a rotation until one happens. */
+/** Shows [snack] on [hostState] with Undo, briefly when a question follows; reports Undo or its end once. Shown again after a rotation until one happens. */
 @Composable
 internal fun TidyUpSnackbarEffect(snack: TidyUpSnack?, hostState: SnackbarHostState, onUndo: (Long) -> Unit, onDone: (Long) -> Unit) {
     val message = snack?.let { tidyUpMessageText(it) }
@@ -356,7 +387,8 @@ internal fun TidyUpSnackbarEffect(snack: TidyUpSnack?, hostState: SnackbarHostSt
     val latestDone by rememberUpdatedState(onDone)
     LaunchedEffect(snack?.id) {
         val shown = snack ?: return@LaunchedEffect
-        val result = hostState.showSnackbar(message.orEmpty(), actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        val duration = if (shown.brief) SnackbarDuration.Short else SnackbarDuration.Long
+        val result = hostState.showSnackbar(message.orEmpty(), actionLabel = undoLabel, duration = duration)
         if (result == SnackbarResult.ActionPerformed) latestUndo(shown.id) else latestDone(shown.id)
     }
 }
@@ -370,6 +402,11 @@ private fun tidyUpMessageText(snack: TidyUpSnack): String = when (snack.message)
     TidyUpMessage.ARCHIVED_ONE -> stringResource(R.string.home_unfinished_archived_one)
     TidyUpMessage.STARTED_OVER_ONE -> stringResource(R.string.home_unfinished_started_over_one)
 }
+
+private const val SWIPE_GUIDE_KEY = "swipe_guide"
+
+/** A little tighter than Material's default, so the footer's two buttons share a row on 360dp phones. */
+private val FOOTER_BUTTON_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
 
 internal const val UNFINISHED_SHEET_TAG = "home_unfinished_sheet"
 internal const val UNFINISHED_LIST_TAG = "home_unfinished_list"

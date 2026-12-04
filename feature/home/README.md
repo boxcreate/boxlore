@@ -36,7 +36,7 @@ Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes,
 ### Unfinished episodes
 
 - `UnfinishedTidyUpController` (in `HomeViewModel`) drives the card under Daily Mix, the list and the one-time question (`UnfinishedTidyUpHost`) via `:core:playback`'s `UnfinishedEpisodeStore`; actions apply in memory with Undo and request one ranking pass.
-- The card needs three episodes idle a week (7–30 days with automatic clean-up on); × hides it 14 days. The first Mark all played asks once about the clean-up, which runs at most daily on Home start, skipping the playing episode.
+- The card needs three episodes idle a week (7–30 days with clean-up on); × hides it 14 days. The clean-up question follows the first Mark all played's snackbar; the clean-up runs at most daily on Home start, skipping the playing episode.
 
 ## Hero styles
 
