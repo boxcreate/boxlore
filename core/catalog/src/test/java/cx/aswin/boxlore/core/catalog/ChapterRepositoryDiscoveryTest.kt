@@ -33,7 +33,7 @@ class ChapterRepositoryDiscoveryTest {
             requested += url
             recorded
         }
-        DiscoveryRouting.install({ true }, FakeIds)
+        DiscoveryRouting.install(FakeIds)
     }
 
     @After

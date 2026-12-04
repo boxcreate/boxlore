@@ -74,10 +74,10 @@ class SavedKillSwitchTest {
     @Test
     fun eachFlagHasItsOwnSavedFile() {
         val names =
-            listOf(FeedFixSwitches.UPGRADE_REPAIR_OFF, FeedFixSwitches.ADDRESS_CHECK_OFF, FeedFixSwitches.V2_DISCOVERY_OFF)
+            listOf(FeedFixSwitches.UPGRADE_REPAIR_OFF, FeedFixSwitches.ADDRESS_CHECK_OFF)
                 .map(SavedKillSwitch::lastKnownFile)
 
-        assertEquals(listOf("kill_switch_upgrade_repair_off", "kill_switch_address_check_off", "kill_switch_v2_discovery_off"), names)
+        assertEquals(listOf("kill_switch_upgrade_repair_off", "kill_switch_address_check_off"), names)
         assertFalse(FeedFirstSwitch.LAST_KNOWN_FILE in names)
     }
 

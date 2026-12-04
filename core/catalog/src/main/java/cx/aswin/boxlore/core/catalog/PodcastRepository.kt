@@ -14,14 +14,12 @@ import cx.aswin.boxlore.core.network.BoxLoreApi
 import cx.aswin.boxlore.core.network.BoxLoreApiV2
 import cx.aswin.boxlore.core.network.NetworkModule
 import cx.aswin.boxlore.core.network.model.CuratedCuriosityResponseDto
-import cx.aswin.boxlore.core.network.session.ApiErrorCodes
 import cx.aswin.boxlore.core.prefs.PrefsFileMigrator
 import cx.aswin.boxlore.core.rss.RssPodcastRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
-import retrofit2.awaitResponse
 
 /**
  * Repository for podcast data via Boxlore API (Cloudflare Worker → Podcast Index).
@@ -59,10 +57,9 @@ class PodcastRepository(
      */
     boxLoreApiV2: BoxLoreApiV2? = null,
     /**
-     * The v2 build's rollout switches (feed-first show pages, v2 discovery, address check, upgrade
-     * repair), from the app's PostHog flags. Added in P4 (plan section 11, Rollback). Discovery
-     * reads [RolloutSwitches.v2Discovery] per request ([usesV2Discovery]) and
-     * [RolloutSwitches.feedFirst] for the show-page source ([showPageSource], P4 PR 16).
+     * The v2 build's rollout switches (feed-first show pages, address check, upgrade repair), from
+     * the app's PostHog flags. Added in P4 (plan section 11, Rollback). The show-page source reads
+     * [RolloutSwitches.feedFirst] ([showPageSource], P4 PR 16).
      */
     val rolloutSwitches: RolloutSwitches = RolloutSwitches(),
     /** Trusted alias reads for links, pushes, shares and Android Auto (P4 PR 13); none in older tests. */
@@ -156,13 +153,6 @@ class PodcastRepository(
             context.applicationContext.getSharedPreferences(RecommendationsLastGood.FILE, android.content.Context.MODE_PRIVATE)
         }
 
-    /**
-     * True while discovery uses the `/v2` routes ([RolloutSwitches.v2Discovery]), read per request.
-     *
-     * LEGACY(own-ids): the v1 discovery fallback. Remove at sunset step S7 (MIGRATION.md §6) once the
-     * v1 API client methods are removed.
-     */
-    internal fun usesV2Discovery(): Boolean = rolloutSwitches.v2Discovery()
     internal val contentCatalogPreferences =
         context.applicationContext.getSharedPreferences(
             "content_catalog_cache",
@@ -194,17 +184,7 @@ class PodcastRepository(
             val queryLanguages =
                 resolveContentLanguagesForQuery(languages, resolvedCountry ?: "us")
                     .joinToString(",")
-            if (usesV2Discovery()) return@withContext v2CuratedPodcasts(vibeId, resolvedCountry, queryLanguages)
-            val response =
-                api
-                    .getCuratedVibe(
-                        publicKey,
-                        vibeId,
-                        resolvedCountry,
-                        queryLanguages,
-                    ).execute()
-            val body = response.body()
-            if (response.isSuccessful && body != null) CuratedPodcastsRead(mapFeedsToPodcasts(body.feeds)) else CuratedPodcastsRead(null, ApiErrorCodes.needsCheck(response))
+            v2CuratedPodcasts(vibeId, resolvedCountry, queryLanguages)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -220,11 +200,7 @@ class PodcastRepository(
         offset: Int = 0,
     ): kotlinx.coroutines.flow.Flow<List<Podcast>> = withoutHiddenPodcasts(trendingPodcastsStream(country, limit, category, offset))
 
-    /**
-     * Show search on v1 `/search` (catalog, Apple and Podcast Index results) whatever the v2
-     * discovery switch says: shows carry no episode IDs, and `/v2/search` has no Apple or Podcast
-     * Index results, so listeners could no longer find shows outside the catalog.
-     */
+    /** Show search on `/v2/search`: catalog, Apple and Podcast Index results, as v1 `/search` gave. */
     suspend fun searchPodcastsWithCorrection(query: String): SearchResult = withContext(Dispatchers.IO) {
         hybridShowSearchOrNull(query)?.let { SearchResult(it) } ?: SearchResult(emptyList(), failed = true)
     }
@@ -235,7 +211,7 @@ class PodcastRepository(
 
     internal suspend fun searchPodcastIndexForOpml(query: String): PodcastIndexSearchResult = withContext(Dispatchers.IO) {
         try {
-            val response = api.search(publicKey, query).execute()
+            val response = apiV2.search(query, SHOW_SEARCH_LIMIT, apple = 1).execute()
             val body = response.body()
             if (response.isSuccessful && body != null) {
                 PodcastIndexSearchResult.Success(body.feeds.mapNotNull(::mapSearchFeedToPodcast))
@@ -299,21 +275,7 @@ class PodcastRepository(
      * [SemanticSearchGroupedResult.podcasts] may be empty on older Worker builds.
      */
     suspend fun searchSemanticGrouped(query: String, country: String,): SemanticSearchGroupedResult = withContext(Dispatchers.IO) {
-        if (usesV2Discovery()) return@withContext v2SemanticGrouped(query, country)
-        try {
-            val response = api.searchSemantic(publicKey, query, country).execute()
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
-                SemanticSearchGroupedResult(
-                    podcasts = body.feeds.mapNotNull { mapSearchFeedToPodcast(it) },
-                    episodes = body.items.mapNotNull { mapToEpisode(it) },
-                )
-            } else {
-                SemanticSearchGroupedResult(emptyList(), emptyList(), needsCheck = ApiErrorCodes.needsCheck(response))
-            }
-        } catch (_: Exception) {
-            SemanticSearchGroupedResult(emptyList(), emptyList())
-        }
+        v2SemanticGrouped(query, country)
     }.let { withoutHiddenShows(it) }
 
     /** [searchShowEpisodes]' matching episodes. */
@@ -790,6 +752,8 @@ class PodcastRepository(
         }
     }
 
+    /** Personal picks on `/v2/recommendations`. [subscribedGenres] is unused: the current recommendation body takes no genres. */
+    @Suppress("UnusedParameter") // Kept for the Smart Queue, Auto and Explore callers.
     suspend fun getPersonalizedRecommendations(
         history: List<cx.aswin.boxlore.core.network.model.HistoryItem>,
         interests: List<String> = emptyList(),
@@ -798,13 +762,10 @@ class PodcastRepository(
         subscribedGenres: List<String> = emptyList(),
         languages: List<String>? = null,
     ): List<Episode> = withContext(Dispatchers.IO) {
-        if (usesV2Discovery()) {
-            val resolvedCountry = country?.let(cx.aswin.boxlore.core.model.ContentRegions::canonicalize) ?: "us"
-            // The `/v2` body takes at most four languages and expands `id` itself.
-            val bodyLanguages = cx.aswin.boxlore.core.model.ContentLanguageSelection.normalizeKeepingEnglishChoice(languages.orEmpty(), resolvedCountry)
-            return@withContext v2PersonalizedRecommendations(history, interests, resolvedCountry, subscribedPodcastIds, bodyLanguages)
-        }
-        v1PersonalizedRecommendations(history, interests, country, subscribedPodcastIds, subscribedGenres, languages)
+        val resolvedCountry = country?.let(cx.aswin.boxlore.core.model.ContentRegions::canonicalize) ?: "us"
+        // The `/v2` body takes at most four languages and expands `id` itself.
+        val bodyLanguages = cx.aswin.boxlore.core.model.ContentLanguageSelection.normalizeKeepingEnglishChoice(languages.orEmpty(), resolvedCountry)
+        v2PersonalizedRecommendations(history, interests, resolvedCountry, subscribedPodcastIds, bodyLanguages)
     }.let { withoutHiddenEpisodes(it) }
 
     suspend fun getBecauseYouLikeRecommendations(
@@ -814,10 +775,7 @@ class PodcastRepository(
         country: String? = null,
         languages: List<String>? = null,
     ): BecauseYouLikeData = withContext(Dispatchers.IO) {
-        // `/v2` answers carry recipe IDs, so they never share a cached answer with v1. The switch is
-        // read once, so the key and the route always agree.
-        val v2 = usesV2Discovery()
-        val cacheKey = (if (v2) "v2|" else "") + "byl|$podcastTitle|$excludePodcastId|$country|${languages.orEmpty().joinToString(",")}"
+        val cacheKey = "v2|byl|$podcastTitle|$excludePodcastId|$country|${languages.orEmpty().joinToString(",")}"
         val cached = becauseYouLikeCache[cacheKey]
         if (cached != null) {
             android.util.Log.d("PodcastRepository", "Cache HIT for getBecauseYouLikeRecommendations: key=$cacheKey")
@@ -833,18 +791,7 @@ class PodcastRepository(
                     country = country,
                     languages = languages?.toBoundedLanguageCodes()?.takeIf { it.isNotEmpty() },
                 )
-            if (v2) return@withContext v2BecauseYouLike(request, cacheKey)
-            val response = api.getBecauseYouLikeRecommendations(publicKey, request).execute()
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
-                val mappedPodcasts = body.podcasts.map { mapToPodcast(it) }
-                val mappedEpisodes = body.episodes.mapNotNull { mapToEpisode(it) }
-                val data = BecauseYouLikeData(podcasts = mappedPodcasts, episodes = mappedEpisodes)
-                becauseYouLikeCache[cacheKey] = data
-                data
-            } else {
-                BecauseYouLikeData()
-            }
+            v2BecauseYouLike(request, cacheKey)
         } catch (e: Exception) {
             android.util.Log.e("BoxCastRepo", "Because You Like Recommendations Error", e)
             BecauseYouLikeData()
@@ -861,30 +808,7 @@ class PodcastRepository(
                     ?: "us"
             val queryLanguages =
                 resolveContentLanguagesForQuery(query.languages, resolvedCountry)
-            if (usesV2Discovery()) return@withContext v2SimilarEpisodes(query, resolvedCountry, queryLanguages)
-            val request =
-                cx.aswin.boxlore.core.network.model.SimilarEpisodesRequest(
-                    id =
-                    query.episodeId.takeUnless {
-                        it.toLongOrNull()?.let { value -> value < 0L } == true
-                    } ?: "0",
-                    podcastId = query.podcastId.takeUnless { it.startsWith("rss:") } ?: "0",
-                    title = query.title,
-                    description = query.description,
-                    podcastTitle = query.podcastTitle,
-                    categories = query.categories,
-                    author = query.author,
-                    limit = query.limit,
-                    country = resolvedCountry,
-                    languages = queryLanguages,
-                )
-            // Cancellable, so a switched-off Try these episodes or a closed page stops the request.
-            val response = api.getSimilarEpisodes(publicKey, request).awaitResponse()
-            if (response.isSuccessful && response.body() != null) {
-                response.body()!!.items.mapNotNull { mapToEpisode(it) }
-            } else {
-                emptyList()
-            }
+            v2SimilarEpisodes(query, resolvedCountry, queryLanguages)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -964,49 +888,20 @@ class PodcastRepository(
 
     suspend fun getBriefingMetadata(region: String): Briefing? = withContext(Dispatchers.IO) {
         val mappedRegion = mapRegionForBriefing(region)
-        if (usesV2Discovery()) return@withContext v2BriefingMetadata(mappedRegion)
-        try {
-            val response = api.getBriefingMetadata(publicKey, mappedRegion).execute()
-            if (response.isSuccessful) {
-                response.body()
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("PodcastRepository", "Failed to fetch briefing for $region (mapped: $mappedRegion)", e)
-            null
-        }
+        v2BriefingMetadata(mappedRegion)
     }
 
     suspend fun getHomeBootstrapDataFast(country: String): HomeBootstrapData = withContext(Dispatchers.IO) {
-        if (usesV2Discovery()) return@withContext v2HomeBootstrapFast(country)
-        try {
-            val response = api.getHomeBootstrapGet(publicKey, country).execute()
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
-                val trendingList = body.trending.map { mapToPodcast(it) }
-                HomeBootstrapData(
-                    briefing = body.briefing,
-                    briefingChapters = body.briefingChapters,
-                    trending = trendingList,
-                    curatedVibes = emptyMap(),
-                    recommendations = emptyList(),
-                    isRecommendationsFallback = body.isRecommendationsFallback ?: true,
-                )
-            } else {
-                HomeBootstrapData(null, emptyList(), emptyList(), emptyMap(), emptyList())
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("PodcastRepository", "getHomeBootstrapDataFast failed", e)
-            HomeBootstrapData(null, emptyList(), emptyList(), emptyMap(), emptyList())
-        }
+        v2HomeBootstrapFast(country)
     }.let { withoutHiddenShows(it) }
 
     /**
      * Personal picks for Home's Picked for you and Explore's For you. The bootstrap request asks
      * the server for recommendations only, so it skips the Brief, trending and curated rows that
      * those screens load on their own (or not at all, when the listener switched them off).
+     * [subscribedGenres] is unused: the current recommendation body takes no genres.
      */
+    @Suppress("UnusedParameter") // Kept for the Home and Explore callers.
     suspend fun getHomeRecommendations(
         country: String,
         history: List<cx.aswin.boxlore.core.network.model.HistoryItem> = emptyList(),
@@ -1019,53 +914,9 @@ class PodcastRepository(
             val resolvedCountry =
                 cx.aswin.boxlore.core.model.ContentRegions
                     .canonicalize(country)
-            if (usesV2Discovery()) {
-                // The `/v2` recommendation body takes at most four languages and expands `id` itself.
-                val bodyLanguages = cx.aswin.boxlore.core.model.ContentLanguageSelection.normalizeKeepingEnglishChoice(languages.orEmpty(), resolvedCountry)
-                return@withContext v2HomeRecommendations(resolvedCountry, history, interests, subscribedPodcastIds, bodyLanguages)
-            }
-            val queryLanguages = resolveContentLanguagesForQuery(languages, resolvedCountry)
-            val (podcastIndexHistory, podcastIndexSubscriptionIds) =
-                filterToPodcastIndexScope(history, subscribedPodcastIds)
-            val boundedInterests = boundedRecommendationInterests(interests)
-            val recsReq =
-                if (
-                    podcastIndexHistory.isNotEmpty() ||
-                    boundedInterests.isNotEmpty() ||
-                    podcastIndexSubscriptionIds.isNotEmpty()
-                ) {
-                    cx.aswin.boxlore.core.network.model.RecommendationsRequest(
-                        history = podcastIndexHistory,
-                        interests = boundedInterests,
-                        country = resolvedCountry,
-                        subscribedPodcastIds = podcastIndexSubscriptionIds,
-                        subscribedGenres = subscribedGenres,
-                    )
-                } else {
-                    null
-                }
-
-            val request =
-                cx.aswin.boxlore.core.network.model.BootstrapRequest(
-                    country = resolvedCountry,
-                    vibeIds = emptyList(),
-                    deviceUuid = getOrCreateDeviceUuid(),
-                    recommendationsRequest = recsReq,
-                    languages = queryLanguages,
-                    include = listOf(cx.aswin.boxlore.core.network.model.BootstrapRequest.INCLUDE_RECOMMENDATIONS),
-                )
-
-            val response = api.getHomeBootstrap(publicKey, getOrCreateDeviceUuid(), request).execute()
-            val body = response.body()
-            if (response.isSuccessful && body != null) {
-                HomeRecommendations(
-                    items = body.recommendations.mapNotNull { mapToEpisode(it) },
-                    isFallback = body.isRecommendationsFallback ?: true,
-                )
-            } else {
-                // A failed request is not an answer with no picks: Home and Explore keep what they show.
-                HomeRecommendations(failed = true, needsCheck = ApiErrorCodes.needsCheck(response))
-            }
+            // The `/v2` recommendation body takes at most four languages and expands `id` itself.
+            val bodyLanguages = cx.aswin.boxlore.core.model.ContentLanguageSelection.normalizeKeepingEnglishChoice(languages.orEmpty(), resolvedCountry)
+            v2HomeRecommendations(resolvedCountry, history, interests, subscribedPodcastIds, bodyLanguages)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1080,23 +931,10 @@ class PodcastRepository(
                 .canonicalize(country)
         val queryLanguages = resolveContentLanguagesForQuery(languages, resolvedCountry).joinToString(",")
         val result = java.util.concurrent.ConcurrentHashMap<String, List<Podcast>>()
-        val v2 = usesV2Discovery()
         vibeIds
             .map { vibeId ->
                 async {
-                    if (v2) {
-                        v2CuratedPodcasts(vibeId, resolvedCountry, queryLanguages).podcasts?.let { result[vibeId] = it }
-                        return@async
-                    }
-                    try {
-                        val resp = api.getCuratedVibe(publicKey, vibeId, resolvedCountry, queryLanguages).execute()
-                        if (resp.isSuccessful && resp.body() != null) {
-                            val pods = resp.body()!!.feeds.map { mapToPodcast(it) }
-                            result[vibeId] = pods
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.e("PodcastRepository", "Failed to fetch vibe $vibeId", e)
-                    }
+                    v2CuratedPodcasts(vibeId, resolvedCountry, queryLanguages).podcasts?.let { result[vibeId] = it }
                 }
             }.awaitAll()
         withoutHiddenShows(result)
@@ -1109,13 +947,7 @@ class PodcastRepository(
     suspend fun getCuratedCuriosity(page: Int = 1, bypassCache: Boolean = false,): CuratedCuriosityResponseDto? = withContext(Dispatchers.IO) {
         try {
             val cbVal = if (bypassCache) System.currentTimeMillis().toString() else null
-            if (usesV2Discovery()) return@withContext v2CuratedCuriosity(page, cbVal)
-            val resp = api.getCuratedCuriosity(publicKey, page, cbVal).execute()
-            if (resp.isSuccessful) {
-                resp.body()
-            } else {
-                null
-            }
+            v2CuratedCuriosity(page, cbVal)
         } catch (e: Exception) {
             android.util.Log.e("PodcastRepository", "Failed to fetch curated curiosity: ${e.message}", e)
             null

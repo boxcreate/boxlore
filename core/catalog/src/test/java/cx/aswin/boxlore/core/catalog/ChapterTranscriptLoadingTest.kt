@@ -39,7 +39,7 @@ class ChapterTranscriptLoadingTest {
     fun setUp() {
         ChapterRepository.clearCache()
         TranscriptRepository.clearCache()
-        DiscoveryRouting.install({ true }, ids)
+        DiscoveryRouting.install(ids)
     }
 
     @After

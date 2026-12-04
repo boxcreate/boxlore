@@ -121,11 +121,16 @@ interface BoxLoreApiV2 {
 
     // --- Search ---
 
-    /** Show search from boxlore's own index ([limit] 1–50). */
+    /**
+     * Show search: our catalogue, Apple and Podcast Index, as v1 `/search` ([limit] 1–50). With
+     * [apple] = 1 an Apple-only show stays in the answer with `id` 0 and its `itunesId` (the phone
+     * opens it as `itunes:<id>`); without it such a show is left out, as the watch and TV need.
+     */
     @GET("v2/search")
     fun search(
         @Query("q") query: String,
         @Query("limit") limit: Int? = null,
+        @Query("apple") apple: Int? = null,
     ): Call<SearchResponse>
 
     @GET("v2/search/semantic")

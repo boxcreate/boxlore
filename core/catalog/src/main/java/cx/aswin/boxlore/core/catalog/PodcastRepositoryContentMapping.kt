@@ -27,11 +27,6 @@ data class SearchResult(val podcasts: List<cx.aswin.boxlore.core.model.Podcast>,
 /** Meili catalog + hybrid “Also found” groups for progressive show search. */
 typealias GroupedShowSearch = cx.aswin.boxlore.core.catalog.logic.GroupedShowSearchResult
 
-internal data class PodcastIndexScopedInputs(
-    val history: List<cx.aswin.boxlore.core.network.model.HistoryItem>,
-    val subscriptionIds: List<String>,
-)
-
 internal val semanticMarkupPattern = Regex("<[^>]+>")
 internal val semanticUrlPattern = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 internal val semanticWhitespacePattern = Regex("\\s+")

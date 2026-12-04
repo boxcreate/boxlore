@@ -21,19 +21,21 @@ private inline fun <T, R> bodyOrNull(call: () -> Response<T>, map: (T) -> R,): R
     null
 }
 
-/** v1 `/search` (catalog, Apple and Podcast Index results), or null when it failed. */
+/**
+ * Show search on `/v2/search` (catalog, Apple and Podcast Index results, the same shows as v1
+ * `/search`), or null when it failed. `apple=1` keeps Apple-only shows (no show ID), which
+ * [PodcastRepository.mapSearchFeedToPodcast] opens as `itunes:<id>`.
+ */
 internal fun PodcastRepository.hybridShowSearchOrNull(query: String): List<Podcast>? =
-    bodyOrNull({ api.search(publicKey, query).execute() }) { body -> body.feeds.mapNotNull(::mapSearchFeedToPodcast) }
+    bodyOrNull({ apiV2.search(query, SHOW_SEARCH_LIMIT, apple = 1).execute() }) { body -> body.feeds.mapNotNull(::mapSearchFeedToPodcast) }
+
+/** Shows per search, as many as `/v2/search` gives (and v1 `/search` gave). */
+internal const val SHOW_SEARCH_LIMIT = 50
 
 /** Meili typeahead, or null when it failed. */
 internal fun PodcastRepository.typeaheadShowSearchOrNull(query: String, limit: Int = 20,): List<Podcast>? =
     bodyOrNull({ api.searchTypeahead(publicKey, query, limit).execute() }) { body -> body.feeds.mapNotNull(::mapSearchFeedToPodcast) }
 
-/**
- * One chart page on `/v2` (or v1 while the discovery switch is off), or null when it failed; on `/v2`
- * a failed page returns its last good copy when one exists.
- */
-internal suspend fun PodcastRepository.trendingPodcastsOrNull(country: String, limit: Int, category: String?, offset: Int,): List<Podcast>? {
-    if (usesV2Discovery()) return v2TrendingPodcasts(country, limit, category, offset)
-    return bodyOrNull({ api.getTrending(publicKey, country, limit, category, offset).execute() }) { body -> mapFeedsToPodcasts(body.feeds) }
-}
+/** One chart page on `/v2`, or null when it failed; a failed page returns its last good copy when one exists. */
+internal suspend fun PodcastRepository.trendingPodcastsOrNull(country: String, limit: Int, category: String?, offset: Int,): List<Podcast>? =
+    v2TrendingPodcasts(country, limit, category, offset)
