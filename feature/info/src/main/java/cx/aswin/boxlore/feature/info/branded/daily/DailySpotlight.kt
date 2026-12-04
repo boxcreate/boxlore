@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.info.branded.daily
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import cx.aswin.boxlore.feature.info.branded.BrandedSpotlight
 import cx.aswin.boxlore.feature.info.branded.VariableWeights
 import cx.aswin.boxlore.feature.info.branded.brandedLength
 import cx.aswin.boxlore.feature.info.branded.brandedTextStyle
+import cx.aswin.boxlore.feature.info.components.episodeSelectionColors
 import cx.aswin.boxlore.feature.info.sections.stripHtml
 import java.time.Instant
 import java.time.ZoneId
@@ -43,6 +45,13 @@ import java.time.format.FormatStyle
 
 private val StoryShape = RoundedCornerShape(12.dp)
 private val PictureShape = RoundedCornerShape(12.dp)
+
+/**
+ * The story's press and selection reach this far past the page's 16dp edge, and its words sit this
+ * far inside them: the words keep the page's edge and stay clear of the rounded corners.
+ */
+private val StoryOutset = 4.dp
+private val StoryInset = 12.dp
 
 /** Seven lines of the notes tall, so the picture and the notes beside it end together. */
 private val PictureSize = 147.dp
@@ -65,13 +74,17 @@ internal fun DailySpotlight(spotlight: BrandedSpotlight, modifier: Modifier) {
     val franklin = rememberDailyFranklin()
     val selectLabel = stringResource(R.string.podcast_episode_select)
     val notes = remember(episode.description) { stripHtml(episode.description) }
+    // Selected like the episode cards under it: their tinted fill and the accent's ring.
+    val selected = episodeSelectionColors()
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = StoryOutset)
             .clip(StoryShape)
-            .background(if (spotlight.isSelected) p.control else p.page)
-            .expressiveClickable(shape = StoryShape, onLongClickLabel = selectLabel, onLongClick = spotlight.onLongPress, onClick = spotlight.onOpen),
+            .background(if (spotlight.isSelected) selected.container else p.page)
+            .then(if (spotlight.isSelected) Modifier.border(2.dp, p.accent, StoryShape) else Modifier)
+            .expressiveClickable(shape = StoryShape, onLongClickLabel = selectLabel, onLongClick = spotlight.onLongPress, onClick = spotlight.onOpen)
+            .padding(StoryInset),
     ) {
         Kicker(spotlight, franklin)
         val (titleSize, titleLine) = if (picture != null) 24 to 28 else 26 to 30
