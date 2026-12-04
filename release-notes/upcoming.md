@@ -26,8 +26,4 @@ Announcement title:
 
 ## Improved
 
-- The unfinished episodes list on Home now explains each swipe: Not for me archives the episode, which stays on the show’s page under Sort and view. After your first Mark all played, you see its confirmation first, then the question about marking old episodes played for you. (#1325)
-
 ## Fixed
-
-- On Home, the unfinished episodes card and list no longer cut off their buttons on small phones, with large text or in longer languages. (#1325)

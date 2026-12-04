@@ -9,11 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.0.35] - 2026-12-04
+
 ### Changed
 - `UnfinishedTidyUpController` opens the automatic clean-up question after the first Mark all played's snackbar goes away without Undo, instead of showing the result inside the question sheet; Undo leaves the question for the next Mark all played. ([#1325](https://github.com/boxcreate/boxlore/pull/1325)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - The unfinished episodes list starts with a swipe guide that says Not for me archives the episode and where to find it. ([#1325](https://github.com/boxcreate/boxlore/pull/1325)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 ### Fixed
 - The tidy-up card, list footer and question sheet no longer truncate button labels on small phones, large font scales or long translations (`TidyUpButtonPair`). ([#1325](https://github.com/boxcreate/boxlore/pull/1325)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+
 ## [v0.0.34] - 2026-12-04
 
 ### Added
