@@ -6,10 +6,11 @@ The boxlore app for Wear OS watches: a second application module that installs u
 application ID and signature. It owns the watch screens, the watch's own player, its downloads and
 storage rules, its saved library, and its own connection to boxlore's API.
 
-It plays on its own, with no phone nearby. With the phone app linked it is one more device of
-the listener's library. It uses boxlore's API only once signed in through the phone, and then also
-syncs with the listener's account by itself; until then it shows a sign-in screen, and downloads
-already on the watch still play.
+It needs the phone app to sign in, so its manifest is not standalone; once signed in it plays on
+its own, with no phone nearby. With the phone app linked it is one more device of the listener's
+library. Until it is signed in through the phone it shows a sign-in screen, calls boxlore's API only
+to redeem the phone's code, and still plays the downloads already on it; once signed in it also
+syncs with the listener's account by itself.
 
 ## Public API
 

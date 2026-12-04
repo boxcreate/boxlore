@@ -22,12 +22,12 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.cloud.WatchAccountState
 import cx.aswin.boxlore.wear.data.StoragePolicy
 import cx.aswin.boxlore.wear.model.ShowsLayout
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 import cx.aswin.boxlore.wear.ui.fileSizeText
 
 /** Settings' pages; the first screen lists them, each with what is chosen now. */
@@ -125,7 +125,7 @@ private fun ShowsLayout.label(): Int =
 @Composable
 private fun SettingsList(title: Int, rows: TransformingLazyColumnScope.(TransformationSpec) -> Unit) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item(key = "title") {

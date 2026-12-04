@@ -20,7 +20,6 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cx.aswin.boxlore.wear.R
 import cx.aswin.boxlore.wear.model.ShowsLayout
@@ -29,6 +28,7 @@ import cx.aswin.boxlore.wear.ui.components.Artwork
 import cx.aswin.boxlore.wear.ui.components.EmptyMessage
 import cx.aswin.boxlore.wear.ui.components.RowDetail
 import cx.aswin.boxlore.wear.ui.components.WatchRow
+import cx.aswin.boxlore.wear.ui.components.rememberWatchTransformationSpec
 
 @Composable
 internal fun YourShowsScreen(
@@ -68,7 +68,7 @@ private fun ShowsEmpty() {
 @Composable
 private fun ShowsList(shows: List<WatchShow>, onShow: (String) -> Unit) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberWatchTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item {

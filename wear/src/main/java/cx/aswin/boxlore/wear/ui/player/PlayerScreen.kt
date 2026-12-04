@@ -68,6 +68,7 @@ import cx.aswin.boxlore.wear.model.PlaybackPlace
 import cx.aswin.boxlore.wear.ui.components.Artwork
 import cx.aswin.boxlore.wear.ui.components.NameWithTail
 import cx.aswin.boxlore.wear.ui.components.ScreenFit
+import cx.aswin.boxlore.wear.ui.components.ShrinkToFit
 import cx.aswin.boxlore.wear.ui.components.fit
 import cx.aswin.boxlore.wear.ui.components.rememberArtworkSeed
 import cx.aswin.boxlore.wear.ui.components.rememberScreenScale
@@ -85,6 +86,9 @@ internal class PlayerActions(
 
 /** Dark enough that white text on the busiest artwork keeps its contrast. */
 private const val ARTWORK_SCRIM = 0.84f
+
+/** The share of the screen kept clear at the top for the time and at the bottom for the curve. */
+private const val TIME_AND_CURVE_RESERVE = 0.12f
 
 /** The ring leaves this much of the circle open at the top, where the time sits. */
 private const val RING_START = 300f
@@ -119,10 +123,13 @@ internal fun PlayerScreen(nowPlaying: NowPlaying, actions: PlayerActions) {
                         trackColor = Color(colors.quiet),
                     ),
             )
+            // The time sits at the top and the curve closes in at the bottom; a large text size that
+            // would push the controls into either shrinks them a little instead.
+            val reserve = (LocalConfiguration.current.screenHeightDp * TIME_AND_CURVE_RESERVE).dp
+            ShrinkToFit(reserve = reserve, modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp.fit(scale)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp.fit(scale)),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
                 // The episode's name is what the listener checks here, so it gets two lines; a small
                 // watch has room for one between the time and the buttons.
@@ -155,6 +162,7 @@ internal fun PlayerScreen(nowPlaying: NowPlaying, actions: PlayerActions) {
                 }
                 SmallControls(nowPlaying.place, colors, actions, scale, Modifier.padding(top = 6.dp.fit(scale)))
                 MoreDots(colors, actions.onMore, scale)
+            }
             }
         }
     }
