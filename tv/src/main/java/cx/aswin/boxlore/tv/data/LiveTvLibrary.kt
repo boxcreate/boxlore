@@ -118,11 +118,12 @@ class LiveTvLibrary(
     override suspend fun search(query: String): TvSearchResult {
         if (source.charts.value[ALL_GENRES] == null) scope.launch { source.loadChart(null) }
         return coroutineScope {
-            val episodeSearch = async { source.searchEpisodes(query) }
+            val episodeSearch = async { source.findEpisodes(query) }
             val shows = source.search(query)
-            val episodes = episodeSearch.await()
-            if (shows == null && episodes == null) return@coroutineScope TvSearchResult.NoConnection(query)
-            val found = episodes.orEmpty().distinctBy(TvEpisode::id).take(SEARCH_EPISODES)
+            val items = episodeSearch.await()
+            if (shows == null && items == null) return@coroutineScope TvSearchResult.NoConnection(query)
+            // Mapped only now, once this search's shows are known, so each episode carries its show's name and cover.
+            val found = source.episodes(items.orEmpty()).distinctBy(TvEpisode::id).take(SEARCH_EPISODES)
             fetchedEpisodes.update { known -> known + found.filterNot { it.id in known }.associateBy(TvEpisode::id) }
             val kept = fetchedEpisodes.value
             val state = store.state.value

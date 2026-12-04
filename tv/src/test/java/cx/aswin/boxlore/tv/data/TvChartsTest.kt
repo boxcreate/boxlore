@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -112,6 +113,27 @@ class TvChartsTest {
             assertEquals(listOf("70"), found.episodes.map { it.id }, "an episode with no audio is left out, and one listed twice shows once")
             assertEquals(listOf("in"), countries, "episodes are ranked for the TV's country")
             assertEquals("Mars", library.episode("70").first()?.title, "a found episode can be opened and played")
+        }
+
+    @Test
+    fun `a found episode takes its show's name from the same search, even when the shows come back last`(@TempDir folder: File) =
+        runTest {
+            val work = TestScope(StandardTestDispatcher(testScheduler))
+            val store = TvLibraryStore(File(folder, "library.json"), work, StandardTestDispatcher(testScheduler))
+            val catalog = object : TvCatalog by Charts() {
+                override suspend fun search(query: String): List<SearchFeed> {
+                    delay(500)
+                    return listOf(SearchFeed(id = 9, title = "Deep Space"))
+                }
+
+                override suspend fun searchEpisodes(query: String, country: String) =
+                    listOf(EpisodeItem(id = 90, title = "Comets", feedId = 9, enclosureUrl = "https://example.com/comets.mp3"))
+            }
+            val library = LiveTvLibrary(store, catalog, feeds = null, scope = work, country = { "us" })
+
+            val found = library.search("comets") as TvSearchResult.Found
+            // Regression: episodes were named while the show search was still out, so this one had no show name.
+            assertEquals(listOf("Deep Space"), found.episodes.map { it.showTitle })
         }
 
     @Test
