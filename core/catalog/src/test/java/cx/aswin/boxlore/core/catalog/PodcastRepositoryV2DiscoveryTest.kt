@@ -431,6 +431,12 @@ class PodcastRepositoryV2DiscoveryTest {
         assertEquals(setOf("/search/typeahead", "/v2/search"), seen.map { it.path.substringBefore('?') }.toSet())
         // The same shows v1 /search gave: up to 50, Apple-only shows kept.
         assertTrue(seen.filter { it.path.startsWith("/v2/search") }.all { "limit=50" in it.path && "apple=1" in it.path })
+
+        // /v2/search takes at most 200 characters: a longer query is cut, not refused.
+        seen.clear()
+        repository.searchPodcastsWithCorrection("  " + "a".repeat(250) + "  ")
+        val sent = server.url(seen.single { it.path.startsWith("/v2/search") }.path).queryParameter("q")
+        assertEquals("a".repeat(200), sent)
     }
 
     @Test

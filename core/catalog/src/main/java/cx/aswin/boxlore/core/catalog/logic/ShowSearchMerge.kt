@@ -18,7 +18,7 @@ data class GroupedShowSearchResult(val catalog: List<Podcast>, val alsoFound: Li
 }
 
 /**
- * Merge Meili typeahead + hybrid `/search` into catalog / also-found groups.
+ * Merge Meili typeahead + hybrid `/v2/search` into catalog / also-found groups.
  * Prefer catalog (Meili) when the same show appears in both (matched by id, itunes:, or feed URL).
  * Fill missing catalog genres from unambiguous hybrid matches without changing identity or order.
  */

@@ -211,7 +211,7 @@ class PodcastRepository(
 
     internal suspend fun searchPodcastIndexForOpml(query: String): PodcastIndexSearchResult = withContext(Dispatchers.IO) {
         try {
-            val response = apiV2.search(query, SHOW_SEARCH_LIMIT, apple = 1).execute()
+            val response = apiV2.search(showSearchQuery(query), SHOW_SEARCH_LIMIT, apple = 1).execute()
             val body = response.body()
             if (response.isSuccessful && body != null) {
                 PodcastIndexSearchResult.Success(body.feeds.mapNotNull(::mapSearchFeedToPodcast))
@@ -232,7 +232,7 @@ class PodcastRepository(
     }
 
     /**
-     * Progressive show search: Meili typeahead + hybrid `/search` in parallel,
+     * Progressive show search: Meili typeahead + hybrid `/v2/search` in parallel,
      * grouped as catalog vs also-found (coverage for Meili episode-count shrink).
      * Legacy [searchPodcasts] remains for older call sites / voice.
      */

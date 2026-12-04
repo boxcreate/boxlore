@@ -76,7 +76,7 @@ sealed interface ExploreUiState {
         val semanticPodcastResults: List<Podcast> = emptyList(),
         val isSemanticLoading: Boolean = false,
         val hasPerformedSemanticSearch: Boolean = false,
-        /** Hybrid `/search` hits not already in Meili typeahead. */
+        /** Hybrid `/v2/search` hits not already in Meili typeahead. */
         val alsoFoundResults: List<Podcast> = emptyList(),
         /** The show search couldn't be read: no results means Try again, not no matches. */
         val showSearchFailed: Boolean = false,

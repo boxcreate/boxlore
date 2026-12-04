@@ -27,10 +27,16 @@ private inline fun <T, R> bodyOrNull(call: () -> Response<T>, map: (T) -> R,): R
  * [PodcastRepository.mapSearchFeedToPodcast] opens as `itunes:<id>`.
  */
 internal fun PodcastRepository.hybridShowSearchOrNull(query: String): List<Podcast>? =
-    bodyOrNull({ apiV2.search(query, SHOW_SEARCH_LIMIT, apple = 1).execute() }) { body -> body.feeds.mapNotNull(::mapSearchFeedToPodcast) }
+    bodyOrNull({ apiV2.search(showSearchQuery(query), SHOW_SEARCH_LIMIT, apple = 1).execute() }) { body -> body.feeds.mapNotNull(::mapSearchFeedToPodcast) }
 
 /** Shows per search, as many as `/v2/search` gives (and v1 `/search` gave). */
 internal const val SHOW_SEARCH_LIMIT = 50
+
+/** The longest query `/v2/search` takes; a longer one (a pasted text, a long OPML title) is cut, not refused. */
+internal const val SHOW_SEARCH_MAX_QUERY = 200
+
+/** [query] trimmed and cut to [SHOW_SEARCH_MAX_QUERY] characters. */
+internal fun showSearchQuery(query: String): String = query.trim().take(SHOW_SEARCH_MAX_QUERY)
 
 /** Meili typeahead, or null when it failed. */
 internal fun PodcastRepository.typeaheadShowSearchOrNull(query: String, limit: Int = 20,): List<Podcast>? =
