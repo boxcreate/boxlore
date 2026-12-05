@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.LastPage
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HideSource
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Podcasts
@@ -46,6 +47,7 @@ data class PlaybackUiState(
     val rewindOnResumeMs: Long = PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
     val sameShowQueueOnly: Boolean = false,
     val trimSilenceEnabled: Boolean = false,
+    val closePlayerAtQueueEnd: Boolean = false,
 )
 
 /** Callbacks for [PlaybackSettingsPage], grouped to keep the page's parameter count small. */
@@ -63,6 +65,7 @@ data class PlaybackActions(
     val onSetRewindOnResumeMs: (Long) -> Unit = {},
     val onSetSameShowQueueOnly: (Boolean) -> Unit = {},
     val onSetTrimSilenceEnabled: (Boolean) -> Unit = {},
+    val onSetClosePlayerAtQueueEnd: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -208,6 +211,14 @@ internal fun PlaybackSettingsPage(
                 checked = !state.sameShowQueueOnly,
                 onCheckedChange = { enabled -> actions.onSetSameShowQueueOnly(!enabled) },
                 icon = Icons.Rounded.QueueMusic,
+            )
+            SettingsDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_playback_close_player_at_queue_end),
+                supportingText = stringResource(R.string.settings_playback_close_player_at_queue_end_description),
+                checked = state.closePlayerAtQueueEnd,
+                onCheckedChange = actions.onSetClosePlayerAtQueueEnd,
+                icon = Icons.Rounded.HideSource,
             )
         }
 

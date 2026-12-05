@@ -69,6 +69,8 @@ data class GlobalPreferencesBackup(
     /** Rewind on resume's longest step back; absent in older backups, which leave the setting as it is. */
     val rewindOnResumeMs: Long? = null,
     val sameShowQueueOnly: Boolean? = null,
+    /** Close the player when the queue runs out; absent in older backups, which leave the setting as it is. */
+    val closePlayerAtQueueEnd: Boolean? = null,
     /** Trim silence; absent in older backups, which leave the setting as it is. */
     val trimSilenceEnabled: Boolean? = null,
     val homeShortcutsInLibrary: Boolean? = null,
@@ -175,6 +177,7 @@ class LibraryBackupManager(
                     markOldEpisodesPlayed = userPrefs.unfinishedTidyUp.markOldEpisodesPlayedStream.first(),
                     rewindOnResumeMs = userPrefs.rewindOnResumeMsStream.first(),
                     sameShowQueueOnly = userPrefs.sameShowQueueOnlyStream.first(),
+                    closePlayerAtQueueEnd = userPrefs.closePlayerAtQueueEndStream.first(),
                     trimSilenceEnabled = userPrefs.trimSilenceEnabledStream.first(),
                     homeShortcutsInLibrary = userPrefs.homeShortcutsInLibraryStream.first(),
                     widgetAppearance = userPrefs.widgetAppearanceStream.first(),
@@ -358,6 +361,7 @@ class LibraryBackupManager(
         prefs.markOldEpisodesPlayed.writePref { up.unfinishedTidyUp.setMarkOldEpisodesPlayed(it) }
         prefs.rewindOnResumeMs.writePref { up.setRewindOnResumeMs(it) }
         prefs.sameShowQueueOnly.writePref { up.setSameShowQueueOnly(it) }
+        prefs.closePlayerAtQueueEnd.writePref { up.setClosePlayerAtQueueEnd(it) }
         prefs.trimSilenceEnabled.writePref { up.setTrimSilenceEnabled(it) }
         prefs.homeShortcutsInLibrary.writePref { up.setHomeShortcutsInLibrary(it) }
         prefs.widgetAppearance.writePref { up.setWidgetAppearance(it) }

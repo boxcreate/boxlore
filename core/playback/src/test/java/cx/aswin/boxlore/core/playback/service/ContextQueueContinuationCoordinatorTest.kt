@@ -43,7 +43,8 @@ class ContextQueueContinuationCoordinatorTest {
 
     @Test fun `asynchronous Cast insertion waits for the next item before advancing`() = runTest {
         val player = player()
-        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> true }, { it.stop() })
+        val ranOut = mutableListOf<String?>()
+        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> true }, { it.stop() }, { ranOut += it?.mediaId })
         coordinator.onExhausted(player)
         runCurrent()
         verify(player, never()).play()
@@ -53,6 +54,7 @@ class ContextQueueContinuationCoordinatorTest {
         verify(player).seekToNextMediaItem()
         verify(player).play()
         verify(player, never()).stop()
+        assertEquals("a list that continues hasn't run out", emptyList<String?>(), ranOut)
     }
 
     @Before fun resetSleep() {
@@ -119,13 +121,15 @@ class ContextQueueContinuationCoordinatorTest {
         assertFalse(coordinator.onExhausted(player))
     }
 
-    @Test fun `empty fallback stops terminal context playback`() = runTest {
+    @Test fun `empty fallback stops terminal context playback and reports the list ran out`() = runTest {
         val player = player()
-        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> false }, { it.stop() })
+        val ranOut = mutableListOf<String?>()
+        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> false }, { it.stop() }, { ranOut += it?.mediaId })
         assertTrue(coordinator.onExhausted(player))
         advanceUntilIdle()
         verify(player).stop()
         verify(player, never()).play()
+        assertEquals(listOf<String?>("123"), ranOut)
     }
 
     @Test fun `context fallback advance is attributed to natural completion and signal expires`() = runTest {
@@ -187,10 +191,11 @@ class ContextQueueContinuationCoordinatorTest {
     @Test fun `pause during refill prevents automatic restart`() = runTest {
         val player = player()
         val loaded = CompletableDeferred<Unit>()
+        val ranOut = mutableListOf<String?>()
         val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ ->
             loaded.await()
             true
-        }, { it.stop() })
+        }, { it.stop() }, { ranOut += it?.mediaId })
         coordinator.onExhausted(player)
         runCurrent()
         `when`(player.playWhenReady).thenReturn(false)
@@ -198,6 +203,7 @@ class ContextQueueContinuationCoordinatorTest {
         advanceUntilIdle()
         verify(player, never()).play()
         verify(player, never()).stop()
+        assertEquals("a pause leaves the player as it is", emptyList<String?>(), ranOut)
     }
 
     @Test fun `sleep timer and ordinary queues do not request context continuation`() = runTest {
@@ -213,12 +219,24 @@ class ContextQueueContinuationCoordinatorTest {
         assertEquals(0, calls)
     }
 
+    @Test fun `added episodes the receiver never shows stop playback without reporting the list ran out`() = runTest {
+        val player = player()
+        val ranOut = mutableListOf<String?>()
+        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> true }, { it.stop() }, { ranOut += it?.mediaId })
+        coordinator.onExhausted(player)
+        advanceUntilIdle()
+        verify(player).stop()
+        assertEquals(emptyList<String?>(), ranOut)
+    }
+
     @Test fun `failed refill stops instead of leaving ended player ready to play`() = runTest {
         val player = player()
-        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> error("offline") }, { it.stop() })
+        val ranOut = mutableListOf<String?>()
+        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { _, _ -> error("offline") }, { it.stop() }, { ranOut += it?.mediaId })
         coordinator.onExhausted(player)
         advanceUntilIdle()
         verify(player).stop()
         verify(player, never()).play()
+        assertEquals(listOf<String?>("123"), ranOut)
     }
 }

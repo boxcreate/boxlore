@@ -610,6 +610,15 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun closePlayerAtQueueEndDefaultsOffAndPersists() = runTest {
+        assertFalse(repository.closePlayerAtQueueEndStream.first())
+        repository.setClosePlayerAtQueueEnd(true)
+        assertTrue(repository.closePlayerAtQueueEndStream.first())
+        repository.setClosePlayerAtQueueEnd(false)
+        assertFalse(repository.closePlayerAtQueueEndStream.first())
+    }
+
+    @Test
     fun homeShortcutsInLibraryDefaultsOffAndPersists() = runTest {
         assertFalse(repository.homeShortcutsInLibraryStream.first())
         repository.setHomeShortcutsInLibrary(true)

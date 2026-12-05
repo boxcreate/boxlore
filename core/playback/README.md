@@ -36,7 +36,7 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 - With Smart Queue off, refill offers same-show continuation only; turning it on refills at once when the queue is low.
 - `SameShowContinuation*`: the optional "more from this show" offer, capped at `MAX_CONTINUATION_OFFER`.
 - Only `BoxLorePlaybackService` refills (`service.SmartQueueRefillCoordinator`, `ContextQueueContinuationCoordinator`, `PlaylistQueueContinuation`), never screens or workers.
-- A context queue (New Episodes, playlists) refills only after its last episode completes and saves, ignoring late results once paused, sleeping or replaced. A playlist tops up from itself, then Smart Queue.
+- A context queue (New Episodes, playlists) refills only after its last episode completes and saves, ignoring late results once paused, sleeping or replaced; a playlist tops up from itself, then Smart Queue. A run-out queue emits `PlaybackLifecycleSignals.queueRanOut`; `QueueEndPlayerCloser` follows it.
 
 ### History and listening records
 

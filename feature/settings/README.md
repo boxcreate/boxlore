@@ -73,7 +73,7 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 
 ## Playback, downloads and privacy
 
-- Playback holds trimming (including trim silence), seek lengths (also used by the miniplayer's seek buttons), skip behaviour, restarting forgotten episodes, Smart queue and where completed episodes hide.
+- Playback holds trimming, trim silence, seek lengths (also the miniplayer's seek buttons), skip behaviour, forgotten-episode restarts, Smart queue, auto-closing the player and where completed episodes hide.
 - Automatic downloads offers 1, 2, 3 or 5 episodes per show. Backup background checks are off by default; their network and charging controls show only when on and keep their values while hidden.
 - Privacy explains analytics and offers Reset recommendations, the analytics ID (copy or start a new one) and a request to delete analytics data.
 - Wear OS (`ProfileSettingsDestination.WearOs`, entry `wear_os`) sets the watch's Your shows layout and download storage limit and shows what the watch last reported. The hub and tablet split list it only when `SettingsScreenConfig.wearOs` is set, once boxlore on a watch has linked.

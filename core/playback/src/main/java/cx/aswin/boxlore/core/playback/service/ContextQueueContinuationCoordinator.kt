@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.core.playback.service
 
 import android.util.Log
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import cx.aswin.boxlore.core.playback.PlaybackLifecycleSignals
 import cx.aswin.boxlore.core.playback.PlaybackQueueContext
@@ -20,6 +21,8 @@ internal class ContextQueueContinuationCoordinator(
     private val awaitCompletion: suspend () -> Unit,
     private val refill: suspend (Player, () -> Boolean) -> Boolean,
     private val stop: (Player) -> Unit,
+    /** The list ran out: [stop] ended playback after the given item because nothing could follow it. */
+    private val ranOut: (MediaItem?) -> Unit = {},
 ) {
     private var continuationJob: Job? = null
 
@@ -40,11 +43,11 @@ internal class ContextQueueContinuationCoordinator(
                 player.playWhenReady &&
                 !SleepTimerHolder.sleepAtEndOfEpisode
         }
-        continuationJob = scope.launch { continueWhenReady(player, isCurrent) }
+        continuationJob = scope.launch { continueWhenReady(player, item, isCurrent) }
         return true
     }
 
-    private suspend fun continueWhenReady(player: Player, isCurrent: () -> Boolean) {
+    private suspend fun continueWhenReady(player: Player, item: MediaItem?, isCurrent: () -> Boolean) {
         try {
             awaitCompletion()
             if (!isCurrent()) return
@@ -57,12 +60,17 @@ internal class ContextQueueContinuationCoordinator(
                 player.play()
             } else {
                 stop(player)
+                // Added episodes a Cast receiver never showed in time still wait in the queue.
+                if (!added) ranOut(item)
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e("AutoQueue", "Context continuation failed", error)
-            if (isCurrent()) stop(player)
+            if (isCurrent()) {
+                stop(player)
+                ranOut(item)
+            }
         }
     }
 

@@ -310,6 +310,7 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
     val userPrefs = w.userPrefs
     val settingsState = w.settingsState
     val trimSilenceEnabled by userPrefs.trimSilenceEnabledStream.collectAsState(initial = false)
+    val closePlayerAtQueueEnd by userPrefs.closePlayerAtQueueEndStream.collectAsState(initial = false)
     val markOldEpisodesPlayed by userPrefs.unfinishedTidyUp.markOldEpisodesPlayedStream.collectAsState(initial = false)
     val rewindOnResumeMs by userPrefs.rewindOnResumeMsStream.collectAsStateWithLifecycle(
         initialValue = cx.aswin.boxlore.core.prefs.PlaybackSkipBounds.DEFAULT_REWIND_ON_RESUME_MS,
@@ -339,6 +340,7 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
             rewindOnResumeMs = rewindOnResumeMs,
             sameShowQueueOnly = settingsState.sameShowQueueOnly,
             trimSilenceEnabled = trimSilenceEnabled,
+            closePlayerAtQueueEnd = closePlayerAtQueueEnd,
         ),
         actions = PlaybackActions(
             onSetSkipBehavior = { behavior -> scope.launch { userPrefs.setSkipBehavior(behavior) } },
@@ -379,6 +381,13 @@ private fun buildPlaybackSettings(w: NavGraphWiring): PlaybackSettings {
                         .trackSettingsInteraction("trim_silence_toggled", enabled.toString())
                 }
                 scope.launch { userPrefs.setTrimSilenceEnabled(enabled) }
+            },
+            onSetClosePlayerAtQueueEnd = { enabled ->
+                if (enabled != closePlayerAtQueueEnd) {
+                    cx.aswin.boxlore.core.analytics.AnalyticsHelper
+                        .trackSettingsInteraction("close_player_at_queue_end_toggled", enabled.toString())
+                }
+                scope.launch { userPrefs.setClosePlayerAtQueueEnd(enabled) }
             },
         ),
     )

@@ -24,6 +24,8 @@ Announcement title:
 
 ## New
 
+- The player can now close by itself when nothing is left to play, so you no longer have to swipe the miniplayer away. Turn it on in Settings › Playback › Close player at end of queue.
+
 ## Improved
 
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.

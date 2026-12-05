@@ -54,6 +54,7 @@ class PlaybackIntroOutroControllerTest {
     private data class CompletionCallbacks(
         val onCompletion: (String, Long) -> Job? = { _, _ -> null },
         val onExhausted: (Player) -> Boolean = { false },
+        val onRanOut: (String) -> Unit = {},
     )
 
     @Suppress("LongParameterList")
@@ -87,6 +88,7 @@ class PlaybackIntroOutroControllerTest {
             onNaturalCompletion = callbacks.onCompletion,
             onClearEndOfEpisodeSleep = { SleepTimerHolder.sleepAtEndOfEpisode = false },
             onContextQueueExhausted = callbacks.onExhausted,
+            onQueueRanOut = callbacks.onRanOut,
             maxRewindOnResumeMs = { rewindOnResumeMs },
         )
         val extras = android.os.Bundle().apply { entryPoint?.let { putString("entry_point", it) } }
@@ -290,6 +292,7 @@ class PlaybackIntroOutroControllerTest {
     @Test fun `natural context end claims completion once and delegates terminal refill`() = runTest {
         var completions = 0
         var refills = 0
+        val ranOut = mutableListOf<String>()
         val (controller, player) = fixture(
             callbacks = CompletionCallbacks(
             onCompletion = { _, _ ->
@@ -300,6 +303,7 @@ class PlaybackIntroOutroControllerTest {
                 refills++
                 true
             },
+            onRanOut = { ranOut += it },
         )
         )
         advanceUntilIdle()
@@ -308,15 +312,35 @@ class PlaybackIntroOutroControllerTest {
         assertEquals(1, completions)
         assertEquals(2, refills)
         verify(player, never()).stop()
+        assertEquals("the list's continuation decides whether it ran out", emptyList<String>(), ranOut)
+    }
+
+    @Test fun `natural end with nothing after it stops and reports the queue ran out, but not with a next episode`() = runTest {
+        val ranOut = mutableListOf<String>()
+        val (controller, player) = fixture(callbacks = CompletionCallbacks(onRanOut = { ranOut += it }))
+        advanceUntilIdle()
+        `when`(player.hasNextMediaItem()).thenReturn(true)
+        controller.onNaturalStateEnded(player)
+        verify(player, never()).stop()
+        assertEquals(emptyList<String>(), ranOut)
+
+        `when`(player.hasNextMediaItem()).thenReturn(false)
+        controller.onNaturalStateEnded(player)
+        verify(player).stop()
+        assertEquals(listOf("123"), ranOut)
     }
 
     @Test fun `end of episode sleep prevents context fallback`() = runTest {
         var refills = 0
+        val ranOut = mutableListOf<String>()
         val (controller, player) = fixture(
-            callbacks = CompletionCallbacks(onExhausted = {
-            refills++
-            true
-        })
+            callbacks = CompletionCallbacks(
+            onExhausted = {
+                refills++
+                true
+            },
+            onRanOut = { ranOut += it },
+        )
         )
         advanceUntilIdle()
         SleepTimerHolder.sleepAtEndOfEpisode = true
@@ -324,6 +348,7 @@ class PlaybackIntroOutroControllerTest {
         assertEquals(0, refills)
         assertFalse(SleepTimerHolder.sleepAtEndOfEpisode)
         verify(player).pause()
+        assertEquals("the sleep timer pauses; the queue hasn't run out", emptyList<String>(), ranOut)
     }
 
     @Test fun `positive transport seek while loading supersedes an implicit zero trim`() = runTest {

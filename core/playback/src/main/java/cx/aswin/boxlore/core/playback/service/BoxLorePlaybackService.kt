@@ -19,6 +19,7 @@ import cx.aswin.boxlore.core.database.episodeListenerStore
 import cx.aswin.boxlore.core.playback.PlaybackActivationRequest
 import cx.aswin.boxlore.core.playback.PlaybackDiscontinuityPolicy
 import cx.aswin.boxlore.core.playback.PlaybackIntroOutroController
+import cx.aswin.boxlore.core.playback.PlaybackLifecycleSignals
 import cx.aswin.boxlore.core.playback.PlaybackPowerPolicy
 import cx.aswin.boxlore.core.playback.PlaybackProgressCoordinator
 import cx.aswin.boxlore.core.playback.PlaybackSkipPolicy
@@ -140,6 +141,7 @@ open class BoxLorePlaybackService :
                 player.stop()
                 introOutroController.reset(null, 0L)
             },
+            ranOut = { item -> lifecycleEpisodeId(item)?.let(PlaybackLifecycleSignals::markQueueRanOut) },
         )
     }
     private val queueMaxSize = 50
@@ -232,6 +234,7 @@ open class BoxLorePlaybackService :
             },
             onNaturalCompletion = this::persistNaturalCompletionFromLifecycle,
             onContextQueueExhausted = { player -> contextQueueContinuation.onExhausted(player) },
+            onQueueRanOut = PlaybackLifecycleSignals::markQueueRanOut,
             onClearEndOfEpisodeSleep = this::clearEndOfEpisodeSleep,
             onShowPlaybackResolved = { show -> showPlayback.onShowResolved(show) },
             maxRewindOnResumeMs = { cachedRewindOnResumeMs },
