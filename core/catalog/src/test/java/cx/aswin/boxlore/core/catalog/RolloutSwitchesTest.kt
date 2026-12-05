@@ -12,20 +12,16 @@ class RolloutSwitchesTest {
         assertFalse(switches.feedFirst())
         assertTrue(switches.upgradeRepair())
         assertTrue(switches.addressCheck())
-        assertTrue(switches.v2Discovery())
     }
 
     @Test
     fun eachSwitchIsReadThroughItsOwnLambda() {
         var feedFirst = false
-        var discovery = true
-        val switches = RolloutSwitches(feedFirst = { feedFirst }, v2Discovery = { discovery })
+        val switches = RolloutSwitches(feedFirst = { feedFirst })
 
         feedFirst = true
-        discovery = false
 
         assertTrue(switches.feedFirst())
-        assertFalse(switches.v2Discovery())
         assertTrue(switches.upgradeRepair())
         assertTrue(switches.addressCheck())
     }

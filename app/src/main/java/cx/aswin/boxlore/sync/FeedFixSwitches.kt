@@ -7,9 +7,8 @@ import cx.aswin.boxlore.core.analytics.PostHogStartup
  * PostHog off switches for the feed and episode fixes and the v2 episode-ID build's jobs, so one
  * can be turned off without an app update. Each one runs unless its flag is on: with no answer
  * (PostHog not ready, the flag missing or inactive, an error) it stays on. To turn one off, enable
- * its flag for everyone. The v2 build's switches ([UPGRADE_REPAIR_OFF], [ADDRESS_CHECK_OFF],
- * [V2_DISCOVERY_OFF]) are read through [SavedKillSwitch], which uses the last saved answer while
- * PostHog is still starting. The `feed_first` rollout works the other way round: see [FeedFirstSwitch].
+ * its flag for everyone. The v2 build's switches ([UPGRADE_REPAIR_OFF], [ADDRESS_CHECK_OFF]) are
+ * read through [SavedKillSwitch], which uses the last saved answer while PostHog is still starting. The `feed_first` rollout works the other way round: see [FeedFirstSwitch].
  */
 internal object FeedFixSwitches {
     /**
@@ -41,15 +40,6 @@ internal object FeedFixSwitches {
      * Added in P4 (own episode IDs, plan section 11 "P4: App v2 build", Rollback).
      */
     const val ADDRESS_CHECK_OFF = "address-check-off"
-
-    /**
-     * Sends discovery back to the v1 routes.
-     * Added in P4 (own episode IDs, plan section 11 "P4: App v2 build", Rollback).
-     *
-     * LEGACY(own-ids): fallback to the v1 discovery routes. Remove at sunset step S7
-     * (MIGRATION.md §6) once the v1 API client methods are removed.
-     */
-    const val V2_DISCOVERY_OFF = "v2-discovery-off"
 
     /** True unless [offFlag] is on. [isFlagOn] is the PostHog read, replaced in tests. */
     fun isOn(offFlag: String, isFlagOn: (String) -> Boolean = ::postHogFlagOn,): Boolean =

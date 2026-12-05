@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -20,30 +19,19 @@ class BriefingLinksTest {
     }
 
     @Test
-    fun `chapters move to the v2 path and the transcript keeps its path`() {
+    fun `chapters are on the v2 path and the transcript keeps its path`() {
         assertEquals(
             "https://api.example/v2/briefings/chapters/us?d=2026-10-24&v=3",
-            BriefingLinks.chaptersUrl("us", "2026-10-24", "3", v2 = true, baseUrl = BASE),
+            BriefingLinks.chaptersUrl("us", "2026-10-24", "3", baseUrl = BASE),
         )
         assertEquals(
-            "https://api.example/briefings/chapters/in?d=2026-10-24",
-            BriefingLinks.chaptersUrl("in", "2026-10-24", null, v2 = false, baseUrl = BASE),
+            "https://api.example/v2/briefings/chapters/in?d=2026-10-24",
+            BriefingLinks.chaptersUrl("in", "2026-10-24", null, baseUrl = BASE),
         )
         assertEquals(
             "https://api.example/briefings/transcript/us?d=2026-10-24&v=3",
             BriefingLinks.transcriptUrl("us", "2026-10-24", "3", baseUrl = BASE),
         )
-    }
-
-    @Test
-    fun `the chapters link follows the installed v2 discovery switch`() {
-        assertTrue(BriefingLinks.chaptersUrl("us", "2026-10-24", null, baseUrl = BASE).contains("/v2/briefings/"))
-
-        var v2 = false
-        DiscoveryRouting.install({ v2 }, DiscoveryEpisodeIds.Unmapped)
-        assertEquals("https://api.example/briefings/chapters/us?d=2026-10-24", BriefingLinks.chaptersUrl("us", "2026-10-24", null, baseUrl = BASE))
-        v2 = true
-        assertEquals("https://api.example/v2/briefings/chapters/us?d=2026-10-24", BriefingLinks.chaptersUrl("us", "2026-10-24", null, baseUrl = BASE))
     }
 
     @Test
@@ -56,7 +44,7 @@ class BriefingLinksTest {
                 override suspend fun localOwners(refs: Collection<DiscoveryEpisodeRef>): Map<DiscoveryEpisodeRef, DiscoveryEpisodeOwner> =
                     refs.mapNotNull { ref -> owners[ref]?.let { ref to it } }.toMap()
             }
-        DiscoveryRouting.install({ true }, ids)
+        DiscoveryRouting.install(ids)
         val chapters =
             listOf(
                 Chapter(0.0, "Markets", relatedEpisodes = listOf(episode(RECIPE_A.toString(), "920666"), episode(RECIPE_E.toString(), "75075"))),

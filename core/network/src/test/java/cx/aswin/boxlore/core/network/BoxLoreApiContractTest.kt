@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.core.network
 
-import cx.aswin.boxlore.core.network.model.BootstrapRequest
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -8,17 +7,19 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /**
- * MockWebServer contract tests for critical [BoxLoreApi] endpoints and DTO decoding.
+ * MockWebServer contract tests for critical [BoxLoreApi] endpoints and DTO decoding. The shared
+ * DTOs of routes the app now reads only on `/v2` (trending, show search, Home) decode through
+ * [BoxLoreApiV2].
  */
 class BoxLoreApiContractTest {
     private lateinit var server: MockWebServer
     private lateinit var api: BoxLoreApi
+    private lateinit var apiV2: BoxLoreApiV2
 
     @BeforeEach
     fun setUp() {
@@ -31,6 +32,7 @@ class BoxLoreApiContractTest {
                 .readTimeout(5, TimeUnit.SECONDS)
                 .build()
         api = NetworkModule.createBoxLoreApi(server.url("/").toString(), client)
+        apiV2 = NetworkModule.createBoxLoreApiV2(server.url("/").toString(), client)
     }
 
     @AfterEach
@@ -43,9 +45,8 @@ class BoxLoreApiContractTest {
         enqueueFixture("fixtures/trending.json")
 
         val response =
-            api
+            apiV2
                 .getTrending(
-                    publicKey = APP_KEY,
                     country = "us",
                     limit = 10,
                     category = "News",
@@ -65,18 +66,17 @@ class BoxLoreApiContractTest {
 
         val recorded = server.takeRequest()
         assertEquals("GET", recorded.method)
-        assertTrue(recorded.path!!.startsWith("/trending"))
+        assertTrue(recorded.path!!.startsWith("/v2/trending"))
         assertEquals("us", recorded.requestUrl?.queryParameter("country"))
         assertEquals("10", recorded.requestUrl?.queryParameter("limit"))
         assertEquals("News", recorded.requestUrl?.queryParameter("cat"))
-        assertEquals(APP_KEY, recorded.getHeader("X-App-Key"))
     }
 
     @Test
     fun `search decodes feeds for query`() {
         enqueueFixture("fixtures/search.json")
 
-        val response = api.search(publicKey = APP_KEY, query = "reply all").execute()
+        val response = apiV2.search(query = "reply all", limit = 50, apple = 1).execute()
 
         assertTrue(response.isSuccessful)
         val body = requireNotNull(response.body())
@@ -88,8 +88,7 @@ class BoxLoreApiContractTest {
         assertEquals(994802953L, feed.itunesId)
 
         val recorded = server.takeRequest()
-        assertEquals("/search?q=reply%20all", recorded.path)
-        assertEquals(APP_KEY, recorded.getHeader("X-App-Key"))
+        assertEquals("/v2/search?q=reply%20all&limit=50&apple=1", recorded.path)
     }
 
     @Test
@@ -153,20 +152,7 @@ class BoxLoreApiContractTest {
     fun `getHomeBootstrap decodes briefing trending vibes and recommendations`() {
         enqueueFixture("fixtures/bootstrap.json")
 
-        val response =
-            api
-                .getHomeBootstrap(
-                    publicKey = APP_KEY,
-                    deviceUuid = DEVICE_UUID,
-                    request =
-                    BootstrapRequest(
-                        country = "us",
-                        vibeIds = listOf("focus"),
-                        deviceUuid = DEVICE_UUID,
-                        contractVersion = 1,
-                        intentIds = listOf("learn"),
-                    ),
-                ).execute()
+        val response = apiV2.getHomeBootstrapGet(country = "us").execute()
 
         assertTrue(response.isSuccessful)
         val body = requireNotNull(response.body())
@@ -190,11 +176,8 @@ class BoxLoreApiContractTest {
         assertEquals("Learn Show", body.intentCandidates["learn"]?.single()?.title)
 
         val recorded = server.takeRequest()
-        assertEquals("POST", recorded.method)
-        assertEquals("/home/bootstrap", recorded.path)
-        assertEquals(DEVICE_UUID, recorded.getHeader("X-Device-UUID"))
-        assertNotNull(recorded.body)
-        assertTrue(recorded.body.readUtf8().contains("\"country\":\"us\""))
+        assertEquals("GET", recorded.method)
+        assertEquals("/v2/home/bootstrap?country=us", recorded.path)
     }
 
     @Test
@@ -249,6 +232,5 @@ class BoxLoreApiContractTest {
 
     companion object {
         private const val APP_KEY = "test-app-key"
-        private const val DEVICE_UUID = "device-uuid-test"
     }
 }

@@ -16,20 +16,6 @@ internal const val MAX_RECOMMENDATION_IDS = 250
 internal fun boundedRecommendationInterests(interests: List<String>): List<String> =
     interests.map(String::trim).filter(String::isNotEmpty).distinct().take(MAX_RECOMMENDATION_INTERESTS)
 
-/**
- * The recommendations/bootstrap v1 endpoints only understand Podcast Index-sourced history
- * and subscriptions, so both v1 callers strip RSS entries the same way before building a request.
- */
-internal fun filterToPodcastIndexScope(history: List<HistoryItem>, subscribedPodcastIds: List<String>,): PodcastIndexScopedInputs {
-    val podcastIndexHistory =
-        history.filter { item ->
-            item.podcastId?.startsWith("rss:") != true &&
-                item.episodeId?.toLongOrNull()?.let { it > 0L } != false
-        }
-    val podcastIndexSubscriptionIds = subscribedPodcastIds.filterNot { it.startsWith("rss:") }
-    return PodcastIndexScopedInputs(podcastIndexHistory, podcastIndexSubscriptionIds)
-}
-
 internal fun cx.aswin.boxlore.core.network.model.RecommendationsV2Response.isValidRecommendationV2Response(
     isHttpSuccessful: Boolean,
 ): Boolean {
@@ -229,103 +215,5 @@ internal fun RecommendationsV2Request.v2CacheKey(): String = buildString {
     if (excludedPodcastIds.isNotEmpty()) {
         append("|x:")
         append(excludedPodcastIds.sorted().joinToString(","))
-    }
-}
-
-internal fun PodcastRepository.fetchLegacyRecommendations(
-    history: List<HistoryItem>,
-    interests: List<String>,
-    country: String?,
-    subscribedPodcastIds: List<String>,
-    subscribedGenres: List<String>,
-): List<Episode> {
-    val request = cx.aswin.boxlore.core.network.model.RecommendationsRequest(
-        history = history,
-        interests = boundedRecommendationInterests(interests),
-        country = country,
-        subscribedPodcastIds = subscribedPodcastIds,
-        subscribedGenres = subscribedGenres,
-    )
-    val response = api.getPersonalizedRecommendations(
-        publicKey,
-        getOrCreateDeviceUuid(),
-        request,
-    ).execute()
-    return if (response.isSuccessful) {
-        response.body()?.items.orEmpty().mapNotNull { mapToEpisode(it) }
-    } else {
-        emptyList()
-    }
-}
-
-/**
- * Personal picks on the v1 route `/recommendations` (contract 1), as shipped builds get them. Used
- * only while the app's v2 discovery switch is off, so the switch restores the shipped behaviour:
- * shipped builds never reached v1 `/recommendations/v2`, which refused their request.
- *
- * LEGACY(own-ids): the v1 discovery fallback. Remove at sunset step S7 (MIGRATION.md §6) once the
- * v1 API client methods are removed.
- */
-@Suppress("LongParameterList", "kotlin:S107") // The public getPersonalizedRecommendations inputs, passed through.
-internal fun PodcastRepository.v1PersonalizedRecommendations(
-    history: List<HistoryItem>,
-    interests: List<String>,
-    country: String?,
-    subscribedPodcastIds: List<String>,
-    subscribedGenres: List<String>,
-    languages: List<String>?,
-): List<Episode> {
-    val (podcastIndexHistory, podcastIndexSubscriptionIds) =
-        filterToPodcastIndexScope(history, subscribedPodcastIds)
-    // Normalise once, so blank-only interests count as none and both request paths agree.
-    val boundedInterests = boundedRecommendationInterests(interests)
-    if (podcastIndexHistory.isEmpty() && boundedInterests.isEmpty() && podcastIndexSubscriptionIds.isEmpty()) {
-        // Nothing Podcast Index-scoped to base recommendations on — skip the network call.
-        return emptyList()
-    }
-    val resolvedCountry =
-        country?.let {
-            cx.aswin.boxlore.core.model.ContentRegions
-                .canonicalize(it)
-        } ?: "us"
-    val queryLanguages = resolveContentLanguagesForQuery(languages, resolvedCountry)
-    val cacheKey =
-        buildString {
-            append(resolvedCountry)
-            append("|")
-            append(queryLanguages.joinToString(","))
-            append("|")
-            append(boundedInterests.sorted().joinToString(","))
-            append("|")
-            append(podcastIndexSubscriptionIds.sorted().joinToString(","))
-            append("|")
-            append(subscribedGenres.sorted().joinToString(","))
-            append("|")
-            append(podcastIndexHistory.joinToString(",") { "${it.episodeId}:${it.progressMs}" })
-        }
-
-    val cached = PodcastRepository.recommendationsCache[cacheKey]
-    if (cached != null) {
-        android.util.Log.d("PodcastRepository", "Cache HIT for getPersonalizedRecommendations: key=$cacheKey")
-        return cached
-    }
-    android.util.Log.d("PodcastRepository", "Recommendation cache miss; fetching candidates")
-
-    return try {
-        val results =
-            fetchLegacyRecommendations(
-                history = podcastIndexHistory,
-                interests = boundedInterests,
-                country = resolvedCountry,
-                subscribedPodcastIds = podcastIndexSubscriptionIds,
-                subscribedGenres = subscribedGenres,
-            )
-        PodcastRepository.recommendationsCache[cacheKey] = results
-        results
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        android.util.Log.e("BoxCastRepo", "Personalized Recommendations Error", e)
-        emptyList()
     }
 }

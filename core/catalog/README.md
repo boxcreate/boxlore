@@ -17,13 +17,13 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - An unreadable server-list page is `EpisodePage.failed`, not the end; a list keeps its first page's ID scheme (`ShowListSchemes`); `strict` reads throw.
 - `syncSubscriptions`: each show's latest episode from Room (ready catalogs), cached extras (opted-in shows), else `/sync` in 20-ID calls, two at a time.
 - `loadPiEpisodesForSupplement`: the strict Podcast Index baseline for feed-only extras; failure stops the extras refresh.
-- Discovery uses `/v2` when switched on, else v1; show search, typeahead, onboarding, content catalog, feedback, `/sync` and OPML lookups stay v1.
+- Discovery and show search use `/v2` (`/v2/search?apple=1` keeps Apple-only shows as `itunes:` IDs); typeahead, onboarding, content catalog, feedback, `/sync` and address lookups stay v1.
 - `DiscoveryEpisodeIds` (`RoomDiscoveryEpisodeIds` in production) maps recipe IDs in `/v2` answers to the phone's owner IDs before use and sends seeds and exclusions as recipe IDs. Follow seeds and sent followed IDs go by latest play, then follow day (same-day follows take turns daily); picks of any followed show are dropped.
 - Hidden shows leave discovery answers and go out as `excludedPodcastIds`; show search keeps them.
 - Failed `/v2` requests never fall back to v1: they keep the last good answer (`V2DiscoveryLastGood`, not for Lore's new-card check; `RecommendationsLastGood` per country, `fromLastGood`), else mark Home results `failed`, keeping what's shown. Quick-check refusals set `needsCheck`.
 - `/v2` answers cache under separate `v2|` keys.
-- `DiscoveryRouting` and `BriefingLinks` give code outside the repository the same switch and ID translation.
-- `RolloutSwitches`: feed-first show pages (default off, fixed per process); upgrade repair, daily address check, `/v2` discovery (default on). Off pauses without marking done.
+- `DiscoveryRouting` shares the ID translation; `BriefingLinks` builds Brief chapters and transcript links.
+- `RolloutSwitches`: feed-first show pages (default off, fixed per process); upgrade repair and daily address check (default on). Off pauses without marking done.
 - `ChapterRepository`, `TranscriptRepository` and their offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; results sit in a bounded `TimedLruCache`, untranslated, so related-episode IDs are translated on every return.
 - `shownotes.ShowNotesParser`: publisher HTML links, handles and description chapters, without fetching pages.
 

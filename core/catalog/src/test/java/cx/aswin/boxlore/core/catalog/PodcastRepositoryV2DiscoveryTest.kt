@@ -38,8 +38,7 @@ import org.robolectric.annotation.Config
 /**
  * Discovery on the `/v2` routes against MockWebServer serving answers recorded from the live routes
  * (`fixtures/v2`, see its README): episode IDs go out as recipe IDs and come back as the phone's own
- * stored IDs, a failure keeps the last good answer and never falls back to v1, the v1 and v2 answers
- * never share a cache entry, and the `v2Discovery` switch sends everything back to v1 as shipped.
+ * stored IDs, and a failure keeps the last good answer and never falls back to v1.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -48,9 +47,6 @@ class PodcastRepositoryV2DiscoveryTest {
     private lateinit var context: Context
     private val seen = CopyOnWriteArrayList<Seen>()
     private val answers = mutableMapOf<String, () -> MockResponse>()
-
-    @Volatile
-    private var v2Discovery = true
 
     /**
      * The phone's aliases. "7777" (an older build's Podcast Index ID) is the first recorded pick; the
@@ -303,30 +299,6 @@ class PodcastRepositoryV2DiscoveryTest {
     }
 
     @Test
-    fun aFailedV1HomeRequestIsMarkedFailedSoHomeAndExploreKeepWhatTheyShow() = runTest {
-        v2Discovery = false
-        val repository = repository()
-
-        answers["/home/bootstrap"] = { MockResponse().setResponseCode(503) }
-        val serverError = repository.getHomeRecommendations(country = "us", history = listeningHistory())
-        assertTrue(serverError.failed)
-        assertTrue(serverError.items.isEmpty())
-
-        // An answer that cannot be read throws inside the request.
-        answers["/home/bootstrap"] = { json("""{"recommendations":""") }
-        val unreadable = repository.getHomeRecommendations(country = "us", history = listeningHistory())
-        assertTrue(unreadable.failed)
-
-        // An answer with no picks is an answer, not a failure.
-        answers["/home/bootstrap"] = { json("""{"trending":[],"recommendations":[],"isRecommendationsFallback":false}""") }
-        val empty = repository.getHomeRecommendations(country = "us", history = listeningHistory())
-        assertFalse(empty.failed)
-        assertFalse(empty.fromLastGood)
-        assertTrue(empty.items.isEmpty())
-        assertTrue(seen.none { it.path.startsWith("/v2/") })
-    }
-
-    @Test
     fun aListenerWithNoSeedOrInterestGetsTheCountryDefaultPicks() = runTest {
         answers["/v2/home/bootstrap"] = { fixture("fixtures/v2/bootstrap-post.json") }
         // Only an RSS follow and an RSS episode that has no recipe ID: nothing `/v2` can seed from.
@@ -445,9 +417,9 @@ class PodcastRepositoryV2DiscoveryTest {
     }
 
     @Test
-    fun showSearchStaysOnV1BesideTypeahead() = runTest {
+    fun showSearchIsOnV2SearchWithAppleOnlyShowsBesideTypeahead() = runTest {
         answers["/search/typeahead"] = { json("""{"status":"true","feeds":[{"id":743229,"title":"The Daily"}]}""") }
-        answers["/search"] = { json("""{"status":"true","feeds":[{"id":75075,"title":"Reply All"},{"id":0,"itunesId":1234,"title":"Only on Apple"}]}""") }
+        answers["/v2/search"] = { json("""{"status":"true","feeds":[{"id":75075,"title":"Reply All"},{"id":0,"itunesId":1234,"title":"Only on Apple"}]}""") }
         val repository = repository()
 
         val grouped = repository.searchPodcastsGrouped("daily")
@@ -456,7 +428,15 @@ class PodcastRepositoryV2DiscoveryTest {
         assertEquals(listOf("743229"), grouped.catalog.map { it.id })
         assertEquals(listOf("75075", "itunes:1234"), grouped.alsoFound.map { it.id })
         assertEquals(listOf("75075", "itunes:1234"), plain.podcasts.map { it.id })
-        assertEquals(setOf("/search/typeahead", "/search"), seen.map { it.path.substringBefore('?') }.toSet())
+        assertEquals(setOf("/search/typeahead", "/v2/search"), seen.map { it.path.substringBefore('?') }.toSet())
+        // The same shows v1 /search gave: up to 50, Apple-only shows kept.
+        assertTrue(seen.filter { it.path.startsWith("/v2/search") }.all { "limit=50" in it.path && "apple=1" in it.path })
+
+        // /v2/search takes at most 200 characters: a longer query is cut, not refused.
+        seen.clear()
+        repository.searchPodcastsWithCorrection("  " + "a".repeat(250) + "  ")
+        val sent = server.url(seen.single { it.path.startsWith("/v2/search") }.path).queryParameter("q")
+        assertEquals("a".repeat(200), sent)
     }
 
     @Test
@@ -513,14 +493,6 @@ class PodcastRepositoryV2DiscoveryTest {
         val good = repository.getCuratedPodcasts("morning_news", "us", listOf("en"))
         answers["/v2/curated/vibe"] = refused
         assertEquals(CuratedPodcastsRead(good), repository.readCuratedPodcasts("morning_news", "us", listOf("en")))
-
-        v2Discovery = false
-        answers["/search/semantic"] = refused
-        answers["/curated/vibe"] = refused
-        answers["/home/bootstrap"] = refused
-        assertTrue(repository.searchSemanticGrouped("space", "us").needsCheck)
-        assertTrue(repository.readCuratedPodcasts("calm").needsCheck)
-        assertTrue(repository.getHomeRecommendations(country = "us", history = listeningHistory()).needsCheck)
     }
 
     @Test
@@ -534,65 +506,6 @@ class PodcastRepositoryV2DiscoveryTest {
         answers["/v2/trending"] = { MockResponse().setResponseCode(503) }
         assertEquals(listOf(streamed), repository.getTrendingPodcastsStream("us", 50, null, 0).toList())
         assertTrue(seen.all { it.path.startsWith("/v2/trending") })
-    }
-
-    @Test
-    fun theV2DiscoverySwitchSendsDiscoveryBackToV1AsShipped() = runTest {
-        v2Discovery = false
-        val repository = repository()
-
-        repository.getTrendingPodcasts(country = "us")
-        repository.getTrendingPodcastsStream("us", 50, null, 0).toList()
-        repository.getCuratedPodcasts("calm")
-        repository.searchPodcastsWithCorrection("daily")
-        repository.searchSemanticGrouped("space", "us")
-        repository.getBecauseYouLikeRecommendations("The Daily", "News")
-        repository.getSimilarEpisodes(SimilarEpisodesQuery("7777", REC_SHOW, "T", "D", "P"))
-        repository.getBriefingMetadata("us")
-        repository.getHomeBootstrapDataFast("us")
-        repository.getCuratedCuriosity(page = 1)
-        repository.getPersonalizedRecommendations(history = listeningHistory(), country = "us")
-        repository.getHomeRecommendations(country = "us", history = listeningHistory())
-
-        assertTrue(seen.isNotEmpty())
-        assertTrue(seen.map { it.path }.toString(), seen.none { it.path.startsWith("/v2/") })
-        // Personal picks use contract 1, as shipped builds do; they never reached `/recommendations/v2`.
-        val recommendations = seen.single { it.path.startsWith("/recommendations") && !it.path.contains("because-you-like") }
-        assertEquals("/recommendations", recommendations.path)
-        assertNull(parse(recommendations.body).get("contractVersion"))
-        val bootstrap = parse(seen.single { it.path.startsWith("/home/bootstrap") && it.method == "POST" }.body)
-        assertNull(bootstrap.getAsJsonObject("recommendationsRequest").get("contractVersion"))
-    }
-
-    @Test
-    fun v1AndV2AnswersNeverShareACacheEntry() = runTest {
-        answers["/recommendations"] = { fixture("fixtures/v2/recommendations.json") }
-        answers["/v2/recommendations"] = { fixture("fixtures/v2/recommendations.json") }
-        val items = fixtureItems("fixtures/v2/recommendations.json").toString()
-        answers["/recommendations/because-you-like"] = { json("""{"status":"true","episodes":$items}""") }
-        answers["/v2/recommendations/because-you-like"] = { json("""{"status":"true","episodes":$items}""") }
-        val repository = repository()
-        val history = listOf(HistoryItem("AP News", "Played", podcastId = REC_SHOW, episodeId = "1234", isLiked = true))
-
-        v2Discovery = false
-        val v1 = repository.getPersonalizedRecommendations(history = history, country = "us")
-        val v1Byl = repository.getBecauseYouLikeRecommendations("The Daily", "News", REC_SHOW, "us")
-        v2Discovery = true
-        val v2 = repository.getPersonalizedRecommendations(history = history, country = "us")
-        val v2Byl = repository.getBecauseYouLikeRecommendations("The Daily", "News", REC_SHOW, "us")
-        v2Discovery = false
-        repository.getPersonalizedRecommendations(history = history, country = "us")
-        repository.getBecauseYouLikeRecommendations("The Daily", "News", REC_SHOW, "us")
-
-        // v1 keeps the answer as the server named it; v2 shows it under the phone's own ID.
-        assertEquals(REC_A.toString(), v1.first().id)
-        assertEquals("7777", v2.first().id)
-        assertEquals(REC_A.toString(), v1Byl.episodes.first().id)
-        assertEquals("7777", v2Byl.episodes.first().id)
-        assertEquals(
-            listOf("/recommendations", "/recommendations/because-you-like", "/v2/recommendations", "/v2/recommendations/because-you-like"),
-            seen.map { it.path },
-        )
     }
 
     @Test
@@ -616,7 +529,6 @@ class PodcastRepositoryV2DiscoveryTest {
             rssRepository = RssPodcastRepository.createForTests(context, database),
             boxLoreApi = NetworkModule.createBoxLoreApi(base, client),
             boxLoreApiV2 = NetworkModule.createBoxLoreApiV2(base, client),
-            rolloutSwitches = RolloutSwitches(v2Discovery = { v2Discovery }),
             discoveryEpisodeIds = discoveryIds,
             followedAt = { followedAt },
         )
