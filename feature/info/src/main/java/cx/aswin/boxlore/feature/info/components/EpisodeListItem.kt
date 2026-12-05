@@ -140,7 +140,9 @@ fun EpisodeListItem(
             } else {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        EpisodeCardArt(episode, podcastImageUrl, isSelected, isCompleted, CardArtSize)
+                        // Beside words taller than itself (a two-line title over two lines of notes)
+                        // the picture sits in their middle; beside shorter words they start at its top.
+                        EpisodeCardArt(episode, podcastImageUrl, isSelected, isCompleted, CardArtSize, Modifier.align(Alignment.CenterVertically))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) { EpisodeCardText(episode, isArchived, isUpNext) }
                     }
@@ -161,8 +163,8 @@ fun EpisodeListItem(
 
 /** The card's picture, with a check when it is selected or played. */
 @Composable
-private fun EpisodeCardArt(episode: Episode, podcastImageUrl: String?, isSelected: Boolean, isCompleted: Boolean, size: Dp) {
-    Box(modifier = Modifier.size(size)) {
+private fun EpisodeCardArt(episode: Episode, podcastImageUrl: String?, isSelected: Boolean, isCompleted: Boolean, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(size).testTag(EPISODE_CARD_ART_TAG)) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.medium,
@@ -295,6 +297,7 @@ private val WideCardPlayWidth = 120.dp
 
 internal const val WIDE_EPISODE_CARD_TAG = "podcast_episode_wide_card"
 internal const val EPISODE_CARD_TITLE_TAG = "podcast_episode_card_title"
+internal const val EPISODE_CARD_ART_TAG = "podcast_episode_card_art"
 internal const val EPISODE_CARD_DETAILS_TAG = "podcast_episode_card_details"
 
 /** Joins the non-blank [parts] with " · ", styling the part at [highlightIndex] when [highlight] is set. */
