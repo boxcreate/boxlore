@@ -44,7 +44,7 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 - `UnfinishedEpisodeStore` (`PlaybackRepository.unfinishedEpisodes`), `UnfinishedEpisodeRules`: episodes idle a week, once across IDs, never the playing one; Home's tidy-up with Undo: played (bulk, progress kept), archived or started over, a millisecond after the latest play.
 - `PlaybackProgressCoordinator` and `PlaybackProgressPersistencePolicy`: sequence-stamped saves, so an older write never replaces a later seek or restart.
 - `PlaybackSessionRestoreHelper`, `PlaybackControllerStatePolicy` and `logic.PlaybackHistorySeedPolicy`: restores never replace Room's progress with an empty controller's; missing rows are seeded from service metadata.
-- `IdleSessionHandoff`: a newer cloud session takes the idle mini-player only when empty or for another, more recently played episode.
+- `IdleSessionHandoff`: a newer unfinished cloud session takes the idle mini-player when empty or for another, more recently played episode.
 - `observeInsights`, `observePlayedShows`, `observeFullHistoryTimeline` and `observeListeningByDay` (last two `throttleLatest`) read every stored row; insights and timeline keep only real listening (`countsAsListening`).
 - `PlaybackFinishes`: when this phone last played an episode to the end; the app persists `onRecorded` for Home's survey and review prompts.
 
