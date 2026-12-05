@@ -27,6 +27,7 @@ Announcement title:
 ## Improved
 
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
+- On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
 
 ## Fixed
 
