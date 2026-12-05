@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-/** The app's trim silence, Mark old episodes played and rewind on resume settings travel in a library backup; an older backup leaves them as they are. */
+/**
+ * The app's trim silence, Mark old episodes played, rewind on resume and Close player at end of queue settings
+ * travel in a library backup; an older backup leaves them as they are.
+ */
 class LibraryBackupTrimSilenceTest {
     private val gson = Gson()
 
@@ -26,6 +29,14 @@ class LibraryBackupTrimSilenceTest {
     }
 
     @Test
+    fun `gson round trips close player at end of queue`() {
+        for (on in listOf(true, false)) {
+            val parsed = gson.fromJson(gson.toJson(GlobalPreferencesBackup(closePlayerAtQueueEnd = on)), GlobalPreferencesBackup::class.java)
+            assertEquals(on, parsed.closePlayerAtQueueEnd)
+        }
+    }
+
+    @Test
     fun `gson round trips rewind on resume, off and the longest`() {
         for (valueMs in listOf(0L, 60_000L)) {
             val parsed = gson.fromJson(gson.toJson(GlobalPreferencesBackup(rewindOnResumeMs = valueMs)), GlobalPreferencesBackup::class.java)
@@ -39,5 +50,6 @@ class LibraryBackupTrimSilenceTest {
         assertNull(parsed.trimSilenceEnabled)
         assertNull(parsed.markOldEpisodesPlayed)
         assertNull(parsed.rewindOnResumeMs)
+        assertNull(parsed.closePlayerAtQueueEnd)
     }
 }

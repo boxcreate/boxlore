@@ -26,9 +26,11 @@
     <string name="settings_playback_restart_forgotten">Reiniciar episodios olvidados</string>
     <string name="settings_playback_restart_forgotten_description">Cola y mixtape tras 7 días sin actividad</string>
     <string name="settings_playback_queue_title">Cola</string>
-    <string name="settings_playback_queue_footer">Si está desactivado, la cola solo añade automáticamente episodios más nuevos del podcast que escuchas, si los hay. Siempre puedes añadir episodios a mano.</string>
+    <string name="settings_playback_queue_footer">Si la cola inteligente está desactivada, solo añade automáticamente episodios más nuevos del podcast que escuchas, si los hay. Siempre puedes añadir episodios a mano.</string>
     <string name="settings_playback_smart_queue">Cola inteligente</string>
     <string name="settings_playback_smart_queue_description">Llena la cola con tu biblioteca y con recomendaciones</string>
+    <string name="settings_playback_close_player_at_queue_end">Cerrar el reproductor al terminar la cola</string>
+    <string name="settings_playback_close_player_at_queue_end_description">Oculta el minirreproductor cuando no queda nada por escuchar</string>
     <string name="settings_playback_hide_completed_title">Ocultar episodios terminados en</string>
     <string name="settings_playback_hide_completed_footer">Los episodios terminados siguen en tu biblioteca; solo se ocultan en estos lugares.</string>
     <string name="settings_playback_hide_home">Episodios de podcasts en Inicio</string>

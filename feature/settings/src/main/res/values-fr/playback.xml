@@ -27,9 +27,11 @@
     <string name="settings_playback_restart_forgotten">Recommencer les épisodes oubliés</string>
     <string name="settings_playback_restart_forgotten_description">File d’attente et mixtape après 7 jours d’inactivité</string>
     <string name="settings_playback_queue_title">File d’attente</string>
-    <string name="settings_playback_queue_footer">Si cette option est désactivée, la file d’attente n’ajoute automatiquement que les épisodes plus récents du podcast en cours, s’il y en a. Vous pouvez toujours ajouter des épisodes vous-même.</string>
+    <string name="settings_playback_queue_footer">Si la file d’attente intelligente est désactivée, elle n’ajoute automatiquement que les épisodes plus récents du podcast en cours, s’il y en a. Vous pouvez toujours ajouter des épisodes vous-même.</string>
     <string name="settings_playback_smart_queue">File d’attente intelligente</string>
     <string name="settings_playback_smart_queue_description">Remplir la file d’attente à partir de votre bibliothèque et des recommandations</string>
+    <string name="settings_playback_close_player_at_queue_end">Fermer le lecteur en fin de file d’attente</string>
+    <string name="settings_playback_close_player_at_queue_end_description">Masquer le mini-lecteur quand il n’y a plus rien à écouter</string>
     <string name="settings_playback_hide_completed_title">Masquer les épisodes terminés dans</string>
     <string name="settings_playback_hide_completed_footer">Les épisodes terminés restent dans votre bibliothèque ; ils sont seulement masqués à ces endroits.</string>
     <string name="settings_playback_hide_home">Épisodes des podcasts de l’accueil</string>

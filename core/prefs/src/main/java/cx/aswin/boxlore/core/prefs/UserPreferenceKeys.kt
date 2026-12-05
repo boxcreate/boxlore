@@ -84,6 +84,9 @@ internal object Keys {
     val SAME_SHOW_QUEUE_ONLY =
         androidx.datastore.preferences.core
             .booleanPreferencesKey("same_show_queue_only")
+    val CLOSE_PLAYER_AT_QUEUE_END =
+        androidx.datastore.preferences.core
+            .booleanPreferencesKey("close_player_at_queue_end")
     val HOME_SHORTCUTS_IN_LIBRARY =
         androidx.datastore.preferences.core
             .booleanPreferencesKey("home_shortcuts_in_library")

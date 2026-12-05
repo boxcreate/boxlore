@@ -21,11 +21,13 @@ internal object IdleSessionHandoff {
     /**
      * True when the idle player, holding [currentId] (null when it holds nothing), takes the pulled
      * session of [pulledId] last played at [pulledLastPlayedAt]: never for the same episode
-     * ([isSameEpisode]), else only when the pulled session is newer than the projected last play of
-     * the player's episode.
+     * ([isSameEpisode]) or a finished one, which has nothing left to continue (a player closed when its
+     * queue ran out stays closed), else only when the pulled session is newer than the projected last
+     * play of the player's episode.
      */
     suspend fun shouldHandOver(currentId: String?, pulledId: String, pulledLastPlayedAt: Long, listenerStore: EpisodeListenerStore,): Boolean {
         if (isSameEpisode(currentId, pulledId, listenerStore)) return false
+        if (listenerStore.projectedHistory(pulledId)?.isCompleted == true) return false
         val currentLastPlayed = currentId?.let { listenerStore.projectedHistory(it)?.lastPlayedAt } ?: 0L
         return pulledLastPlayedAt > currentLastPlayed
     }

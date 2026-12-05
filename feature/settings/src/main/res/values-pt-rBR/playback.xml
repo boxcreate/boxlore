@@ -27,9 +27,11 @@
     <string name="settings_playback_restart_forgotten">Recomeçar episódios esquecidos</string>
     <string name="settings_playback_restart_forgotten_description">Fila e mixtape após 7 dias parados</string>
     <string name="settings_playback_queue_title">Fila</string>
-    <string name="settings_playback_queue_footer">Quando desativado, a fila só adiciona sozinha episódios mais novos do podcast que está tocando, se houver. Você sempre pode adicionar episódios por conta própria.</string>
+    <string name="settings_playback_queue_footer">Quando a fila inteligente está desativada, ela só adiciona sozinha episódios mais novos do podcast que está tocando, se houver. Você sempre pode adicionar episódios por conta própria.</string>
     <string name="settings_playback_smart_queue">Fila inteligente</string>
     <string name="settings_playback_smart_queue_description">Preenche a fila com sua biblioteca e recomendações</string>
+    <string name="settings_playback_close_player_at_queue_end">Fechar o player no fim da fila</string>
+    <string name="settings_playback_close_player_at_queue_end_description">Oculta o miniplayer quando não há mais nada para tocar</string>
     <string name="settings_playback_hide_completed_title">Ocultar episódios concluídos em</string>
     <string name="settings_playback_hide_completed_footer">Os episódios concluídos continuam na sua biblioteca; eles só ficam ocultos nesses lugares.</string>
     <string name="settings_playback_hide_home">Episódios de podcasts no Início</string>

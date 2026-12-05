@@ -27,9 +27,11 @@
     <string name="settings_playback_restart_forgotten">Vergessene Folgen neu starten</string>
     <string name="settings_playback_restart_forgotten_description">Warteschlange und Mixtape nach 7 inaktiven Tagen</string>
     <string name="settings_playback_queue_title">Warteschlange</string>
-    <string name="settings_playback_queue_footer">Ist das aus, fügt die Warteschlange automatisch nur neuere Folgen des gerade laufenden Podcasts hinzu, falls es welche gibt. Folgen selbst hinzufügen kannst du immer.</string>
+    <string name="settings_playback_queue_footer">Ist die smarte Warteschlange aus, fügt sie automatisch nur neuere Folgen des gerade laufenden Podcasts hinzu, falls es welche gibt. Folgen selbst hinzufügen kannst du immer.</string>
     <string name="settings_playback_smart_queue">Smarte Warteschlange</string>
     <string name="settings_playback_smart_queue_description">Füllt die Warteschlange aus deiner Bibliothek und deinen Empfehlungen</string>
+    <string name="settings_playback_close_player_at_queue_end">Player am Ende der Warteschlange schließen</string>
+    <string name="settings_playback_close_player_at_queue_end_description">Blendet den Miniplayer aus, sobald nichts mehr abzuspielen ist</string>
     <string name="settings_playback_hide_completed_title">Gehörte Folgen ausblenden in</string>
     <string name="settings_playback_hide_completed_footer">Gehörte Folgen bleiben in deiner Bibliothek; sie werden nur an diesen Stellen ausgeblendet.</string>
     <string name="settings_playback_hide_home">Podcastfolgen auf Start</string>
