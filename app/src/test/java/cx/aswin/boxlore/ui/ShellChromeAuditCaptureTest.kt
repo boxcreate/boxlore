@@ -198,11 +198,11 @@ class ShellChromeAuditCaptureTest(configuration: PhoneGoldenConfiguration) {
     /** The announcement card with a long German title and body. */
     @Test fun announcementCard() = render("announcement-card", include = !isRailOnlySize, dialog = true) {
         Home()
-        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     @Test fun announcementFullscreen() = render("announcement-fullscreen", include = !isRailOnlySize, dialog = true) {
-        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     /** The connection check with Cloudflare's box still blank, as it is while the page loads. */

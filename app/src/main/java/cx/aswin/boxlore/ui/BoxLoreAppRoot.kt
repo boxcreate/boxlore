@@ -66,7 +66,7 @@ import cx.aswin.boxlore.core.playback.stopAndClearQueue
 import cx.aswin.boxlore.core.playback.togglePlayPause
 import cx.aswin.boxlore.core.prefs.PrefsFileMigrator
 import cx.aswin.boxlore.fcm.FcmTopicHelper
-import cx.aswin.boxlore.fcm.isUpdaterAnnouncementAction
+import cx.aswin.boxlore.fcm.clearsAnnouncementAfterAction
 import cx.aswin.boxlore.fcm.shouldSuppressAnnouncement
 import cx.aswin.boxlore.feature.home.ModeSwitchState
 import cx.aswin.boxlore.feature.onboarding.generateRecommendationsFromOpml
@@ -80,8 +80,6 @@ import cx.aswin.boxlore.navigation.NavHostActions
 import cx.aswin.boxlore.navigation.NavHostSession
 import cx.aswin.boxlore.navigation.NavOpmlCallbacks
 import cx.aswin.boxlore.navigation.NavSettingsState
-import cx.aswin.boxlore.navigation.dispatchPushAction
-import cx.aswin.boxlore.navigation.externalPushActionIntent
 import cx.aswin.boxlore.navigation.isLaunchLandingBackRoute
 import cx.aswin.boxlore.navigation.navigateHomeFromLaunchSubscriptions
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
@@ -131,39 +129,26 @@ fun BoxLoreAppRoot(
     val navController = rememberNavController()
     val tabletNavigation = cx.aswin.boxlore.navigation.rememberTabletDetailNavigation(navController)
 
+    // Push taps, outside links and in-app announcement buttons share one router above both tablet panes.
+    val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates)
     val currentWarmIntent = warmStartIntent.value
     LaunchedEffect(currentWarmIntent) {
         val intent = currentWarmIntent ?: return@LaunchedEffect
-        val rawTarget = intent.data?.toString() ?: intent.getStringExtra("target_route")
-        runCatching {
-            dispatchPushAction(
-                target = rawTarget,
-                handleDeepLink = { deepLinkIntent ->
-                    val uri = deepLinkIntent.data
-                    AnalyticsHelper.trackDeepLinkOpened(
-                        linkScheme = uri?.scheme ?: "unknown",
-                        isFirstOpen = false,
-                        linkHost = uri?.host,
-                        coldStart = false,
-                    )
-                    tabletNavigation.handleDeepLink(if (intent.data != null) intent else deepLinkIntent)
-                },
-                navigate = { route ->
-                    // A reply notification opens Feedback over whatever detail the tablet had open.
-                    if (cx.aswin.boxlore.navigation.pushClosesDetails(route)) tabletNavigation.closeDetails()
-                    tabletNavigation.navigate(navController, route)
-                },
-                openExternal = { activity.startActivity(externalPushActionIntent(it)) },
-                openUpdater = { download ->
-                    if (download) {
-                        application.container.appUpdates.openAndDownload()
-                    } else {
-                        application.container.appUpdates.open(checkNow = true)
-                    }
-                },
-            )
-        }.onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
-        intent.removeExtra("target_route")
+        val trackedLinks = appLinks.copy(
+            handleDeepLink = { link ->
+                val uri = link.data
+                AnalyticsHelper.trackDeepLinkOpened(
+                    linkScheme = uri?.scheme ?: "unknown",
+                    isFirstOpen = false,
+                    linkHost = uri?.host,
+                    coldStart = false,
+                )
+                appLinks.handleDeepLink(link)
+            },
+        )
+        runCatching { cx.aswin.boxlore.navigation.openIntentLink(intent, trackedLinks) }
+            .onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
+        intent.removeExtra(cx.aswin.boxlore.navigation.TARGET_ROUTE_EXTRA)
         warmStartIntent.value = null
     }
 
@@ -589,26 +574,13 @@ fun BoxLoreAppRoot(
                         announcement = announcement,
                         onDismiss = { scope.launch { userPrefs.clearAnnouncement() } },
                         onAction = { route ->
-                            if (cx.aswin.boxlore.fcm.shouldDismissAnnouncementForAction(announcement, route)) scope.launch { userPrefs.clearAnnouncement() }
-                            if (isUpdaterAnnouncementAction(announcement, route)) {
-                                if (route == "boxlore://updates/download") {
-                                    application.container.appUpdates.openAndDownload()
-                                } else {
-                                    application.container.appUpdates.open(checkNow = true)
-                                }
-                            } else {
-                                try {
-                                val intent =
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(route),
-                                    )
-                                activity.startActivity(intent)
-                            } catch (e: Exception) {
-                                Log.e("Announcement", "Failed to open route", e)
-                            }
-                            }
+                            // The card stays up when its button opened nothing.
+                            val opened = cx.aswin.boxlore.navigation.openAppLink(route, cx.aswin.boxlore.navigation.LinkOrigin.Trusted, appLinks)
+                            if (clearsAnnouncementAfterAction(announcement, route, opened)) scope.launch { userPrefs.clearAnnouncement() }
                         },
+                        canOpen = { cx.aswin.boxlore.navigation.canOpenAppLink(it, cx.aswin.boxlore.navigation.LinkOrigin.Trusted, appLinks) },
+                        // Links resolve once the primary graph is set; the buttons are worked out again then.
+                        canOpenKey = navBackStackEntry != null,
                     )
                 }
             }

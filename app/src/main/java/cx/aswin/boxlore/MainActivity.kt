@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        cx.aswin.boxlore.navigation.sanitizeLaunchIntent(intent)
         setIntent(intent)
         handlePlayerIntent(intent)
         handleAuthIntent(intent)
@@ -193,6 +194,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
         super.onCreate(savedInstanceState)
         restoreTabletAlphaNotice(savedInstanceState)
+        // Before the primary NavController reads the launch Intent on its own.
+        cx.aswin.boxlore.navigation.sanitizeLaunchIntent(intent)
         consumedAuthLink = savedInstanceState?.getString(KEY_CONSUMED_AUTH_LINK) ?: consumedAuthLink
         pendingCrossDeviceAuthLink = savedInstanceState?.getString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK)
         expandPlayerTrigger = savedInstanceState.savedPlayerOpenRequest()

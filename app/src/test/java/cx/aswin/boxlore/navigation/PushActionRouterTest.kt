@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -15,6 +16,7 @@ import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,22 +31,23 @@ class PushActionRouterTest {
     private lateinit var navController: NavHostController
     private val external = mutableListOf<Uri>()
     private val updates = mutableListOf<Boolean>()
+    private val deepLinkIntents = mutableListOf<Intent>()
 
     @Test fun `website and GitHub actions open externally when the graph cannot handle them`() {
         render()
         val urls = listOf("https://example.org/news", "https://github.com/boxcreate/boxlore/releases/tag/v29")
         urls.forEach { assertTrue(dispatch(it)) }
         assertEquals(urls, external.map(Uri::toString))
-        assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", route())
     }
 
     @Test fun `podcast and episode links still open their in app destinations`() {
         render()
         assertTrue(dispatch("boxlore://podcast/123"))
-        assertEquals("podcast/{id}", navController.currentDestination?.route)
+        assertEquals("podcast/{id}", route())
         assertEquals("123", navController.currentBackStackEntry?.arguments?.getString("id"))
         assertTrue(dispatch("boxcast://episode/-42"))
-        assertEquals("episode/{id}", navController.currentDestination?.route)
+        assertEquals("episode/{id}", route())
         assertEquals("-42", navController.currentBackStackEntry?.arguments?.getString("id"))
         assertTrue(external.isEmpty())
     }
@@ -52,19 +55,39 @@ class PushActionRouterTest {
     @Test fun `matched HTTPS share links stay inside boxlore`() {
         render()
         assertTrue(dispatch("https://aswin.cx/boxlore/share?type=podcast&id=123"))
-        assertEquals("podcast/{id}", navController.currentDestination?.route)
+        assertEquals("podcast/{id}", route())
         assertTrue(external.isEmpty())
     }
 
     @Test fun `known relative and app scheme utility destinations both navigate`() {
         render()
         assertTrue(dispatch("feedback"))
-        assertEquals("feedback", navController.currentDestination?.route)
+        assertEquals(FEEDBACK, route())
         assertTrue(dispatch("boxlore://settings?page=support"))
-        assertEquals("settings?page={page}", navController.currentDestination?.route)
+        assertEquals(SETTINGS, route())
         assertEquals("support", navController.currentBackStackEntry?.arguments?.getString("page"))
         assertTrue(dispatch("boxcast://library/downloads"))
-        assertEquals("library/downloads", navController.currentDestination?.route)
+        assertEquals("library/downloads", route())
+        assertTrue(dispatch("briefing?region=us"))
+        assertEquals(BRIEFING, route())
+        assertTrue(external.isEmpty())
+    }
+
+    @Test fun `an announcement button opens plain routes and tells the card which buttons it can open`() {
+        render()
+        val targets = targets()
+        // Plain routes on a card once did nothing and still cleared the card.
+        assertTrue(openAppLink("feedback", LinkOrigin.Trusted, targets))
+        assertEquals(FEEDBACK, route())
+        assertTrue(openAppLink("podcast/123", LinkOrigin.Trusted, targets))
+        assertEquals("podcast/{id}", route())
+        assertEquals("123", navController.currentBackStackEntry?.arguments?.getString("id"))
+        listOf("feedback", "podcast/123", "boxlore://podcast/1", "boxlore://settings?page=account", "https://example.org", "boxlore://updates").forEach {
+            assertTrue(it, canOpenAppLink(it, LinkOrigin.Trusted, targets))
+        }
+        listOf("market://details?id=x", "unknown/path", "debug", "boxlore://debug", "library/nope", "boxlore://unknown/path").forEach {
+            assertFalse(it, canOpenAppLink(it, LinkOrigin.Trusted, targets))
+        }
         assertTrue(external.isEmpty())
     }
 
@@ -72,9 +95,10 @@ class PushActionRouterTest {
         render()
         assertTrue(dispatch("boxlore://updates/download"))
         assertTrue(dispatch("boxlore://updates"))
-        assertEquals(listOf(true, false), updates)
+        assertTrue(dispatch("boxcast://updates/download"))
+        assertEquals(listOf(true, false, true), updates)
         assertTrue(external.isEmpty())
-        assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", route())
     }
 
     @Test fun `an existing release notification APK target also downloads inside the app`() {
@@ -82,17 +106,98 @@ class PushActionRouterTest {
         assertTrue(dispatch("https://github.com/boxcreate/boxlore/releases/download/v29/app.apk?download=1"))
         assertEquals(listOf(true), updates)
         assertTrue(external.isEmpty())
-        assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", route())
     }
 
-    @Test fun `unsupported app and unsafe targets never open outside the app`() {
+    @Test fun `unsupported, unknown and Debug targets never open and never throw`() {
         render()
-        listOf("boxlore://unknown/path", "javascript:alert(1)", "file:///tmp/app.apk", "https://", "unknown/path").forEach {
-            assertFalse(it, dispatch(it))
+        listOf(
+            "boxlore://unknown/path", "javascript:alert(1)", "file:///tmp/app.apk", "https://", "unknown/path",
+            "debug", "boxlore://debug", "boxcast://debug", "android-app://androidx.navigation/debug",
+            "library/nope", "briefingX", "briefing/today",
+        ).forEach { target ->
+            LinkOrigin.entries.forEach { origin -> assertFalse("$target from $origin", dispatch(target, origin)) }
         }
         assertTrue(external.isEmpty())
         assertTrue(updates.isEmpty())
-        assertEquals("home", navController.currentDestination?.route)
+        assertEquals("home", route())
+    }
+
+    @Test fun `links never carry the onboarding and import flags into Settings`() {
+        render()
+        listOf(
+            "settings?page=account&fromOnboarding=true",
+            "boxlore://settings?page=account&fromOnboarding=true&fromImport=true",
+        ).forEach { target ->
+            LinkOrigin.entries.forEach { origin ->
+                assertTrue(target, dispatch(target, origin))
+                assertEquals(SETTINGS, route())
+                val arguments = navController.currentBackStackEntry?.arguments
+                assertEquals("account", arguments?.getString("page"))
+                assertFalse(target, arguments?.getBoolean("fromOnboarding") ?: true)
+                assertFalse(target, arguments?.getBoolean("fromImport") ?: true)
+            }
+        }
+        assertEquals("settings", normalizeRoute("settings?fromOnboarding=true"))
+        assertEquals("settings?page=privacy", normalizeRoute("settings?fromImport=1&page=privacy"))
+        assertEquals("feedback?thread=a", normalizeRoute("feedback?thread=a"))
+    }
+
+    @Test fun `a notification's route and an outside link's data both open through the router`() {
+        render()
+        val targets = targets()
+        assertTrue(openIntentLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=account&fromOnboarding=true"), targets))
+        assertEquals(SETTINGS, route())
+        assertFalse(navController.currentBackStackEntry?.arguments?.getBoolean("fromOnboarding") ?: true)
+        assertTrue(openIntentLink(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")), targets))
+        assertEquals("podcast/{id}", route())
+        assertFalse(openIntentLink(Intent(), targets))
+    }
+
+    @Test fun `an outside link's extras never reach Navigation, so they can't open Debug`() {
+        render()
+        // The caller's Intent asks Navigation for Debug by destination id while pointing at a show.
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")).putExtra(NAV_IDS, debugIds())
+        assertTrue(openIntentLink(intent, targets()))
+        assertEquals("podcast/{id}", route())
+        val opened = deepLinkIntents.single()
+        assertEquals(Uri.parse("boxlore://podcast/7"), opened.data)
+        assertNull(opened.extras)
+    }
+
+    @Test fun `a launch Intent can't open Debug by destination id or by its route link`() {
+        render()
+        val byId = Intent().putExtra(NAV_IDS, debugIds()).putExtra(TARGET_ROUTE_EXTRA, "feedback")
+        val byRoute = Intent(Intent.ACTION_VIEW, Uri.parse("android-app://androidx.navigation/debug"))
+        // Unchanged, the id extra reaches Debug through the NavController's own launch handling.
+        assertTrue(handle(Intent(byId)))
+        assertEquals("debug", route())
+        composeRule.runOnUiThread { navController.navigate("home") }
+        composeRule.waitForIdle()
+        listOf(byId, byRoute).forEach { raw ->
+            val launch = Intent(raw)
+            sanitizeLaunchIntent(launch)
+            assertFalse(handle(launch))
+            assertEquals("home", route())
+        }
+        sanitizeLaunchIntent(byId)
+        assertEquals("feedback", byId.getStringExtra(TARGET_ROUTE_EXTRA))
+        assertFalse(byId.hasExtra(NAV_IDS))
+        sanitizeLaunchIntent(byRoute)
+        assertNull(byRoute.data)
+    }
+
+    @Test fun `a launch Intent keeps boxlore's own links`() {
+        listOf("boxlore://podcast/1", "boxcast://episode/2", "https://boxlore.in/share?type=podcast&id=1").forEach { link ->
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+            sanitizeLaunchIntent(intent)
+            assertEquals(link, intent.data.toString())
+        }
+        listOf("content://evil/podcast", "podcast/1", "intent://debug").forEach { link ->
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+            sanitizeLaunchIntent(intent)
+            assertNull(link, intent.data)
+        }
     }
 
     @Test fun `unmatched verified App Links cannot reopen boxlore through the external fallback`() {
@@ -118,9 +223,18 @@ class PushActionRouterTest {
             navController = rememberNavController()
             NavHost(navController, startDestination = "home") {
                 composable("home") {}
-                composable("feedback") {}
+                composable("debug") {}
+                composable(FEEDBACK, arguments = listOf(optionalText("thread"))) {}
+                composable(BRIEFING, arguments = listOf(optionalText("region"))) {}
                 composable("library/downloads") {}
-                composable("settings?page={page}", arguments = listOf(navArgument("page") { defaultValue = "hub" })) {}
+                composable(
+                    SETTINGS,
+                    arguments = listOf(
+                        navArgument("page") { defaultValue = "hub" },
+                        navArgument("fromOnboarding") { defaultValue = false },
+                        navArgument("fromImport") { defaultValue = false },
+                    ),
+                ) {}
                 composable(
                     "podcast/{id}",
                     deepLinks = listOf(
@@ -134,12 +248,46 @@ class PushActionRouterTest {
         composeRule.waitForIdle()
     }
 
-    private fun dispatch(target: String): Boolean {
+    private fun optionalText(name: String) = navArgument(name) {
+        type = NavType.StringType
+        nullable = true
+    }
+
+    private fun route() = navController.currentDestination?.route
+
+    private fun targets() = AppLinkTargets(
+        handleDeepLink = { intent ->
+            deepLinkIntents += intent
+            navController.handleDeepLink(intent)
+        },
+        canOpenLink = navController::hasLink,
+        canNavigate = navController::hasRoute,
+        navigate = { navController.navigate(it) },
+        openExternal = { external.add(it) },
+        openUpdater = { updates += it },
+    )
+
+    /** The destination ids Navigation itself writes for a link to Debug. */
+    private fun debugIds() = navController.graph.findNode("debug")!!.buildDeepLinkIds()
+
+    private fun handle(intent: Intent): Boolean {
         var result = false
-        composeRule.runOnUiThread {
-            result = dispatchPushAction(target, navController::handleDeepLink, { navController.navigate(it) }, { external += it }, { updates += it })
-        }
+        composeRule.runOnUiThread { result = navController.handleDeepLink(intent) }
         composeRule.waitForIdle()
         return result
+    }
+
+    private fun dispatch(target: String, origin: LinkOrigin = LinkOrigin.Trusted): Boolean {
+        var result = false
+        composeRule.runOnUiThread { result = openAppLink(target, origin, targets()) }
+        composeRule.waitForIdle()
+        return result
+    }
+
+    private companion object {
+        const val FEEDBACK = "feedback?thread={thread}"
+        const val BRIEFING = "briefing?region={region}"
+        const val SETTINGS = "settings?page={page}&fromOnboarding={fromOnboarding}&fromImport={fromImport}"
+        const val NAV_IDS = "android-support-nav:controller:deepLinkIds"
     }
 }

@@ -50,4 +50,14 @@ class AnnouncementPolicyTest {
         assertTrue(shouldDismissAnnouncementForAction(value, "boxlore://updates/download"))
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", releaseAnnouncementUrl(value.copy(releaseUrl = "https://evil.example/releases/tag/v30")))
     }
+
+    @Test fun `a card stays up when its button opened nothing`() {
+        val ordinary = alert().copy(releaseAlert = false, route = "feedback")
+        assertTrue(clearsAnnouncementAfterAction(ordinary, "feedback", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(ordinary, "feedback", opened = false))
+        val release = alert().copy(releaseAlert = true)
+        assertTrue(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = false))
+        assertFalse(clearsAnnouncementAfterAction(release, releaseAnnouncementUrl(release), opened = true))
+    }
 }

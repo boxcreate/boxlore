@@ -75,3 +75,7 @@ internal fun pushAnnouncementTarget(notification: ParsedFcmNotification): String
 }
 
 internal fun shouldDismissAnnouncementForAction(announcement: Announcement, route: String): Boolean = !isReleaseAnnouncement(announcement) || isUpdaterAnnouncementAction(announcement, route)
+
+/** Clears a card after its button only when the button opened something and the dismissal rules agree. */
+internal fun clearsAnnouncementAfterAction(announcement: Announcement, route: String, opened: Boolean): Boolean =
+    opened && shouldDismissAnnouncementForAction(announcement, route)
