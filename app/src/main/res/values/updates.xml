@@ -33,7 +33,9 @@
     <string name="update_ask_not_now">Not now</string>
     <!-- The page shown once this version no longer works with boxlore's server. Downloads keep playing under it. -->
     <string name="update_ask_required_title">Update boxlore to keep listening</string>
-    <string name="update_ask_required_body">This version is too old to search, sync or get recommendations. Update to get them back. Downloaded episodes still play.</string>
+    <string name="update_ask_required_body">This version no longer works with boxlore’s servers, so most of the app won’t load. Update to get everything back. Downloaded episodes still play.</string>
+    <!-- When the updater found no update this device can install. -->
+    <string name="update_ask_required_body_no_update">This version no longer works with boxlore’s servers, and there’s no update you can install yet. Downloaded episodes still play. Check again later.</string>
     <!-- Closes the page until boxlore is opened again. -->
     <string name="update_ask_keep_listening">Keep listening to downloads</string>
 </resources>

@@ -32,6 +32,7 @@
     <string name="update_ask_prompt_body">Uma nova versão do boxlore está pronta. Atualize para que tudo continue funcionando.</string>
     <string name="update_ask_not_now">Agora não</string>
     <string name="update_ask_required_title">Atualize o boxlore para continuar ouvindo</string>
-    <string name="update_ask_required_body">Esta versão é antiga demais para buscar, sincronizar ou receber recomendações. Atualize para recuperá-las. Os episódios baixados continuam tocando.</string>
+    <string name="update_ask_required_body">Esta versão não funciona mais com os servidores do boxlore, então a maior parte do app não carrega. Atualize para recuperar tudo. Os episódios baixados continuam tocando.</string>
+    <string name="update_ask_required_body_no_update">Esta versão não funciona mais com os servidores do boxlore, e ainda não há uma atualização que você possa instalar. Os episódios baixados continuam tocando. Verifique de novo mais tarde.</string>
     <string name="update_ask_keep_listening">Continuar ouvindo downloads</string>
 </resources>

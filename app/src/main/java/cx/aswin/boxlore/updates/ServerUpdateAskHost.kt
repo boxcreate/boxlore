@@ -49,17 +49,24 @@ import java.util.TimeZone
 
 /**
  * Shows what boxlore's server asks of this version ([ServerUpdateAsks]): the page whenever it is
- * required, the prompt only when [promptAllowed] (after onboarding, with no other message open).
- * Both update the way announcements do: the updater opens, and a direct install starts downloading.
+ * required, the prompt only when [promptAllowed] (after onboarding, with no other message open) and
+ * the updater has found an update. Both update the way announcements do: the updater opens, and a
+ * direct install starts downloading. While the updater is open it covers the page, so its progress
+ * and Install stay on top; closing it returns to the page.
  */
 @Composable
 fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllowed: Boolean) {
     val screen by asks.screen.collectAsStateWithLifecycle()
+    val updaterOpen by updates.visible.collectAsStateWithLifecycle()
+    val check by updates.checker.state.collectAsStateWithLifecycle()
     ServerUpdateAskContent(
         screen = screen,
         usesPlay = updates.usesPlay,
         promptAllowed = promptAllowed,
+        updaterOpen = updaterOpen,
+        check = check,
         onUpdate = { if (updates.usesPlay) updates.open(checkNow = true) else updates.openAndDownload() },
+        onCheck = { updates.open(checkNow = true) },
         onPromptShown = asks::promptShown,
         onClosePrompt = asks::closePrompt,
         onKeepListening = asks::keepListening,
@@ -72,16 +79,21 @@ internal fun ServerUpdateAskContent(
     screen: UpdateAskScreen,
     usesPlay: Boolean,
     promptAllowed: Boolean,
+    updaterOpen: Boolean,
+    check: UpdateCheckState,
     onUpdate: () -> Unit,
+    onCheck: () -> Unit,
     onPromptShown: () -> Unit,
     onClosePrompt: () -> Unit,
     onKeepListening: () -> Unit,
 ) {
     // Above the page's window, so the page keeps its place when the window resizes or folds.
     val pageScroll = rememberScrollState()
+    // The updater is full screen; a page or prompt above it would hide its progress and Install.
+    if (updaterOpen) return
     when (screen) {
-        UpdateAskScreen.Required -> UpdateRequiredPage(usesPlay, pageScroll, onUpdate, onKeepListening)
-        is UpdateAskScreen.Prompt -> if (promptAllowed) {
+        UpdateAskScreen.Required -> UpdateRequiredPage(usesPlay, check.noUpdateToInstall(), pageScroll, onUpdate, onCheck, onKeepListening)
+        is UpdateAskScreen.Prompt -> if (promptAllowed && check.updateAvailable) {
             LaunchedEffect(Unit) { onPromptShown() }
             UpdatePrompt(
                 until = screen.until,
@@ -117,9 +129,13 @@ private fun UpdatePrompt(until: LocalDate?, usesPlay: Boolean, onUpdate: () -> U
     )
 }
 
-/** Full screen at every size, with its content in one fold-safe region; Back and outside taps never close it. */
+/**
+ * Full screen at every size, with its content in one fold-safe region; Back and outside taps never close it.
+ * When the updater found nothing to install ([noUpdate]), it says so and offers a new check instead.
+ */
 @Composable
-private fun UpdateRequiredPage(usesPlay: Boolean, scroll: ScrollState, onUpdate: () -> Unit, onKeepListening: () -> Unit) {
+@Suppress("LongParameterList") // What is shown, and one callback per action.
+private fun UpdateRequiredPage(usesPlay: Boolean, noUpdate: Boolean, scroll: ScrollState, onUpdate: () -> Unit, onCheck: () -> Unit, onKeepListening: () -> Unit) {
     TrackScreenView("app_update_required")
     Dialog(
         onDismissRequest = {},
@@ -147,7 +163,7 @@ private fun UpdateRequiredPage(usesPlay: Boolean, scroll: ScrollState, onUpdate:
                             modifier = Modifier.semantics { heading() },
                         )
                         Text(
-                            stringResource(R.string.update_ask_required_body),
+                            stringResource(if (noUpdate) R.string.update_ask_required_body_no_update else R.string.update_ask_required_body),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -159,8 +175,8 @@ private fun UpdateRequiredPage(usesPlay: Boolean, scroll: ScrollState, onUpdate:
                         )
                     }
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onUpdate, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                            Text(stringResource(updateLabel(usesPlay)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Button(onClick = if (noUpdate) onCheck else onUpdate, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                            Text(stringResource(if (noUpdate) R.string.updates_check else updateLabel(usesPlay)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         }
                         TextButton(onClick = onKeepListening, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.update_ask_keep_listening), textAlign = TextAlign.Center)

@@ -58,7 +58,7 @@ class ServerUpdateAsks internal constructor(
     private val recheck = MutableStateFlow(0)
 
     val screen: StateFlow<UpdateAskScreen> = combine(ask, online, promptOpen, keptListening, recheck) { ask, online, open, kept, _ ->
-        updateAskScreen(ask, online = online, keptListening = kept, promptOpen = open, promptDue = promptDue())
+        updateAskScreen(ask, online = online, keptListening = kept, promptOpen = open, promptDue = promptDue(), today = today())
     }.stateIn(scope, SharingStarted.Eagerly, UpdateAskScreen.None)
 
     private fun promptDue(): Boolean = store.promptedVersion != versionCode || store.promptedDay != today().toEpochDay()
@@ -89,11 +89,19 @@ class ServerUpdateAsks internal constructor(
 }
 
 /** The pure rule behind [ServerUpdateAsks.screen]. */
-internal fun updateAskScreen(ask: AppUpdateAsk, online: Boolean, keptListening: Boolean, promptOpen: Boolean, promptDue: Boolean): UpdateAskScreen = when {
+@Suppress("LongParameterList") // One input per rule.
+internal fun updateAskScreen(ask: AppUpdateAsk, online: Boolean, keptListening: Boolean, promptOpen: Boolean, promptDue: Boolean, today: LocalDate): UpdateAskScreen = when {
     ask is AppUpdateAsk.Required -> if (online && !keptListening) UpdateAskScreen.Required else UpdateAskScreen.None
-    ask is AppUpdateAsk.Soft && (promptOpen || promptDue) -> UpdateAskScreen.Prompt(ask.until)
+    // A day that has come or gone is no deadline to name.
+    ask is AppUpdateAsk.Soft && (promptOpen || promptDue) -> UpdateAskScreen.Prompt(ask.until?.takeIf { it.isAfter(today) })
     else -> UpdateAskScreen.None
 }
+
+/**
+ * The updater finished a check and found nothing this device can install: the server asked too early
+ * for this store, or the update needs a newer Android. The page then says so instead of offering an update.
+ */
+internal fun UpdateCheckState.noUpdateToInstall(): Boolean = offer == null && (status == UpdateCheckStatus.CURRENT || status == UpdateCheckStatus.INCOMPATIBLE)
 
 internal fun createServerUpdateAsks(context: Context, ask: StateFlow<AppUpdateAsk>, online: StateFlow<Boolean>, scope: CoroutineScope): ServerUpdateAsks =
     ServerUpdateAsks(ask, online, AndroidUpdateAskStore(context), BuildConfig.VERSION_CODE.toLong(), LocalDate::now, scope)

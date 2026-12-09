@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.updates
 
+import android.app.Activity
 import android.app.Application
 import android.app.Dialog
 import androidx.activity.ComponentActivity
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,8 +18,16 @@ import androidx.compose.ui.test.performScrollTo
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.network.AppUpdateAsk
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -41,7 +51,9 @@ class ServerUpdateAskHostTest {
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
     private val screen = mutableStateOf<UpdateAskScreen>(UpdateAskScreen.None)
     private val promptAllowed = mutableStateOf(true)
+    private val check = mutableStateOf(UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")))
     private var updates = 0
+    private var checks = 0
     private var promptsShown = 0
     private var promptsClosed = 0
     private var keptListening = 0
@@ -74,7 +86,10 @@ class ServerUpdateAskHostTest {
                         screen = screen.value,
                         usesPlay = false,
                         promptAllowed = promptAllowed.value,
+                        updaterOpen = false,
+                        check = check.value,
                         onUpdate = { updates++ },
+                        onCheck = { checks++ },
                         onPromptShown = { promptsShown++ },
                         onClosePrompt = {
                             promptsClosed++
@@ -164,14 +179,20 @@ class ServerUpdateAskHostTest {
     }
 
     @Test
-    fun `the prompt waits while it is not allowed, and gives way to the required page`() {
+    fun `the prompt waits while it is not allowed or no update is found, and gives way to the required page`() {
         promptAllowed.value = false
+        check.value = UpdateCheckState(UpdateCheckStatus.CHECKING)
         screen.value = UpdateAskScreen.Prompt(null)
         render()
         compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertDoesNotExist()
-        assertEquals(0, promptsShown)
 
         compose.runOnIdle { promptAllowed.value = true }
+        compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertDoesNotExist()
+        compose.runOnIdle { check.value = UpdateCheckState(UpdateCheckStatus.CURRENT) }
+        compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertDoesNotExist()
+        assertEquals("never counted while it can't show", 0, promptsShown)
+
+        compose.runOnIdle { check.value = UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")) }
         compose.onNodeWithText(NOT_NOW).assertIsDisplayed()
         assertEquals(1, promptsShown)
 
@@ -180,10 +201,104 @@ class ServerUpdateAskHostTest {
         compose.onNodeWithText(REQUIRED_TITLE).assertIsDisplayed()
     }
 
+    @Test
+    fun `with nothing to install, the page says so through window changes and checks again instead`() {
+        check.value = UpdateCheckState(UpdateCheckStatus.CURRENT)
+        screen.value = UpdateAskScreen.Required
+        render()
+        val page = shownDialog()
+        listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.FOLD_BOOK, BoxloreTestWindows.PHONE).forEach { next ->
+            move(next)
+            assertSame("$next: the same page window", page, shownDialog())
+            compose.onNodeWithText(NO_UPDATE, substring = true).assertIsDisplayed()
+            compose.onNodeWithText(DOWNLOAD).assertDoesNotExist()
+        }
+        compose.onNodeWithText(CHECK).performScrollTo().performClick()
+        assertEquals(1, checks)
+        assertEquals(0, updates)
+
+        compose.runOnIdle { check.value = UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")) }
+        compose.onNodeWithText(NO_UPDATE, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(DOWNLOAD).performScrollTo().performClick()
+        assertEquals(1, updates)
+        assertSame("one page window throughout", page, shownDialog())
+    }
+
+    /**
+     * With the real updater: the required page never covers the open updater, whether the ask arrives
+     * while it is open, the connection drops and returns, or the window changes; Install stays
+     * reachable, and closing the updater brings the page back.
+     */
+    @Test
+    fun `the updater stays above the required page, and closing it brings the page back`() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        try {
+            var installs = 0
+            val installer = object : ApkInstaller {
+                override suspend fun prepare(manifest: UpdateManifest, onState: (ApkInstallState) -> Unit): File = File.createTempFile("update", ".apk")
+                override suspend fun launch(activity: Activity, manifest: UpdateManifest, file: File): Boolean {
+                    installs++
+                    return true
+                }
+            }
+            val checker = UpdateChecker(UpdateSource { UpdateLookup(UpdateOffer(36, "0.0.36", updateManifest(36))) }, MemoryUpdateStore(), 35, 34)
+            runBlocking { checker.check() }
+            val appUpdates = AppUpdates(checker, false, installer, scope)
+            val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.None)
+            val online = MutableStateFlow(true)
+            val asks = ServerUpdateAsks(ask, online, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope)
+            compose.setContent {
+                BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                    CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                        AppUpdatesHost(appUpdates, compose.activity) { ServerUpdateAskHost(asks, appUpdates, promptAllowed = true) }
+                    }
+                }
+            }
+            compose.runOnIdle { appUpdates.openAndDownload() }
+            compose.onNodeWithText(INSTALL).assertIsDisplayed()
+            var panel = shownDialog()
+
+            // The newest window is on top: no page window may open after the updater's.
+            fun updaterOnTop(why: String) {
+                compose.waitForIdle()
+                compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertDoesNotExist()
+                compose.onNodeWithText(INSTALL).assertIsDisplayed()
+                assertSame("$why: the updater is the top window", panel, shownDialog())
+            }
+            compose.runOnIdle { ask.value = AppUpdateAsk.Required }
+            updaterOnTop("the ask arrives")
+            compose.runOnIdle { online.value = false }
+            compose.runOnIdle { online.value = true }
+            updaterOnTop("the connection drops and returns")
+            listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.FOLD_FLAT, BoxloreTestWindows.PHONE).forEach { next ->
+                move(next)
+                updaterOnTop("$next")
+            }
+            compose.onNodeWithText(INSTALL).performClick()
+            compose.waitForIdle()
+            assertEquals(1, installs)
+
+            compose.onNodeWithContentDescription(CLOSE_UPDATES).performClick()
+            compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertIsDisplayed()
+            val page = shownDialog()
+            compose.onNodeWithText(DOWNLOAD).performScrollTo().performClick()
+            compose.waitForIdle()
+            panel = shownDialog()
+            assertTrue("the updater opens as a new window", panel !== page)
+            updaterOnTop("the page's own update")
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private companion object {
         const val REQUIRED_TITLE = "Update boxlore to keep listening"
         const val KEEP_LISTENING = "Keep listening to downloads"
         const val DOWNLOAD = "Download update"
         const val NOT_NOW = "Not now"
+        const val NO_UPDATE = "no update you can install yet"
+        const val CHECK = "Check for updates"
+        const val INSTALL = "Install update"
+        const val CLOSE_UPDATES = "Close updates"
     }
 }

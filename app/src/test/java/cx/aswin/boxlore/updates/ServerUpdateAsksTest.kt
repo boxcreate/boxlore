@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** When the server's update ask shows the page or the prompt, and when it fails open. */
@@ -84,12 +86,30 @@ class ServerUpdateAsksTest {
     }
 
     @Test
-    fun `a prompt gives way to the page, and only a soft ask prompts`() {
+    fun `a prompt gives way to the page, only a soft ask prompts, and a day that came is not named`() {
         val soft = AppUpdateAsk.Soft(null)
-        assertEquals(UpdateAskScreen.Required, updateAskScreen(AppUpdateAsk.Required, online = true, keptListening = false, promptOpen = true, promptDue = true))
-        assertEquals(UpdateAskScreen.None, updateAskScreen(AppUpdateAsk.Required, online = false, keptListening = false, promptOpen = true, promptDue = true))
-        assertEquals(UpdateAskScreen.None, updateAskScreen(AppUpdateAsk.None, online = true, keptListening = false, promptOpen = true, promptDue = true))
-        assertEquals(UpdateAskScreen.None, updateAskScreen(soft, online = true, keptListening = false, promptOpen = false, promptDue = false))
-        assertEquals(UpdateAskScreen.Prompt(null), updateAskScreen(soft, online = false, keptListening = true, promptOpen = false, promptDue = true))
+        val day = LocalDate.of(2026, 12, 10)
+        fun screen(ask: AppUpdateAsk, online: Boolean = true, kept: Boolean = false, open: Boolean = true, due: Boolean = true) =
+            updateAskScreen(ask, online = online, keptListening = kept, promptOpen = open, promptDue = due, today = day)
+        assertEquals(UpdateAskScreen.Required, screen(AppUpdateAsk.Required))
+        assertEquals(UpdateAskScreen.None, screen(AppUpdateAsk.Required, online = false))
+        assertEquals(UpdateAskScreen.None, screen(AppUpdateAsk.None))
+        assertEquals(UpdateAskScreen.None, screen(soft, open = false, due = false))
+        assertEquals(UpdateAskScreen.Prompt(null), screen(soft, online = false, kept = true, open = false))
+        assertEquals(UpdateAskScreen.Prompt(day.plusDays(1)), screen(AppUpdateAsk.Soft(day.plusDays(1))))
+        assertEquals(UpdateAskScreen.Prompt(null), screen(AppUpdateAsk.Soft(day)), "today is no deadline")
+        assertEquals(UpdateAskScreen.Prompt(null), screen(AppUpdateAsk.Soft(day.minusDays(3))), "nor is a day gone")
+    }
+
+    @Test
+    fun `only a finished check that found nothing to install counts as no update`() {
+        val offer = UpdateOffer(36, "0.0.36")
+        assertTrue(UpdateCheckState(UpdateCheckStatus.CURRENT).noUpdateToInstall())
+        assertTrue(UpdateCheckState(UpdateCheckStatus.INCOMPATIBLE).noUpdateToInstall())
+        listOf(UpdateCheckStatus.IDLE, UpdateCheckStatus.CHECKING, UpdateCheckStatus.FAILED).forEach {
+            assertFalse(UpdateCheckState(it).noUpdateToInstall(), "$it: not known yet, so the update stays offered")
+        }
+        assertFalse(UpdateCheckState(UpdateCheckStatus.AVAILABLE, offer).noUpdateToInstall())
+        assertFalse(UpdateCheckState(UpdateCheckStatus.CHECKING, offer).noUpdateToInstall())
     }
 }
