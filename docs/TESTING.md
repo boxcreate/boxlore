@@ -76,7 +76,7 @@ Restart the local server with `--state unavailable`, `--state incompatible`, or 
 
 For a long release-note test, add `--notes-file /tmp/boxlore-test-notes.txt` with UTF-8 sample text. The fixture rejects notes beyond the app's 24,000 UTF-16 character or 64 KiB response bounds. Scroll the notes to the end and confirm the close control and download/install footer remain visible. The `/notes` link shows the same sample text. This does not publish release notes or send an alert.
 
-For local visual review, export an announcement from the admin's Download preview, then run:
+For local visual review, take `announcement-preview.json` from the `announcement-preview` artifact of a preview run or of the release run (`gh run download <run-id> -n announcement-preview`), then run:
 
 ```sh
 python3 .github/scripts/preview_announcement_on_device.py --preview /tmp/announcement-preview.json --serial <device>
@@ -84,9 +84,9 @@ python3 .github/scripts/preview_announcement_on_device.py --preview /tmp/announc
 
 This uses an ADB-only receiver present in updateTest and no FCM. The preview clears version eligibility locally so current devices can show its layout; delivery filtering is tested separately. Open the app and check Compact/Full screen, large text, light/dark, RTL, long titles, imagery and scrollable body. Release actions: Download update starts the native updater, View on GitHub keeps the message available on return, and Dismiss clears it. Permission/settings round-trips retain the updater.
 
-For a real transport test after workflows/panel are deployed, keep Test mode on and audience Isolated test builds. First retain Validate without delivery, review and approve provider validation. Only then turn validation off, review the changed draft and approve one actual test_users send. Production builds neither subscribe to this audience nor accept test-only payloads. Test Ordinary alert versus Release, both presentations, installed-version suppression, explicit Play override and normal episode notification independence. Do not select all_users/prod_users for an isolated test.
+For a real transport test, run `gh workflow run send-notification.yml` with `-f test_mode=true -f target=test_users` and the message fields. First validate without delivery by adding `-f dry_run=true`. Then send one real test message in two steps: run it with `-f preview_only=true`, read `approval_digest` from its `announcement-preview` artifact, and run it again with the same fields plus `-f approval_digest=<digest>`. Production builds neither subscribe to this audience nor accept test-only payloads. Test Ordinary alert versus Release, both presentations, installed-version suppression, explicit Play override and normal episode notification independence. Do not select all_users/prod_users for an isolated test.
 
-Run `node --test .github/scripts/test_announcement_admin.cjs` and the Python suite for approval, payload bounds, audience restrictions, preview action semantics and font parity. Announcements render natively; verify preview style against phone screenshots. The optimized artifact gate rejects the isolated receiver/marker in shipping outputs. Report local/device/provider verification separately.
+Run the Python suite (`python3 -m unittest discover -s .github/scripts -p 'test_*.py'`) for approval, payload bounds, audience restrictions and preview action semantics. Announcements render natively; verify preview style against phone screenshots. The optimized artifact gate rejects the isolated receiver/marker in shipping outputs. Report local/device/provider verification separately.
 
 ## Stack
 
