@@ -36,6 +36,8 @@ internal class PlaybackIntroOutroController(
     private val onNaturalCompletion: (episodeId: String, durationMs: Long) -> Job?,
     private val onClearEndOfEpisodeSleep: () -> Unit,
     private val onContextQueueExhausted: (Player) -> Boolean = { false },
+    /** An episode ended naturally with nothing after it, so playback stopped: the queue ran out. */
+    private val onQueueRanOut: (episodeId: String) -> Unit = {},
     /**
      * The playing show's own settings, resolved with its trim for the current activation only (a
      * stale result never arrives); null for a briefing or an episode whose show isn't known.
@@ -255,6 +257,7 @@ internal class PlaybackIntroOutroController(
             if (onContextQueueExhausted(player)) return
             player.stop()
             reset(null, 0L)
+            onQueueRanOut(episodeId)
         }
     }
 

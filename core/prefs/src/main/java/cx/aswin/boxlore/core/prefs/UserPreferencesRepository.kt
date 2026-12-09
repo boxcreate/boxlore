@@ -752,6 +752,24 @@ class UserPreferencesRepository(context: Context,) {
     }
 
     /**
+     * When true, the player closes itself, as if swiped away, once an episode ends with nothing left
+     * to play. Default false: the finished episode stays in the miniplayer.
+     */
+    val closePlayerAtQueueEndStream: Flow<Boolean> =
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) emit(emptyPreferences()) else throw exception
+            }.map { preferences ->
+                preferences[Keys.CLOSE_PLAYER_AT_QUEUE_END] ?: false
+            }.distinctUntilChanged()
+
+    suspend fun setClosePlayerAtQueueEnd(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.CLOSE_PLAYER_AT_QUEUE_END] = enabled
+        }
+    }
+
+    /**
      * When true, Home hides Settings and Feedback; those shortcuts sit on Library instead.
      * Default false so Home keeps the current top-bar icons.
      */

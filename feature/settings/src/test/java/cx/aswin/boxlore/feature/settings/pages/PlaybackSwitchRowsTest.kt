@@ -18,17 +18,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Playback › Trim silence shows the stored setting and saves each change once, while the
- * window crosses the 600dp width and 480dp height gates in both directions.
+ * Settings › Playback's Trim silence and Close player at end of queue switches show the stored setting and
+ * save each change once, while the window crosses the 600dp width and 480dp height gates in both directions.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w360dp-h780dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class PlaybackTrimSilenceRowTest {
+class PlaybackSwitchRowsTest {
     @get:Rule val compose = createComposeRule()
-    private val stored = mutableStateOf(false)
+    private val trimSilence = mutableStateOf(false)
+    private val closePlayer = mutableStateOf(false)
     private val layout = mutableStateOf(COMPACT)
-    private val saves = mutableListOf<Boolean>()
+    private val trimSaves = mutableListOf<Boolean>()
+    private val closeSaves = mutableListOf<Boolean>()
 
     private fun render() {
         compose.setContent {
@@ -44,12 +46,20 @@ class PlaybackTrimSilenceRowTest {
                             hideCompletedInHome = true,
                             hideCompletedInSubs = true,
                             hideCompletedInShowDetails = false,
-                            trimSilenceEnabled = stored.value,
+                            trimSilenceEnabled = trimSilence.value,
+                            closePlayerAtQueueEnd = closePlayer.value,
                         ),
-                        actions = PlaybackActions({}, {}, {}, {}, {}, {}, {}, {}, onSetTrimSilenceEnabled = { enabled ->
-                            saves += enabled
-                            stored.value = enabled
-                        }),
+                        actions = PlaybackActions(
+                            {}, {}, {}, {}, {}, {}, {}, {},
+                            onSetTrimSilenceEnabled = { enabled ->
+                                trimSaves += enabled
+                                trimSilence.value = enabled
+                            },
+                            onSetClosePlayerAtQueueEnd = { enabled ->
+                                closeSaves += enabled
+                                closePlayer.value = enabled
+                            },
+                        ),
                         onBack = {},
                     )
                 }
@@ -58,28 +68,35 @@ class PlaybackTrimSilenceRowTest {
     }
 
     @Test
-    fun `trim silence follows the stored setting across window changes and saves each change once`() {
+    fun `trim silence follows the stored setting across window changes and saves each change once`() =
+        checkSwitch("Trim silence", trimSaves) { trimSilence.value }
+
+    @Test
+    fun `close player at end of queue follows the stored setting across window changes and saves each change once`() =
+        checkSwitch("Close player at end of queue", closeSaves) { closePlayer.value }
+
+    private fun checkSwitch(title: String, saves: List<Boolean>, stored: () -> Boolean) {
         render()
-        compose.onNodeWithText("Skip long pauses so episodes finish sooner").performScrollTo()
         for (step in listOf(TABLET, SHORT_WIDE, COMPACT)) {
             layout.value = step
             compose.waitForIdle()
-            compose.onNodeWithText("Trim silence").performScrollTo()
+            compose.onNodeWithText(title).performScrollTo()
         }
 
-        compose.onNodeWithText("Trim silence").performClick()
+        compose.onNodeWithText(title).performClick()
         compose.waitForIdle()
         assertEquals(listOf(true), saves)
 
         for (step in listOf(TABLET, COMPACT, SHORT_WIDE, TABLET)) {
             layout.value = step
             compose.waitForIdle()
-            compose.onNodeWithText("Trim silence").performScrollTo()
+            compose.onNodeWithText(title).performScrollTo()
         }
         assertEquals("a window change saves nothing", listOf(true), saves)
-        assertEquals(true, stored.value)
+        assertEquals(true, stored())
+        assertEquals("only this switch saved", 1, trimSaves.size + closeSaves.size)
 
-        compose.onNodeWithText("Trim silence").performClick()
+        compose.onNodeWithText(title).performClick()
         compose.waitForIdle()
         assertEquals(listOf(true, false), saves)
     }

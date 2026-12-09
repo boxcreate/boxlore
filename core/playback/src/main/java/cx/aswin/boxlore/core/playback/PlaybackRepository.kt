@@ -22,6 +22,7 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.ranking.RankingFeedbackRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -82,6 +83,19 @@ object SleepTimerHolder {
 
 object PlaybackLifecycleSignals {
     @Volatile var serviceOwnedNaturalAdvanceEpisodeId: String? = null
+
+    private val queueRanOutFlow =
+        kotlinx.coroutines.flow.MutableSharedFlow<String>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
+
+    /** Episode IDs whose natural end left nothing to play, so the service stopped instead of continuing. */
+    val queueRanOut: kotlinx.coroutines.flow.SharedFlow<String> = queueRanOutFlow.asSharedFlow()
+
+    fun markQueueRanOut(episodeId: String) {
+        queueRanOutFlow.tryEmit(episodeId)
+    }
 
     private val pendingZeroStartEpisodeId =
         java.util.concurrent.atomic
@@ -408,6 +422,13 @@ class PlaybackRepository internal constructor(
         chaptersController.monitorChaptersAndTranscripts()
         continuationCoordinator.startMonitoring()
         monitorPlayingShowAudio()
+        QueueEndPlayerCloser.follow(
+            scope = repositoryScope,
+            ranOut = PlaybackLifecycleSignals.queueRanOut,
+            enabled = { userPreferencesRepository.closePlayerAtQueueEndStream.first() },
+            state = { playerStateFlow.value },
+            close = ::clearSession,
+        )
         queueRepository.onRemoteQueueAppliedListener = { newQueue ->
             withContext(PlaybackThreadPolicy.mainDispatcher) {
                 queueCoordinator.applyRemoteQueueToPlayer(newQueue)

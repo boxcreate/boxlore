@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 /**
  * The idle mini-player's cloud handoff (`PlaybackRepository.updateIdlePlaybackSession` decides
  * through [IdleSessionHandoff.shouldHandOver]): a newer cloud session never replaces the player's
- * episode with the same episode under another ID.
+ * episode with the same episode under another ID, and a finished episode is never handed over.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -77,5 +77,16 @@ class IdleSessionHandoffTest {
         // The player's episode is compared by its projected last play, under any of its IDs.
         assertFalse(IdleSessionHandoff.shouldHandOver(currentId = "A", pulledId = "C", pulledLastPlayedAt = 99L, listenerStore = store))
         assertTrue(IdleSessionHandoff.shouldHandOver(currentId = null, pulledId = "C", pulledLastPlayedAt = 1L, listenerStore = store))
+    }
+
+    @Test
+    fun aFinishedEpisodeNeverComesBackIntoAnEmptyPlayer() = runTest {
+        // Regression: a player closed when its queue ran out got the finished episode back on the next sync.
+        database.listeningHistoryDao().upsert(EpisodeAliasFixtures.history("D", completed = true, playedAt = 500L))
+        database.listeningHistoryDao().upsert(EpisodeAliasFixtures.history("E", progress = 5_000L, playedAt = 400L))
+        val store = database.episodeListenerStore()
+
+        assertFalse(IdleSessionHandoff.shouldHandOver(currentId = null, pulledId = "D", pulledLastPlayedAt = 500L, listenerStore = store))
+        assertTrue(IdleSessionHandoff.shouldHandOver(currentId = null, pulledId = "E", pulledLastPlayedAt = 400L, listenerStore = store))
     }
 }

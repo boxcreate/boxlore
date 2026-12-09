@@ -28,9 +28,12 @@
     <string name="settings_playback_restart_forgotten">Restart forgotten episodes</string>
     <string name="settings_playback_restart_forgotten_description">Queue and mixtape after 7 idle days</string>
     <string name="settings_playback_queue_title">Queue</string>
-    <string name="settings_playback_queue_footer">When this is off, the queue only auto-adds newer episodes of the show you’re playing, if any are available. You can always add episodes yourself.</string>
+    <string name="settings_playback_queue_footer">When Smart queue is off, the queue only auto-adds newer episodes of the show you’re playing, if any are available. You can always add episodes yourself.</string>
     <string name="settings_playback_smart_queue">Smart queue</string>
     <string name="settings_playback_smart_queue_description">Fill the queue from your library and recommendations</string>
+    <!-- Queue switch: when an episode ends and the queue has nothing left, the player closes as if swiped away. -->
+    <string name="settings_playback_close_player_at_queue_end">Close player at end of queue</string>
+    <string name="settings_playback_close_player_at_queue_end_description">Hide the miniplayer once nothing is left to play</string>
     <string name="settings_playback_hide_completed_title">Hide completed episodes from</string>
     <string name="settings_playback_hide_completed_footer">Completed episodes stay in your library; they are only hidden in these places.</string>
     <string name="settings_playback_hide_home">Home show episodes</string>
