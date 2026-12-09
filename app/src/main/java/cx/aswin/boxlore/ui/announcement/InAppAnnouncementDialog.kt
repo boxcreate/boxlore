@@ -22,11 +22,12 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 
-/** Native Material 3 presentation: a sheet, or the whole screen for `fullscreen` ones ([AnnouncementHost]). */
+/** Native Material 3 presentation; the admin's browser preview follows the same visual specification. */
 @Composable
 fun InAppAnnouncementDialog(announcement: Announcement, onDismiss: () -> Unit, onAction: (route: String) -> Unit) {
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
     val actions = remember(announcement) { announcementActions(announcement) }
+    val fullscreen = announcement.presentation == "fullscreen"
     val colors = announcementColors(MaterialTheme.colorScheme, announcement.tone)
     val ref = remember(announcement) { AnnouncementRef(announcement.timestamp.toString(), announcement.title, announcement.presentation) }
     val hasImage = !announcement.imageUrl.isNullOrBlank()
@@ -46,8 +47,9 @@ fun InAppAnnouncementDialog(announcement: Announcement, onDismiss: () -> Unit, o
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
     val bodyScroll = rememberScrollState()
+    // A sheet, or the whole screen for `fullscreen` ones ([AnnouncementHost]).
     MaterialTheme(colorScheme = colors) {
-        AnnouncementHost(announcement, actions, bodyScroll, dismiss, act)
+        AnnouncementHost(announcement, fullscreen, actions, bodyScroll, dismiss, act)
     }
 }
 

@@ -110,6 +110,10 @@ on:
         type: choice
         default: banner
         options: [banner, cover]
+      style:
+        description: In-app message type (question, tip, important, update or general); blank lets the category decide
+        type: string
+        default: ''
       release_url:
         description: GitHub release page for the View on GitHub action
         type: string
@@ -212,6 +216,9 @@ on:
       image_style:
         type: string
         default: banner
+      style:
+        type: string
+        default: ''
       release_url:
         type: string
         default: ''
@@ -261,6 +268,7 @@ jobs:
           PRESENTATION: ${{ inputs.presentation || 'compact' }}
           TONE: ${{ inputs.tone || 'primary' }}
           IMAGE_STYLE: ${{ inputs.image_style || 'banner' }}
+          MESSAGE_STYLE: ${{ inputs.style || '' }}
           RELEASE_URL: ${{ inputs.release_url || '' }}
           RELEASE_ALERT: ${{ inputs.release_alert || 'false' }}
           INCLUDE_PLAY: ${{ inputs.include_play || 'false' }}
@@ -283,7 +291,7 @@ jobs:
           NOTIFICATION_CATEGORY: ${{ inputs.category }}
         run: |
           python .github/scripts/manual_dispatch.py \
-            --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" \
+            --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" --style "$MESSAGE_STYLE" \
             --release-alert "$RELEASE_ALERT" --include-play "$INCLUDE_PLAY" \
             --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" \
             --title "$NOTIFICATION_TITLE" \

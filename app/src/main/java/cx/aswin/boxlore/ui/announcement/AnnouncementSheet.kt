@@ -19,7 +19,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -37,18 +40,22 @@ import cx.aswin.boxlore.ui.NativeDialogSystemBars
  * Both use the same parts: a coloured header with the type's shape or Echo, a label on its edge,
  * centred words, steps, and full-width buttons. Swiping the sheet away, Back, a tap outside and the
  * dismiss button all go through [dismiss]; [bodyScroll] is the caller's, so the words keep their
- * place when the window changes size.
+ * place when the window changes size. A picture that fails to load gives way to the type's art for
+ * as long as the message shows, whatever the window does.
  */
 @Composable
+@Suppress("LongParameterList") // The dialog's announcement, presentation, buttons, scroll and callbacks.
 internal fun AnnouncementHost(
     announcement: Announcement,
+    fullscreen: Boolean,
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
     act: (String) -> Unit,
 ) {
-    val parts = remember(announcement) { AnnouncementParts.of(announcement) }
-    if (announcement.presentation == "fullscreen") {
+    var imageFailed by remember(announcement) { mutableStateOf(false) }
+    val parts = remember(announcement, imageFailed) { AnnouncementParts.of(announcement, imageFailed) { imageFailed = true } }
+    if (fullscreen) {
         AnnouncementFullScreenHost(parts, actions, bodyScroll, dismiss, act)
     } else {
         AnnouncementSheetHost(parts, actions, bodyScroll, dismiss, act)
@@ -62,14 +69,19 @@ internal data class AnnouncementParts(
     val label: String?,
     val sections: List<AnnouncementBodySection>,
     val longBody: Boolean,
+    /** The picture to show in the header: an https link that has not failed to load, else null. */
+    val imageUrl: String?,
+    val onImageError: () -> Unit,
 ) {
     companion object {
-        fun of(announcement: Announcement) = AnnouncementParts(
+        fun of(announcement: Announcement, imageFailed: Boolean = false, onImageError: () -> Unit = {}) = AnnouncementParts(
             announcement = announcement,
             kind = announcementKind(announcement.style, announcement.category),
             label = announcementLabel(announcement.category),
             sections = announcementBodySections(announcement.body),
             longBody = announcementBodyIsLong(announcement.body),
+            imageUrl = announcementImageUrl(announcement.imageUrl).takeUnless { imageFailed },
+            onImageError = onImageError,
         )
     }
 }
@@ -84,7 +96,7 @@ private fun AnnouncementSheetHost(
     act: (String) -> Unit,
 ) {
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val metrics = announcementSheetHeader(parts.kind, parts.announcement, LocalBoxloreWindowLayout.current.heightDp)
+    val metrics = announcementSheetHeader(parts.kind, parts.imageUrl, parts.announcement.imageStyle, LocalBoxloreWindowLayout.current.heightDp)
     BoxloreModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -99,7 +111,7 @@ private fun AnnouncementSheetHost(
                 AnnouncementHeader(parts, metrics, ringColor = sheetColor)
                 AnnouncementWords(parts)
             }
-            AnnouncementButtons(actions, dismiss, act, Modifier.padding(top = 20.dp))
+            AnnouncementButtons(parts.kind, actions, dismiss, act, Modifier.padding(top = 20.dp))
         }
     }
 }
@@ -113,6 +125,8 @@ private fun AnnouncementFullScreenHost(
     act: (String) -> Unit,
 ) {
     val surface = MaterialTheme.colorScheme.surface
+    // On tablets the dialog's panel already sits below the system bars.
+    val inTabletPanel = LocalBoxloreWindowLayout.current.usesTabletLayout
     BoxloreDialog(
         onDismissRequest = dismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -121,25 +135,29 @@ private fun AnnouncementFullScreenHost(
     ) {
         NativeDialogSystemBars(surface, dimmed = false)
         BoxWithConstraints(Modifier.fillMaxSize().background(surface).testTag(ANNOUNCEMENT_PANEL_TAG)) {
-            // The header runs up under the status bar; its art and everything else stay clear of the bars.
-            val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-            val metrics = announcementFullScreenHeader(parts.kind, maxHeight, topInset)
+            // On phones the header runs up under the status bar; its art and everything else stay clear of the bars.
+            val statusBar = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+            val metrics = announcementFullScreenHeader(parts.kind, maxHeight, statusBar, inTabletPanel)
+            // The words, steps and buttons share one 24dp edge.
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).verticalScroll(bodyScroll)) {
                     AnnouncementHeader(parts, metrics, ringColor = surface)
-                    AnnouncementWords(parts, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = 8.dp))
+                    AnnouncementWords(parts, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = FULL_SCREEN_EDGE))
                 }
                 AnnouncementButtons(
+                    parts.kind,
                     actions,
                     dismiss,
                     act,
                     Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                        .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 28.dp),
+                        .padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = 16.dp, bottom = 28.dp),
                 )
             }
         }
     }
 }
+
+private val FULL_SCREEN_EDGE = 24.dp
 
 /** The sheet's width cap: the bounded panel on tablets, and the sheet on medium windows. */
 internal val ANNOUNCEMENT_SHEET_MAX_WIDTH = 560.dp
@@ -156,21 +174,25 @@ internal data class AnnouncementHeaderMetrics(
 )
 
 /**
- * The sheet's header: taller for Echo or a picture, 80% on short windows (landscape phones,
- * split-screen halves) so the words still show above the buttons.
+ * The sheet's header: taller for Echo or a picture ([imageUrl], null once it fails to load), 80% on
+ * short windows (landscape phones, split-screen halves) so the words still show above the buttons.
  */
-internal fun announcementSheetHeader(kind: AnnouncementKind, announcement: Announcement, windowHeightDp: Float): AnnouncementHeaderMetrics {
+internal fun announcementSheetHeader(kind: AnnouncementKind, imageUrl: String?, imageStyle: String?, windowHeightDp: Float): AnnouncementHeaderMetrics {
     val scale = if (windowHeightDp < ANNOUNCEMENT_SHORT_WINDOW_DP) 0.8f else 1f
     val base = when {
-        announcementImageUrl(announcement.imageUrl) != null -> if (announcement.imageStyle == "cover") 220.dp else 180.dp
+        imageUrl != null -> if (imageStyle == "cover") 220.dp else 180.dp
         kind == AnnouncementKind.QUESTION -> 196.dp
         else -> 140.dp
     }
     return AnnouncementHeaderMetrics(height = base * scale, scale = scale)
 }
 
-/** The full-screen header: about two fifths of the window, plus the status bar it runs under. */
-internal fun announcementFullScreenHeader(kind: AnnouncementKind, windowHeight: Dp, topInset: Dp): AnnouncementHeaderMetrics {
+/**
+ * The full-screen header: about two fifths of the window, plus the [statusBar] it runs under on a
+ * phone. In a tablet's panel, which already sits below the bars, it adds nothing for them.
+ */
+internal fun announcementFullScreenHeader(kind: AnnouncementKind, windowHeight: Dp, statusBar: Dp, inTabletPanel: Boolean): AnnouncementHeaderMetrics {
+    val topInset = if (inTabletPanel) 0.dp else statusBar
     val height = (windowHeight * 0.42f).coerceIn(220.dp, 460.dp)
     val scale = if (kind == AnnouncementKind.QUESTION) (height / 196.dp).coerceAtMost(1.5f) else (height / 140.dp).coerceAtMost(1.6f)
     return AnnouncementHeaderMetrics(height = height + topInset, topInset = topInset, scale = scale, bottomCornersOnly = true)

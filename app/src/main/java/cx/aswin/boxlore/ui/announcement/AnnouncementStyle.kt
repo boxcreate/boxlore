@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.ui.announcement
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.graphics.shapes.RoundedPolygon
+import cx.aswin.boxlore.R
 import cx.aswin.boxlore.updates.ReleaseNotesBlock
 import cx.aswin.boxlore.updates.releaseNotesBlocks
 import cx.aswin.boxlore.updates.releaseNotesInline
@@ -56,14 +58,31 @@ internal fun announcementKind(style: String?, category: String): AnnouncementKin
 }
 
 /**
- * The label on the header's edge: the category as sent, with the words boxlore knows (WHAT'S NEW,
- * TIP, IMPORTANT…) in sentence case. A blank category shows no label.
+ * The label on the header's edge, from the category as sent. A label sent all in capitals (the
+ * known words such as WHAT'S NEW and TIP, and the default ANNOUNCEMENT) reads in sentence case, with
+ * boxlore kept lowercase; a label with any lowercase letter stays exactly as sent. A blank category
+ * shows no label.
  */
 internal fun announcementLabel(category: String): String? {
     val sent = category.trim().takeIf { it.isNotEmpty() } ?: return null
-    if (resolveAnnouncementLayout(sent) == AnnouncementLayout.General) return sent
+    if (sent.any(Char::isLowerCase) || sent.none(Char::isLetter)) return sent
     val lower = sent.lowercase(Locale.ROOT)
+    if (lower.startsWith(BOXLORE)) return lower
     return lower.replaceFirstChar { it.titlecase(Locale.ROOT) }
+}
+
+private const val BOXLORE = "boxlore"
+
+/**
+ * The words on the button that closes a message beside its actions: "Got it" for tips and
+ * important notes the listener reads and moves on from, "Not now" for questions, updates and
+ * news they may come back to. A message with no actions always closes with "Got it".
+ */
+@StringRes
+internal fun announcementDismissLabel(kind: AnnouncementKind, hasActions: Boolean): Int = when {
+    !hasActions -> R.string.announcement_got_it
+    kind == AnnouncementKind.TIP || kind == AnnouncementKind.IMPORTANT -> R.string.announcement_got_it
+    else -> R.string.announcement_dismiss
 }
 
 /** The four colours of one role: the header's container and the solid accent of its shape and label. */
@@ -90,6 +109,7 @@ internal fun announcementShape(kind: AnnouncementKind): RoundedPolygon = when (k
     AnnouncementKind.GENERAL -> MaterialShapes.Cookie6Sided
 }
 
+/** Each type's icon, in its hero shape and its label. */
 internal fun announcementIcon(kind: AnnouncementKind): ImageVector = when (kind) {
     AnnouncementKind.QUESTION -> Icons.Rounded.ChatBubble
     AnnouncementKind.TIP -> Icons.Rounded.Lightbulb

@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -29,10 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -50,13 +52,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import coil.compose.AsyncImage
-import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.echo.EchoCharacter
 import cx.aswin.boxlore.core.designsystem.echo.EchoFloorLine
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.updates.ReleaseNotesBlock
 import cx.aswin.boxlore.updates.releaseNotesInline
+import cx.aswin.boxlore.updates.releaseNotesTextStyle
 
 internal const val ANNOUNCEMENT_HEADER_TAG = "announcement_header"
 internal const val ANNOUNCEMENT_LABEL_TAG = "announcement_label"
@@ -96,11 +98,9 @@ internal fun AnnouncementHeader(parts: AnnouncementParts, metrics: AnnouncementH
 /** A picture when the message has one that loads, else Echo for a question, else the type's shapes. */
 @Composable
 private fun BoxScope.HeaderArt(parts: AnnouncementParts, metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors) {
-    val announcement = parts.announcement
-    val url = announcementImageUrl(announcement.imageUrl)
-    var failed by remember(url) { mutableStateOf(false) }
-    if (url != null && !failed) {
-        val cover = announcement.imageStyle == "cover"
+    val url = parts.imageUrl
+    if (url != null) {
+        val cover = parts.announcement.imageStyle == "cover"
         AsyncImage(
             model = url,
             contentDescription = null,
@@ -109,7 +109,7 @@ private fun BoxScope.HeaderArt(parts: AnnouncementParts, metrics: AnnouncementHe
                 .padding(if (cover) 16.dp else 0.dp)
                 .padding(top = if (cover) metrics.topInset else 0.dp)
                 .testTag(ANNOUNCEMENT_IMAGE_TAG),
-            onError = { failed = true },
+            onError = { parts.onImageError() },
         )
         return
     }
@@ -199,7 +199,7 @@ internal fun AnnouncementWords(parts: AnnouncementParts, modifier: Modifier = Mo
     Column(modifier.fillMaxWidth().padding(top = if (parts.label != null) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             parts.announcement.title,
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics { heading() },
             style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -230,7 +230,7 @@ private fun AnnouncementBodyBlock(block: ReleaseNotesBlock, align: TextAlign) {
         block.callout -> Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
             Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge, textAlign = align)
         }
-        block.heading > 0 -> Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, textAlign = align)
+        block.heading > 0 -> Text(text, Modifier.fillMaxWidth(), style = releaseNotesTextStyle(block.heading), color = scheme.onSurface, textAlign = align)
         else -> Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = align)
     }
 }
@@ -246,8 +246,9 @@ private fun AnnouncementSteps(steps: List<AnnouncementStep>) {
     ) {
         steps.forEach { step ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Square, so the circle stays round when large text makes the number taller.
                 Box(
-                    Modifier.defaultMinSize(26.dp, 26.dp).background(scheme.tertiaryContainer, CircleShape).padding(horizontal = 4.dp),
+                    Modifier.background(scheme.tertiaryContainer, CircleShape).square().defaultMinSize(26.dp, 26.dp).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(step.number, style = MaterialTheme.typography.labelMedium, fontWeight = GoogleSansWeight.bold, color = scheme.onTertiaryContainer)
@@ -259,27 +260,51 @@ private fun AnnouncementSteps(steps: List<AnnouncementStep>) {
     }
 }
 
+/** Lays its content out in the smallest square that holds it, centred. */
+private fun Modifier.square(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val side = maxOf(placeable.width, placeable.height)
+    layout(side, side) { placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2) }
+}
+
 /**
  * Full-width buttons, the main one first. With nothing to do, one button closes the message;
- * otherwise the actions come first and a text button closes it. Release cards keep their update
- * and GitHub buttons.
+ * otherwise the actions come first and a text button closes it, in the type's words
+ * ([announcementDismissLabel]). Release cards keep their update and GitHub buttons.
  */
 @Composable
-internal fun AnnouncementButtons(actions: List<AnnouncementAction>, dismiss: () -> Unit, act: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<AnnouncementAction>, dismiss: () -> Unit, act: (String) -> Unit, modifier: Modifier = Modifier) {
+    val dismissLabel = stringResource(announcementDismissLabel(kind, hasActions = actions.isNotEmpty()))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (actions.isEmpty()) {
-            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.announcement_got_it)) }
+            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
         } else {
             actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
-            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.announcement_dismiss)) }
+            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
         }
     }
 }
 
-/** The sheet's handle: 32 by 4, with 12dp above and below it before the header. */
+/**
+ * Material's handle, with its spoken "Drag handle" name and the sheet's swipe actions, drawn 32 by
+ * 4 with 12dp above and below it before the header (Material's own handle keeps 22dp).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnnouncementDragHandle() {
-    Box(Modifier.padding(vertical = 12.dp).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), CircleShape))
+    BottomSheetDefaults.DragHandle(
+        modifier = Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val trim = (DRAG_HANDLE_MATERIAL_GAP - DRAG_HANDLE_GAP).roundToPx()
+            layout(placeable.width, placeable.height - 2 * trim) { placeable.place(0, -trim) }
+        },
+        width = 32.dp,
+        height = 4.dp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+    )
 }
+
+private val DRAG_HANDLE_GAP = 12.dp
+private val DRAG_HANDLE_MATERIAL_GAP = 22.dp
 
 private val LABEL_HALF_HEIGHT = 16.dp

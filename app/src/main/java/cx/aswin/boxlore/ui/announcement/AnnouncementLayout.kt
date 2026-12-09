@@ -1,15 +1,6 @@
 package cx.aswin.boxlore.ui.announcement
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.NewReleases
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 
 /**
@@ -24,16 +15,6 @@ enum class AnnouncementLayout {
     General,
 }
 
-data class AnnouncementLayoutStyle(
-    val layout: AnnouncementLayout,
-    val icon: ImageVector,
-    val imageHeight: Dp,
-    val emphasizeImage: Boolean,
-    val emphasizeBullets: Boolean,
-    val useErrorChip: Boolean,
-    val useTertiaryChip: Boolean,
-)
-
 fun resolveAnnouncementLayout(category: String): AnnouncementLayout {
     val c = category.trim().uppercase(java.util.Locale.ROOT).replace('’', '\'')
     return when {
@@ -43,59 +24,6 @@ fun resolveAnnouncementLayout(category: String): AnnouncementLayout {
         c == "IMPORTANT" || c == "ALERT" -> AnnouncementLayout.Important
         else -> AnnouncementLayout.General
     }
-}
-
-fun announcementLayoutStyle(category: String): AnnouncementLayoutStyle = when (resolveAnnouncementLayout(category)) {
-    AnnouncementLayout.WhatsNew ->
-        AnnouncementLayoutStyle(
-            layout = AnnouncementLayout.WhatsNew,
-            icon = Icons.Rounded.NewReleases,
-            imageHeight = 140.dp,
-            emphasizeImage = false,
-            emphasizeBullets = true,
-            useErrorChip = false,
-            useTertiaryChip = false,
-        )
-    AnnouncementLayout.NewFeature ->
-        AnnouncementLayoutStyle(
-            layout = AnnouncementLayout.NewFeature,
-            icon = Icons.Rounded.Star,
-            imageHeight = 200.dp,
-            emphasizeImage = true,
-            emphasizeBullets = false,
-            useErrorChip = false,
-            useTertiaryChip = false,
-        )
-    AnnouncementLayout.Tip ->
-        AnnouncementLayoutStyle(
-            layout = AnnouncementLayout.Tip,
-            icon = Icons.Rounded.Lightbulb,
-            imageHeight = 140.dp,
-            emphasizeImage = false,
-            emphasizeBullets = false,
-            useErrorChip = false,
-            useTertiaryChip = true,
-        )
-    AnnouncementLayout.Important ->
-        AnnouncementLayoutStyle(
-            layout = AnnouncementLayout.Important,
-            icon = Icons.Rounded.Warning,
-            imageHeight = 140.dp,
-            emphasizeImage = false,
-            emphasizeBullets = false,
-            useErrorChip = true,
-            useTertiaryChip = false,
-        )
-    AnnouncementLayout.General ->
-        AnnouncementLayoutStyle(
-            layout = AnnouncementLayout.General,
-            icon = Icons.Rounded.Campaign,
-            imageHeight = 168.dp,
-            emphasizeImage = false,
-            emphasizeBullets = false,
-            useErrorChip = false,
-            useTertiaryChip = false,
-        )
 }
 
 /**

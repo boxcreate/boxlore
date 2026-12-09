@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.ui.announcement
 
 import android.app.Application
+import android.graphics.drawable.ColorDrawable
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.lightColorScheme
@@ -23,6 +24,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.DataSource
+import coil.intercept.Interceptor
+import coil.request.ErrorResult
+import coil.request.ImageResult
+import coil.request.SuccessResult
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -31,6 +39,8 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
 import cx.aswin.boxlore.updates.releaseNotesBlocks
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +51,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
@@ -78,6 +89,30 @@ class AnnouncementRenderTest {
     }
 
     @After fun restoreAnalytics() = restoreAnalytics.invoke()
+
+    private var originalImageLoader: ImageLoader? = null
+
+    @After fun restoreImageLoader() {
+        originalImageLoader?.let(Coil::setImageLoader)
+    }
+
+    /** Answers every picture at once, without the network: a solid colour, or a load error. */
+    private fun installImageLoader(fail: Boolean) {
+        val context = RuntimeEnvironment.getApplication()
+        if (originalImageLoader == null) originalImageLoader = Coil.imageLoader(context)
+        val loader = ImageLoader.Builder(context).interceptorDispatcher(Dispatchers.Unconfined).components {
+            add(
+                object : Interceptor {
+                    override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (fail) {
+                        ErrorResult(null, chain.request, IOException("offline"))
+                    } else {
+                        SuccessResult(ColorDrawable(android.graphics.Color.RED), chain.request, DataSource.MEMORY)
+                    }
+                },
+            )
+        }.build()
+        Coil.setImageLoader(loader)
+    }
 
     private val shown = mutableStateOf<Announcement?>(null)
     private var composed = false
@@ -129,8 +164,8 @@ class AnnouncementRenderTest {
         assertFalse(centred())
         compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
         compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertExists()
-        // The label shows the category as sent; no separate close icon.
-        compose.onNodeWithText("ANNOUNCEMENT").assertIsDisplayed()
+        // The default category reads in sentence case; no separate close icon.
+        compose.onNodeWithText("Announcement").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("announcement_close").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
@@ -197,10 +232,19 @@ class AnnouncementRenderTest {
         compose.onNodeWithText("Open the full guide").performClick()
         compose.waitForIdle()
         assertEquals(listOf("https://example.org/guide"), routes)
-        compose.onNodeWithText("Not now").performClick()
+        // A tip closes with "Got it" beside its action, as the question closes with "Not now".
+        compose.onNodeWithText("Not now").assertDoesNotExist()
+        compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
         assertEquals(1, dismissed)
         compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
+
+        render(alert().copy(title = "Sync is paused", category = "IMPORTANT", body = "Sign in again to keep your library in step."))
+        compose.onNodeWithText("Important").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag(ANNOUNCEMENT_ECHO_TAG).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        assertEquals(2, dismissed)
     }
 
     @Test fun `a release card keeps its update and GitHub buttons above Not now`() {
@@ -223,10 +267,50 @@ class AnnouncementRenderTest {
         compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertExists()
         compose.onNodeWithTag(ANNOUNCEMENT_LABEL_TAG).assertExists()
         compose.onNodeWithTag(ANNOUNCEMENT_STEPS_TAG).assertExists()
-        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
         assertEquals(1, dismissed)
         assertEquals(1, dismissEvents())
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h900dp-mdpi")
+    fun `a full-screen message crossing the tablet gates with the body scrolled keeps the scroll and stays open`() {
+        window.value = BoxloreTestWindows.W599_H900
+        render(longAlert().copy(presentation = "fullscreen"))
+        compose.onNodeWithText("Absatz 40:", substring = true).performScrollTo().assertIsDisplayed()
+        // The 600dp width gate both ways moves it into the tablet panel and back, then the 480dp height gate.
+        compose.walkWindows(
+            window,
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W900_H480,
+            BoxloreTestWindows.W900_H479,
+            BoxloreTestWindows.W600_H900,
+        ) { next ->
+            compose.waitForIdle()
+            val inPanel = compose.onAllNodesWithTag("boxlore_dialog_panel").fetchSemanticsNodes().isNotEmpty()
+            assertEquals("Tablet panel at ${next.widthDp}x${next.heightDp}", next.usesTabletLayout, inPanel)
+            compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertExists()
+            compose.onNodeWithText("Absatz 1:", substring = true).assertIsNotDisplayed()
+        }
+        assertEquals(0, dismissed)
+        assertEquals(0, dismissEvents())
+    }
+
+    @Test fun `a picture fills the header, and one that fails to load gives way to the type's shapes`() {
+        window.value = BoxloreTestWindows.PHONE
+        val picture = alert().copy(category = "TIP", imageUrl = "https://example.org/a.png")
+        installImageLoader(fail = false)
+        render(picture)
+        compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertExists()
+        assertEquals(180.dp, compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot().height)
+
+        installImageLoader(fail = true)
+        render(picture.copy(timestamp = 2))
+        compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertDoesNotExist()
+        assertEquals("The header drops to the shapes' height", 140.dp, compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot().height)
+        assertEquals(0, dismissed)
     }
 
     @Test fun `the sender's style picks the type, else the category words do, and unknown styles are ignored`() {
@@ -244,13 +328,16 @@ class AnnouncementRenderTest {
         assertNull(announcementStyleKey("new"))
     }
 
-    @Test fun `the label keeps the category as sent, with the known words in sentence case`() {
+    @Test fun `the label reads in sentence case when sent in capitals, and exactly as sent otherwise`() {
         assertEquals("What's new", announcementLabel("WHAT'S NEW"))
         assertEquals("What’s new", announcementLabel("WHAT’S NEW"))
         assertEquals("New feature", announcementLabel(" NEW FEATURE "))
         assertEquals("Important", announcementLabel("IMPORTANT"))
         assertEquals("Quick question about your Echo chat", announcementLabel("Quick question about your Echo chat"))
-        assertEquals("ANNOUNCEMENT", announcementLabel("ANNOUNCEMENT"))
+        assertEquals("Announcement", announcementLabel("ANNOUNCEMENT"))
+        assertEquals("Poll", announcementLabel("POLL"))
+        assertEquals("boxlore news", announcementLabel("BOXLORE NEWS"))
+        assertEquals("v0.0.36", announcementLabel("v0.0.36"))
         assertNull(announcementLabel("  "))
     }
 
@@ -269,19 +356,34 @@ class AnnouncementRenderTest {
     }
 
     @Test fun `the header shrinks on short windows and grows for Echo or a picture`() {
-        val plain = alert()
-        assertEquals(140.dp, announcementSheetHeader(AnnouncementKind.TIP, plain, 915f).height)
-        assertEquals(196.dp, announcementSheetHeader(AnnouncementKind.QUESTION, plain, 915f).height)
-        assertEquals(180.dp, announcementSheetHeader(AnnouncementKind.TIP, plain.copy(imageUrl = "https://example.org/a.png"), 915f).height)
-        assertEquals(220.dp, announcementSheetHeader(AnnouncementKind.TIP, plain.copy(imageUrl = "https://example.org/a.png", imageStyle = "cover"), 915f).height)
-        assertEquals("Only https pictures count", 140.dp, announcementSheetHeader(AnnouncementKind.TIP, plain.copy(imageUrl = "http://example.org/a.png"), 915f).height)
+        val url = "https://example.org/a.png"
+        assertEquals(140.dp, announcementSheetHeader(AnnouncementKind.TIP, null, null, 915f).height)
+        assertEquals(196.dp, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, 915f).height)
+        assertEquals(180.dp, announcementSheetHeader(AnnouncementKind.TIP, url, null, 915f).height)
+        assertEquals(220.dp, announcementSheetHeader(AnnouncementKind.TIP, url, "cover", 915f).height)
+        assertEquals("Only https pictures count", null, AnnouncementParts.of(alert().copy(imageUrl = "http://example.org/a.png")).imageUrl)
+        assertEquals("A picture that failed to load no longer counts", null, AnnouncementParts.of(alert().copy(imageUrl = url), imageFailed = true).imageUrl)
         // Either side of the 480dp height gate.
-        assertEquals(1f, announcementSheetHeader(AnnouncementKind.QUESTION, plain, ANNOUNCEMENT_SHORT_WINDOW_DP).scale)
-        assertEquals(0.8f, announcementSheetHeader(AnnouncementKind.QUESTION, plain, ANNOUNCEMENT_SHORT_WINDOW_DP - 1).scale)
-        val full = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp)
+        assertEquals(1f, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, ANNOUNCEMENT_SHORT_WINDOW_DP).scale)
+        assertEquals(0.8f, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, ANNOUNCEMENT_SHORT_WINDOW_DP - 1).scale)
+        val full = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp, inTabletPanel = false)
         assertTrue(full.bottomCornersOnly)
         assertEquals(24.dp, full.topInset)
         assertTrue("Echo stays within a phone's width", 220 * full.scale <= 330f)
+        // A tablet's panel already sits below the status bar, so the header adds no room for it.
+        val panel = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp, inTabletPanel = true)
+        assertEquals(0.dp, panel.topInset)
+        assertEquals(full.height - 24.dp, panel.height)
+    }
+
+    @Test fun `tips and important notes close with Got it, the rest with Not now, and a message with no action with Got it`() {
+        val gotIt = cx.aswin.boxlore.R.string.announcement_got_it
+        val notNow = cx.aswin.boxlore.R.string.announcement_dismiss
+        assertEquals(
+            listOf(notNow, gotIt, gotIt, notNow, notNow, notNow),
+            AnnouncementKind.entries.map { announcementDismissLabel(it, hasActions = true) },
+        )
+        assertEquals(List(AnnouncementKind.entries.size) { gotIt }, AnnouncementKind.entries.map { announcementDismissLabel(it, hasActions = false) })
     }
 
     @Test fun `tone recolours the primary roles, and each type reads its own role`() {
