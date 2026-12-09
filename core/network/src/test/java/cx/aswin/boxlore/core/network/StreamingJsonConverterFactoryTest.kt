@@ -127,7 +127,7 @@ class StreamingJsonConverterFactoryTest {
 
     @Test
     fun `every cloud sync route decodes strictly`() {
-        val syncRoutes = listOf(BoxLoreApi::class.java, WatchAccountApi::class.java)
+        val syncRoutes = listOf(BoxLoreApi::class.java, BoxLoreApiV2::class.java, SupportApi::class.java, WatchAccountApi::class.java)
             .flatMap { it.declaredMethods.toList() }
             .filter { method -> routePath(method)?.contains("sync") == true }
 

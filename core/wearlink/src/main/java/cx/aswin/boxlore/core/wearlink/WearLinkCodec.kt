@@ -38,7 +38,9 @@ object WearLinkCodec {
 
     inline fun <reified T> decode(bytes: ByteArray?): T? {
         val serializer = serializer<T>()
-        val text = unpack(bytes ?: return null)
+        // An empty item is the other device's "no answer", not damaged bytes.
+        if (bytes == null || bytes.isEmpty()) return null
+        val text = unpack(bytes)
         val value = text?.let {
             try {
                 json.decodeFromString(serializer, it)

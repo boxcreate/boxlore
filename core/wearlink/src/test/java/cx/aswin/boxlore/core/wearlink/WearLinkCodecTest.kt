@@ -86,7 +86,8 @@ class WearLinkCodecTest {
 
             assertEquals(WearLinkSettings("List", 1000, 3L), WearLinkCodec.decode<WearLinkSettings>(WearLinkCodec.encode(WearLinkSettings("List", 1000, 3L))))
             assertNull(WearLinkCodec.decode<PhoneLibrary>(null))
-            assertEquals(2, failures.size, "a readable value or an absent item is no failure")
+            assertNull(WearLinkCodec.decode<EpisodeListReply>(ByteArray(0)))
+            assertEquals(2, failures.size, "a readable value, an absent item or an empty answer is no failure")
         } finally {
             WearLinkCodec.onDecodeFailure = null
         }
