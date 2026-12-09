@@ -36,7 +36,7 @@ class FeedbackPanesTest {
         // Each bad part is dropped on its own.
         assertEquals(FeedbackTopic(null, "Hi", null), FeedbackTopic.from("Bug Report", "Hi", "has space"))
         assertEquals(FeedbackTopic("audio", null, null), FeedbackTopic.from("audio", " \n\t ", "x".repeat(65)))
-        assertNull(FeedbackTopic.from("../bug", "\u0000‮", "<script>"))
+        assertNull(FeedbackTopic.from("../bug", "\u0000\u202E", "<script>"))
         assertNull(FeedbackTopic.from(null, null, null))
         // An id the app doesn't know yet is kept: the server may list it.
         assertEquals("account_sync", FeedbackTopic.from("account_sync", null, null)?.category)
@@ -45,7 +45,7 @@ class FeedbackPanesTest {
     @Test fun `a link's prompt becomes one short line of plain text`() {
         assertEquals("What broke? Tell us", cleanFeedbackPrompt("What broke?\r\n\n\tTell us\u0007"))
         // Direction marks and invisible characters are removed, so the words read as sent; any space is a space.
-        assertEquals("abc", cleanFeedbackPrompt("‮abc⁦"))
+        assertEquals("abc", cleanFeedbackPrompt("\u202Eabc\u2066"))
         assertEquals("a b c", cleanFeedbackPrompt("\u061Ca\u00A0\u200Bb\u3000c\uFEFF"))
         val long = cleanFeedbackPrompt("word ".repeat(60))!!
         assertTrue(long.length <= FEEDBACK_PROMPT_MAX)
