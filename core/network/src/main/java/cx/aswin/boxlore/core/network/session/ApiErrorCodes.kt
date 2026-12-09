@@ -36,6 +36,13 @@ object ApiErrorCodes {
      */
     const val ATTESTED_SESSION_REQUIRED = "attested_session_required"
 
+    /**
+     * 426: this version of the app no longer works with the API, on any route but the ones the
+     * update itself needs. Never a sign-out, a missing show or episode, or a gone address: the
+     * request is fine, the app is old ([cx.aswin.boxlore.core.network.AppUpdateSignal]).
+     */
+    const val APP_UPDATE_REQUIRED = "app_update_required"
+
     /** The session itself was refused: get a new one once, then retry. */
     val SESSION_REJECTIONS = setOf(SESSION_EXPIRED, SESSION_INVALID, SESSION_REVOKED, ATTESTATION_REQUIRED)
 
@@ -67,6 +74,10 @@ object ApiErrorCodes {
         return parse(runCatching { response.peekBody(MAX_PEEK_BYTES).string() }.getOrNull())
     }
 
+    /** Whether [response] is the API's 426 [APP_UPDATE_REQUIRED], read without consuming the body. */
+    fun asksForUpdate(response: okhttp3.Response): Boolean =
+        response.code == UPGRADE_REQUIRED && parse(runCatching { response.peekBody(MAX_PEEK_BYTES).string() }.getOrNull()) == APP_UPDATE_REQUIRED
+
     /** Reads the code of a failed Retrofit response; consumes its error body. */
     fun of(response: retrofit2.Response<*>): String? {
         if (response.isSuccessful) return null
@@ -86,4 +97,5 @@ object ApiErrorCodes {
     private const val UNAUTHORIZED = 401
     private const val FORBIDDEN = 403
     private const val TOO_MANY = 429
+    private const val UPGRADE_REQUIRED = 426
 }

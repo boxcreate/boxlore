@@ -27,4 +27,13 @@
     <string name="updates_read_notes">Read release notes</string>
     <string name="updates_upcoming">Coming next</string>
     <string name="updates_unreleased">Not released yet</string>
+    <!-- Shown when boxlore's server asks for a newer version. The prompt's body; %1$s is a date, such as "January 12, 2027". -->
+    <string name="update_ask_prompt_body_until">A newer version of boxlore is ready. Update before %1$s to keep everything working.</string>
+    <string name="update_ask_prompt_body">A newer version of boxlore is ready. Update to keep everything working.</string>
+    <string name="update_ask_not_now">Not now</string>
+    <!-- The page shown once this version no longer works with boxlore's server. Downloads keep playing under it. -->
+    <string name="update_ask_required_title">Update boxlore to keep listening</string>
+    <string name="update_ask_required_body">This version is too old to search, sync or get recommendations. Update to get them back. Downloaded episodes still play.</string>
+    <!-- Closes the page until boxlore is opened again. -->
+    <string name="update_ask_keep_listening">Keep listening to downloads</string>
 </resources>

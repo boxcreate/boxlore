@@ -54,10 +54,11 @@
 
 ## In-app updates
 
-- `InstallChannel` picks the flow: the Play build or a Play install uses Play Core (`PlayAppUpdateHelper`), anything else reads a versioned `update.json` from the GitHub Latest release; the same rule sets the API channel header.
-- Foreground checks are rate-limited with failure backoff; Settings → Check for updates bypasses the limit. Background checks never prompt or download.
-- Direct updates download, verify and install as separate steps, rechecking checksum, package, version, minimum Android version and signer before each handoff; sessions survive permission screens and restarts, outside backups.
-- Build types: `release` is the direct APK with the installer and `REQUEST_INSTALL_PACKAGES` (`src/direct`); `playRelease` is the Play AAB without either; `updateTest` is isolated and never published ([isolated testing](../docs/TESTING.md#isolated-update-and-announcement-testing)).
+- `InstallChannel` picks the flow and the API channel header: Play builds and installs use Play Core (`PlayAppUpdateHelper`), others a versioned `update.json` from the GitHub Latest release.
+- Foreground checks are rate-limited with backoff (Settings → Check for updates skips it); background checks never prompt or download.
+- Direct updates download, verify and install separately, rechecking checksum, package, version, minimum Android and signer at each handoff; sessions survive permission screens and restarts, outside backups.
+- `ServerUpdateAsks` shows the server's update ask: a prompt at most daily per version, or a page only after this run's `required`, while online, until "Keep listening to downloads".
+- Build types: `release` is the direct APK with the installer and `REQUEST_INSTALL_PACKAGES` (`src/direct`); `playRelease` the Play AAB without either; `updateTest` is isolated, never published ([isolated testing](../docs/TESTING.md#isolated-update-and-announcement-testing)).
 
 ## API sessions
 
@@ -110,7 +111,6 @@ src/debug/        App Check debug provider, ADB-only notification preview receiv
 
 - Project: every `:feature:*` module, plus `:core:analytics`, `:core:auth`, `:core:catalog`, `:core:designsystem`, `:core:domain`, `:core:downloads`, `:core:model`, `:core:network`, `:core:playback`, `:core:ranking`, `:core:rss` and `:core:support`. Tests use `:core:testing`.
 - Libraries: Compose (Material 3 Adaptive, WindowManager), Navigation, Firebase, PostHog, WorkManager, Media3 Cast and Session, Coil, Retrofit, Haze, AndroidX WebKit and Play Core.
-- Core and feature modules never build an application graph; they get instances from `AppContainer` or the dependency holders.
 
 ## Threading / lifecycle
 
@@ -147,7 +147,7 @@ JVM tests in `app/src/test` use `:core:testing` fixtures, Robolectric and real N
 | Links and push | `WebAppLinksTest`, `WebAppLinksManifestTest`, `EpisodeShowLinksTest`, `PushActionRouterTest`, `FcmPayloadParserTest`, `NewEpisodePushHydrationTest`, `AnnouncementPolicyTest` |
 | Workers and sync | `CloudSyncWorkerTest`, `CloudSyncTriggerCoordinatorTest`, `UpgradeRepairWorkerTest`, `PodcastNotificationRegistrationWorkerTest`, `EpisodeShareRegistrationWorkerTest`, `NewEpisodeDeliveryWorkerTest` |
 | Switches and analytics | `FeedFirstSwitchTest`, `SavedKillSwitchTest`, `RolloutFlagMemoryTest`, `PostHogWiringTest` |
-| Updates | `UpdateCheckerTest`, `AppUpdatesTest`, `AppUpdatesPanelTest`, `UpdateSessionTest`, `ApkIdentityTest` |
+| Updates | `UpdateCheckerTest`, `AppUpdatesTest`, `AppUpdatesPanelTest`, `UpdateSessionTest`, `ApkIdentityTest`, `ServerUpdateAsksTest`, `ServerUpdateAskHostTest` |
 | API sessions | `ApiSessionAppTest`, `TurnstileStepUpControllerTest`, `TurnstileStepUpHostAdaptiveTest` |
 | Library import | `ImportFlowModelTest`, `ImportDialogAdaptiveTest`, `ImportAccountHandoffTest` |
 | Backup rules | `BackgroundCheckBackupRulesTest` |

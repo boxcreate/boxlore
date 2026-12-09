@@ -600,15 +600,18 @@ class ApiSessionInterceptorTest {
     }
 
     @Test
-    fun `the daily AI limit is passed straight to the caller`() {
+    fun `the daily AI limit and an update ask are passed straight to the caller, keeping the session`() {
         store.state = StoredApiSession(token = sessionToken(), installId = "install-123")
         val client = client(manager())
         server.enqueue(error(429, ApiErrorCodes.DAILY_AI_LIMIT))
+        server.enqueue(error(426, ApiErrorCodes.APP_UPDATE_REQUIRED))
 
         get(client, "/onboarding/synthesize").use { assertEquals(429, it.code) }
+        get(client, "/trending").use { assertEquals(426, it.code) }
 
-        assertEquals(1, server.requestCount)
+        assertEquals(2, server.requestCount)
         assertEquals(0, exchanger.calls)
+        assertEquals(sessionToken(), store.state.token)
     }
 
     // Regression: a 403 carrying a session code (the bundled app key's answer) replaced the session.

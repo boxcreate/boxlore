@@ -27,4 +27,10 @@
     <string name="updates_read_notes">Leer notas de la versión</string>
     <string name="updates_upcoming">Próximamente</string>
     <string name="updates_unreleased">Aún no publicada</string>
+    <string name="update_ask_prompt_body_until">Hay una nueva versión de boxlore lista. Actualiza antes del %1$s para que todo siga funcionando.</string>
+    <string name="update_ask_prompt_body">Hay una nueva versión de boxlore lista. Actualiza para que todo siga funcionando.</string>
+    <string name="update_ask_not_now">Ahora no</string>
+    <string name="update_ask_required_title">Actualiza boxlore para seguir escuchando</string>
+    <string name="update_ask_required_body">Esta versión es demasiado antigua para buscar, sincronizar o recibir recomendaciones. Actualiza para recuperarlas. Los episodios descargados se siguen reproduciendo.</string>
+    <string name="update_ask_keep_listening">Seguir escuchando descargas</string>
 </resources>

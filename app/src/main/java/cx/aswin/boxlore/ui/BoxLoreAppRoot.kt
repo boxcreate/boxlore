@@ -613,6 +613,12 @@ fun BoxLoreAppRoot(
                 }
             }
 
+            cx.aswin.boxlore.updates.ServerUpdateAskHost(
+                asks = application.container.serverUpdateAsks,
+                updates = application.container.appUpdates,
+                promptAllowed = onboardingCompleted && activeAnnouncement == null && !showFeatureDialog,
+            )
+
             if (showFeatureDialog) {
                 FeatureAnnouncementOverlay(
                     featureAnnouncementId = featureAnnouncementId,

@@ -43,13 +43,22 @@ object NetworkModule {
     @Volatile
     var sessionManager: ApiSessionManager? = null
 
-    /** Adds `X-App-Version`, `X-App-Channel` and [ClientIdentity.HEADER] from the values set at startup; internal for tests. */
+    /**
+     * What the API last said about this build's age, from every answer through these clients (the
+     * app shows an update prompt or page from it). Process-scoped: it starts at none in every launch.
+     */
+    val appUpdateSignal = AppUpdateSignal()
+
+    /**
+     * Adds `X-App-Version`, `X-App-Channel` and [ClientIdentity.HEADER] from the values set at
+     * startup, and passes every answer to [appUpdateSignal]; internal for tests.
+     */
     internal val clientHeadersInterceptor = okhttp3.Interceptor { chain ->
         val builder = chain.request().newBuilder()
         appVersion?.let { builder.header("X-App-Version", it) }
         appChannel?.let { builder.header("X-App-Channel", it) }
         clientIdentity?.let { builder.header(ClientIdentity.HEADER, it.headerValue()) }
-        chain.proceed(builder.build())
+        chain.proceed(builder.build()).also(appUpdateSignal::observe)
     }
 
     private val sessionInterceptor = ApiSessionInterceptor { sessionManager }

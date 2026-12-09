@@ -152,6 +152,11 @@ class AppContainer(
 
     val connectivityStatus: ConnectivityStatusPort get() = connectivityObserver
 
+    /** What boxlore's server asks of this version: an update prompt, or the page once this version no longer works. */
+    val serverUpdateAsks by lazy {
+        cx.aswin.boxlore.updates.createServerUpdateAsks(appContext, cx.aswin.boxlore.core.network.NetworkModule.appUpdateSignal.ask, connectivityObserver.isOnlineFlow, syncScope)
+    }
+
     override val database: BoxLoreDatabase by lazy {
         BoxLoreDatabase.getDatabase(appContext)
     }
