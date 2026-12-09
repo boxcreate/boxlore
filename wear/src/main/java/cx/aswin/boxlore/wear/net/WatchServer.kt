@@ -15,6 +15,7 @@ import cx.aswin.boxlore.core.network.session.DataStoreApiSessionStore
 import cx.aswin.boxlore.core.network.session.OkHttpPairedSessionTrader
 import cx.aswin.boxlore.core.network.session.OkHttpSessionExchanger
 import cx.aswin.boxlore.core.network.session.PairedSessionAccount
+import cx.aswin.boxlore.wear.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -31,27 +32,30 @@ internal object WatchServer {
     private const val TAG = "WatchServer"
 
     /**
-     * The watch app's feature level in X-App-Client ([ClientIdentity]); its build is the release
-     * number it shares with the phone. Add 1 in the change that ships something the server must check
-     * for before using it; never for fixes, and never lower it.
+     * The watch app's feature level in X-App-Client ([ClientIdentity]), counted apart from the phone's.
+     * Level 1 is the baseline: the watch sends this header. Add 1 in the change that ships something
+     * the server must check for before using it; never for fixes, and never lower it.
      */
     const val CAPS = 1
 
     /** Sent as the install channel, so the API can tell watch sessions from phone ones. */
     const val CHANNEL = "wear"
 
+    /** What this watch sends as X-App-Client: its form, the release number it shares with the phone, and [CAPS]. */
+    fun clientIdentity(): ClientIdentity = ClientIdentity(ClientForm.Watch, BuildConfig.BOXLORE_RELEASE_CODE, CAPS)
+
     /**
      * Starts this watch's API session for [account] and returns its APIs, or null when the build
      * has no API address. Call once per process: it installs the session on the shared network client.
      */
-    fun start(context: Context, baseUrl: String, appVersion: String, releaseCode: Int, scope: CoroutineScope, account: PairedSessionAccount): WatchApis? {
+    fun start(context: Context, baseUrl: String, appVersion: String, scope: CoroutineScope, account: PairedSessionAccount): WatchApis? {
         if (baseUrl.toHttpUrlOrNull() == null) {
             Log.e(TAG, "No valid API base URL; the watch cannot reach the API")
             return null
         }
         NetworkModule.appVersion = appVersion
         NetworkModule.appChannel = CHANNEL
-        NetworkModule.clientIdentity = ClientIdentity(ClientForm.Watch, releaseCode, CAPS)
+        NetworkModule.clientIdentity = clientIdentity()
         val exchangeClient = NetworkModule.createSessionExchangeClient()
         val manager =
             ApiSessionManager(

@@ -15,9 +15,13 @@ enum class ClientForm(val wire: String) {
 }
 
 /**
- * What every API and session request says about the app that sent it, in the [HEADER] header:
- * the device [form] (left out when not known yet), the release [build] number shared by the phone,
- * TV and watch apps, and the feature level [caps] the server may check before sending something new.
+ * What a request through [NetworkModule]'s clients, session exchanges included, says about the app
+ * that sent it, in the [HEADER] header: the device [form] (left out when not known yet), the release
+ * [build] number shared by the phone, TV and watch apps, and the feature level [caps] the server may
+ * check before sending something new.
+ *
+ * Caps levels are counted separately for each app: phone and tablet share one count, the TV and the
+ * watch each have their own. A missing form means the phone app; the TV and watch always send one.
  *
  * Wire grammar: `;`-separated `key=value` pairs, keys `[a-z]{1,8}`, values `[a-z0-9]{1,12}`, for
  * example `form=phone;build=35;caps=1`. Receivers ignore unknown keys and treat a missing key as

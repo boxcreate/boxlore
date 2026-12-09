@@ -16,7 +16,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 - `SupportApi`: the support conversation routes used by [`:core:support`](../support/README.md); nothing it returns enters the HTTP cache.
 - `NetworkModule.createCachedClient(context)`: the one shared OkHttp client with the HTTP cache. Build every service on it (`createBoxLoreApi`, `createBoxLoreApiV2`, `createWatchAccountApi`, `createSupportApi`); two caches must never share a directory, so there is no context-based shortcut.
 - `NetworkModule.createSessionExchangeClient()`: the plain client for session exchanges (no session interceptor, no authenticator, no cache).
-- `NetworkModule.appVersion`, `appChannel` and `clientIdentity` are sent as `X-App-Version`, `X-App-Channel` and `X-App-Client`, session exchanges included; `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
+- `NetworkModule.appVersion`, `appChannel` and `clientIdentity` are sent as `X-App-Version`, `X-App-Channel` and `X-App-Client` on every request through these clients, session exchanges included; `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
 - `ClientIdentity`: the `X-App-Client` value, `form=…;build=…;caps=…` (device form, the release number the phone, TV and watch share, feature level). Receivers ignore unknown or missing keys; it is never used for trust.
 - Debug logging redacts every credential, App Check, session and proof header, and a watch's or TV's renewed account token; release builds log nothing.
 - `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string.
@@ -118,7 +118,7 @@ Never rename these:
 - Keystore alias `boxlore_api_session_device_key` (`AndroidKeystoreDeviceKey.DEFAULT_ALIAS`). Renaming either signs every install out of its session.
 - The install ID inside the session store is random and separate from the analytics and sync device IDs.
 - Recipe IDs, show IDs and legacy episode IDs on the wire follow [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md); negative `rss:` IDs are never sent.
-- Header `X-App-Client`, its keys `form`, `build`, `caps` and forms `phone`, `tablet`, `tv`, `watch`; `caps` only ever rises.
+- Header `X-App-Client`, its keys `form`, `build`, `caps` and forms `phone`, `tablet`, `tv`, `watch`; `caps` is counted per app (phone and tablet, TV, watch; no form means the phone) and only ever rises.
 - No other user data is stored here. Base URL, app version, attestation tokens and device identifiers come from app wiring at runtime.
 
 ## Testing notes

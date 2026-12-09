@@ -52,7 +52,7 @@ internal object LiveWatchContainer {
         val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val tokens = SharedPreferencesWatchAccountStore.create(app)
         val pairing = WatchPairing(tokens)
-        val apis = WatchServer.start(app, BuildConfig.BOXLORE_API_BASE_URL, BuildConfig.VERSION_NAME, BuildConfig.BOXLORE_RELEASE_CODE, background, pairing)
+        val apis = WatchServer.start(app, BuildConfig.BOXLORE_API_BASE_URL, BuildConfig.VERSION_NAME, background, pairing)
         val api = apis?.catalog
         // Nothing asks boxlore's API for shows or episodes until the watch is signed in.
         val catalog = api?.let { SignedInWatchCatalog(ApiWatchCatalog(it)) { tokens.token != null } } ?: NoWatchCatalog
