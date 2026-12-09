@@ -167,8 +167,12 @@ class PushActionRouterTest {
 
     @Test fun `a launch Intent can't open Debug by destination id or by its route link`() {
         render()
+        // MainActivity's intake hands the player and sign-in an Intent Navigation's own link is gone from.
+        val seen = mutableListOf<Intent>()
+        assertNull(takeLaunchIntent(Intent(Intent.ACTION_VIEW, Uri.parse(DEBUG_LINK)), seen::add))
+        assertNull(seen.single().data)
         val byId = Intent().putExtra(NAV_IDS, debugIds()).putExtra(TARGET_ROUTE_EXTRA, "feedback")
-        val byRoute = Intent(Intent.ACTION_VIEW, Uri.parse("android-app://androidx.navigation/debug"))
+        val byRoute = Intent(Intent.ACTION_VIEW, Uri.parse(DEBUG_LINK))
         // Unchanged, the id extra reaches Debug through the NavController's own launch handling.
         assertTrue(handle(Intent(byId)))
         assertEquals("debug", route())
@@ -176,7 +180,9 @@ class PushActionRouterTest {
         composeRule.waitForIdle()
         listOf(byId, byRoute).forEach { raw ->
             val launch = Intent(raw)
-            sanitizeLaunchIntent(launch)
+            val link = takeLaunchIntent(launch) {}
+            // A notification's route still reaches the router; Navigation's own link does not.
+            assertEquals(raw === byId, link === launch)
             assertFalse(handle(launch))
             assertEquals("home", route())
         }
@@ -289,5 +295,6 @@ class PushActionRouterTest {
         const val BRIEFING = "briefing?region={region}"
         const val SETTINGS = "settings?page={page}&fromOnboarding={fromOnboarding}&fromImport={fromImport}"
         const val NAV_IDS = "android-support-nav:controller:deepLinkIds"
+        const val DEBUG_LINK = "android-app://androidx.navigation/debug"
     }
 }

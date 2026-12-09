@@ -66,7 +66,6 @@ import cx.aswin.boxlore.core.playback.stopAndClearQueue
 import cx.aswin.boxlore.core.playback.togglePlayPause
 import cx.aswin.boxlore.core.prefs.PrefsFileMigrator
 import cx.aswin.boxlore.fcm.FcmTopicHelper
-import cx.aswin.boxlore.fcm.clearsAnnouncementAfterAction
 import cx.aswin.boxlore.fcm.shouldSuppressAnnouncement
 import cx.aswin.boxlore.feature.home.ModeSwitchState
 import cx.aswin.boxlore.feature.onboarding.generateRecommendationsFromOpml
@@ -91,6 +90,8 @@ import cx.aswin.boxlore.navigation.shouldShowPlayerChrome
 import cx.aswin.boxlore.navigation.snapshotNavBackStack
 import cx.aswin.boxlore.ui.announcement.FeatureAnnouncementOverlay
 import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
+import cx.aswin.boxlore.ui.announcement.canOpenAnnouncementAction
+import cx.aswin.boxlore.ui.announcement.openAnnouncementAction
 import cx.aswin.boxlore.ui.libraryimport.LibraryImportViewModel
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialog
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialogActions
@@ -575,12 +576,11 @@ fun BoxLoreAppRoot(
                         onDismiss = { scope.launch { userPrefs.clearAnnouncement() } },
                         onAction = { route ->
                             // The card stays up when its button opened nothing.
-                            val opened = cx.aswin.boxlore.navigation.openAppLink(route, cx.aswin.boxlore.navigation.LinkOrigin.Trusted, appLinks)
-                            if (clearsAnnouncementAfterAction(announcement, route, opened)) scope.launch { userPrefs.clearAnnouncement() }
+                            if (openAnnouncementAction(announcement, route, appLinks)) scope.launch { userPrefs.clearAnnouncement() }
                         },
-                        canOpen = { cx.aswin.boxlore.navigation.canOpenAppLink(it, cx.aswin.boxlore.navigation.LinkOrigin.Trusted, appLinks) },
-                        // Links resolve once the primary graph is set; the buttons are worked out again then.
-                        canOpenKey = navBackStackEntry != null,
+                        canOpen = { canOpenAnnouncementAction(it, appLinks) },
+                        // Links resolve once the primary graph is set; the card waits until then.
+                        linksReady = navBackStackEntry != null,
                     )
                 }
             }

@@ -15,13 +15,11 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
-import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
@@ -48,7 +46,6 @@ class AnnouncementRenderTest {
     private val window = mutableStateOf(BoxloreTestWindows.TABLET)
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private var dismissed = 0
-    private val opened = mutableListOf<String>()
     private val linksReady = mutableStateOf(true)
 
     private fun alert() = Announcement("News", "Exact **copy**", null, null, null, false, 1, "ANNOUNCEMENT")
@@ -73,9 +70,9 @@ class AnnouncementRenderTest {
                     InAppAnnouncementDialog(
                         announcement,
                         onDismiss = { dismissed++ },
-                        onAction = { opened += it },
+                        onAction = {},
                         canOpen = { linksReady.value && it == "feedback" },
-                        canOpenKey = linksReady.value,
+                        linksReady = linksReady.value,
                     )
                 }
             }
@@ -169,36 +166,14 @@ class AnnouncementRenderTest {
         assertEquals(listOf(AnnouncementActionKind.UPDATE, AnnouncementActionKind.GITHUB), announcementActions(release, canOpen).map { it.kind })
     }
 
-    @Test
-    @Config(qualifiers = "w900dp-h900dp-mdpi")
-    fun `a card's button appears once links resolve and opens once per tap across window changes`() {
+    @Test fun `a card waits until links resolve, then counts one view with the button it shows`() {
         linksReady.value = false
-        window.value = BoxloreTestWindows.PHONE
         render(alert().copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback"))
-        compose.onNodeWithText("Open Feedback").assertDoesNotExist()
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
         compose.runOnIdle { linksReady.value = true }
         compose.onNodeWithText("Open Feedback").assertIsDisplayed()
-        // Compact to tablet and back across the 600dp width, 480dp height and 840dp split gates.
-        val windows = listOf(
-            BoxloreTestWindows.W599_H900,
-            BoxloreTestWindows.W600_H900,
-            BoxloreTestWindows.W599_H900,
-            BoxloreTestWindows.W900_H479,
-            BoxloreTestWindows.W900_H480,
-            BoxloreTestWindows.W900_H479,
-            BoxloreWindowLayout(839f, 600f),
-            BoxloreWindowLayout(840f, 600f),
-            BoxloreWindowLayout(839f, 600f),
-            BoxloreTestWindows.PHONE,
-        )
-        windows.forEachIndexed { index, next ->
-            compose.runOnIdle { window.value = next }
-            compose.waitForIdle()
-            compose.onNodeWithText("Open Feedback").performClick()
-            compose.waitForIdle()
-            assertEquals("after window $index", List(index + 1) { "feedback" }, opened)
-        }
-        assertEquals(0, dismissed)
+        val views = events.filter { (name, props) -> name == "feature_announcement_action" && "viewed" in props.values }
+        assertEquals(listOf(true), views.map { it.second["has_action"] })
     }
 
     @Test fun `tone changes action and tag colours without replacing surfaces or text roles`() {

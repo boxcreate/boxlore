@@ -61,7 +61,8 @@ import cx.aswin.boxlore.util.isInstalledFromPlayStore
 /**
  * Native Material 3 presentation; the admin's browser preview follows the same visual specification.
  * A custom button shows only when [canOpen] accepts its link; the buttons are worked out again when
- * [canOpenKey], the state [canOpen] reads, changes.
+ * [canOpenKey], the state [canOpen] reads, changes. The card waits for [linksReady], so it is first seen,
+ * and counted as viewed, with the buttons it keeps.
  */
 @Composable
 fun InAppAnnouncementDialog(
@@ -70,7 +71,9 @@ fun InAppAnnouncementDialog(
     onAction: (route: String) -> Unit,
     canOpen: (route: String) -> Boolean,
     canOpenKey: Any? = null,
+    linksReady: Boolean = true,
 ) {
+    if (!linksReady) return
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
     val actions = remember(announcement, canOpenKey) { announcementActions(announcement, canOpen) }
     val fullscreen = announcement.presentation == "fullscreen"

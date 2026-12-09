@@ -139,6 +139,17 @@ internal fun sanitizeLaunchIntent(intent: Intent) {
     if (data.scheme?.lowercase() !in launchLinkSchemes) intent.data = null
 }
 
+/**
+ * MainActivity's one intake for a launch or new Intent, run before any NavController reads it: strips
+ * what Navigation would read with [sanitizeLaunchIntent], lets [handle] act on what is left, then returns
+ * the Intent when it still carries a link for the router.
+ */
+internal fun takeLaunchIntent(intent: Intent, handle: (Intent) -> Unit): Intent? {
+    sanitizeLaunchIntent(intent)
+    handle(intent)
+    return intent.takeIf { it.data != null || !it.getStringExtra(TARGET_ROUTE_EXTRA).isNullOrBlank() }
+}
+
 /** Prevents unrecognized verified App Links from dispatching back to MainActivity. */
 internal fun externalPushActionIntent(uri: Uri): Intent {
     val intent = Intent(Intent.ACTION_VIEW, uri)

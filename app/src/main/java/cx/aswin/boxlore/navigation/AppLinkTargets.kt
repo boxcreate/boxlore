@@ -38,15 +38,8 @@ internal fun rememberAppLinkTargets(activity: Activity, navigation: TabletDetail
     val currentNavigation by rememberUpdatedState(navigation)
     val currentUpdates by rememberUpdatedState(updates)
     return remember {
-        AppLinkTargets(
-            handleDeepLink = { currentNavigation.handleDeepLink(it) },
-            canOpenLink = { currentNavigation.primary.hasLink(it) },
-            canNavigate = { currentNavigation.primary.hasRoute(it) },
-            navigate = { route ->
-                val tablet = currentNavigation
-                if (routeClosesDetails(route, tablet.detailCoversPrimary)) tablet.closeDetails()
-                tablet.navigate(tablet.primary, route)
-            },
+        tabletLinkTargets(
+            navigation = { currentNavigation },
             openExternal = { uri ->
                 runCatching { currentActivity.startActivity(externalPushActionIntent(uri)) }
                     .onFailure { Log.w("AppLinks", "Nothing can open a web link", it) }
@@ -58,6 +51,28 @@ internal fun rememberAppLinkTargets(activity: Activity, navigation: TabletDetail
         )
     }
 }
+
+/**
+ * Link targets over both tablet panes, reading [navigation] when called. A linked screen opens in front of
+ * the full-screen player; an open detail closes only as [routeClosesDetails] says.
+ */
+internal fun tabletLinkTargets(
+    navigation: () -> TabletDetailNavigation,
+    openExternal: (Uri) -> Boolean,
+    openUpdater: (download: Boolean) -> Unit,
+) = AppLinkTargets(
+    handleDeepLink = { navigation().handleDeepLink(it) },
+    canOpenLink = { navigation().primary.hasLink(it) },
+    canNavigate = { navigation().primary.hasRoute(it) },
+    navigate = { route ->
+        val tablet = navigation()
+        if (routeClosesDetails(route, tablet.detailCoversPrimary)) tablet.closeDetails()
+        tablet.immersive = false
+        tablet.navigate(tablet.primary, route)
+    },
+    openExternal = openExternal,
+    openUpdater = openUpdater,
+)
 
 /**
  * Opens what a launch or notification Intent points to. Its data URI is an outside link; a
