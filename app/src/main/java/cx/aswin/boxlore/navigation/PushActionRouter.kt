@@ -40,7 +40,7 @@ private val launchQueryFlags = setOf("fromOnboarding", "fromImport")
  * from; every origin follows the same rules today.
  */
 @Suppress("UnusedParameter") // Origin-specific rules attach here, so every caller already states it.
-internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? {
+internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? { // NOSONAR: origin is part of the contract callers state
     val route = PushTargetRouteAllowlist.sanitize(raw) ?: return null
     if (isBoxloreReleaseApk(route)) return AppAction.Updater(download = true)
     if (route in updaterLinks) return AppAction.Updater(download = route.endsWith("/download"))
