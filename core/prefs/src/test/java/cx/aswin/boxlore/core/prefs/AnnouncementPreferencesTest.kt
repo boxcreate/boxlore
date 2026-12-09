@@ -57,6 +57,7 @@ class AnnouncementPreferencesTest {
                 testOnly = true,
                 releaseVersionCode = 29,
                 releaseUrl = "https://github.com/boxcreate/boxlore/releases/tag/v29",
+                style = "question",
             )
         repository.setAnnouncement(announcement)
 
@@ -72,6 +73,10 @@ class AnnouncementPreferencesTest {
         assertEquals(true, stored.testOnly)
         assertEquals(29L, stored.releaseVersionCode)
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", stored.releaseUrl)
+        assertEquals("question", stored.style)
+        // A later message without a type leaves no type behind.
+        repository.setAnnouncement(announcement.copy(style = null))
+        assertNull(repository.activeAnnouncementStream.first()!!.style)
 
         repository.clearAnnouncement()
         assertNull(repository.activeAnnouncementStream.first())
@@ -90,6 +95,7 @@ class AnnouncementPreferencesTest {
         assertEquals("primary", restored.tone)
         assertNull(restored.releaseAlert)
         assertEquals(false, restored.includePlay)
+        assertNull("A message stored before types existed derives its type from its category", restored.style)
         repository.clearAnnouncement()
         assertNull(repository.activeAnnouncementStream.first())
         assertEquals("classic", repository.themeBrandStream.first())

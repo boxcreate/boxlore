@@ -10,7 +10,7 @@ import java.net.URI
 
 internal fun ParsedFcmNotification.toAnnouncement() = Announcement(
     title, body, route, imageUrl, actionLabel, showActionInApp, System.currentTimeMillis(), category,
-    presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl,
+    presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl, style,
 )
 
 internal fun isReleaseAnnouncement(announcement: Announcement): Boolean = announcement.releaseAlert ?: (resolveAnnouncementLayout(announcement.category) == AnnouncementLayout.WhatsNew)

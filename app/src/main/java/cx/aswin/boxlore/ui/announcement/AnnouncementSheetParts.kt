@@ -1,0 +1,285 @@
+package cx.aswin.boxlore.ui.announcement
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
+import coil.compose.AsyncImage
+import cx.aswin.boxlore.R
+import cx.aswin.boxlore.core.designsystem.echo.EchoCharacter
+import cx.aswin.boxlore.core.designsystem.echo.EchoFloorLine
+import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
+import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
+import cx.aswin.boxlore.updates.ReleaseNotesBlock
+import cx.aswin.boxlore.updates.releaseNotesInline
+
+internal const val ANNOUNCEMENT_HEADER_TAG = "announcement_header"
+internal const val ANNOUNCEMENT_LABEL_TAG = "announcement_label"
+internal const val ANNOUNCEMENT_ECHO_TAG = "announcement_echo"
+internal const val ANNOUNCEMENT_IMAGE_TAG = "announcement_image"
+internal const val ANNOUNCEMENT_STEPS_TAG = "announcement_steps"
+
+/** Echo's part when it asks a question. */
+internal const val ANNOUNCEMENT_ECHO_SEQUENCE = "survey-ask"
+
+/**
+ * The coloured header and the label sitting on its bottom edge. The label's lower half hangs below
+ * the header, so this reports the header's height plus that half, whatever the text size.
+ */
+@Composable
+internal fun AnnouncementHeader(parts: AnnouncementParts, metrics: AnnouncementHeaderMetrics, ringColor: Color) {
+    val colors = announcementRoleColors(MaterialTheme.colorScheme, parts.kind.role)
+    val shape = if (metrics.bottomCornersOnly) RoundedCornerShape(bottomStart = 44.dp, bottomEnd = 44.dp) else RoundedCornerShape(24.dp)
+    Layout(
+        content = {
+            Box(Modifier.fillMaxWidth().height(metrics.height).clip(shape).background(colors.container).testTag(ANNOUNCEMENT_HEADER_TAG)) {
+                HeaderArt(parts, metrics, colors)
+            }
+            parts.label?.let { AnnouncementLabel(it, parts.kind, colors, ringColor) }
+        },
+    ) { measurables, constraints ->
+        val panel = measurables[0].measure(constraints)
+        val label = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val below = (label?.height ?: 0) / 2
+        layout(panel.width, panel.height + below) {
+            panel.place(0, 0)
+            label?.place((panel.width - label.width) / 2, panel.height - label.height / 2)
+        }
+    }
+}
+
+/** A picture when the message has one that loads, else Echo for a question, else the type's shapes. */
+@Composable
+private fun BoxScope.HeaderArt(parts: AnnouncementParts, metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors) {
+    val announcement = parts.announcement
+    val url = announcementImageUrl(announcement.imageUrl)
+    var failed by remember(url) { mutableStateOf(false) }
+    if (url != null && !failed) {
+        val cover = announcement.imageStyle == "cover"
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = if (cover) ContentScale.Fit else ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+                .padding(if (cover) 16.dp else 0.dp)
+                .padding(top = if (cover) metrics.topInset else 0.dp)
+                .testTag(ANNOUNCEMENT_IMAGE_TAG),
+            onError = { failed = true },
+        )
+        return
+    }
+    val faint = if (LocalEffectiveDarkTheme.current) 0.14f else 0.12f
+    Box(Modifier.matchParentSize().padding(top = metrics.topInset)) {
+        if (parts.kind == AnnouncementKind.QUESTION) {
+            EchoArt(metrics, colors, faint)
+        } else {
+            ShapeArt(parts.kind, metrics, colors, faint)
+        }
+    }
+}
+
+/** Echo standing in the header with its feet on the label, a faint cookie behind it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoxScope.EchoArt(metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors, faint: Float) {
+    val s = metrics.scale
+    val echo = 220.dp * s
+    val artHeight = metrics.height - metrics.topInset
+    Decoration(MaterialShapes.Cookie9Sided, 250.dp * s, lerp(colors.container, colors.accent, faint), Alignment.TopCenter, 0.dp, (-24).dp * s)
+    Decoration(MaterialShapes.Sunny, 40.dp * s, lerp(colors.container, colors.accent, faint * 2), Alignment.TopStart, 30.dp * s, 26.dp * s)
+    Decoration(MaterialShapes.Clover4Leaf, 30.dp * s, lerp(colors.container, colors.accent, faint * 2), Alignment.TopEnd, (-34).dp * s, 116.dp * s)
+    EchoCharacter(
+        sequence = ANNOUNCEMENT_ECHO_SEQUENCE,
+        modifier = Modifier.align(Alignment.TopCenter)
+            .offset(y = artHeight - LABEL_HALF_HEIGHT - echo * EchoFloorLine)
+            .wrapContentSize(Alignment.TopCenter, unbounded = true)
+            .requiredSize(echo)
+            .testTag(ANNOUNCEMENT_ECHO_TAG),
+    )
+}
+
+/** Two faint copies of the type's shape and one solid one holding its icon. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoxScope.ShapeArt(kind: AnnouncementKind, metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors, faint: Float) {
+    val s = metrics.scale
+    val polygon = announcementShape(kind)
+    val decoration = lerp(colors.container, colors.accent, faint)
+    Decoration(polygon, 200.dp * s, decoration, Alignment.TopStart, (-46).dp * s, (-56).dp * s)
+    Decoration(polygon, 130.dp * s, decoration, Alignment.TopEnd, 24.dp * s, 54.dp * s)
+    Box(
+        Modifier.align(Alignment.Center).offset(y = (-4).dp * s).size(92.dp * s).background(colors.accent, polygon.toShape()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(announcementIcon(kind), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(40.dp * s))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoxScope.Decoration(polygon: RoundedPolygon, size: Dp, color: Color, alignment: Alignment, x: Dp, y: Dp) {
+    Box(
+        Modifier.align(alignment).offset(x, y).wrapContentSize(alignment, unbounded = true).requiredSize(size).background(color, polygon.toShape()),
+    )
+}
+
+/** The type's label: one line in a solid pill of the role colour, ringed in the surface behind it. */
+@Composable
+private fun AnnouncementLabel(text: String, kind: AnnouncementKind, colors: AnnouncementColors, ringColor: Color) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.background(ringColor, CircleShape).padding(4.dp)
+                .heightIn(min = 32.dp).background(colors.accent, CircleShape).padding(start = 11.dp, end = 14.dp)
+                .testTag(ANNOUNCEMENT_LABEL_TAG),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(announcementIcon(kind), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
+            Text(
+                text,
+                Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = GoogleSansWeight.semiBold,
+                color = colors.onAccent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The title and body on one centre line; long bodies read start-aligned, list lines go in steps. */
+@Composable
+internal fun AnnouncementWords(parts: AnnouncementParts, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(top = if (parts.label != null) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            parts.announcement.title,
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        parts.sections.forEach { section ->
+            when (section) {
+                is AnnouncementBodySection.Text -> AnnouncementBodyText(section.blocks, parts.longBody)
+                is AnnouncementBodySection.Steps -> AnnouncementSteps(section.steps)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnouncementBodyText(blocks: List<ReleaseNotesBlock>, long: Boolean) {
+    val width = if (long) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier.widthIn(max = 330.dp).padding(horizontal = 12.dp)
+    Column(Modifier.padding(top = if (long) 12.dp else 8.dp).then(width), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        blocks.forEach { block -> AnnouncementBodyBlock(block, if (long) TextAlign.Start else TextAlign.Center) }
+    }
+}
+
+@Composable
+private fun AnnouncementBodyBlock(block: ReleaseNotesBlock, align: TextAlign) {
+    val scheme = MaterialTheme.colorScheme
+    val linkColor = if (block.callout) scheme.onPrimaryContainer else scheme.primary
+    val text = remember(block.text, linkColor) { releaseNotesInline(block.text, SpanStyle(color = linkColor)) }
+    when {
+        block.callout -> Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
+            Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge, textAlign = align)
+        }
+        block.heading > 0 -> Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, textAlign = align)
+        else -> Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, textAlign = align)
+    }
+}
+
+/** Numbered lines in their own panel, numbers in the tip colours. */
+@Composable
+private fun AnnouncementSteps(steps: List<AnnouncementStep>) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainer)
+            .padding(horizontal = 18.dp, vertical = 16.dp).testTag(ANNOUNCEMENT_STEPS_TAG),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        steps.forEach { step ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.defaultMinSize(26.dp, 26.dp).background(scheme.tertiaryContainer, CircleShape).padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(step.number, style = MaterialTheme.typography.labelMedium, fontWeight = GoogleSansWeight.bold, color = scheme.onTertiaryContainer)
+                }
+                val text = remember(step.text, scheme.primary) { releaseNotesInline(step.text, SpanStyle(color = scheme.primary)) }
+                Text(text, Modifier.weight(1f).padding(top = 2.dp), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+            }
+        }
+    }
+}
+
+/**
+ * Full-width buttons, the main one first. With nothing to do, one button closes the message;
+ * otherwise the actions come first and a text button closes it. Release cards keep their update
+ * and GitHub buttons.
+ */
+@Composable
+internal fun AnnouncementButtons(actions: List<AnnouncementAction>, dismiss: () -> Unit, act: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (actions.isEmpty()) {
+            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.announcement_got_it)) }
+        } else {
+            actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
+            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.announcement_dismiss)) }
+        }
+    }
+}
+
+/** The sheet's handle: 32 by 4, with 12dp above and below it before the header. */
+@Composable
+internal fun AnnouncementDragHandle() {
+    Box(Modifier.padding(vertical = 12.dp).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), CircleShape))
+}
+
+private val LABEL_HALF_HEIGHT = 16.dp

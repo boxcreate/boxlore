@@ -591,6 +591,8 @@ class UserPreferencesRepository(context: Context,) {
         val testOnly: Boolean = false,
         val releaseVersionCode: Long = 0,
         val releaseUrl: String? = null,
+        /** The message type the sender picked (`question`, `tip`, `important`, `update`, `general`); null derives it from [category]. */
+        val style: String? = null,
     )
 
     val activeAnnouncementStream: Flow<Announcement?> = announcements.activeAnnouncementStream
