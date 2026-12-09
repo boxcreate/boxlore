@@ -66,6 +66,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.</li>
+<li>On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.</li>
 </ul>
 <b>🐛 Fixed:</b>
 <ul align="left">

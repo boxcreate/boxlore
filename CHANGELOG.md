@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android TV: Home's top card keeps its cover square (`NowPlayingCardRules.coverSide`), Your shows and the rail's now-playing cover use rounded squares instead of circles, and the seek bar leaves out parts too short to read as a bar (`SeekTrackRules`). ([#1330](https://github.com/boxcreate/boxlore/pull/1330)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Show page episode cards centre their picture against a taller title and description in the phone layout, and the loading skeleton matches (`EpisodeListItem`, `EpisodeCardSkeleton`). ([#1332](https://github.com/boxcreate/boxlore/pull/1332)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - The Daily's spotlight pads its content inside the pressed and selected area and selects with the episode cards' fill and accent ring (`DailySpotlight`). ([#1332](https://github.com/boxcreate/boxlore/pull/1332)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- `CoverHeroGridCard`: tile shades are drawn while the card peeks, and `heroPeekFade` now covers only `CoverTileCopy`'s words. ([#1334](https://github.com/boxcreate/boxlore/pull/1334)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ## [v0.0.35] - 2026-12-04
 
 ### Changed
