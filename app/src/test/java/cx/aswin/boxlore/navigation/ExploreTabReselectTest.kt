@@ -90,10 +90,10 @@ class ExploreTabReselectTest {
         assertEquals(listOf("history"), typed)
         assertEquals("a b", exploreLinkQueryToApply("a\u0000\nb", alreadyApplied = false))
         // Bidi overrides, zero-width marks and lone surrogate halves never reach the search field.
-        assertEquals("history", exploreLinkQueryToApply("‮his​to\uD800ry﻿", alreadyApplied = false))
+        assertEquals("history", exploreLinkQueryToApply("\u202Ehis\u200Bto\uD800ry\uFEFF", alreadyApplied = false))
         assertEquals(EXPLORE_LINK_QUERY_MAX_LENGTH, exploreLinkQueryToApply("x".repeat(500), alreadyApplied = false)?.length)
         // The cut never splits an emoji in two.
-        assertEquals("x".repeat(99), exploreLinkQueryToApply("x".repeat(99) + "🎙" + "x", alreadyApplied = false))
+        assertEquals("x".repeat(99), exploreLinkQueryToApply("x".repeat(99) + "\uD83C\uDF99" + "x", alreadyApplied = false))
         assertEquals("x".repeat(98) + "🎙", exploreLinkQueryToApply("x".repeat(98) + "🎙" + "x", alreadyApplied = false))
         assertNull(exploreLinkQueryToApply("history", alreadyApplied = true))
     }
