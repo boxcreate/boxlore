@@ -204,15 +204,12 @@ class ManualDispatchTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "name fewer phones"):
             sender.notification_plan(targeted(audience=[f"0190c3a4-0000-7000-8000-{index:012d}" for index in range(150)]), now=now)
 
-    def test_a_manual_runs_schedule_is_read_from_the_dispatch_event_not_the_log(self):
-        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
-        packed = "winter:tip-1,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2"
-        with tempfile.TemporaryDirectory() as temp:
-            event = Path(temp) / "event.json"
-            event.write_text(json.dumps({"inputs": {"schedule": packed}}), encoding="utf-8")
-            with patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event)}):
-                from_event = sender.notification_plan(args("--dry-run", "true", "--schedule-from-event", "true"), now=now)
-        self.assertEqual(sender.notification_plan(args("--dry-run", "true", "--schedule", packed), now=now), from_event)
+    def test_github_actions_never_sends_or_previews_a_delivery_list(self):
+        transport = Mock()
+        listed = args("--dry-run", "true", "--type", "targeted", "--target", "debug_users", "--test-mode", "true")
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), self.assertRaisesRegex(ValueError, "never sent from GitHub Actions"):
+            sender.send_notification(listed, sender=transport)
+        transport.assert_not_called()
 
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()

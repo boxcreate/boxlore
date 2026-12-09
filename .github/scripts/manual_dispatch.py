@@ -63,19 +63,8 @@ def instant(value, field):
 
 
 def schedule_input(args):
-    """--schedule, or with --schedule-from-event the dispatch event's schedule input.
-
-    A run's log prints each step's environment, so the workflow passes a manual run's schedule (which may
-    hold a list's distinct ids) through the event file instead.
-    """
-    packed = str(getattr(args, "schedule", "") or "").strip()
-    if packed or not boolean(getattr(args, "schedule_from_event", "false"), "schedule_from_event"):
-        return packed
-    event_path = os.environ.get("GITHUB_EVENT_PATH", "")
-    if not event_path:
-        raise ValueError("GITHUB_EVENT_PATH is required to read schedule from the dispatch event")
-    inputs = json.loads(Path(event_path).read_text(encoding="utf-8")).get("inputs") or {}
-    return str(inputs.get("schedule") or "").strip()
+    """The packed --schedule input, trimmed."""
+    return str(getattr(args, "schedule", "") or "").strip()
 
 
 # Fields that keep a JSON list as a list.
@@ -407,6 +396,9 @@ def _firebase_send(plan):
 
 
 def send_notification(args, *, sender=None):
+    if args.type == "targeted" and os.environ.get("GITHUB_ACTIONS") == "true":
+        # Run inputs and logs of this public repository can be read, so a list's ids never pass through them.
+        raise ValueError("Delivery lists are never sent from GitHub Actions. Send them from a private sender.")
     plan = notification_plan(args)
     if boolean(getattr(args, "preview_only", "false"), "preview_only"):
         preview = {**plan, "approval_digest": plan_digest(plan), "mode": "offline-preview", "sent": False}
@@ -442,7 +434,7 @@ def argument_parser():
         ("show-action-in-app", "true"), ("category", "ANNOUNCEMENT"),
         ("message-id", ""), ("starts-at", ""), ("ends-at", ""), ("max-shows", ""), ("schedule", ""),
         ("survey-id", ""), ("question-id", ""), ("choices", ""),
-        ("targeted-type", ""), ("audience-mode", ""), ("audience", ""), ("audience-salt", ""), ("schedule-from-event", "false"),
+        ("targeted-type", ""), ("audience-mode", ""), ("audience", ""), ("audience-salt", ""),
     ):
         parser.add_argument("--" + name, default=default)
     return parser
