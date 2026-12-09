@@ -63,6 +63,10 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+<b>🆕 New:</b>
+<ul align="left">
+<li>The player can now close by itself when nothing is left to play, so you no longer have to swipe the miniplayer away. Turn it on in Settings › Playback › Close player at end of queue.</li>
+</ul>
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.</li>
@@ -73,6 +77,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.</li>
 <li>On show pages, an episode's picture sits level with its title and description when both run to two lines.</li>
 <li>On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.</li>
+<li>A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.</li>
 </ul>
 <!-- release-upcoming:end -->
 
