@@ -179,19 +179,64 @@ class AnnouncementPreferencesTest {
         assertEquals(emptyList<String>(), queuedTitles())
         repository.setAnnouncement(twice, nowMs = 101L)
         assertEquals("A shown-out id is remembered", emptyList<String>(), queuedTitles())
+
+        // The slot's message counts once per session too, and a message that replaced it starts over.
+        val slot = message(null, at = 102L, title = "Slot")
+        repository.setAnnouncement(slot, nowMs = 102L)
+        assertTrue(repository.recordAnnouncementView(slot, "third"))
+        assertFalse(repository.recordAnnouncementView(slot, "third"))
+        assertTrue(repository.recordAnnouncementView(slot, "fourth"))
+        val replacement = message(null, at = 103L, title = "New slot")
+        repository.setAnnouncement(replacement, nowMs = 103L)
+        assertFalse("A replaced message is gone, so it counts nothing", repository.recordAnnouncementView(slot, "fifth"))
+        assertTrue(repository.recordAnnouncementView(replacement, "fourth"))
     }
 
     @Test
-    fun theQueueKeepsTheNewestTenAndAnUnreadableQueueNeverHidesTheSlot() = runTest {
+    fun theQueueKeepsTheNewestTenWithoutDroppingTheSlotAndReadsBackEveryField() = runTest {
         repository.setAnnouncement(message(null, at = 0L, title = "Slot"), nowMs = 0L)
         (1..10).forEach { repository.setAnnouncement(message("m$it", at = it.toLong()), nowMs = it.toLong()) }
-        assertEquals("The slot was oldest", (1..10).map { "Message m$it" }, queuedTitles())
+        assertEquals("The slot stays although it is oldest", listOf("Slot") + (2..10).map { "Message m$it" }, queuedTitles())
+        repository.finishAnnouncement(repository.activeAnnouncementStream.first()!!)
         repository.setAnnouncement(message("m11", at = 11L), nowMs = 11L)
         assertEquals((2..11).map { "Message m$it" }, queuedTitles())
-
         repository.setAnnouncement(message(null, at = 12L, title = "Slot"), nowMs = 12L)
-        context.userPreferencesDataStore.edit { it[stringPreferencesKey("announcement_queue")] = "{not json" }
-        assertEquals(listOf("Slot"), queuedTitles())
+        assertEquals("A new slot message makes room by dropping the oldest with an id", (3..11).map { "Message m$it" } + "Slot", queuedTitles())
+
+        val queueKey = stringPreferencesKey("announcement_queue")
+        context.userPreferencesDataStore.edit { it[queueKey] = "{not json" }
+        assertEquals("An unreadable queue never hides the slot", listOf("Slot"), queuedTitles())
+
+        val full = UserPreferencesRepository.Announcement(
+            title = "Full",
+            body = "Every field",
+            route = "boxlore://home",
+            imageUrl = "https://example.com/a.jpg",
+            actionLabel = "Open",
+            showActionInApp = false,
+            timestamp = 13L,
+            category = "TIP",
+            presentation = "fullscreen",
+            tone = "tertiary",
+            imageStyle = "cover",
+            releaseAlert = false,
+            includePlay = true,
+            testOnly = true,
+            releaseVersionCode = 31,
+            releaseUrl = "https://github.com/boxcreate/boxlore/releases/tag/v31",
+            style = "tip",
+            schedule = AnnouncementSchedule("full", startsAtMs = 5L, endsAtMs = 500L, maxShows = 3, shows = 1, lastShownSession = "s1"),
+        )
+        repository.setAnnouncement(full, nowMs = 13L)
+        suspend fun queued() = repository.announcementQueueStream.first().filter { it.schedule != null }
+        assertEquals(listOf(full), queued())
+
+        // Unreadable entries are skipped one by one; the readable one stays.
+        val stored = context.userPreferencesDataStore.data.first()[queueKey]!!.removeSurrounding("[", "]")
+        context.userPreferencesDataStore.edit {
+            it[queueKey] = """[{"title":"No id","body":"Body"},$stored,"text",{"title":"","body":"Body","message_id":"blank"}]"""
+        }
+        assertEquals(listOf(full), queued())
     }
 
     @Test

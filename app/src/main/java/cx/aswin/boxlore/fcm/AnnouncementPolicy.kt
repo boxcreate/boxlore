@@ -12,13 +12,16 @@ import java.net.URI
 /** The longest a message with an id may wait to show: 30 days from its start, else from when it arrived. */
 internal const val MAX_MESSAGE_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
 
-/** The stored in-app message; one with a `message_id` gets its window, capped at [MAX_MESSAGE_WINDOW_MS], and show limit. */
+/**
+ * The stored in-app message; one with a `message_id` gets its window and show limit. Its end is at most
+ * [MAX_MESSAGE_WINDOW_MS] after its start, and a message without `ends_at` ends there.
+ */
 internal fun ParsedFcmNotification.toAnnouncement(nowMs: Long = System.currentTimeMillis()) = Announcement(
     title, body, route, imageUrl, actionLabel, showActionInApp, nowMs, category,
     presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl, style,
     schedule = messageId?.let { id ->
         val cap = (startsAtMs ?: nowMs) + MAX_MESSAGE_WINDOW_MS
-        AnnouncementSchedule(id, startsAtMs, endsAtMs?.coerceAtMost(cap), maxShows)
+        AnnouncementSchedule(id, startsAtMs, (endsAtMs ?: cap).coerceAtMost(cap), maxShows)
     },
 )
 

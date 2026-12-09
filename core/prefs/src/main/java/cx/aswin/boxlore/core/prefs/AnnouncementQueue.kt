@@ -23,7 +23,7 @@ data class AnnouncementSchedule(
  * always has. Messages with an id wait in arrival order and show only while [isEligible].
  */
 object AnnouncementQueue {
-    /** At most this many messages wait at once, the slot included; the oldest is dropped. */
+    /** At most this many messages wait at once, the slot included; the oldest with an id is dropped. */
     const val MAX_SIZE = 10
 
     /** The most sessions a message may ask to appear in. */

@@ -57,6 +57,9 @@ class AnnouncementPolicyTest {
         assertEquals(start + MAX_MESSAGE_WINDOW_MS, schedule.endsAtMs, "ends_at past 30 days from the start is cut back")
         assertEquals(3, schedule.maxShows)
         assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(keys - "starts_at", none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
+        val openEnded = FcmPayloadParser.parse(keys - "ends_at", none).toAnnouncement(nowMs = 5L).schedule!!
+        assertEquals(start + MAX_MESSAGE_WINDOW_MS, openEnded.endsAtMs, "Without ends_at it ends 30 days after its start")
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(mapOf("message_id" to "a"), none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
 
         // A malformed id leaves the message as it always was: the single slot, no window, no limit.
         listOf("", "has space", "x".repeat(65), "emoji\u2728").forEach { id ->

@@ -61,7 +61,7 @@ internal class AnnouncementPreferences(
     /**
      * Stores a message that arrived at [nowMs]. Without an id it replaces the slot, as it always has;
      * with one it joins the queue or updates the waiting copy with that id ([AnnouncementQueue.enqueue]).
-     * Past [AnnouncementQueue.MAX_SIZE] the oldest message is dropped.
+     * Past [AnnouncementQueue.MAX_SIZE] the oldest message with an id is dropped.
      */
     suspend fun setAnnouncement(announcement: Announcement, nowMs: Long = System.currentTimeMillis()) {
         dataStore.edit { pref ->
@@ -157,20 +157,14 @@ internal class AnnouncementPreferences(
         pref[AnnouncementKeys.DONE_IDS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(readDone(pref), ids))
     }
 
-    /** Keeps at most [AnnouncementQueue.MAX_SIZE] waiting, dropping the oldest, which may be the slot's. */
+    /**
+     * Keeps at most [AnnouncementQueue.MAX_SIZE] waiting by dropping the oldest messages with an id.
+     * The slot's message is never dropped: only a message without an id replaces it, as it always has.
+     */
     private fun dropOldestPastLimit(pref: MutablePreferences) {
-        var queued = readQueued(pref)
-        var slot = readSlot(pref)
-        val before = queued.size
-        while (queued.size + (if (slot != null) 1 else 0) > AnnouncementQueue.MAX_SIZE) {
-            if (slot != null && (queued.isEmpty() || slot.timestamp < queued.first().timestamp)) {
-                clearSlot(pref)
-                slot = null
-            } else {
-                queued = queued.drop(1)
-            }
-        }
-        if (queued.size != before) writeQueued(pref, queued)
+        val queued = readQueued(pref)
+        val room = AnnouncementQueue.MAX_SIZE - (if (readSlot(pref) != null) 1 else 0)
+        if (queued.size > room) writeQueued(pref, queued.takeLast(room))
     }
 
     private fun writeSlot(pref: MutablePreferences, announcement: Announcement) {

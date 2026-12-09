@@ -459,7 +459,9 @@ fun BoxLoreAppRoot(
     val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
     val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
     val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(announcementQueue, announcementSession)
-    LaunchedEffect(announcementSession) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
+    LaunchedEffect(announcementSession) {
+        cx.aswin.boxlore.ui.announcement.announcementWrite(Unit) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
+    }
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
 

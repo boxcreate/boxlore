@@ -1,17 +1,22 @@
 package cx.aswin.boxlore.ui.announcement
 
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleStartEffect
 import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.fcm.shouldDismissAnnouncementForAction
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -30,24 +35,57 @@ internal fun UserPreferencesRepository.inAppMessageStore(): InAppMessageStore = 
     override suspend fun finish(announcement: Announcement) = finishAnnouncement(announcement)
 }
 
+/** How long boxlore must stay in the background for coming back to start a new session. */
+internal const val ANNOUNCEMENT_SESSION_GAP_MS = 30L * 60 * 1000
+
 /**
  * One session of boxlore's screen, the unit a message's show limit counts: kept through window
- * changes and a recreated screen (saved state), new on a fresh launch.
+ * changes and a recreated screen (saved state); new on a fresh launch and when boxlore comes back
+ * after [ANNOUNCEMENT_SESSION_GAP_MS] or more in the background.
  */
 @Composable
-internal fun rememberAnnouncementSession(): String = rememberSaveable { UUID.randomUUID().toString() }
+internal fun rememberAnnouncementSession(nowMs: () -> Long = System::currentTimeMillis): String {
+    var session by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var stoppedAtMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    val now by rememberUpdatedState(nowMs)
+    LifecycleStartEffect(Unit) {
+        val stoppedAt = stoppedAtMs
+        if (stoppedAt != null && now() - stoppedAt >= ANNOUNCEMENT_SESSION_GAP_MS) session = UUID.randomUUID().toString()
+        stoppedAtMs = null
+        onStopOrDispose { stoppedAtMs = now() }
+    }
+    return session
+}
+
+/**
+ * Runs a write to the stored messages. A storage failure is logged and gives [fallback] instead of
+ * crashing the screen: a view still counts as new, so `viewed` is sent once for the card on screen.
+ */
+internal suspend fun <T> announcementWrite(fallback: T, write: suspend () -> T): T = try {
+    write()
+} catch (e: IOException) {
+    Log.w("Announcement", "Couldn't save the in-app message state", e)
+    fallback
+}
 
 /**
  * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads or
  * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold
  * or a recreated screen never swaps it for another message that became eligible meanwhile; the
- * choice is saved with the screen. View counts are left out of what is returned, so counting a view
- * doesn't hand the card a changed message.
+ * choice is saved with the screen. When it is finished, the next eligible one comes up straight
+ * away. Dates are checked when the queue or session changes and each time boxlore comes back to
+ * the foreground. View counts are left out of what is returned, so counting a view doesn't hand
+ * the card a changed message.
  */
 @Composable
 internal fun rememberUpAnnouncement(queue: List<Announcement>?, session: String, nowMs: () -> Long = System::currentTimeMillis): Announcement? {
     var pinned by rememberSaveable { mutableStateOf<String?>(null) }
-    val up = remember(queue, session) {
+    var foregroundCount by remember { mutableIntStateOf(0) }
+    LifecycleStartEffect(Unit) {
+        foregroundCount++
+        onStopOrDispose {}
+    }
+    val up = remember(queue, session, foregroundCount) {
         queue?.let { AnnouncementQueue.next(it, pinned, nowMs(), session) }?.let { announcement ->
             announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null))
         }
@@ -75,16 +113,16 @@ internal fun InAppMessageHost(
     val scope = rememberCoroutineScope()
     val suppressed = remember(announcement) { isSuppressed(announcement) }
     if (suppressed) {
-        LaunchedEffect(AnnouncementQueue.key(announcement)) { store.finish(announcement) }
+        LaunchedEffect(AnnouncementQueue.key(announcement)) { announcementWrite(Unit) { store.finish(announcement) } }
         return
     }
     InAppAnnouncementDialog(
         announcement = announcement,
-        onDismiss = { scope.launch { store.finish(announcement) } },
+        onDismiss = { scope.launch { announcementWrite(Unit) { store.finish(announcement) } } },
         onAction = { route ->
-            if (shouldDismissAnnouncementForAction(announcement, route)) scope.launch { store.finish(announcement) }
+            if (shouldDismissAnnouncementForAction(announcement, route)) scope.launch { announcementWrite(Unit) { store.finish(announcement) } }
             onOpen(announcement, route)
         },
-        recordView = { store.recordView(announcement, session) },
+        recordView = { announcementWrite(true) { store.recordView(announcement, session) } },
     )
 }

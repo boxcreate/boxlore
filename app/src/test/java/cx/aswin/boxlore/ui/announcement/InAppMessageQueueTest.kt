@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -18,6 +19,7 @@ import cx.aswin.boxlore.core.prefs.AnnouncementSchedule
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -46,12 +48,16 @@ class InAppMessageQueueTest {
 
     @After fun restoreAnalytics() = restoreAnalytics.invoke()
 
-    /** Keeps views and endings the way the repository does, in memory. */
+    /** Keeps views and endings the way the repository does, in memory: the slot's message counts once per session. */
     private val store = object : InAppMessageStore {
+        private val slotSessions = mutableMapOf<String, String>()
+
         override suspend fun recordView(announcement: Announcement, session: String): Boolean {
             val list = queue.value.orEmpty()
-            val index = list.indexOfFirst { AnnouncementQueue.key(it) == AnnouncementQueue.key(announcement) }
-            val schedule = list.getOrNull(index)?.schedule ?: return false
+            val key = AnnouncementQueue.key(announcement)
+            val index = list.indexOfFirst { AnnouncementQueue.key(it) == key }
+            if (index < 0) return false
+            val schedule = list[index].schedule ?: return slotSessions.put(key, session) != session
             if (schedule.lastShownSession == session) return false
             queue.value = list.toMutableList().also { it[index] = list[index].copy(schedule = schedule.copy(shows = schedule.shows + 1, lastShownSession = session)) }
             return true
@@ -65,19 +71,51 @@ class InAppMessageQueueTest {
     private fun message(id: String, at: Long, startsAt: Long? = null) =
         Announcement("Message $id", "Body", null, null, null, false, at, "ANNOUNCEMENT", schedule = AnnouncementSchedule(id, startsAtMs = startsAt))
 
+    /** A message sent without an id, the single slot. */
+    private fun slot(at: Long) = Announcement("Message slot", "Body", null, null, null, false, at, "ANNOUNCEMENT")
+
     @Composable
-    private fun Host() {
+    private fun Host(messageStore: InAppMessageStore = store) {
         BoxLoreTheme(darkTheme = false, dynamicColor = false) {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalEchoMotion provides false) {
-                val session = rememberAnnouncementSession()
+                val session = rememberAnnouncementSession { now }
                 rememberUpAnnouncement(queue.value, session) { now }?.let { up ->
-                    InAppMessageHost(up, session, store, isSuppressed = { false }, onOpen = { _, _ -> })
+                    InAppMessageHost(up, session, messageStore, isSuppressed = { false }, onOpen = { _, _ -> })
                 }
             }
         }
     }
 
     private fun viewed(id: String) = events.count { (name, props) -> name == "feature_announcement_action" && props["action"] == "viewed" && props["message_id"] == id }
+
+    private fun viewedSlot(at: Long) = events.count { (name, props) ->
+        name == "feature_announcement_action" && props["action"] == "viewed" && props["announcement_id"] == at.toString() && "message_id" !in props
+    }
+
+    private val everyGateBothWays = listOf(
+        BoxloreTestWindows.W600_H900,
+        BoxloreTestWindows.W599_H900,
+        BoxloreTestWindows.W900_H480,
+        BoxloreTestWindows.W900_H479,
+        BoxloreTestWindows.W900_H480,
+        BoxloreTestWindows.W841,
+        BoxloreTestWindows.W839,
+        BoxloreTestWindows.FOLD_BOOK,
+        BoxloreTestWindows.FOLD_TABLETOP,
+        BoxloreTestWindows.TABLET_PORTRAIT,
+        BoxloreTestWindows.TABLET,
+        BoxloreTestWindows.PHONE_LAND,
+        BoxloreTestWindows.PHONE,
+    )
+
+    /** Leaves boxlore for [awayMs] and comes back to it. */
+    private fun leaveAndComeBack(awayMs: Long) {
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        now += awayMs
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
 
     private fun assertShowing(id: String, hidden: String) {
         compose.onNodeWithText("Message $id").assertExists()
@@ -86,43 +124,79 @@ class InAppMessageQueueTest {
 
     @Test
     fun `the card on screen stays up and counts one view while the window crosses every gate both ways`() {
-        // "later" arrived first but starts later, so "first" is up.
-        queue.value = listOf(message("later", at = 1, startsAt = 5_000), message("first", at = 2))
+        // "later" arrived first but starts later, so "first" is up, then the slot's message.
+        queue.value = listOf(message("later", at = 1, startsAt = 50_000), message("first", at = 2), slot(at = 3))
         compose.setContent { Host() }
         compose.waitForIdle()
         assertShowing("first", hidden = "later")
         now = 10_000
-        val steps = listOf(
-            BoxloreTestWindows.W600_H900,
-            BoxloreTestWindows.W599_H900,
-            BoxloreTestWindows.W900_H480,
-            BoxloreTestWindows.W900_H479,
-            BoxloreTestWindows.W900_H480,
-            BoxloreTestWindows.W841,
-            BoxloreTestWindows.W839,
-            BoxloreTestWindows.FOLD_BOOK,
-            BoxloreTestWindows.FOLD_TABLETOP,
-            BoxloreTestWindows.TABLET_PORTRAIT,
-            BoxloreTestWindows.TABLET,
-            BoxloreTestWindows.PHONE_LAND,
-            BoxloreTestWindows.PHONE,
-        )
-        steps.forEachIndexed { step, next ->
+        everyGateBothWays.forEachIndexed { step, next ->
             compose.walkWindows(window, next) {
-                // Another message arriving mid-way re-reads the queue; "later" has started by now but must wait.
-                if (step == 3) compose.runOnIdle { queue.value = queue.value!! + message("news", at = 3) }
+                // Another message arriving mid-way re-reads the queue; it must wait its turn.
+                if (step == 3) compose.runOnIdle { queue.value = queue.value!! + message("news", at = 4) }
                 compose.waitForIdle()
-                assertShowing("first", hidden = "later")
+                assertShowing("first", hidden = "news")
             }
         }
-        assertEquals(1, queue.value!!.first { it.schedule!!.messageId == "first" }.schedule!!.shows)
+        assertEquals(1, queue.value!!.first { it.schedule?.messageId == "first" }.schedule!!.shows)
         assertEquals(1, viewed("first"))
 
-        // Dismissing it brings the next one in arrival order, which counts its own view.
+        // Dismissing it brings the next eligible one in arrival order straight away: the slot's message.
         compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
-        assertShowing("later", hidden = "first")
-        assertEquals(1, viewed("later"))
+        assertShowing("slot", hidden = "first")
+        everyGateBothWays.forEach { next ->
+            compose.walkWindows(window, next) {
+                compose.waitForIdle()
+                assertShowing("slot", hidden = "news")
+            }
+        }
+        assertEquals("A message without an id counts one view across every window change", 1, viewedSlot(at = 3))
+
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        assertShowing("news", hidden = "slot")
+        assertEquals(1, viewed("news"))
+        assertEquals(0, viewed("later"))
+    }
+
+    @Test
+    fun `coming back to boxlore re-checks the dates, and a long time away starts a new session`() {
+        queue.value = listOf(message("soon", at = 1, startsAt = 5_000))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message soon").assertDoesNotExist()
+
+        // It starts while boxlore is in the background; nothing else changes in the queue.
+        leaveAndComeBack(awayMs = 10_000)
+        compose.onNodeWithText("Message soon").assertExists()
+        assertEquals(1, viewed("soon"))
+
+        // A short break is the same session, so the one-show message stays up and counts nothing more.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message soon").assertExists()
+        assertEquals(1, viewed("soon"))
+
+        // After a long one it has used its show, so it is gone.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message soon").assertDoesNotExist()
+        assertEquals(1, viewed("soon"))
+    }
+
+    @Test
+    fun `a storage failure still sends one view and never breaks the screen`() {
+        val failing = object : InAppMessageStore {
+            override suspend fun recordView(announcement: Announcement, session: String): Boolean = throw IOException("disk full")
+
+            override suspend fun finish(announcement: Announcement): Unit = throw IOException("disk full")
+        }
+        queue.value = listOf(message("first", at = 1))
+        compose.setContent { Host(failing) }
+        compose.waitForIdle()
+        compose.walkWindows(window, BoxloreTestWindows.TABLET) { compose.waitForIdle() }
+        assertEquals(1, viewed("first"))
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
     }
 
     @Test
