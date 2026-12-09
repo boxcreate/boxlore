@@ -58,7 +58,8 @@ internal fun cx.aswin.boxlore.core.network.model.ContentCatalogResponse.toConten
         val surfaces = intent.surfaces.mapNotNull(String::toRankingSurface).toSet()
         val dayparts = intent.dayparts.mapNotNull(String::toContentDaypart).toSet()
         val layout = intent.layout.toContentLayout() ?: return@mapNotNull null
-        if (surfaces.isEmpty() || dayparts.isEmpty()) return@mapNotNull null
+        // An intent naming only windows the app doesn't know stays: the catalog's windows place it.
+        if (surfaces.isEmpty() || intent.dayparts.isEmpty()) return@mapNotNull null
         runCatching {
             cx.aswin.boxlore.core.catalog.content.ContentIntent(
                 id = intent.id,
@@ -101,6 +102,11 @@ internal fun cx.aswin.boxlore.core.network.model.ContentCatalogResponse.toConten
         catalogVersion = catalogVersion.toString(),
         validUntil = fetchedAt + validDurationMillis,
         intents = mappedIntents,
+        dayparts = dayparts.mapNotNull { window ->
+            runCatching {
+                cx.aswin.boxlore.core.catalog.content.ContentDaypartWindow(window.id, window.startMinute, window.endMinute)
+            }.getOrNull()
+        },
     )
 }
 
@@ -121,8 +127,10 @@ internal fun String.toContentDaypart(): cx.aswin.boxlore.core.catalog.content.Co
 }
 
 internal fun String.toContentLayout(): cx.aswin.boxlore.core.catalog.content.ContentLayout? = when (lowercase()) {
+    "hero_carousel" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.HERO_CAROUSEL
     "episode_rail" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.EPISODE_RAIL
     "podcast_rail" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.PODCAST_RAIL
+    "mixed_masonry" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.MIXED_MASONRY
     "compact_list" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.COMPACT_LIST
     "protected_card" -> cx.aswin.boxlore.core.catalog.content.ContentLayout.PROTECTED_CARD
     else -> null

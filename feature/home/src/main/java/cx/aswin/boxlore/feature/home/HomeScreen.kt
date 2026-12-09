@@ -82,6 +82,8 @@ data class StableCompletedDownloadList(
 @androidx.compose.runtime.Stable
 data class StableEditorialRowList(
     val list: List<HomeEditorialRow>,
+    /** Rows to draw as skeletons while [list] loads; null draws the bundled rows' skeletons. */
+    val skeletons: List<HomeEditorialRow>? = null,
 )
 
 @androidx.compose.runtime.Stable
@@ -433,7 +435,7 @@ private fun HomeScreenFeedContent(
             heroItems = StableHeroList(uiState.heroItems),
             latestItems = StablePodcastList(uiState.latestEpisodes),
             subscribedItems = StablePodcastList(uiState.subscribedPodcasts),
-            editorialRows = StableEditorialRowList(uiState.editorialRows),
+            editorialRows = StableEditorialRowList(uiState.editorialRows, uiState.editorialRowSkeletons),
             gridItems = StablePodcastList(uiState.discoverPodcasts),
             recommendations = StableEpisodeList(uiState.recommendations),
             selectedPodcastEpisodes = StableEpisodeList(uiState.selectedPodcastEpisodes),

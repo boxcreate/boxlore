@@ -23,7 +23,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - Failed `/v2` requests never fall back to v1: they keep the last good answer (`V2DiscoveryLastGood`, not for Lore's new-card check; `RecommendationsLastGood` per country, `fromLastGood`), else mark Home results `failed`, keeping what's shown. Quick-check refusals set `needsCheck`.
 - `/v2` answers cache under separate `v2|` keys.
 - `DiscoveryRouting` shares the ID translation; `BriefingLinks` builds Brief chapters and transcript links.
-- `RolloutSwitches`: feed-first show pages (default off, fixed per process); upgrade repair and daily address check (default on). Off pauses without marking done.
+- `RolloutSwitches`: feed-first show pages and Home server rows (off, fixed per process); upgrade repair, daily address check (on). Off pauses without marking done.
 - `ChapterRepository`, `TranscriptRepository` and their offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; results sit in a bounded `TimedLruCache`, untranslated, so related-episode IDs are translated on every return.
 - `shownotes.ShowNotesParser`: publisher HTML links, handles and description chapters, without fetching pages.
 

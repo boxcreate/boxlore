@@ -144,6 +144,9 @@ class HomeViewModel(
     internal val _editorialRows = MutableStateFlow<List<HomeEditorialRow>>(emptyList())
     internal val _isEditorialRowsLoading = MutableStateFlow(true)
 
+    /** The server rows' skeletons while they load; stays null for the bundled rows. */
+    internal val _editorialRowSkeletons = MutableStateFlow<List<HomeEditorialRow>?>(null)
+
     internal val contentContextEngine = ContentContextEngine()
     internal val clockContextFlow: StateFlow<HomeClockContext> =
         callbackFlow {

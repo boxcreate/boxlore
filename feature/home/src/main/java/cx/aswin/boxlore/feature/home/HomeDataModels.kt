@@ -45,6 +45,7 @@ data class HomeDataWrapper(
     val isRecommendationsFallback: Boolean = true,
     val editorialRows: List<HomeEditorialRow> = emptyList(),
     val isEditorialRowsLoading: Boolean = true,
+    val editorialRowSkeletons: List<HomeEditorialRow>? = null,
     val pinnedPodcastIds: List<String> = emptyList(),
     /** Every ID of the shows hidden everywhere; Home leaves them out after ranking. */
     val hiddenShowIds: Set<String> = emptySet(),

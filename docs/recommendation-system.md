@@ -174,6 +174,28 @@ new greeting’s results can paint.
 Editorial rows load independently from personalized recommendations. A recommendation
 failure cannot block this section, and a curated failure omits only the affected rows.
 
+### Rows from the content catalog (rollout)
+
+Behind the `home_server_rows` switch (default off, fixed for the process), the rows come from the
+content catalog (`GET /content/catalog/v3`, read from its cache and refreshed with its ETag once
+it expires) instead of the bundled moods:
+
+- The catalog's Home intents for the current daypart, chosen by the catalog's own daypart windows
+  (the app's dayparts stand in when no window holds the time), in catalog order.
+- Titles and subtitles are the catalog's fallback wording, or the app's own string for the key when
+  it has one; icons map from the catalog's icon key, else the matching bundled row's icon.
+- Each row reads its `providerQueryRef` through the same curated requests, then keeps playable,
+  fresh shows not already shown above, within the intent's minimum and maximum.
+- Episode rails, show rails and compact lists are drawn; any other layout is skipped for that row
+  only. Fewer than two rows, or a missing, expired or unsupported catalog, keeps the bundled rows.
+- Analytics are the mood rows' events, with the intent ID as the row ID.
+- The saved catalog is read when Home loads, when the app's daypart changes and when one of the
+  catalog's windows starts or ends, never per playback tick. At Home's first load a missing or
+  expired catalog is fetched without holding the rows up, and applies from its next window change.
+  While catalog rows show, an app daypart change alone doesn't reload them.
+- The switch is read only once the time-of-day picks are on, so listeners who turned them off are
+  not counted in the rollout.
+
 ### What leaves the device
 
 The curated requests send the selected provider ID and country. They do **not** send listening

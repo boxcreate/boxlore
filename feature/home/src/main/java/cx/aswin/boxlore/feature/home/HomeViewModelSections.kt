@@ -1,14 +1,19 @@
 package cx.aswin.boxlore.feature.home
 
+import android.annotation.SuppressLint
+import android.app.Application
 import androidx.lifecycle.viewModelScope
 import cx.aswin.boxlore.core.catalog.HomeRecommendations
+import cx.aswin.boxlore.core.catalog.cachedContentCatalog
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
+import cx.aswin.boxlore.core.catalog.content.ContentIntent
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.playback.getHistoryForRecommendations
 import cx.aswin.boxlore.core.prefs.DiscoverySections
 import cx.aswin.boxlore.core.prefs.collectDiscoverySection
-import cx.aswin.boxlore.feature.home.logic.buildHomeEditorialRows
-import cx.aswin.boxlore.feature.home.logic.editorialRowDefinitionsFor
+import cx.aswin.boxlore.feature.home.logic.HomeEditorialRowsPlan
+import cx.aswin.boxlore.feature.home.logic.HomeServerRows
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -28,6 +33,11 @@ internal data class HomeSectionRequest(
     val region: String,
     val languages: List<String>,
     val daypart: ContentDaypart,
+    /**
+     * The content catalog's Home intents for now while `home_server_rows` is on (null without a
+     * usable catalog). Always null while it is off, so Home loads its bundled rows.
+     */
+    val serverIntents: List<ContentIntent>? = null,
 )
 
 /** Whether the listener keeps one switchable Home section on. */
@@ -44,50 +54,115 @@ private fun HomeViewModel.sectionRequests(): Flow<HomeSectionRequest> =
 
 /**
  * Curated rows load apart from recommendations, so a slow personal request never leaves the
- * greeting empty. Off clears them without a request.
+ * greeting empty. Off clears them without a request. With `home_server_rows` on (read once the
+ * section is on; fixed for the process) the rows follow boxlore's content catalog and its windows.
  */
 internal fun HomeViewModel.loadEditorialRows() {
     viewModelScope.launch(Dispatchers.Default) {
         homeCacheRestoreGate.awaitRestore()
-        var rowsRegion: String? = null
-        collectDiscoverySection(
-            keys = sectionRequests(),
-            on = sectionOn { it.curatedRows },
-            clear = {
-                rowsRegion = null
-                _editorialRows.value = emptyList()
-                _isEditorialRowsLoading.value = false
+        val on = sectionOn { it.curatedRows }
+        val catalog =
+            HomeCatalogSource(
+                switchOn = podcastRepository.rolloutSwitches.homeServerRows,
+                cached = podcastRepository::cachedContentCatalog,
+                refresh = { podcastRepository.getContentCatalog() },
+            )
+        collectHomeEditorialRows(
+            requests = homeEditorialRowRequests(sectionRequests(), on, catalog),
+            on = on,
+            state = HomeEditorialRowsState(_editorialRows, _isEditorialRowsLoading, _editorialRowSkeletons),
+            planFor = { request -> HomeServerRows.plan(request.serverIntents, request.daypart, ::appStringForKey) },
+            fetch = { queryIds, request ->
+                podcastRepository.getCuratedVibes(
+                    vibeIds = queryIds,
+                    country = request.region,
+                    languages = request.languages,
+                )
             },
-        ) { request ->
-            // Preserve matching rows during a background reload. Replace the result only after
-            // this request finishes, never at request start.
-            val definitions = editorialRowDefinitionsFor(request.daypart)
-            val activeProviderIds = definitions.map { it.providerId }.toSet()
-            _editorialRows.value =
-                if (rowsRegion != request.region) emptyList() else _editorialRows.value.filter { it.providerId in activeProviderIds }
-            rowsRegion = request.region
-            _isEditorialRowsLoading.value = true
-            try {
-                val podcastsByProvider =
-                    podcastRepository.getCuratedVibes(
-                        vibeIds = definitions.map { it.providerId },
-                        country = request.region,
-                        languages = request.languages,
-                    )
-                _editorialRows.value = buildHomeEditorialRows(daypart = request.daypart, podcastsByProvider = podcastsByProvider)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
+            onFailure = { request, error ->
                 android.util.Log.w(
                     "HomeViewModel",
                     "Curated Home rows failed for region=${request.region} and daypart=${request.daypart}",
                     error,
                 )
-            } finally {
-                _isEditorialRowsLoading.value = false
-            }
+            },
+        )
+    }
+}
+
+/** The flows Home's time-of-day rows write: the rows, whether they load, and the server's skeletons. */
+internal class HomeEditorialRowsState(
+    val rows: MutableStateFlow<List<HomeEditorialRow>>,
+    val loading: MutableStateFlow<Boolean>,
+    val skeletons: MutableStateFlow<List<HomeEditorialRow>?>,
+)
+
+/**
+ * Loads Home's time-of-day rows for each request in [requests] while [on]. Each request's plan
+ * ([planFor]) names its rows; their collections are read once through [fetch]. Server rows that
+ * come out too few are replaced by the bundled rows for the same time of day. Matching rows stay
+ * during a background reload, and the result replaces them only when the request finishes.
+ */
+@Suppress("LongParameterList")
+internal suspend fun collectHomeEditorialRows(
+    requests: Flow<HomeSectionRequest>,
+    on: Flow<Boolean>,
+    state: HomeEditorialRowsState,
+    planFor: (HomeSectionRequest) -> HomeEditorialRowsPlan,
+    fetch: suspend (queryIds: List<String>, request: HomeSectionRequest) -> Map<String, List<Podcast>>,
+    onFailure: (HomeSectionRequest, Exception) -> Unit,
+    nowMs: () -> Long = System::currentTimeMillis,
+) {
+    var rowsRegion: String? = null
+    collectDiscoverySection(
+        keys = requests,
+        on = on,
+        clear = {
+            rowsRegion = null
+            state.rows.value = emptyList()
+            state.skeletons.value = null
+            state.loading.value = false
+        },
+    ) { request ->
+        val plan = planFor(request)
+        val activeProviderIds = plan.definitions.map { it.providerId }.toSet()
+        state.rows.value =
+            if (rowsRegion != request.region) emptyList() else state.rows.value.filter { it.providerId in activeProviderIds }
+        rowsRegion = request.region
+        state.skeletons.value = plan.skeletons
+        state.loading.value = true
+        try {
+            val podcasts = fetch(plan.queryIds, request)
+            state.rows.value = plan.rows(podcasts, nowMs()) ?: bundledRows(plan.bundled(), podcasts, request, fetch, nowMs())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            onFailure(request, error)
+        } finally {
+            state.loading.value = false
         }
     }
+}
+
+/** The bundled rows, reading only the collections [fetched] doesn't hold yet. */
+private suspend fun bundledRows(
+    plan: HomeEditorialRowsPlan,
+    fetched: Map<String, List<Podcast>>,
+    request: HomeSectionRequest,
+    fetch: suspend (List<String>, HomeSectionRequest) -> Map<String, List<Podcast>>,
+    nowMs: Long,
+): List<HomeEditorialRow> {
+    val missing = plan.queryIds.filterNot(fetched::containsKey)
+    val podcasts = if (missing.isEmpty()) fetched else fetched + fetch(missing, request)
+    return plan.rows(podcasts, nowMs).orEmpty()
+}
+
+/** The app's own wording for a catalog string key, if it has a string of that name. */
+@SuppressLint("DiscouragedApi") // Catalog keys are names chosen by the server, so no R field exists.
+private fun HomeViewModel.appStringForKey(key: String): String? {
+    val app = getApplication<Application>()
+    val id = app.resources.getIdentifier(key, "string", app.packageName)
+    return if (id == 0) null else app.getString(id)
 }
 
 /**

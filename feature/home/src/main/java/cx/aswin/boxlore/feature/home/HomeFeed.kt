@@ -181,7 +181,7 @@ internal fun PodcastFeed(
             }
             curatedForYouItems(content, feedState, recommendationState, playback, callbacks, derivedState, HomeRecommendationLayout(posterColumns, tablet))
             discoveryGreetingItem(feedState, callbacks, loadingState.isEditorialRowsLoading, content.editorialRows.list.size)
-            editorialFeedItems(content, feedState, loadingState, callbacks)
+            editorialFeedItems(content, feedState, loadingState, playback, callbacks)
             discoverFeedItems(feedState, derivedState, callbacks, posterColumns, tablet)
         }
     }

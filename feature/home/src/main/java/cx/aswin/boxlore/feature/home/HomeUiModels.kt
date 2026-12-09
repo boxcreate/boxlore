@@ -6,6 +6,7 @@ import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.home.logic.HomeServerRows
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,16 +46,38 @@ enum class HomeEditorialIcon {
     TRUE_CRIME,
     HISTORY,
     MYSTERY,
+    COMMUTE,
+    LEARNING,
+    CONVERSATION,
+    EXPLORE,
+}
+
+/** How a time-of-day row draws its shows; the bundled rows are all [EPISODE_RAIL]. */
+enum class HomeEditorialRowLayout {
+    /** A rail of episode cards, one per show's latest episode. */
+    EPISODE_RAIL,
+
+    /** A rail of show cards. */
+    PODCAST_RAIL,
+
+    /** A short list of episode rows. */
+    COMPACT_LIST,
 }
 
 @Immutable
 data class HomeEditorialRow(
-    /** Stable legacy provider ID; never shown in listener-facing copy. */
+    /**
+     * Stable row ID: the bundled mood's provider ID, or the catalog intent's ID for a row from
+     * boxlore's server. Analytics report it; never shown in listener-facing copy.
+     */
     val providerId: String,
     val title: String,
     val subtitle: String,
     val icon: HomeEditorialIcon,
     val podcasts: List<Podcast>,
+    val layout: HomeEditorialRowLayout = HomeEditorialRowLayout.EPISODE_RAIL,
+    /** How many rows a compact list's skeleton holds while it loads: the most the list can show. */
+    val listRows: Int = HomeServerRows.COMPACT_LIST_ROWS,
 )
 
 @Immutable
@@ -90,6 +113,11 @@ data class HomeUiState(
     val editorialRows: List<HomeEditorialRow> = emptyList(),
     val isEditorialRowsLoading: Boolean = true,
     val pinnedPodcastIds: Set<String> = emptySet(),
+    /**
+     * The rows boxlore's server planned, shown as skeletons while they load (their shows are
+     * empty); null for the bundled rows, whose skeletons follow the time of day.
+     */
+    val editorialRowSkeletons: List<HomeEditorialRow>? = null,
 )
 
 /**

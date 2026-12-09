@@ -6,12 +6,17 @@ import cx.aswin.boxlore.core.catalog.content.CuratedMoods
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.feature.home.HomeEditorialIcon
 import cx.aswin.boxlore.feature.home.HomeEditorialRow
+import cx.aswin.boxlore.feature.home.HomeEditorialRowLayout
 
 internal data class HomeEditorialRowDefinition(
+    /** The row's stable ID: the mood's provider ID, or a server intent's ID. */
     val providerId: String,
     val title: String,
     val subtitle: String,
     val icon: HomeEditorialIcon,
+    /** The collection the row's shows are read from; a mood reads its own ID. */
+    val queryId: String = providerId,
+    val layout: HomeEditorialRowLayout = HomeEditorialRowLayout.EPISODE_RAIL,
 )
 
 internal fun editorialRowDefinitionsFor(daypart: ContentDaypart): List<HomeEditorialRowDefinition> = CuratedMoods.forDaypart(daypart).map { it.toHomeDefinition() }
@@ -63,7 +68,7 @@ private fun CuratedMood.toHomeDefinition(): HomeEditorialRowDefinition = HomeEdi
     icon = homeEditorialIconForMood(id),
 )
 
-private fun homeEditorialIconForMood(moodId: String): HomeEditorialIcon = when (moodId) {
+internal fun homeEditorialIconForMood(moodId: String): HomeEditorialIcon = when (moodId) {
     "morning_news" -> HomeEditorialIcon.HEADLINES
     "morning_motivation" -> HomeEditorialIcon.UPLIFTING
     "business_insider" -> HomeEditorialIcon.BUSINESS

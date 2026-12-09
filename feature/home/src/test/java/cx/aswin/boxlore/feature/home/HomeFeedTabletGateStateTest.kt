@@ -171,6 +171,70 @@ class HomeFeedTabletGateStateTest {
     }
 
     /**
+     * Rows from boxlore's server sit in the same grid as the bundled rows. A compact list keeps the
+     * grid's place and its episodes in order across the tablet gates and turning, in both directions.
+     */
+    @Test
+    fun `a server row's list keeps its place and episodes across the tablet gates`() {
+        uiState.value = state().copy(editorialRows = serverRows())
+        render()
+        composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
+        val steps = listOf(
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.GATE_600x480,
+            BoxloreTestWindows.GATE_599x479,
+            BoxloreTestWindows.TABLET,
+            BoxloreTestWindows.PHONE_LAND,
+            BoxloreTestWindows.W599_H900,
+        )
+        for (layout in steps) {
+            window.value = layout
+            composeRule.waitForIdle()
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            assertTrue("$label: the list left the screen", isOnScreen("home_editorial_list_quick_update"))
+            val shown = composeRule.onAllNodesWithTag("home_editorial_list_quick_update", useUnmergedTree = true).fetchSemanticsNodes().size
+            assertEquals("$label: one list", 1, shown)
+            assertEquals(
+                "$label: the list's episodes",
+                (0 until 4).map { "home_filtered_episode_daily-$it" },
+                (0 until 4).map { "home_filtered_episode_daily-$it" }.filter(::exists),
+            )
+        }
+    }
+
+    /** A server list loads behind a skeleton of the same height, so nothing below it moves. */
+    @Test
+    fun `a server list's skeleton holds the loaded list's height on phones and tablets`() {
+        render()
+        for (layout in listOf(BoxloreTestWindows.W599_H900, BoxloreTestWindows.TABLET, BoxloreTestWindows.W599_H900)) {
+            window.value = layout
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            uiState.value = state().copy(isEditorialRowsLoading = true, editorialRowSkeletons = serverRows().map { it.copy(podcasts = emptyList()) })
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
+            val loading = composeRule.onNodeWithTag("home_editorial_row_quick_update", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+            uiState.value = state().copy(editorialRows = serverRows())
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
+            val loaded = composeRule.onNodeWithTag("home_editorial_row_quick_update", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+            assertEquals("$label: the list grew or shrank when it loaded", loading, loaded, 1f)
+        }
+    }
+
+    private fun serverRows() = listOf(
+        HomeEditorialRow("quick_update", "Quick update", "", HomeEditorialIcon.HEADLINES, podcasts.take(4), HomeEditorialRowLayout.COMPACT_LIST),
+        HomeEditorialRow("tech_now", "Tech right now", "", HomeEditorialIcon.TECHNOLOGY, podcasts.drop(4), HomeEditorialRowLayout.EPISODE_RAIL),
+    )
+
+    private fun isOnScreen(tag: String): Boolean {
+        val grid = composeRule.onNodeWithTag(GRID).fetchSemanticsNode().boundsInRoot
+        return composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+            node.boundsInRoot.bottom > grid.top && node.boundsInRoot.top < grid.bottom
+        }
+    }
+
+    /**
      * With Marquee (the style the issue-1254 reporter uses), unfolding switches Home to the tablet
      * look. That used to rebuild all of Home: the hero went back to its first card and Your shows reset.
      */

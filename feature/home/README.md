@@ -59,8 +59,8 @@ Shared rules:
 ## Discovery and switchable sections
 
 - Below Your shows: **Because you like**, **Picked for you**, time-of-day picks under a daypart greeting, and **Explore shows** with genre chips.
-- The Brief, Picked for you, Because you like and the time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`). Hero, Your shows and Explore shows always stay.
-- Each switchable section loads through `collectDiscoverySection`, keyed on its region, languages or daypart; an off section clears with no request.
+- The Brief, Picked for you, Because you like and time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`); the rest always stay.
+- Each section loads through `collectDiscoverySection`, keyed on region, languages and daypart; off clears it with no request. `home_server_rows` fills time-of-day picks from boxlore's catalog (`HomeServerRows`).
 - Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps the shown picks and saves nothing (`applyHomeRecommendations`).
 - The Because you like seed rotates across morning, afternoon and night slots (`BecauseYouLikeRotationLogic`); a show picked in `ChangeRecommendationPodcastSheet` stays until reset.
 

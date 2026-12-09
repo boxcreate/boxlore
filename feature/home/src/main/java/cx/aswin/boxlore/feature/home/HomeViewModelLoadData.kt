@@ -201,13 +201,14 @@ internal fun HomeViewModel.loadData() {
                         )
                     },
                     _editorialRows,
-                    _isEditorialRowsLoading,
+                    combine(_isEditorialRowsLoading, _editorialRowSkeletons, ::Pair),
                     combine(userPrefs.homePinnedPodcastIdsStream, userPrefs.hiddenShows.matchIdsStream, ::Pair),
                     showsOrderRefreshGeneration,
-                ) { wrapper, editorialRows, isEditorialRowsLoading, (pinnedIds, hiddenIds), refreshGeneration ->
+                ) { wrapper, editorialRows, (isEditorialRowsLoading, editorialRowSkeletons), (pinnedIds, hiddenIds), refreshGeneration ->
                     wrapper.copy(
                         editorialRows = editorialRows,
                         isEditorialRowsLoading = isEditorialRowsLoading,
+                        editorialRowSkeletons = editorialRowSkeletons,
                         pinnedPodcastIds = pinnedIds,
                         hiddenShowIds = hiddenIds,
                         showsOrderRefreshGeneration = refreshGeneration,
@@ -383,6 +384,7 @@ internal fun HomeViewModel.loadData() {
                                 editorialRows = editorialRows,
                                 isEditorialRowsLoading = wrapper.isEditorialRowsLoading,
                                 pinnedPodcastIds = wrapper.pinnedPodcastIds.toSet(),
+                                editorialRowSkeletons = wrapper.editorialRowSkeletons,
                             )
                         _uiState.update { previous ->
                             HomeHiddenShowsLogic.discovery(nextState.withCurrentCategoryDiscovery(previous).withSelectedShowFrom(previous), hiddenIds)

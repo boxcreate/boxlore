@@ -4,6 +4,7 @@ import cx.aswin.boxlore.core.catalog.toContentCatalogSnapshot
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.network.model.ContentCatalogResponse
+import cx.aswin.boxlore.core.network.model.ContentDaypartDto
 import cx.aswin.boxlore.core.network.model.ContentDiversityDto
 import cx.aswin.boxlore.core.network.model.ContentDurationRangeDto
 import cx.aswin.boxlore.core.network.model.ContentIntentDto
@@ -24,6 +25,12 @@ class GroupedContentSectionsTest {
                 schemaVersion = 1,
                 catalogVersion = 3,
                 validForSeconds = 86_400,
+                dayparts =
+                listOf(
+                    ContentDaypartDto("afternoon", 660, 1020),
+                    ContentDaypartDto("late_night", 1320, 300),
+                    ContentDaypartDto("broken", 600, 600),
+                ),
                 intents =
                 listOf(
                     ContentIntentDto(
@@ -44,10 +51,18 @@ class GroupedContentSectionsTest {
                         diversity = ContentDiversityDto(2, 4),
                         quality = ContentQualityDto(0.23, 0.4),
                     ),
+                    serverIntentDto(id = "lunch_only", dayparts = listOf("lunch"), layout = "mixed_masonry"),
+                    serverIntentDto(id = "unknown_layout", dayparts = listOf("afternoon"), layout = "story_wall"),
                 ),
             ).toContentCatalogSnapshot(fetchedAt = 1_000L)
 
-        val intent = snapshot.intents.single()
+        // Windows the app can't read are dropped; an intent naming only an unknown window stays, so
+        // the catalog's own windows can place it. A layout the app has never heard of drops the intent.
+        assertEquals(listOf("afternoon", "late_night"), snapshot.dayparts.map { it.id })
+        assertEquals(listOf("focused", "lunch_only"), snapshot.intents.map { it.id })
+        assertEquals(ContentLayout.MIXED_MASONRY, snapshot.intents.last().layout)
+        assertEquals(emptySet<ContentDaypart>(), snapshot.intents.last().eligibleDayparts)
+        val intent = snapshot.intents.first()
         assertEquals(30, intent.freshnessDays)
         assertEquals(ContentDurationRange(12, 60), intent.durationRange)
         assertEquals(ContentDiversityConstraints(2, 4), intent.diversity)
@@ -200,6 +215,23 @@ class GroupedContentSectionsTest {
                 .size,
         )
     }
+
+    private fun serverIntentDto(id: String, dayparts: List<String>, layout: String,): ContentIntentDto = ContentIntentDto(
+        id = id,
+        titleKey = "${id}_title",
+        titleFallback = id,
+        subtitleKey = "${id}_subtitle",
+        subtitleFallback = id,
+        icon = "news",
+        surfaces = listOf("home"),
+        dayparts = dayparts,
+        providerQueryRef = id,
+        layout = layout,
+        minCandidates = 1,
+        maxCandidates = 10,
+        freshnessDays = 30,
+        diversity = ContentDiversityDto(2, 1),
+    )
 
     private fun catalog(): ContentCatalogSnapshot = ContentCatalogSnapshot(
         schemaVersion = 1,

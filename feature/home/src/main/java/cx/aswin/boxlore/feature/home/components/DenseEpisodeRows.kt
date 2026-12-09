@@ -309,26 +309,30 @@ private val DenseProgressHeight = 4.dp
 internal fun DenseEpisodeRowSkeleton(rows: Int, modifier: Modifier = Modifier) {
     val segments = rows + 1
     Column(modifier.fillMaxWidth().testTag("home_selected_show_loading"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(rows) { index ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(yourShowsListShape(index, segments)).background(homeMixRestingCardColor())
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SkeletonBlock(Modifier.size(RowArtworkSize), shape = RowArtworkShape)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(
-                    modifier = Modifier.weight(1f).height(denseRowDetailsHeight(stackedBar = false)),
-                    verticalArrangement = Arrangement.spacedBy(RowMetaGap, Alignment.CenterVertically),
-                ) {
-                    SkeletonTextLines(denseRowTitleStyle(), lines = ROW_TITLE_LINES, widths = listOf(0.92f, 0.55f))
-                    SkeletonTextLines(MaterialTheme.typography.bodySmall, lines = 1, widths = listOf(0.4f))
-                }
-            }
-        }
+        repeat(rows) { index -> DenseEpisodeRowSkeletonRow(shape = yourShowsListShape(index, segments)) }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(yourShowsListShape(rows, segments)).background(MaterialTheme.colorScheme.primaryContainer),
         )
+    }
+}
+
+/** One [DenseEpisodeRow] while it loads: the cover, two title lines and the meta line where they will be. */
+@Composable
+internal fun DenseEpisodeRowSkeletonRow(shape: Shape, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().clip(shape).background(homeMixRestingCardColor())
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SkeletonBlock(Modifier.size(RowArtworkSize), shape = RowArtworkShape)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f).height(denseRowDetailsHeight(stackedBar = false)),
+            verticalArrangement = Arrangement.spacedBy(RowMetaGap, Alignment.CenterVertically),
+        ) {
+            SkeletonTextLines(denseRowTitleStyle(), lines = ROW_TITLE_LINES, widths = listOf(0.92f, 0.55f))
+            SkeletonTextLines(MaterialTheme.typography.bodySmall, lines = 1, widths = listOf(0.4f))
+        }
     }
 }
 
