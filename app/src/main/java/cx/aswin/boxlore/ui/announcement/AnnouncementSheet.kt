@@ -74,10 +74,11 @@ internal data class AnnouncementParts(
     val onImageError: () -> Unit,
 ) {
     companion object {
-        fun of(announcement: Announcement, imageFailed: Boolean = false, onImageError: () -> Unit = {}) = AnnouncementParts(
+        /** A poll ([Announcement.poll]) always draws the poll type, labelled [pollLabel]. */
+        fun of(announcement: Announcement, imageFailed: Boolean = false, pollLabel: String? = null, onImageError: () -> Unit = {}) = AnnouncementParts(
             announcement = announcement,
-            kind = announcementKind(announcement.style, announcement.category),
-            label = announcementLabel(announcement.category),
+            kind = if (announcement.poll != null) AnnouncementKind.POLL else announcementKind(announcement.style, announcement.category),
+            label = if (announcement.poll != null) pollLabel else announcementLabel(announcement.category),
             sections = announcementBodySections(announcement.body),
             longBody = announcementBodyIsLong(announcement.body),
             imageUrl = announcementImageUrl(announcement.imageUrl).takeUnless { imageFailed },
@@ -86,7 +87,6 @@ internal data class AnnouncementParts(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnnouncementSheetHost(
     parts: AnnouncementParts,
@@ -94,6 +94,24 @@ private fun AnnouncementSheetHost(
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
     act: (String) -> Unit,
+) {
+    AnnouncementSheetFrame(parts, bodyScroll, dismiss, words = { AnnouncementWords(parts) }) { modifier ->
+        AnnouncementButtons(parts.kind, actions, dismiss, act, modifier)
+    }
+}
+
+/**
+ * The message sheet every in-app message shares: the header and [words] scroll above the [buttons],
+ * which stay in reach. Swiping it away, Back and a tap outside go through [dismiss].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AnnouncementSheetFrame(
+    parts: AnnouncementParts,
+    bodyScroll: ScrollState,
+    dismiss: () -> Unit,
+    words: @Composable () -> Unit,
+    buttons: @Composable (Modifier) -> Unit,
 ) {
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
     val metrics = announcementSheetHeader(parts.kind, parts.imageUrl, parts.announcement.imageStyle, LocalBoxloreWindowLayout.current.heightDp)
@@ -106,12 +124,11 @@ private fun AnnouncementSheetHost(
         dragHandle = { AnnouncementDragHandle() },
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp).testTag(ANNOUNCEMENT_PANEL_TAG)) {
-            // The buttons stay in reach; the header and words scroll above them when they run long.
             Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
                 AnnouncementHeader(parts, metrics, ringColor = sheetColor)
-                AnnouncementWords(parts)
+                words()
             }
-            AnnouncementButtons(parts.kind, actions, dismiss, act, Modifier.padding(top = 20.dp))
+            buttons(Modifier.padding(top = 20.dp))
         }
     }
 }

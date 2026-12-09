@@ -240,6 +240,54 @@ class AnnouncementPreferencesTest {
     }
 
     @Test
+    fun aPollRoundTripsStaysAwayForTheSessionItWasSetAsideInAndAnAnswerKeepsOnlyItsThankYou() = runTest {
+        val poll = message("poll-1", at = 1L, title = "How do you find new shows?").copy(
+            body = "",
+            poll = AnnouncementPoll("survey-1", "question-1", listOf("Search", "Friends, family or social media")),
+            schedule = AnnouncementSchedule("poll-1", maxShows = 2),
+        )
+        repository.setAnnouncement(poll, nowMs = 1L)
+        assertEquals("A poll needs no line under its question", listOf(poll), repository.announcementQueueStream.first())
+
+        // Not now uses the session's show and keeps it away for the rest of that session only.
+        assertTrue(repository.recordAnnouncementView(poll, "s1"))
+        repository.finishAnnouncement(poll, AnnouncementOutcome.SetAside("s1"))
+        val aside = repository.announcementQueueStream.first().single()
+        assertFalse(AnnouncementQueue.isEligible(aside, 2L, "s1"))
+        assertNull(AnnouncementQueue.next(listOf(aside), "id:poll-1", 2L, "s1"))
+        assertTrue("It comes back in a later session while it has shows left", AnnouncementQueue.isEligible(aside, 2L, "s2"))
+        repository.setAnnouncement(poll.copy(title = "Edited question"), nowMs = 3L)
+        assertEquals("A resent copy keeps the set-aside session", "s1", repository.announcementQueueStream.first().single().schedule!!.asideSession)
+
+        // An answer is remembered at once: the pinned poll stays for its thank-you, nothing else shows it,
+        // a resent copy stays away, a recreated screen's clean-up in the same session keeps it, and Done
+        // or a later session's clean-up removes it.
+        assertTrue(repository.recordAnnouncementView(poll, "s2"))
+        repository.finishAnnouncement(poll, AnnouncementOutcome.Answered("s2"))
+        val answered = repository.announcementQueueStream.first().single()
+        assertTrue(answered.schedule!!.answered)
+        assertEquals(answered, AnnouncementQueue.next(listOf(answered), "id:poll-1", 4L, "s2"))
+        assertNull(AnnouncementQueue.next(listOf(answered), null, 4L, "s2"))
+        repository.setAnnouncement(message("other", at = 5L), nowMs = 5L)
+        repository.setAnnouncement(poll, nowMs = 5L)
+        assertEquals("Another arrival leaves the thank-you alone", listOf("Edited question", "Message other"), queuedTitles())
+        repository.pruneAnnouncements(nowMs = 6L, session = "s2")
+        assertEquals("The thank-you outlasts a recreated screen", listOf("Edited question", "Message other"), queuedTitles())
+        repository.pruneAnnouncements(nowMs = 6L, session = "s3")
+        assertEquals(listOf("Message other"), queuedTitles())
+        repository.setAnnouncement(poll, nowMs = 7L)
+        assertEquals("An answered poll never comes back", listOf("Message other"), queuedTitles())
+
+        // A stored poll missing its ids or answers is skipped; any other message still needs its words.
+        val queueKey = stringPreferencesKey("announcement_queue")
+        context.userPreferencesDataStore.edit {
+            it[queueKey] = """[{"title":"Q","body":"","message_id":"a","survey_id":"s","question_id":"q","choices":["Only one"]},""" +
+                """{"title":"Tip","body":"","message_id":"b"}]"""
+        }
+        assertEquals(emptyList<String>(), queuedTitles())
+    }
+
+    @Test
     fun eligibilityFollowsTheWindowAndNextKeepsThePinnedMessage() {
         val early = message("early", at = 1L).let { it.copy(schedule = it.schedule!!.copy(startsAtMs = 100L, endsAtMs = 200L)) }
         val later = message("later", at = 2L)

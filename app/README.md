@@ -47,7 +47,7 @@
 - New-episode notifications are tagged by show ID and grouped under `boxlore_new_episodes` (silent summary from two; at most 16, newest replacing oldest). Taps open `MainActivity` with `target_route`; the show ID in the intent identifier keeps each PendingIntent distinct; without quota it posts with no tap action.
 - `dispatchPushAction` routes push actions on cold and warm launches: allowlisted routes navigate, registered links use Navigation, update targets open the updater, and other web links open externally with boxlore excluded from the chooser.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
-- Announcements are native Compose surfaces with a Markdown subset; payload HTML stays text. Only release alerts are filtered by install channel and version.
+- Announcements are Compose sheets with a Markdown subset (HTML stays text); `poll` pushes stay in-app. Only release alerts get channel and version filters.
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (a `TIP` announcement if opened while driving, else a notification when a drive starts mid-playback), never after Android Auto opened boxlore's lists; its record (`boxlore_android_auto_tip`) isn't backed up.
 - `SupportPushTopicSync` keeps support topics in step with each conversation refresh. A reply push opens `feedback?thread=<id>`, closing an open tablet detail first.
 - `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.

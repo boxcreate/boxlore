@@ -4,6 +4,9 @@
     <string name="announcement_got_it">Verstanden</string>
     <string name="announcement_download">Update herunterladen</string>
     <string name="announcement_github">Auf GitHub ansehen</string>
+    <string name="announcement_poll_label">Kurze Umfrage</string>
+    <string name="announcement_poll_thanks">Danke, das hilft uns</string>
+    <string name="announcement_poll_done">Fertig</string>
     <string name="announcement_play">Über Google Play aktualisieren</string>
     <string name="updates_test_build">Test-Build aktualisieren. Updates kommen aus dem lokalen Test-Feed dieses Handys.</string>
     <string name="android_auto_tip_title">boxlore im Auto nutzen</string>

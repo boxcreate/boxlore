@@ -3,6 +3,7 @@ package cx.aswin.boxlore.ui.announcement
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
+import cx.aswin.boxlore.core.prefs.AnnouncementOutcome
 import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
@@ -25,14 +27,14 @@ internal interface InAppMessageStore {
     /** Counts a view in [session]; false when that session already counted it. */
     suspend fun recordView(announcement: Announcement, session: String): Boolean
 
-    /** The listener dismissed [announcement] or acted on it. */
-    suspend fun finish(announcement: Announcement)
+    /** The listener left [announcement] as [outcome]: dismissed or acted on, or a poll answered or set aside. */
+    suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished)
 }
 
 internal fun UserPreferencesRepository.inAppMessageStore(): InAppMessageStore = object : InAppMessageStore {
     override suspend fun recordView(announcement: Announcement, session: String) = recordAnnouncementView(announcement, session)
 
-    override suspend fun finish(announcement: Announcement) = finishAnnouncement(announcement)
+    override suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome) = finishAnnouncement(announcement, outcome)
 }
 
 /** How long boxlore must stay in the background for coming back to start a new session. */
@@ -69,25 +71,50 @@ internal suspend fun <T> announcementWrite(fallback: T, write: suspend () -> T):
 }
 
 /**
+ * Ends [announcement] as [outcome]. An ending that can't be saved goes to [putAway], so the message
+ * stays off screen for the rest of the session instead of holding up the next one.
+ */
+internal suspend fun InAppMessageStore.end(
+    announcement: Announcement,
+    outcome: AnnouncementOutcome = AnnouncementOutcome.Finished,
+    putAway: (Announcement) -> Unit,
+) {
+    val saved = announcementWrite(false) {
+        finish(announcement, outcome)
+        true
+    }
+    if (!saved) putAway(announcement)
+}
+
+/** Keys of messages whose ending couldn't be saved in [session] ([end]): kept off screen until the next session. */
+@Composable
+internal fun rememberUnsavedEndings(session: String): MutableState<List<String>> = rememberSaveable(session) { mutableStateOf(emptyList()) }
+
+/**
  * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads or
  * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold
  * or a recreated screen never swaps it for another message that became eligible meanwhile; the
  * choice is saved with the screen. When it is finished, the next eligible one comes up straight
  * away. Dates are checked when the queue or session changes and each time boxlore comes back to
  * the foreground. View counts are left out of what is returned, so counting a view doesn't hand
- * the card a changed message.
+ * the card a changed message. Messages in [unsavedEndings] ([rememberUnsavedEndings]) are skipped.
  */
 @Composable
-internal fun rememberUpAnnouncement(queue: List<Announcement>?, session: String, nowMs: () -> Long = System::currentTimeMillis): Announcement? {
+internal fun rememberUpAnnouncement(
+    queue: List<Announcement>?,
+    session: String,
+    unsavedEndings: List<String> = emptyList(),
+    nowMs: () -> Long = System::currentTimeMillis,
+): Announcement? {
     var pinned by rememberSaveable { mutableStateOf<String?>(null) }
     var foregroundCount by remember { mutableIntStateOf(0) }
     LifecycleStartEffect(Unit) {
         foregroundCount++
         onStopOrDispose {}
     }
-    val up = remember(queue, session, foregroundCount) {
-        queue?.let { AnnouncementQueue.next(it, pinned, nowMs(), session) }?.let { announcement ->
-            announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null))
+    val up = remember(queue, session, foregroundCount, unsavedEndings) {
+        queue?.filterNot { AnnouncementQueue.key(it) in unsavedEndings }?.let { AnnouncementQueue.next(it, pinned, nowMs(), session) }?.let { announcement ->
+            announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null, asideSession = null))
         }
     }
     val upKey = up?.let(AnnouncementQueue::key)
@@ -100,7 +127,8 @@ internal fun rememberUpAnnouncement(queue: List<Announcement>?, session: String,
 /**
  * Shows [announcement]'s card for [session]: its first view in the session is counted, and
  * dismissing it, or a button that ends it ([shouldDismissAnnouncementForAction]), finishes it. A
- * message the release rules no longer allow ([isSuppressed]) is finished without showing.
+ * message the release rules no longer allow ([isSuppressed]) is finished without showing. A poll
+ * draws its own sheet ([PollMessageHost]). An ending that can't be saved goes to [onUnsavedEnding].
  */
 @Composable
 internal fun InAppMessageHost(
@@ -108,19 +136,24 @@ internal fun InAppMessageHost(
     session: String,
     store: InAppMessageStore,
     isSuppressed: (Announcement) -> Boolean,
+    onUnsavedEnding: (Announcement) -> Unit,
     onOpen: (announcement: Announcement, route: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val suppressed = remember(announcement) { isSuppressed(announcement) }
     if (suppressed) {
-        LaunchedEffect(AnnouncementQueue.key(announcement)) { announcementWrite(Unit) { store.finish(announcement) } }
+        LaunchedEffect(AnnouncementQueue.key(announcement)) { store.end(announcement, putAway = onUnsavedEnding) }
+        return
+    }
+    announcement.poll?.let { poll ->
+        PollMessageHost(announcement, poll, session, store, onUnsavedEnding)
         return
     }
     InAppAnnouncementDialog(
         announcement = announcement,
-        onDismiss = { scope.launch { announcementWrite(Unit) { store.finish(announcement) } } },
+        onDismiss = { scope.launch { store.end(announcement, putAway = onUnsavedEnding) } },
         onAction = { route ->
-            if (shouldDismissAnnouncementForAction(announcement, route)) scope.launch { announcementWrite(Unit) { store.finish(announcement) } }
+            if (shouldDismissAnnouncementForAction(announcement, route)) scope.launch { store.end(announcement, putAway = onUnsavedEnding) }
             onOpen(announcement, route)
         },
         recordView = { announcementWrite(true) { store.recordView(announcement, session) } },

@@ -143,4 +143,30 @@ class FcmPayloadParserTest {
         assertNull(FcmPayloadParser.catalogKey(mapOf("catalogKey" to "  ")))
         assertNull(FcmPayloadParser.parse(emptyMap(), FALLBACKS).recipeId)
     }
+
+    @Test
+    fun aPollOnlyEverJoinsTheInAppQueueAndOneThatDoesNotReadIsDropped() {
+        val poll = mapOf(
+            "type" to "poll",
+            "message_id" to "poll-1",
+            "survey_id" to "survey-1",
+            "question_id" to "q-1",
+            "title" to "How do you find new shows?",
+            "choices" to """["Search","Friends"]""",
+        )
+        // Whatever else it carries, a poll never becomes an announcement, and so never a notification.
+        listOf(poll, poll + ("fallback_type" to "both"), poll + ("sound" to "default") + ("show_action_in_push" to "true")).forEach { payload ->
+            val route = FcmPayloadParser.route(payload, FALLBACKS, nowMs = 1L)
+            assertTrue(route is FcmRoute.Poll, payload.toString())
+            assertEquals("q-1", (route as FcmRoute.Poll).poll!!.poll!!.questionId)
+        }
+        assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "survey_id", FALLBACKS), "A broken poll is dropped, not shown as an announcement")
+        assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "choices" + ("fallback_type" to "push"), FALLBACKS))
+
+        assertEquals(FcmRoute.NewEpisode, FcmPayloadParser.route(mapOf("type" to "new_episode"), FALLBACKS))
+        assertEquals(FcmRoute.SupportReply, FcmPayloadParser.route(mapOf("type" to "support_reply"), FALLBACKS))
+        listOf("push", "in-app", "both").forEach { type ->
+            assertEquals(FcmRoute.Announcement(FcmPayloadParser.parse(mapOf("type" to type), FALLBACKS)), FcmPayloadParser.route(mapOf("type" to type), FALLBACKS))
+        }
+    }
 }

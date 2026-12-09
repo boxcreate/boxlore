@@ -97,15 +97,19 @@ internal class AnnouncementPreferences(
         return counted
     }
 
-    /** The listener dismissed [announcement] or acted on it: it leaves the queue, and its id is remembered. */
-    suspend fun finish(announcement: Announcement) {
+    /**
+     * The listener left [announcement] as [outcome]. Dismissed or acted on, it leaves the queue; an
+     * answered poll stays for its thank-you; either way its id is remembered, so a resent copy stays
+     * away. A poll set aside stays queued for a later session. The slot's message is only ever finished.
+     */
+    suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) {
         dataStore.edit { pref ->
             val messageId = announcement.schedule?.messageId
             if (messageId == null) {
                 if (readSlot(pref)?.timestamp == announcement.timestamp) clearSlot(pref)
             } else {
-                writeQueued(pref, readQueued(pref).filterNot { it.schedule?.messageId == messageId })
-                rememberDone(pref, listOf(messageId))
+                writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
+                if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
             }
         }
     }

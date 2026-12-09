@@ -58,11 +58,37 @@ data class PushTextFallbacks(val title: String, val body: String, val actionLabe
     }
 }
 
+/** What an FCM data message asks the app to do ([FcmPayloadParser.route]). */
+sealed interface FcmRoute {
+    data object NewEpisode : FcmRoute
+
+    data object SupportReply : FcmRoute
+
+    /**
+     * A one-tap poll ([PollMessages]): it only joins the in-app queue and never posts a notification,
+     * whatever else it carries. [poll] is null when it doesn't read, and then it is dropped.
+     */
+    data class Poll(val poll: cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement?) : FcmRoute
+
+    data class Announcement(val notification: ParsedFcmNotification) : FcmRoute
+}
+
 /**
  * Pure Kotlin parser to extract notification configurations from raw FCM map data.
  * Built to be cleanly testable under JVM unit tests.
  */
 object FcmPayloadParser {
+    /**
+     * Routes [data] by its `type`. A poll is routed before anything else reads it, so it never
+     * becomes an announcement or a notification; every other type behaves as it always has.
+     */
+    fun route(data: Map<String, String>, fallbacks: PushTextFallbacks, nowMs: Long = System.currentTimeMillis()): FcmRoute = when (data["type"]) {
+        "new_episode" -> FcmRoute.NewEpisode
+        "support_reply" -> FcmRoute.SupportReply
+        PollMessages.TYPE -> FcmRoute.Poll(PollMessages.parse(data, nowMs))
+        else -> FcmRoute.Announcement(parse(data, fallbacks))
+    }
+
     /** Reads [data]; a title, text or button label the push leaves out comes from [fallbacks]. */
     fun parse(data: Map<String, String>, fallbacks: PushTextFallbacks): ParsedFcmNotification {
         val title = data["title"] ?: fallbacks.title
@@ -111,10 +137,10 @@ object FcmPayloadParser {
         )
     }
 
-    private data class QueueKeys(val messageId: String?, val startsAtMs: Long?, val endsAtMs: Long?, val maxShows: Int)
+    internal data class QueueKeys(val messageId: String?, val startsAtMs: Long?, val endsAtMs: Long?, val maxShows: Int)
 
     /** Dates and a show limit only mean something with a `message_id`; without one the message waits as it always has. */
-    private fun queueKeys(data: Map<String, String>): QueueKeys {
+    internal fun queueKeys(data: Map<String, String>): QueueKeys {
         val messageId = messageId(data) ?: return QueueKeys(null, null, null, 1)
         val maxShows = data["max_shows"]?.trim()?.toIntOrNull()?.takeIf { it in 1..AnnouncementQueue.MAX_SHOWS } ?: 1
         return QueueKeys(messageId, instantMs(data["starts_at"]), instantMs(data["ends_at"]), maxShows)

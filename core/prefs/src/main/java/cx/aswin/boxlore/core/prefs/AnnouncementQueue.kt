@@ -7,6 +7,9 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
  * ([startsAtMs] inclusive, [endsAtMs] exclusive; null leaves that side open), and how many app
  * sessions its card may appear in ([maxShows]). [shows] counts the sessions it has appeared in so
  * far and [lastShownSession] names the latest, so the same session never counts twice.
+ * [asideSession] is the session a poll was closed unanswered in: it stays away for the rest of it.
+ * [answeredSession] is the session a poll was answered in: only its thank-you stays up, through a
+ * recreated screen in that session, and it never returns.
  */
 data class AnnouncementSchedule(
     val messageId: String,
@@ -15,7 +18,30 @@ data class AnnouncementSchedule(
     val maxShows: Int = 1,
     val shows: Int = 0,
     val lastShownSession: String? = null,
-)
+    val asideSession: String? = null,
+    val answeredSession: String? = null,
+) {
+    /** The listener answered this poll. */
+    val answered: Boolean get() = answeredSession != null
+}
+
+/**
+ * A one-tap poll (FCM type `poll`): [surveyId] and [questionId] name the PostHog API survey and its
+ * question, and [choices] are its answers in order. The message's title is the question.
+ */
+data class AnnouncementPoll(val surveyId: String, val questionId: String, val choices: List<String>)
+
+/** How the listener left a message with an id ([AnnouncementQueue]). */
+sealed interface AnnouncementOutcome {
+    /** Dismissed or acted on: it leaves the queue and its id is remembered. */
+    data object Finished : AnnouncementOutcome
+
+    /** A poll was answered in [session]: its id is remembered at once, and it stays only for its thank-you. */
+    data class Answered(val session: String) : AnnouncementOutcome
+
+    /** A poll closed unanswered in [session]: that counted as one of its shows, and it may come back later. */
+    data class SetAside(val session: String) : AnnouncementOutcome
+}
 
 /**
  * The rules of the in-app message queue. A message without an id ([Announcement.schedule] null) is
@@ -35,9 +61,13 @@ object AnnouncementQueue {
     /** A stable name for the message within the queue: its id, else the slot and its arrival time. */
     fun key(announcement: Announcement): String = announcement.schedule?.messageId?.let { "id:$it" } ?: "slot:${announcement.timestamp}"
 
-    /** Started, not ended, and with a show left (or already counted in [session], so it stays up). */
+    /**
+     * Started, not ended, and with a show left (or already counted in [session], so it stays up).
+     * An answered poll, or one set aside in [session], is not.
+     */
     fun isEligible(announcement: Announcement, nowMs: Long, session: String): Boolean {
         val schedule = announcement.schedule ?: return true
+        if (schedule.answered || schedule.asideSession == session) return false
         if (schedule.startsAtMs != null && nowMs < schedule.startsAtMs) return false
         if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return false
         return schedule.shows < schedule.maxShows || schedule.lastShownSession == session
@@ -45,16 +75,23 @@ object AnnouncementQueue {
 
     /**
      * The message whose card is up: [pinnedKey]'s while it is still eligible, so the card on screen
-     * stays put while the window changes; otherwise the first eligible message in arrival order.
+     * stays put while the window changes; otherwise the first eligible message in arrival order. A
+     * pinned poll that was just answered stays up for its thank-you.
      */
     fun next(queue: List<Announcement>, pinnedKey: String?, nowMs: Long, session: String): Announcement? {
+        queue.firstOrNull { it.schedule?.answered == true && key(it) == pinnedKey }?.let { return it }
         val eligible = queue.filter { isEligible(it, nowMs, session) }
         return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull()
     }
 
-    /** Whether a message with an id can be cleaned up: ended, or out of shows in an earlier session. */
-    internal fun isSpent(announcement: Announcement, nowMs: Long, session: String?): Boolean {
+    /**
+     * Whether a message with an id can be cleaned up: ended, or out of shows in an earlier session.
+     * An answered poll goes at the clean-up of a later session ([session] set and not the one it was
+     * answered in), not when another arrives, so a recreated screen keeps its thank-you.
+     */
+    fun isSpent(announcement: Announcement, nowMs: Long, session: String?): Boolean {
         val schedule = announcement.schedule ?: return false
+        schedule.answeredSession?.let { answeredIn -> return session != null && session != answeredIn }
         if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return true
         return session != null && schedule.shows >= schedule.maxShows && schedule.lastShownSession != session
     }
@@ -73,9 +110,25 @@ object AnnouncementQueue {
         val current = waiting[index]
         val updated = incoming.copy(
             timestamp = current.timestamp,
-            schedule = schedule.copy(shows = current.schedule?.shows ?: 0, lastShownSession = current.schedule?.lastShownSession),
+            schedule = schedule.copy(
+                shows = current.schedule?.shows ?: 0,
+                lastShownSession = current.schedule?.lastShownSession,
+                asideSession = current.schedule?.asideSession,
+            ),
         )
         return waiting.toMutableList().also { it[index] = updated }
+    }
+
+    /** [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished] removes it. */
+    internal fun close(queued: List<Announcement>, messageId: String, outcome: AnnouncementOutcome): List<Announcement> = when (outcome) {
+        AnnouncementOutcome.Finished -> queued.filterNot { it.schedule?.messageId == messageId }
+        is AnnouncementOutcome.Answered -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+        is AnnouncementOutcome.SetAside -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(asideSession = outcome.session) } }
+    }
+
+    private fun Announcement.withSchedule(messageId: String, change: (AnnouncementSchedule) -> AnnouncementSchedule): Announcement {
+        val schedule = schedule?.takeIf { it.messageId == messageId } ?: return this
+        return copy(schedule = change(schedule))
     }
 
     /** [ids] with [added] at the end, without repeats, keeping the latest [MAX_DONE_IDS]. */

@@ -2,6 +2,7 @@ package cx.aswin.boxlore.ui.announcement
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -22,12 +23,13 @@ import cx.aswin.boxlore.updates.releaseNotesInline
 import java.util.Locale
 
 /** The colour role a message type draws its header, shapes and label in. */
-internal enum class AnnouncementRole { PRIMARY, TERTIARY, ERROR }
+internal enum class AnnouncementRole { PRIMARY, SECONDARY, TERTIARY, ERROR }
 
 /**
  * What kind of message the sheet shows. Each type has its own colour role, shape and icon; a
  * question has Echo in its header instead of a shape. [styleKey] is the value of the optional FCM
- * `style` key that picks the type ([NEW] can only come from the category).
+ * `style` key that picks the type ([NEW] can only come from the category, and [POLL] only from a
+ * poll message).
  */
 internal enum class AnnouncementKind(val styleKey: String?, val role: AnnouncementRole) {
     QUESTION("question", AnnouncementRole.PRIMARY),
@@ -36,6 +38,7 @@ internal enum class AnnouncementKind(val styleKey: String?, val role: Announceme
     UPDATE("update", AnnouncementRole.PRIMARY),
     NEW(null, AnnouncementRole.PRIMARY),
     GENERAL("general", AnnouncementRole.PRIMARY),
+    POLL(null, AnnouncementRole.SECONDARY),
 }
 
 /** The `style` values a push may send; anything else is ignored, so the category decides. */
@@ -94,6 +97,7 @@ internal data class AnnouncementColors(val container: Color, val onContainer: Co
  */
 internal fun announcementRoleColors(scheme: ColorScheme, role: AnnouncementRole): AnnouncementColors = when (role) {
     AnnouncementRole.PRIMARY -> AnnouncementColors(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary, scheme.onPrimary)
+    AnnouncementRole.SECONDARY -> AnnouncementColors(scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.secondary, scheme.onSecondary)
     AnnouncementRole.TERTIARY -> AnnouncementColors(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary, scheme.onTertiary)
     AnnouncementRole.ERROR -> AnnouncementColors(scheme.errorContainer, scheme.onErrorContainer, scheme.error, scheme.onError)
 }
@@ -107,6 +111,7 @@ internal fun announcementShape(kind: AnnouncementKind): RoundedPolygon = when (k
     AnnouncementKind.UPDATE -> MaterialShapes.Cookie12Sided
     AnnouncementKind.NEW -> MaterialShapes.Clover4Leaf
     AnnouncementKind.GENERAL -> MaterialShapes.Cookie6Sided
+    AnnouncementKind.POLL -> MaterialShapes.Clover8Leaf
 }
 
 /** Each type's icon, in its hero shape and its label. */
@@ -117,6 +122,7 @@ internal fun announcementIcon(kind: AnnouncementKind): ImageVector = when (kind)
     AnnouncementKind.UPDATE -> Icons.Rounded.NewReleases
     AnnouncementKind.NEW -> Icons.Rounded.Star
     AnnouncementKind.GENERAL -> Icons.Rounded.Campaign
+    AnnouncementKind.POLL -> Icons.Rounded.BarChart
 }
 
 /** One numbered line of a steps panel. */

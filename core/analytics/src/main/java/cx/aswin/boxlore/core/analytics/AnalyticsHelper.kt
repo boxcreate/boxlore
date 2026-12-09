@@ -180,12 +180,12 @@ object AnalyticsHelper : Analytics {
     fun rememberEpisodeRecipeIds(episodes: Iterable<Episode>) = EpisodeRecipeIds.remember(episodes.filter { it.recipeId != null }.associate { it.id to it.recipeId })
 
     // ── Feedback / NPS ──────────────────────────────────────────────
-    // The NPS survey is boxlore's own sheet reporting PostHog's survey events; prompts that appear are
-    // engagement_prompt_shown, hand-offs to Play store_review_opened, and a sent feedback form
-    // feedback_sent.
+    // The NPS survey and polls sent as in-app messages are boxlore's own sheets reporting PostHog's survey
+    // events (a poll adds its [messageId]); prompts that appear are engagement_prompt_shown, hand-offs
+    // to Play store_review_opened, and a sent feedback form feedback_sent.
 
     /** The survey [surveyId] is on screen: `survey shown`. */
-    fun trackSurveyShown(surveyId: String) = SurveyAnalyticsTracks.trackSurveyShown(surveyId)
+    fun trackSurveyShown(surveyId: String, messageId: String? = null) = SurveyAnalyticsTracks.trackSurveyShown(surveyId, messageId)
 
     /** One send of a submission's answers so far: `survey sent`, partial until [completed]. */
     fun trackSurveySent(
@@ -194,10 +194,11 @@ object AnalyticsHelper : Analytics {
         questions: List<SurveyQuestionRef>,
         responses: Map<String, Any>,
         completed: Boolean,
-    ) = SurveyAnalyticsTracks.trackSurveySent(surveyId, submissionId, questions, responses, completed)
+        messageId: String? = null,
+    ) = SurveyAnalyticsTracks.trackSurveySent(surveyId, submissionId, questions, responses, completed, messageId)
 
     /** The survey closed before any answer: `survey dismissed`. */
-    fun trackSurveyDismissed(surveyId: String) = SurveyAnalyticsTracks.trackSurveyDismissed(surveyId)
+    fun trackSurveyDismissed(surveyId: String, messageId: String? = null) = SurveyAnalyticsTracks.trackSurveyDismissed(surveyId, messageId)
 
     /** A survey's wording overrides from [flagKey]'s payload; empty until flags load or with none set. */
     fun surveyCopyOverrides(flagKey: String): Map<String, String> = SurveyAnalyticsTracks.surveyCopyOverrides(flagKey)

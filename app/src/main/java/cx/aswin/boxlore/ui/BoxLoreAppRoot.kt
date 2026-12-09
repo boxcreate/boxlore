@@ -458,7 +458,8 @@ fun BoxLoreAppRoot(
     val hasSeenMarkPlayedTip by userPrefs.hasSeenMarkPlayedTip.collectAsState(initial = true)
     val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
     val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
-    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(announcementQueue, announcementSession)
+    var unsavedEndings by cx.aswin.boxlore.ui.announcement.rememberUnsavedEndings(announcementSession)
+    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(announcementQueue, announcementSession, unsavedEndings)
     LaunchedEffect(announcementSession) {
         cx.aswin.boxlore.ui.announcement.announcementWrite(Unit) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
     }
@@ -582,6 +583,7 @@ fun BoxLoreAppRoot(
                     session = announcementSession,
                     store = remember(userPrefs) { userPrefs.inAppMessageStore() },
                     isSuppressed = activity::shouldSuppressAnnouncement,
+                    onUnsavedEnding = { unsavedEndings = unsavedEndings + cx.aswin.boxlore.core.prefs.AnnouncementQueue.key(it) },
                     onOpen = { announcement, route ->
                         if (isUpdaterAnnouncementAction(announcement, route)) {
                             if (route == "boxlore://updates/download") {
