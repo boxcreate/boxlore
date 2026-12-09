@@ -12,7 +12,7 @@ on:
         required: false
         default: 'Check out the new features!'
       type:
-        description: 'Where to show this message? A poll is in-app only, with its question as the title'
+        description: 'Where to show this message? A poll is in-app only, with its question as the title; targeted goes only to the phones on a list (see schedule)'
         required: true
         default: 'both'
         type: choice
@@ -21,6 +21,7 @@ on:
         - in-app
         - both
         - poll
+        - targeted
       route:
         description: 'Deep Link Route (Optional - e.g. podcast/123 or https://link)'
         required: false
@@ -136,7 +137,7 @@ on:
         type: string
         default: ''
       schedule:
-        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}'
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}. A targeted message uses a JSON object with message_id, targeted_type (push, in-app or both), audience_mode (include or exclude), audience (at least 20 PostHog distinct ids) and, to send, the preview''s audience_salt'
         type: string
         default: ''
   workflow_call:
@@ -151,7 +152,7 @@ on:
         default: ''
         type: string
       type:
-        description: 'Where to show this message: push, in-app, both or poll'
+        description: 'Where to show this message: push, in-app, both, poll or targeted'
         required: true
         type: string
       route:
@@ -241,7 +242,7 @@ on:
         type: string
         default: ''
       schedule:
-        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}'
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}. A targeted message uses a JSON object with message_id, targeted_type (push, in-app or both), audience_mode (include or exclude), audience (at least 20 PostHog distinct ids) and, to send, the preview''s audience_salt'
         type: string
         default: ''
     secrets:
@@ -284,7 +285,10 @@ jobs:
           INCLUDE_PLAY: ${{ inputs.include_play || 'false' }}
           RELEASE_VERSION_CODE: ${{ inputs.release_version_code || '0' }}
           APPROVAL_DIGEST: ${{ inputs.approval_digest }}
-          MESSAGE_SCHEDULE: ${{ inputs.schedule || '' }}
+          # A manual run's schedule can hold a list's distinct ids, and the log prints this environment:
+          # the script reads that input from the dispatch event instead.
+          SCHEDULE_FROM_EVENT: ${{ github.event_name == 'workflow_dispatch' && contains(github.workflow_ref, '/send-notification.yml@') }}
+          MESSAGE_SCHEDULE: ${{ !(github.event_name == 'workflow_dispatch' && contains(github.workflow_ref, '/send-notification.yml@')) && inputs.schedule || '' }}
           NOTIFICATION_TITLE: ${{ inputs.title }}
           NOTIFICATION_BODY: ${{ inputs.body }}
           NOTIFICATION_TYPE: ${{ inputs.type }}
@@ -304,7 +308,7 @@ jobs:
           python .github/scripts/manual_dispatch.py \
             --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" --style "$MESSAGE_STYLE" \
             --release-alert "$RELEASE_ALERT" --include-play "$INCLUDE_PLAY" \
-            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" --schedule "$MESSAGE_SCHEDULE" \
+            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" --schedule "$MESSAGE_SCHEDULE" --schedule-from-event "$SCHEDULE_FROM_EVENT" \
             --title "$NOTIFICATION_TITLE" \
             --body "$NOTIFICATION_BODY" \
             --type "$NOTIFICATION_TYPE" \

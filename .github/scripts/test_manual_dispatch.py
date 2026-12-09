@@ -150,6 +150,70 @@ class ManualDispatchTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "only apply to polls"):
             sender.notification_plan(args("--dry-run", "true", "--schedule", packed), now=now)
 
+    def test_a_list_message_sends_only_salted_hashes_of_valid_ids_with_the_same_checks(self):
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        salt = "AAECAwQFBgcICQoLDA0ODw"
+        listed = "0190c3a4-7b1e-7cc2-9f43-6a1d2b3c4d5e"
+        ids = [listed.upper()] + [f"0190c3a4-0000-7000-8000-{index:012d}" for index in range(1, 20)]
+
+        def targeted(*extra, audience=None, **keys):
+            packed = json.dumps({"message_id": "winter-tip", "targeted_type": "both", "audience_mode": "include", "audience": ids if audience is None else audience, **keys})
+            return sender.argument_parser().parse_args(["--title", "A tip for you", "--body", "Try sleep timer", "--type", "targeted", "--dry-run", "true", "--schedule", packed, *extra])
+
+        data = sender.notification_plan(targeted(audience_salt=salt), now=now)["data"]
+        ordinary = sender.notification_plan(sender.argument_parser().parse_args(["--title", "A tip for you", "--body", "Try sleep timer", "--type", "both", "--dry-run", "true", "--message-id", "winter-tip"]), now=now)["data"]
+        list_keys = {"targeted_type", "audience_mode", "audience_salt", "audience_hashes"}
+        self.assertEqual({**ordinary, "type": "targeted"}, {key: value for key, value in data.items() if key not in list_keys}, "The rest is the ordinary message, never a fallback type")
+        self.assertEqual(("both", "include", salt), (data["targeted_type"], data["audience_mode"], data["audience_salt"]))
+        hashes = data["audience_hashes"].split(",")
+        self.assertEqual(20, len(hashes))
+        self.assertEqual(sorted(hashes), hashes, "Sorted, so the list's order says nothing")
+        # The phone's entry for the same id (TargetedMessagesTest checks the same value), whatever the id's case.
+        self.assertIn("VH9srzR1eDg", hashes)
+        self.assertFalse(any(entry.split("-")[0] in json.dumps(data) for entry in ids), "No id goes out")
+        repeated = sender.notification_plan(targeted(audience_salt=salt, audience=ids + [listed]), now=now)["data"]
+        self.assertEqual(data, repeated, "Repeats count once")
+        flags = sender.notification_plan(targeted("--audience", ",".join(ids), audience_salt=salt), now=now)["data"]
+        self.assertEqual(data, flags, "The same list given twice agrees")
+
+        fresh = sender.notification_plan(targeted(), now=now)["data"]["audience_salt"]
+        self.assertEqual(22, len(fresh), "A preview or dry run gets a new 16-byte salt")
+        self.assertNotEqual(fresh, sender.notification_plan(targeted(), now=now)["data"]["audience_salt"])
+        test_list = targeted("--test-mode", "true", "--target", "test_users", audience=[listed], audience_salt=salt)
+        self.assertEqual("VH9srzR1eDg", sender.notification_plan(test_list, now=now)["data"]["audience_hashes"])
+
+        for change, message in (
+            ({"audience": ids[:19]}, "at least 20"),
+            ({"audience": ids[:19] + ["not-a-uuid"]}, "entry 20 isn't a PostHog distinct id"),
+            ({"audience": []}, "audience"),
+            ({"targeted_type": "poll"}, "in-app, push or both"),
+            ({"targeted_type": ""}, "in-app, push or both"),
+            ({"audience_mode": "everyone"}, "include or exclude"),
+            ({"audience_salt": "short"}, "16 bytes"),
+            ({"audience_salt": "AAECAwQFBgcICQoLDA0OD+"}, "16 bytes"),
+            ({"message_id": ""}, "needs a message_id"),
+            ({"starts_at": "2026-12-20T00:00:00Z", "targeted_type": "push"}, "only apply to in-app"),
+            ({"choices": ["Search", "Friends"]}, "only apply to polls"),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                sender.notification_plan(targeted(**change), now=now)
+        with self.assertRaisesRegex(ValueError, "Copy audience_salt"):
+            sender.notification_plan(targeted("--dry-run", "false"), now=now)
+        with self.assertRaisesRegex(ValueError, "only apply to type targeted"):
+            sender.notification_plan(args("--dry-run", "true", "--audience-mode", "include"), now=now)
+        with self.assertRaisesRegex(ValueError, "name fewer phones"):
+            sender.notification_plan(targeted(audience=[f"0190c3a4-0000-7000-8000-{index:012d}" for index in range(150)]), now=now)
+
+    def test_a_manual_runs_schedule_is_read_from_the_dispatch_event_not_the_log(self):
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        packed = "winter:tip-1,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2"
+        with tempfile.TemporaryDirectory() as temp:
+            event = Path(temp) / "event.json"
+            event.write_text(json.dumps({"inputs": {"schedule": packed}}), encoding="utf-8")
+            with patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event)}):
+                from_event = sender.notification_plan(args("--dry-run", "true", "--schedule-from-event", "true"), now=now)
+        self.assertEqual(sender.notification_plan(args("--dry-run", "true", "--schedule", packed), now=now), from_event)
+
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()
         arguments.body = "é" * 1100

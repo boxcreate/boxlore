@@ -23,7 +23,7 @@
 - `StartupWorkGate` holds optional work (cloud sync, Smart Downloads reconciliation, address repair scheduling, foreground subscription sync, legacy RSS repair, the first widget preview) until the first screen commits, one initializer at a time.
 - Home releases the gate after its content and two frames, other routes after two frames, a headless worker or widget launch at the first idle main queue; an early Activity stop also releases it, recreation does not.
 - Missing DataStore appearance keys are filled from the theme fast cache off the main thread, never overwriting existing choices.
-- `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows and displays before the root composes; update and survey prompts wait behind it.
+- `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows before the root composes; update and survey prompts wait behind it.
 
 ## Navigation and adaptive shell
 
@@ -124,8 +124,8 @@ src/debug/        App Check debug provider, ADB-only notification preview receiv
 Shared contracts (application ID, IDs, deep-link schemes, core-owned preference files, worker bridges, the share, re-registration and repair work names) are in [identity and storage](../ARCHITECTURE.md#identity-and-storage) and [upgrade failsafes](../ARCHITECTURE.md#upgrade-failsafes). App-owned names that must not change:
 
 - Manifest components: `.BoxLoreApplication`, `.MainActivity`, `.fcm.BoxLoreFcmService`, `.wearlink.WearLinkListenerService` and the `BoxLoreCastOptionsProvider` metadata.
-- Worker classes: `CloudSyncWorker`, `UpgradeRepairWorker`, `PodcastNotificationRegistrationWorker`, `EpisodeShareRegistrationWorker`, `NewEpisodeDeliveryWorker`, `RssNotificationSyncWorker`, `AutoBackupWorker`.
-- Unique work: `boxlore_cloud_sync_periodic`, `boxlore_cloud_sync_flush`, `boxlore_auto_backup_periodic`, `boxlore_auto_backup_now`, `rss-notification-registration-sync`, `new-episode-delivery-<hash>`.
+- Worker classes: `CloudSyncWorker`, `UpgradeRepairWorker`, `PodcastNotificationRegistrationWorker`, `EpisodeShareRegistrationWorker`, `NewEpisodeDeliveryWorker`, `TargetedMessageWorker`, `RssNotificationSyncWorker`, `AutoBackupWorker`.
+- Unique work: `boxlore_cloud_sync_periodic`, `boxlore_cloud_sync_flush`, `boxlore_auto_backup_periodic`, `boxlore_auto_backup_now`, `rss-notification-registration-sync`, `new-episode-delivery-<hash>`, `targeted-message-<id>`.
 - Notification channels: `boxlore_announcements_v2`, `boxlore_new_episodes_v1`, `boxlore_silent_v1`, `boxlore_feedback_replies_v1`.
 - SharedPreferences: `boxlore_support`, `boxlore_direct_updates`, `boxlore_play_updates`, `boxlore_update_session` and their `boxlore_test_*` counterparts.
 - `noBackupFilesDir` files: `feed_first_flag`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.

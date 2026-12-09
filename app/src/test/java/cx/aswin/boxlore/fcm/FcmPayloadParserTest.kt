@@ -163,6 +163,11 @@ class FcmPayloadParserTest {
         assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "survey_id", FALLBACKS), "A broken poll is dropped, not shown as an announcement")
         assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "choices" + ("fallback_type" to "push"), FALLBACKS))
 
+        // A delivery-list message is never read as an announcement before its list is checked; a broken list drops it.
+        val targeted = TargetedMessagesTest.payload()
+        assertEquals(FcmRoute.Targeted(TargetedMessages.audience(targeted)!!), FcmPayloadParser.route(targeted, FALLBACKS))
+        assertEquals(FcmRoute.Targeted(null), FcmPayloadParser.route(targeted - "audience_salt" + ("fallback_type" to "both"), FALLBACKS))
+
         assertEquals(FcmRoute.NewEpisode, FcmPayloadParser.route(mapOf("type" to "new_episode"), FALLBACKS))
         assertEquals(FcmRoute.SupportReply, FcmPayloadParser.route(mapOf("type" to "support_reply"), FALLBACKS))
         listOf("push", "in-app", "both").forEach { type ->

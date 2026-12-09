@@ -70,6 +70,9 @@ sealed interface FcmRoute {
      */
     data class Poll(val poll: cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement?) : FcmRoute
 
+    /** A delivery-list message ([TargetedMessages]); [audience] is null when its list doesn't read, and then it is dropped. */
+    data class Targeted(val audience: TargetedMessages.Audience?) : FcmRoute
+
     data class Announcement(val notification: ParsedFcmNotification) : FcmRoute
 }
 
@@ -80,12 +83,14 @@ sealed interface FcmRoute {
 object FcmPayloadParser {
     /**
      * Routes [data] by its `type`. A poll is routed before anything else reads it, so it never
-     * becomes an announcement or a notification; every other type behaves as it always has.
+     * becomes an announcement or a notification, and a delivery-list message is read as one only on
+     * the phones it is for; every other type behaves as it always has.
      */
     fun route(data: Map<String, String>, fallbacks: PushTextFallbacks, nowMs: Long = System.currentTimeMillis()): FcmRoute = when (data["type"]) {
         "new_episode" -> FcmRoute.NewEpisode
         "support_reply" -> FcmRoute.SupportReply
         PollMessages.TYPE -> FcmRoute.Poll(PollMessages.parse(data, nowMs))
+        TargetedMessages.TYPE -> FcmRoute.Targeted(TargetedMessages.audience(data))
         else -> FcmRoute.Announcement(parse(data, fallbacks))
     }
 

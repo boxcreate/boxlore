@@ -6,6 +6,7 @@
 <full-backup-content>
     <!-- SharedPreferences + Room restore; DataStore lives under files/datastore. -->
     <include domain="database" path="." />
+    <!-- boxlore_analytics_prefs keeps the last PostHog id on purpose: PostHog's own files restore too, so a restored phone answers delivery lists with the id PostHog reports. -->
     <include domain="sharedpref" path="." />
     <include domain="file" path="datastore/" />
     <!-- Background feed access requires explicit consent on this installation. -->

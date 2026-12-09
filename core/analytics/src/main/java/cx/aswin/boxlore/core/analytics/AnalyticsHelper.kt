@@ -237,7 +237,7 @@ object AnalyticsHelper : Analytics {
 
     fun resetIdentity() {
         AnalyticsEmit.event("identity_reset", mapOf("reason" to "user_reset"))
-        PostHogStartup.runWhenReady { PostHog.reset() }
+        PostHogStartup.runWhenReady(DistinctIdMemory::resetPostHog)
         AppearanceAnalyticsTracks.resendHomeHeroStyleAfterIdentityReset()
         FeatureAdoptionAnalytics.resendAfterIdentityReset()
     }
