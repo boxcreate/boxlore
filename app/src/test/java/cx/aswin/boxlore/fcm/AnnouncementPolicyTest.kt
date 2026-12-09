@@ -91,6 +91,11 @@ class AnnouncementPolicyTest {
         assertFalse(isReleaseAnnouncement(poll))
         assertTrue(announcementAllowed(poll.copy(testOnly = false), play = true, testBuild = false, installedVersion = 28))
         assertEquals("One line", PollMessages.parse(keys + ("body" to "One line"))!!.body)
+        // An emoji counts as one character, as the senders count it.
+        val mic = "\uD83C\uDF99"
+        val emojiPoll = keys + ("title" to mic.repeat(PollMessages.MAX_QUESTION_CHARS)) +
+            ("choices" to """["${mic.repeat(PollMessages.MAX_CHOICE_CHARS)}","Fine"]""")
+        assertEquals(PollMessages.MAX_CHOICE_CHARS * 2, PollMessages.parse(emojiPoll)!!.poll!!.choices.first().length)
 
         listOf(
             keys - "message_id", keys + ("message_id" to "has space"), keys - "survey_id", keys + ("question_id" to ""),

@@ -20,6 +20,7 @@ internal object PollMessages {
 
     // The sender keeps to about 70, 60 and 120 characters; the phone takes a little more, so a
     // sender that counts characters differently never loses a poll, and the sheet still wraps.
+    // Characters are counted as the senders count them (code points), so an emoji counts once.
     const val MAX_QUESTION_CHARS = 100
     const val MAX_CHOICE_CHARS = 80
     const val MAX_BODY_CHARS = 160
@@ -40,9 +41,9 @@ internal object PollMessages {
         val messageId = queue.messageId ?: return null
         val surveyId = data["survey_id"]?.trim()?.takeIf(ID::matches) ?: return null
         val questionId = data["question_id"]?.trim()?.takeIf(ID::matches) ?: return null
-        val question = data["title"]?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_QUESTION_CHARS } ?: return null
+        val question = data["title"]?.trim()?.takeIf { it.isNotEmpty() && it.charCount() <= MAX_QUESTION_CHARS } ?: return null
         val body = data["body"]?.trim().orEmpty()
-        if (body.length > MAX_BODY_CHARS) return null
+        if (body.charCount() > MAX_BODY_CHARS) return null
         val choices = choices(data["choices"]) ?: return null
         return Announcement(
             title = question,
@@ -70,8 +71,10 @@ internal object PollMessages {
         } ?: return null
         if (array.size !in CHOICE_COUNT) return null
         val choices = array.map { element ->
-            (element as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_CHOICE_CHARS } ?: return null
+            (element as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() && it.charCount() <= MAX_CHOICE_CHARS } ?: return null
         }
         return choices.takeIf { it.distinct().size == it.size }
     }
+
+    private fun String.charCount(): Int = codePointCount(0, length)
 }
