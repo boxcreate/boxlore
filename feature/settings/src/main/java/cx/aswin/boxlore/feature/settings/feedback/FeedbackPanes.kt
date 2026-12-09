@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.settings.feedback
 
+import android.icu.text.BreakIterator
 import androidx.compose.runtime.saveable.Saver
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.model.text.LocaleFormats
@@ -62,20 +63,26 @@ data class FeedbackTopic(val category: String?, val prompt: String?, val source:
 internal const val FEEDBACK_PROMPT_MAX = 120
 private val FEEDBACK_SOURCE = Regex("[A-Za-z0-9._:-]{1,64}")
 
-/** Line breaks, tabs and other control characters, with the spaces around them. */
-private val PROMPT_BREAKS = Regex("[\\p{Cc}\\u2028\\u2029\\s]+")
+/**
+ * Line breaks, tabs, other control characters and every kind of space, named explicitly so the JVM
+ * and Android match the same characters.
+ */
+private val PROMPT_BREAKS = Regex("[\\p{Cc}\\p{Z}]+")
 
-/** Direction overrides, which could make the text read differently from what it says. */
-private val PROMPT_DIRECTION_MARKS = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+/**
+ * Direction marks and overrides, which could make the text read differently from what it says, and
+ * invisible zero-width characters. The joiners emoji and some scripts need are kept.
+ */
+private val PROMPT_HIDDEN_MARKS = Regex("[\\u061C\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069\\uFEFF]")
 
 /** One line of at most [FEEDBACK_PROMPT_MAX] characters, ending with "…" when cut; null when nothing is left. */
 internal fun cleanFeedbackPrompt(raw: String): String? {
-    val line = raw.replace(PROMPT_DIRECTION_MARKS, "").replace(PROMPT_BREAKS, " ").trim()
+    val line = raw.replace(PROMPT_HIDDEN_MARKS, "").replace(PROMPT_BREAKS, " ").trim()
     if (line.isEmpty()) return null
     if (line.length <= FEEDBACK_PROMPT_MAX) return line
-    // Never split a character made of two code units.
-    val end = FEEDBACK_PROMPT_MAX - 1
-    val cut = if (Character.isHighSurrogate(line[end - 1])) end - 1 else end
+    // Cut between whole characters as the reader sees them, so a flag or a joined emoji is never split.
+    val characters = BreakIterator.getCharacterInstance().apply { setText(line) }
+    val cut = characters.preceding(FEEDBACK_PROMPT_MAX).coerceAtLeast(0)
     return line.substring(0, cut).trimEnd() + "…"
 }
 

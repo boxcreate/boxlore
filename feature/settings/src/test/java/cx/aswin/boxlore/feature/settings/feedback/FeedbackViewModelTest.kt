@@ -611,5 +611,22 @@ class FeedbackViewModelTest {
         vm.onSubmit()
         advanceUntilIdle()
         assertEquals("account", support.sent.single().category)
+
+        // A linked bug report the server doesn't list leaves diagnostics off under the choice that shows,
+        // and turns them on once the bug report itself shows.
+        val bugSupport = FakeSupport(SupportMeta.Offline.copy(categories = listOf(SupportCategory("feature", "Idea"), SupportCategory("other", "Other"))))
+        val bug = viewModel(bugSupport, topic = FeedbackTopic("bug", null, null))
+        advanceUntilIdle()
+        assertEquals("feature", bug.uiState.value.choice.id)
+        assertFalse(bug.uiState.value.attachDiagnostics)
+        bugSupport.meta.value = bugSupport.meta.value.copy(categories = listOf(SupportCategory("bug", "Bug"), SupportCategory("other", "Other")))
+        advanceUntilIdle()
+        assertEquals("bug", bug.uiState.value.choice.id)
+        assertTrue(bug.uiState.value.attachDiagnostics)
+        // Once the listener picks, the server's list no longer moves diagnostics.
+        bug.onAttachDiagnosticsChanged(false)
+        bugSupport.meta.value = bugSupport.meta.value.copy(notice = "Busy week")
+        advanceUntilIdle()
+        assertFalse(bug.uiState.value.attachDiagnostics)
     }
 }

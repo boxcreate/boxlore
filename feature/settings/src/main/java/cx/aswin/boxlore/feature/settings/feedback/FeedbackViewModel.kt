@@ -122,9 +122,11 @@ internal fun limitedMessage(current: String, next: String, limit: Int): String =
  */
 internal fun FeedbackUiState.withTopic(topic: FeedbackTopic): FeedbackUiState {
     val category = topic.category?.takeUnless { isDraftRestored } ?: return copy(prompt = topic.prompt)
-    val isBugReport = FeedbackCategory.entries.find { it.id == category }?.isBugReport == true
-    return copy(categoryId = category, attachDiagnostics = isBugReport, prompt = topic.prompt)
+    return copy(categoryId = category, prompt = topic.prompt).withShownChoiceDiagnostics()
 }
+
+/** Diagnostics as the shown choice starts them, so they are on only when a bug report is what shows. */
+internal fun FeedbackUiState.withShownChoiceDiagnostics(): FeedbackUiState = copy(attachDiagnostics = choice.isBugReport)
 
 /** Where a retry key outlives the screen: (fingerprint of the content, key). */
 interface RetryKeyStore {
@@ -232,9 +234,21 @@ class FeedbackViewModel internal constructor(
     /** While a message is going out its draft is fixed, so what was sent is what gets cleared. */
     private val sending: Boolean get() = _uiState.value.isSubmitting
 
+    /**
+     * True while a link's category is picked and the listener hasn't chosen a category or diagnostics yet:
+     * the server's list can change which choice shows, and diagnostics follow it.
+     */
+    private var diagnosticsFollowLink = false
+
     init {
         loadInitialState()
-        viewModelScope.launch { support.meta.collect { meta -> _uiState.update { it.copy(meta = meta) } } }
+        viewModelScope.launch {
+            support.meta.collect { meta ->
+                _uiState.update { state ->
+                    state.copy(meta = meta).let { if (diagnosticsFollowLink) it.withShownChoiceDiagnostics() else it }
+                }
+            }
+        }
         viewModelScope.launch { runCatching { support.refresh() } }
     }
 
@@ -258,13 +272,17 @@ class FeedbackViewModel internal constructor(
         } else {
             _uiState.update { it.copy(diagnosticInfo = diagnostics) }
         }
-        topic?.let { linked -> _uiState.update { it.withTopic(linked) } }
+        topic?.let { linked ->
+            _uiState.update { it.withTopic(linked) }
+            diagnosticsFollowLink = linked.category != null && !_uiState.value.isDraftRestored
+        }
     }
 
     fun onCategorySelected(id: String) {
         if (sending) return
         _uiState.update { state ->
             val choice = state.choices.firstOrNull { it.id == id } ?: return@update state
+            diagnosticsFollowLink = false
             state.copy(categoryId = choice.id, attachDiagnostics = choice.isBugReport, errorMessage = null)
         }
         saveCurrentDraft()
@@ -278,6 +296,7 @@ class FeedbackViewModel internal constructor(
 
     fun onAttachDiagnosticsChanged(attach: Boolean) {
         if (sending) return
+        diagnosticsFollowLink = false
         _uiState.update { it.copy(attachDiagnostics = attach) }
         saveCurrentDraft()
     }
@@ -301,6 +320,7 @@ class FeedbackViewModel internal constructor(
         if (sending) return
         boxcastPrefs.clearFeedbackDraft()
         retryKeys.clear()
+        diagnosticsFollowLink = false
         _uiState.update {
             it.copy(
                 categoryId = FeedbackCategory.FEATURE.id,

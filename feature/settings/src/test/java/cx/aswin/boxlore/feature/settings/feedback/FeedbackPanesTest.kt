@@ -44,14 +44,18 @@ class FeedbackPanesTest {
 
     @Test fun `a link's prompt becomes one short line of plain text`() {
         assertEquals("What broke? Tell us", cleanFeedbackPrompt("What broke?\r\n\n\tTell us\u0007"))
-        // Direction overrides are removed, so the words read as sent.
+        // Direction marks and invisible characters are removed, so the words read as sent; any space is a space.
         assertEquals("abc", cleanFeedbackPrompt("‮abc⁦"))
+        assertEquals("a b c", cleanFeedbackPrompt("\u061Ca\u00A0\u200Bb\u3000c\uFEFF"))
         val long = cleanFeedbackPrompt("word ".repeat(60))!!
         assertTrue(long.length <= FEEDBACK_PROMPT_MAX)
         assertTrue(long.endsWith("…"))
         // A cut never splits an emoji in two.
         val emoji = cleanFeedbackPrompt("a".repeat(FEEDBACK_PROMPT_MAX - 2) + "🎧" + "tail")!!
         assertEquals("a".repeat(FEEDBACK_PROMPT_MAX - 2) + "…", emoji)
+        // Nor a flag, which is two characters that only read as one together.
+        val flag = cleanFeedbackPrompt("a".repeat(FEEDBACK_PROMPT_MAX - 3) + "\uD83C\uDDEE\uD83C\uDDF3" + "tail")!!
+        assertEquals("a".repeat(FEEDBACK_PROMPT_MAX - 3) + "…", flag)
         assertEquals("x".repeat(FEEDBACK_PROMPT_MAX), cleanFeedbackPrompt("x".repeat(FEEDBACK_PROMPT_MAX)))
     }
 

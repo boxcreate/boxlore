@@ -14,6 +14,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.MainActivity
+import cx.aswin.boxlore.feature.settings.feedback.FeedbackTopic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -284,6 +285,8 @@ class PushActionRouterTest {
             assertEquals("What broke?", arguments?.getString("prompt"))
             assertEquals("news.42", arguments?.getString("source"))
             assertNull(arguments?.getString("thread"))
+            // What the app's Feedback destination makes of those arguments.
+            assertEquals(FeedbackTopic("bug", "What broke?", "news.42"), feedbackTopicFrom(arguments))
         }
         assertTrue(dispatch("feedback?thread=0123456789abcdef01234567&category=bug"))
         assertEquals("0123456789abcdef01234567", navController.currentBackStackEntry?.arguments?.getString("thread"))
@@ -301,6 +304,7 @@ class PushActionRouterTest {
             assertEquals("bug", arguments?.getString("category"))
             assertNull(target, arguments?.getString("prompt"))
             assertNull(target, arguments?.getString("source"))
+            assertEquals(target, FeedbackTopic("bug", null, null), feedbackTopicFrom(arguments))
         }
         assertEquals("feedback", LinkOrigin.External.normalizeRoute("feedback?prompt=x&source=y"))
         assertEquals("feedback?thread=a&category=bug", LinkOrigin.External.normalizeRoute("feedback?thread=a&prompt=x&category=bug"))
@@ -401,7 +405,7 @@ class PushActionRouterTest {
 
     private fun render(feedbackRoute: String = FEEDBACK) {
         // The app's Feedback arguments, or only `thread` for the older route.
-        val feedbackArguments = if (feedbackRoute == FEEDBACK) listOf("thread", "category", "prompt", "source") else listOf("thread")
+        val feedbackArguments = if (feedbackRoute == FEEDBACK) FEEDBACK_ROUTE_ARGUMENTS else listOf("thread")
         composeRule.setContent {
             navController = rememberNavController()
             NavHost(navController, startDestination = "home") {

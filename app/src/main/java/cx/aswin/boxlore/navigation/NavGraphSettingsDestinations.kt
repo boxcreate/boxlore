@@ -500,13 +500,7 @@ private fun androidx.navigation.NavGraphBuilder.addFeedbackRoute(w: NavGraphWiri
         },
     ) { entry ->
         val arguments = entry.arguments
-        val topic = remember(entry) {
-            cx.aswin.boxlore.feature.settings.feedback.FeedbackTopic.from(
-                category = arguments?.getString("category"),
-                prompt = arguments?.getString("prompt"),
-                source = arguments?.getString("source"),
-            )
-        }
+        val topic = remember(entry) { feedbackTopicFrom(arguments) }
         cx.aswin.boxlore.feature.settings.feedback.FeedbackScreen(
             supportRepository = container.supportRepository,
             boxcastPrefs = container.boxcastPrefs,
@@ -517,10 +511,6 @@ private fun androidx.navigation.NavGraphBuilder.addFeedbackRoute(w: NavGraphWiri
         )
     }
 }
-
-/** Feedback's route: every argument is optional, so plain `feedback` and older links still match. */
-internal const val FEEDBACK_ROUTE = "feedback?thread={thread}&category={category}&prompt={prompt}&source={source}"
-private val FEEDBACK_ROUTE_ARGUMENTS = listOf("thread", "category", "prompt", "source")
 
 private suspend fun runLibraryExport(
     application: android.app.Application,

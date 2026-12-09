@@ -82,9 +82,9 @@ private fun playerPanel(appRoute: String): String? = appRoute.substringAfter('?'
 /**
  * The route a link may open. Settings' `fromOnboarding` and `fromImport` belong to flows inside the app,
  * so a link never carries them: they would change what Back does and could finish onboarding. Feedback's
- * `prompt` and `source` come only from boxlore's own messages: from an [LinkOrigin.External] link they
- * are dropped, so a web page or another app can pick a topic but can't put its words in boxlore's form
- * or claim to be one of boxlore's messages.
+ * `prompt` and `source` are dropped from an [LinkOrigin.External] link, so a web page's link can pick a
+ * topic but can't put its words in boxlore's form or claim to be one of boxlore's messages. A
+ * [TARGET_ROUTE_EXTRA] is kept whole, and an installed app can still forge one.
  */
 internal fun LinkOrigin.normalizeRoute(route: String): String {
     val path = route.substringBefore('?')
