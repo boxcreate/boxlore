@@ -10,9 +10,17 @@ import kotlinx.serialization.serializer
 
 /**
  * Packs link values as compressed JSON. Unknown fields are ignored, so a newer app on one device
- * can talk to an older app on the other; bytes that cannot be read decode to null.
+ * can talk to an older app on the other; bytes that cannot be read decode to null and are reported
+ * through [onDecodeFailure].
+ *
+ * Nulls are never read as defaults: a watch's listening travels as cloud sync rows, which must
+ * arrive exactly as sent.
  */
 object WearLinkCodec {
+    /** Called with the value's serial name, and nothing else, whenever bytes cannot be read. Set by each app at startup. */
+    @Volatile
+    var onDecodeFailure: ((typeName: String) -> Unit)? = null
+
     /** The system refuses items over 100 KB; this leaves room for its own bookkeeping. */
     const val MAX_ITEM_BYTES = 90_000
 
@@ -29,14 +37,19 @@ object WearLinkCodec {
     inline fun <reified T> encode(value: T): ByteArray = pack(json.encodeToString(serializer<T>(), value))
 
     inline fun <reified T> decode(bytes: ByteArray?): T? {
-        val text = unpack(bytes ?: return null) ?: return null
-        return try {
-            json.decodeFromString(serializer<T>(), text)
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
+        val serializer = serializer<T>()
+        val text = unpack(bytes ?: return null)
+        val value = text?.let {
+            try {
+                json.decodeFromString(serializer, it)
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
         }
+        if (value == null) onDecodeFailure?.invoke(serializer.descriptor.serialName)
+        return value
     }
 
     /**

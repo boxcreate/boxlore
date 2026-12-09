@@ -12,8 +12,21 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
 object NetworkModule {
-    private val json = Json { ignoreUnknownKeys = true }
     private val contentType = "application/json".toMediaType()
+
+    /**
+     * Every service's JSON. Responses ignore unknown fields and read a null in a field with a
+     * default as that default; [StrictJson] routes (cloud sync) and request bodies use the strict
+     * form, which fails on such a null. Internal for tests.
+     */
+    internal val jsonConverterFactory = StreamingJsonConverterFactory.create(
+        contentType,
+        json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        },
+        strictJson = Json { ignoreUnknownKeys = true },
+    )
 
     /**
      * App version (BuildConfig.VERSION_NAME), set by the app module at startup.
@@ -187,6 +200,6 @@ object NetworkModule {
     private fun retrofit(baseUrl: String, client: OkHttpClient): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)
-        .addConverterFactory(StreamingJsonConverterFactory.create(contentType, json))
+        .addConverterFactory(jsonConverterFactory)
         .build()
 }

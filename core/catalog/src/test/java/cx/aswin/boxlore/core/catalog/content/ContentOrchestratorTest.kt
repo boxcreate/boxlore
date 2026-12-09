@@ -32,6 +32,20 @@ class ContentOrchestratorTest {
 
         assertEquals("embedded-anytime-v1", version)
         assertEquals(listOf("anytime"), intents.map(ContentIntent::id))
+        val empty = catalog().copy(intents = emptyList())
+        assertEquals("embedded-anytime-v1", ContentIntentResolver().resolve(empty, context, now = 1).first)
+    }
+
+    // Regression: a schema 2 catalog was refused whole, so every build fell back to Anytime picks.
+    @Test
+    fun `a newer catalog schema resolves to its own intents`() {
+        val newer = catalog().copy(schemaVersion = 2, catalogVersion = "v2-test")
+
+        val (version, intents) = ContentIntentResolver().resolve(newer, context(), now = 1)
+
+        assertEquals("v2-test", version)
+        assertEquals(listOf("discover"), intents.map(ContentIntent::id))
+        assertEquals("embedded-anytime-v1", ContentIntentResolver().resolve(newer.copy(schemaVersion = 0), context(), now = 1).first)
     }
 
     @Test

@@ -18,7 +18,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 - `NetworkModule.createSessionExchangeClient()`: the plain client for session exchanges (no session interceptor, no authenticator, no cache).
 - `NetworkModule.appVersion` / `appChannel` are sent as `X-App-Version` and `X-App-Channel`; `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
 - Debug logging redacts every credential, App Check, session and proof header, and a watch's or TV's renewed account token; release builds log nothing.
-- `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string.
+- `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string. Unknown fields are ignored and a null in a defaulted field takes the default, except on `@StrictJson` routes (every cloud sync route must carry it), which fail instead.
 - `EnglishOffInterceptor` (first on the API client): adds `englishOff` to requests whose `languages` leave English out; every other request passes through unchanged.
 - `FirebaseAuthAuthenticator`: refreshes the Firebase ID token on a 401 from the API base URL's origin only, one refresh at a time (`Mutex`), using `AuthRepository` from [`:core:auth`](../auth/README.md). It ignores other hosts' 401s and 401s carrying `ApiErrorCodes.SHIELD_CODES`, which belong to the session layer.
 - `AccountTokenInterceptor`: adds the signed-in account's ID token to support requests.

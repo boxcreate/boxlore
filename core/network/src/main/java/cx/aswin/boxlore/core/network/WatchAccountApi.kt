@@ -47,10 +47,12 @@ interface WatchAccountApi {
     fun revoke(@Header("Authorization") authorization: String): Call<ResponseBody>
 
     /** Watch: the same push as the phone's, authorized by the watch's account token. */
+    @StrictJson
     @POST("user/sync/push")
     fun syncPush(@Header("Authorization") authorization: String, @Body request: SyncPushRequest): Call<SyncPushResponse>
 
     /** Watch: the same pull as the phone's, authorized by the watch's account token. */
+    @StrictJson
     @POST("user/sync/pull")
     fun syncPull(@Header("Authorization") authorization: String, @Body request: SyncPullRequest): Call<SyncPullResponse>
 

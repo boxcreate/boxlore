@@ -15,11 +15,15 @@ import retrofit2.Retrofit
 /**
  * A Retrofit [Converter.Factory] that deserializes JSON directly from OkHttp's response [java.io.InputStream]
  * using [Json.decodeFromStream], avoiding monolithic [ResponseBody.string] heap buffer allocations.
+ *
+ * Responses decode with `json`, except on routes marked [StrictJson], which decode with `strictJson`.
+ * Request bodies are always encoded with `strictJson`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 class StreamingJsonConverterFactory private constructor(
     private val contentType: MediaType,
     private val json: Json,
+    private val strictJson: Json,
 ) : Converter.Factory() {
 
     override fun responseBodyConverter(
@@ -27,10 +31,11 @@ class StreamingJsonConverterFactory private constructor(
         annotations: Array<out Annotation>,
         retrofit: Retrofit,
     ): Converter<ResponseBody, *> {
-        val serializer = json.serializersModule.serializer(type)
+        val decoder = if (annotations.any { it is StrictJson }) strictJson else json
+        val serializer = decoder.serializersModule.serializer(type)
         return Converter<ResponseBody, Any?> { body ->
             body.use { responseBody ->
-                json.decodeFromStream(serializer, responseBody.byteStream())
+                decoder.decodeFromStream(serializer, responseBody.byteStream())
             }
         }
     }
@@ -41,15 +46,15 @@ class StreamingJsonConverterFactory private constructor(
         methodAnnotations: Array<out Annotation>,
         retrofit: Retrofit,
     ): Converter<*, RequestBody> {
-        val serializer = json.serializersModule.serializer(type)
+        val serializer = strictJson.serializersModule.serializer(type)
         return Converter<Any, RequestBody> { value ->
-            val string = json.encodeToString(serializer, value)
+            val string = strictJson.encodeToString(serializer, value)
             string.toRequestBody(contentType)
         }
     }
 
     companion object {
-        fun create(contentType: MediaType, json: Json): StreamingJsonConverterFactory =
-            StreamingJsonConverterFactory(contentType, json)
+        fun create(contentType: MediaType, json: Json, strictJson: Json = json): StreamingJsonConverterFactory =
+            StreamingJsonConverterFactory(contentType, json, strictJson)
     }
 }

@@ -56,6 +56,59 @@ class GroupedContentSectionsTest {
     }
 
     @Test
+    fun `an unknown layout uses its fallback, and without one only that intent is dropped`() {
+        val snapshot =
+            catalogResponse(
+                layoutIntent("story", layout = "story_carousel", fallbackLayout = "protected_card"),
+                layoutIntent("future", layout = "story_carousel"),
+                layoutIntent("both_unknown", layout = "story_carousel", fallbackLayout = "hologram"),
+                layoutIntent("rail", layout = "podcast_rail", fallbackLayout = "compact_list"),
+            ).toContentCatalogSnapshot(fetchedAt = 1_000L)
+
+        assertEquals(listOf("story", "rail"), snapshot.intents.map(ContentIntent::id))
+        assertEquals(listOf(ContentLayout.PROTECTED_CARD, ContentLayout.PODCAST_RAIL), snapshot.intents.map(ContentIntent::layout))
+        assertEquals(listOf(true, false), snapshot.intents.map(ContentIntent::protected))
+        assertEquals(true, snapshot.isSupported(now = 2_000L))
+    }
+
+    // Regression: one repeated intent id made the whole catalog unsupported, so Home fell back to Anytime picks.
+    @Test
+    fun `a repeated intent id keeps the first and the catalog stays supported`() {
+        val snapshot =
+            catalogResponse(
+                layoutIntent("morning", layout = "episode_rail"),
+                layoutIntent("morning", layout = "compact_list"),
+                layoutIntent("evening", layout = "podcast_rail"),
+            ).toContentCatalogSnapshot(fetchedAt = 1_000L)
+
+        assertEquals(listOf("morning", "evening"), snapshot.intents.map(ContentIntent::id))
+        assertEquals(ContentLayout.EPISODE_RAIL, snapshot.intents.first().layout)
+        assertEquals(true, snapshot.isSupported(now = 2_000L))
+    }
+
+    private fun catalogResponse(vararg intents: ContentIntentDto) =
+        ContentCatalogResponse(schemaVersion = 1, catalogVersion = 4, validForSeconds = 86_400, intents = intents.toList())
+
+    private fun layoutIntent(id: String, layout: String, fallbackLayout: String? = null) =
+        ContentIntentDto(
+            id = id,
+            titleKey = "${id}_title",
+            titleFallback = id,
+            subtitleKey = "${id}_subtitle",
+            subtitleFallback = id,
+            icon = "star",
+            surfaces = listOf("home"),
+            dayparts = listOf("morning"),
+            providerQueryRef = id,
+            layout = layout,
+            fallbackLayout = fallbackLayout,
+            minCandidates = 1,
+            maxCandidates = 10,
+            freshnessDays = 30,
+            diversity = ContentDiversityDto(2, 2),
+        )
+
+    @Test
     fun `grouped provider is preferred and keeps fallback providers idle`() = runTest {
         var groupedCalls = 0
         var fallbackCalls = 0
