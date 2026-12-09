@@ -390,7 +390,8 @@ private fun CoverGridTile(
             timeLeft = if (resume) duration?.let { stringResource(R.string.home_hero_remaining, it) } else null,
             nowPlaying = nowPlaying,
             tag = tag,
-            modifier = Modifier.align(Alignment.BottomStart).heroPeekFade(peek),
+            peek = peek,
+            modifier = Modifier.align(Alignment.BottomStart),
             endInset = if (short) CoverTilePlayReserve else 0.dp,
             maxTitleLines = if (short) 2 else null,
         )
@@ -408,7 +409,11 @@ private val CoverTileShortHeight = 120.dp
 /** The Play button's 32dp and its 8dp inset from the tile's end, which short tiles' words keep clear of. */
 private val CoverTilePlayReserve = 40.dp
 
-/** The tile's title over its shade, then Resume progress and time left on one row. */
+/**
+ * The tile's title over its shade, then Resume progress and time left on one row. Like the single Cover
+ * card, the shade is there while the card peeks; only the words fade in with [peek], so the tile's colours
+ * don't all arrive at once as the card slides into place.
+ */
 @Composable
 @Suppress("LongParameterList")
 private fun CoverTileCopy(
@@ -419,48 +424,50 @@ private fun CoverTileCopy(
     timeLeft: String?,
     nowPlaying: Boolean,
     tag: String,
+    peek: HeroPeekContent,
     modifier: Modifier,
     endInset: Dp = 0.dp,
     maxTitleLines: Int? = null,
 ) {
-    Column(
-        modifier.fillMaxWidth().coverScrim(shade.deep, fade = 64.dp, solid = 8.dp)
-            .padding(start = 10.dp, end = 10.dp + endInset, top = 2.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = if (wide) 17.sp else 13.sp,
-                lineHeight = if (wide) 21.sp else 17.sp,
-                fontWeight = GoogleSansWeight.bold,
-            ),
-            color = shade.content,
-            maxLines = maxTitleLines ?: if (wide) 2 else 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.testTag("${tag}_title"),
-        )
-        if (progress != null || timeLeft != null) {
-            // Progress and time left share one row, as on the solid cards.
-            Row(
-                Modifier.fillMaxWidth().testTag("${tag}_metadata"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (progress != null) {
-                    HeroProgress(progress, shade.accent, shade.container, Modifier.weight(1f).testTag("${tag}_progress"), playing = nowPlaying)
-                }
-                if (timeLeft != null) {
-                    Text(
-                        timeLeft,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = shade.softContent,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp),
-                        modifier = Modifier.testTag("${tag}_time"),
-                    )
+    Box(modifier.fillMaxWidth().coverScrim(shade.deep, fade = 64.dp, solid = 8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heroPeekFade(peek).padding(start = 10.dp, end = 10.dp + endInset, top = 2.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = if (wide) 17.sp else 13.sp,
+                    lineHeight = if (wide) 21.sp else 17.sp,
+                    fontWeight = GoogleSansWeight.bold,
+                ),
+                color = shade.content,
+                maxLines = maxTitleLines ?: if (wide) 2 else 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("${tag}_title"),
+            )
+            if (progress != null || timeLeft != null) {
+                // Progress and time left share one row, as on the solid cards.
+                Row(
+                    Modifier.fillMaxWidth().testTag("${tag}_metadata"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (progress != null) {
+                        HeroProgress(progress, shade.accent, shade.container, Modifier.weight(1f).testTag("${tag}_progress"), playing = nowPlaying)
+                    }
+                    if (timeLeft != null) {
+                        Text(
+                            timeLeft,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                            color = shade.softContent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp),
+                            modifier = Modifier.testTag("${tag}_time"),
+                        )
+                    }
                 }
             }
         }

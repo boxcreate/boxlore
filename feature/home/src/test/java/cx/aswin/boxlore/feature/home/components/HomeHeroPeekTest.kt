@@ -1,16 +1,23 @@
 package cx.aswin.boxlore.feature.home.components
 
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -19,6 +26,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -33,14 +41,21 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.test.core.app.ApplicationProvider
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.DataSource
+import coil.request.SuccessResult
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.SmartHeroItem
@@ -223,6 +238,66 @@ class HomeHeroPeekTest {
             assertTrue("$name card shows its words once in place ($grid)", wordNodes(words) > 0)
         }
         assertEquals(0, played)
+    }
+
+    @Test fun `a peeking or cut Cover collection already shows each tile's shade, so only its words fade in`() {
+        // A plain white cover: the tile's foot reads dark only where its shade is drawn.
+        val white = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val originalLoader = Coil.imageLoader(context)
+        Coil.setImageLoader(
+            ImageLoader.Builder(context).components {
+                add(coil.intercept.Interceptor { chain -> SuccessResult(BitmapDrawable(context.resources, white), chain.request, DataSource.MEMORY_CACHE) })
+            }.build(),
+        )
+        try {
+            val grid = (0 until 4).map { index ->
+                Podcast("grid_$index", "Show $index", "Creator", "https://covers.test/white_$index.jpg", latestEpisode = Episode("grid_episode_$index", "Grid episode $index", "", "", duration = 3600))
+            }
+            // Null is the phone carousel's peek. A width is the tablet row: the card keeps its full size
+            // and the row's edge shows only that much of it.
+            val rowShows = mutableStateOf<Dp?>(null)
+            size.floatValue = 40f
+            composeRule.setContent {
+                BoxLoreTheme(dynamicColor = false) {
+                    CompositionLocalProvider(LocalHeroCoverShade provides HeroCoverShade.DARK) {
+                        val shown = rowShows.value
+                        key(shown == null) {
+                            Box(Modifier.width(shown ?: 320.dp).height(416.dp).clipToBounds()) {
+                                Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
+                                    ProvideHeroPeekReveal(info, cutByRowEdge = shown != null) {
+                                        Box(Modifier.width(320.dp).height(416.dp)) {
+                                            CoverHeroGridCard(grid, "Jump back in", HeroGridMode.Resume, {}, {}, null, null, false)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            assertTileShadeWithoutWords("peeking")
+            size.floatValue = 320f
+            rowShows.value = 120.dp
+            assertTileShadeWithoutWords("cut by the tablet row")
+            rowShows.value = 320.dp
+            composeRule.waitForIdle()
+            assertTrue("the card shows its words once it's fully in the row", wordNodes("Grid episode 0") > 0)
+        } finally {
+            Coil.setImageLoader(originalLoader)
+        }
+    }
+
+    /** The first tile's words are hidden while its cover and, at its foot, its shade both show. */
+    private fun assertTileShadeWithoutWords(case: String) {
+        composeRule.waitForIdle()
+        assertEquals("$case: the tile's words are hidden", 0, wordNodes("Grid episode 0"))
+        // Near the tile's start, which the tablet row's edge leaves on screen.
+        val tile = composeRule.onNodeWithTag("home_hero_collection_0").captureToImage().toPixelMap()
+        val cover = tile[tile.width / 6, tile.height / 10].luminance()
+        val foot = tile[tile.width / 6, tile.height - 4].luminance()
+        assertTrue("$case: the cover shows at the tile's top ($cover)", cover > 0.8f)
+        assertTrue("$case: the shade is already drawn at the tile's foot ($foot)", foot < 0.3f)
     }
 
     /**
