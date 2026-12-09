@@ -60,17 +60,16 @@ internal class ContextQueueContinuationCoordinator(
                 player.play()
             } else {
                 stop(player)
-                // Added episodes a Cast receiver never showed in time still wait in the queue.
-                if (!added) ranOut(item)
+                // Added episodes a Cast receiver never showed in time, or one the listener queued
+                // during the wait, still wait in the queue.
+                if (!added && !player.hasNextMediaItem()) ranOut(item)
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e("AutoQueue", "Context continuation failed", error)
-            if (isCurrent()) {
-                stop(player)
-                ranOut(item)
-            }
+            // A refill that failed doesn't mean the list is empty, so it is never reported as run out.
+            if (isCurrent()) stop(player)
         }
     }
 

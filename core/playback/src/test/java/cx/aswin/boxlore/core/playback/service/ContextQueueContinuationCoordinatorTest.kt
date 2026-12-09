@@ -237,6 +237,18 @@ class ContextQueueContinuationCoordinatorTest {
         advanceUntilIdle()
         verify(player).stop()
         verify(player, never()).play()
-        assertEquals(listOf<String?>("123"), ranOut)
+        assertEquals("a failed refill isn't an empty list", emptyList<String?>(), ranOut)
+    }
+
+    @Test fun `an episode queued during the wait means the list hasn't run out`() = runTest {
+        val player = player()
+        val ranOut = mutableListOf<String?>()
+        val coordinator = ContextQueueContinuationCoordinator(this, { 1L }, {}, { queued, _ ->
+            `when`(queued.hasNextMediaItem()).thenReturn(true)
+            false
+        }, { it.stop() }, { ranOut += it?.mediaId })
+        coordinator.onExhausted(player)
+        advanceUntilIdle()
+        assertEquals(emptyList<String?>(), ranOut)
     }
 }
