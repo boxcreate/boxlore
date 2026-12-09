@@ -7,7 +7,7 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 ## Public API
 
 - `SettingsScreen`: the hub and every page, on the app's `settings?page=…` route. It takes `SettingsScreenConfig`, `SettingsRepositories`, `RegionSettings`, `AppearanceSettings`, `PlaybackSettings`, `LibraryBackupWriters` and `DownloadsNavigation`.
-- `SettingsScreenConfig.initialPage` opens a page directly (`account`, `sync`, `library`, `recommendations`, `appearance`, `theme`, `playback`, `downloads`, `privacy`, `about`, `support`); anything else opens the hub. `isOnboarding` makes Back leave Settings at once.
+- `SettingsScreenConfig.initialPage` opens a page directly by its permanent name (`toSettingsDestination` maps every page, Appearance's included); anything else opens the hub. `isOnboarding` makes Back leave Settings at once.
 - Shell callbacks on `SettingsScreenConfig`: `onSendFeedback`, `onCheckForUpdates` (the shell owns release checks and installation), and `onSupportPageVisibilityChanged` / `onAccountPageVisibilityChanged`, used to hide player chrome.
 - `SettingsViewModel`, built by `SettingsViewModelAssembler` (`create` / `factory`): the Add RSS flow and Reset recommendations.
 - `AppearanceUiState`, `AppearanceActions`, `AddableWidget`, `AppearanceHeroPreview` and `AppearanceWidgetPreview`; `PlaybackUiState` and `PlaybackActions`; `LibraryDiscoveryPreferences` and `SavedShowsControl`. App wiring persists every value through `:core:prefs`.

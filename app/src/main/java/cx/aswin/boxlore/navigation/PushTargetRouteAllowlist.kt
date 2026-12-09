@@ -17,6 +17,8 @@ object PushTargetRouteAllowlist {
         "smart_downloads_settings",
         "auto_download_settings",
         "onboarding",
+        "echo",
+        "player",
         "briefing",
         "library/liked",
         "library/history",
@@ -32,6 +34,7 @@ object PushTargetRouteAllowlist {
         "settings?",
         "explore?",
         "briefing?",
+        "player?",
         "library/",
         "feedback?",
     )
