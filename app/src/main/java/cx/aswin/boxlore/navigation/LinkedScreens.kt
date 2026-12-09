@@ -28,33 +28,40 @@ internal class LinkedScreen(
 internal class PlayerLinkState(
     /** Whether an episode is loaded in the player now. */
     val hasEpisode: () -> Boolean,
+    /** Whether a player is on screen to act on a request now; false while a page such as Account hides it. */
+    val playerShown: () -> Boolean,
     /** Completes once the launch's attempt to bring back the last session has finished, found or not. */
     val sessionRestored: Deferred<Unit>,
     /** Asks the phone or tablet player to open once. */
     val requestOpen: () -> Unit,
-)
+) {
+    /** Whether a request made now would open the player at once. */
+    fun canOpenNow(): Boolean = hasEpisode() && playerShown()
+}
 
 /**
- * The full player from a link. With an episode loaded it opens now. On a cold start the last session is
- * still coming back, so the link waits for that, at most [timeoutMillis], and opens only if an episode
- * then loaded. It never leaves a request behind for a later episode to set off.
+ * The full player from a link. With an episode loaded and a player on screen it opens now; while a page
+ * hides the player, it doesn't open. On a cold start the last session is still coming back, so the link
+ * waits for that, at most [timeoutMillis], and opens only if an episode then loaded and a player shows.
+ * It never leaves a request behind for a later episode or page change to set off.
  */
 internal fun playerLinkTarget(
     state: () -> PlayerLinkState,
     scope: CoroutineScope,
     timeoutMillis: Long = PLAYER_LINK_RESTORE_WAIT_MILLIS,
 ) = LinkedScreen(
-    canOpen = { state().hasEpisode() },
+    canOpen = { state().canOpenNow() },
     open = open@{
         val player = state()
         if (player.hasEpisode()) {
+            if (!player.canOpenNow()) return@open false
             player.requestOpen()
             return@open true
         }
         if (player.sessionRestored.isCompleted) return@open false
         scope.launch {
             withTimeoutOrNull(timeoutMillis) { player.sessionRestored.await() }
-            if (player.hasEpisode()) player.requestOpen()
+            state().takeIf { it.canOpenNow() }?.requestOpen()
         }
         true
     },

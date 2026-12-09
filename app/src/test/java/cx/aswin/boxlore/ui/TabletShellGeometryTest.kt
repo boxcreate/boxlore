@@ -29,6 +29,24 @@ class TabletShellGeometryTest {
     }
 
     @Test
+    fun `a player counts as on screen for a link only where one is composed`() {
+        val phone = BoxloreWindowLayout(360f, 800f)
+        listOf(BoxloreWindowLayout(1_280f, 800f), BoxloreTestWindows.FOLD_BOOK, BoxloreTestWindows.FOLD_TABLETOP).forEach { wide ->
+            assertTrue(playerHostShown(wide, navigationVisible = true, playerAllowed = true, hasDetail = false))
+            assertTrue(playerHostShown(wide, navigationVisible = true, playerAllowed = true, hasDetail = true))
+            // Account, Support or a mode switch hides the player; so does a route without navigation.
+            assertFalse(playerHostShown(wide, navigationVisible = true, playerAllowed = false, hasDetail = false))
+            assertFalse(playerHostShown(wide, navigationVisible = false, playerAllowed = true, hasDetail = false))
+        }
+        // A phone shows its sheet without a detail, and the shell's player beside an open detail.
+        assertTrue(playerHostShown(phone, navigationVisible = false, playerAllowed = true, hasDetail = false))
+        assertTrue(playerHostShown(phone, navigationVisible = true, playerAllowed = true, hasDetail = true))
+        assertFalse(playerHostShown(phone, navigationVisible = false, playerAllowed = true, hasDetail = true))
+        assertFalse(playerHostShown(phone, navigationVisible = true, playerAllowed = false, hasDetail = false))
+        assertFalse(playerHostShown(phone, navigationVisible = true, playerAllowed = false, hasDetail = true))
+    }
+
+    @Test
     fun `tabletop puts the player in the upper half and browsing below the hinge`() {
         val fold = BoxloreFold(BoxloreFoldState.HalfOpened, BoxloreFoldOrientation.Horizontal, BoxloreLayoutBounds(0f, 410f, 673f, 431f), true, true)
         val window = BoxloreWindowLayout(673f, 841f, listOf(fold))

@@ -228,10 +228,13 @@ fun BoxLoreAppRoot(
 
     // Push taps, outside links and in-app announcement buttons share one router above both tablet panes.
     // A player link on a cold start waits for the last session to come back ([sessionRestored]).
+    // It opens only while a player is on screen ([playerShownNow], set once the page's chrome is known).
     val sessionRestored = remember { kotlinx.coroutines.CompletableDeferred<Unit>() }
+    val playerShownNow = remember { mutableStateOf(false) }
     val playerLink = remember(playbackRepository, sessionRestored, activity) {
         cx.aswin.boxlore.navigation.PlayerLinkState(
             hasEpisode = { playbackRepository.playerState.value.currentEpisode != null },
+            playerShown = { playerShownNow.value },
             sessionRestored = sessionRestored,
             requestOpen = { (activity as? cx.aswin.boxlore.MainActivity)?.requestPlayerOpen() },
         )
@@ -553,6 +556,8 @@ fun BoxLoreAppRoot(
 
     val artworkNavigation = remember { cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors() }
     val windowLayout = LocalBoxloreWindowLayout.current
+    val playerShown = playerHostShown(windowLayout, showBottomNav, shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching), tabletNavigation.hasDetail)
+    playerShownNow.value = playerShown // Kept current in composition, as rememberUpdatedState does.
     BoxLoreTheme(
         darkTheme = darkTheme,
         dynamicColor = useDynamicColor,
@@ -592,8 +597,8 @@ fun BoxLoreAppRoot(
                             if (openAnnouncementAction(announcement, route, appLinks)) scope.launch { userPrefs.clearAnnouncement() }
                         },
                         canOpen = { canOpenAnnouncementAction(it, appLinks) },
-                        // A player button needs an episode, an Echo button needs Echo closed.
-                        canOpenKey = (currentEpisode != null) to (currentRoute == cx.aswin.boxlore.navigation.ECHO_ROUTE),
+                        // A player button needs an episode and a player on screen, an Echo button needs Echo closed.
+                        canOpenKey = (currentEpisode != null && playerShown) to (currentRoute == cx.aswin.boxlore.navigation.ECHO_ROUTE),
                         // Links resolve once the primary graph is set; the card waits until then.
                         linksReady = navBackStackEntry != null,
                     )

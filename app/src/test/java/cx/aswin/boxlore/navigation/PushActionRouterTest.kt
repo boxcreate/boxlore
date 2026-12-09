@@ -41,6 +41,7 @@ class PushActionRouterTest {
     private val updates = mutableListOf<Boolean>()
     private val deepLinkIntents = mutableListOf<Intent>()
     private var episodeLoaded = false
+    private var playerShown = true
     private var playerOpens = 0
     private var onboardingCompleted = false
     private var echoStarts = 0
@@ -103,7 +104,7 @@ class PushActionRouterTest {
         assertTrue(external.isEmpty())
     }
 
-    @Test fun `player links open the player only with an episode loaded, from any origin`() {
+    @Test fun `player links open the player only with an episode loaded and a player on screen, from any origin`() {
         render()
         listOf("player", "player?panel=queue", "boxlore://player", "boxcast://player?panel=sleep").forEach { target ->
             LinkOrigin.entries.forEach { origin ->
@@ -113,6 +114,13 @@ class PushActionRouterTest {
         }
         assertEquals(0, playerOpens)
         episodeLoaded = true
+        // A page such as Account hides the player: the link opens nothing and leaves no request for later.
+        playerShown = false
+        assertFalse(canOpenAppLink("player", LinkOrigin.Trusted, targets()))
+        assertFalse(dispatch("player"))
+        assertFalse(dispatch("boxlore://player", LinkOrigin.External))
+        assertEquals(0, playerOpens)
+        playerShown = true
         listOf("player", "player?panel=queue", "boxlore://player", "boxcast://player?panel=sleep").forEach { target ->
             assertTrue(target, canOpenAppLink(target, LinkOrigin.Trusted, targets()))
             assertTrue(target, dispatch(target))
@@ -131,8 +139,9 @@ class PushActionRouterTest {
     fun `a cold start player link waits for the last session and never opens the player later`() {
         val scope = TestScope(StandardTestDispatcher())
         var loaded = false
+        var shown = true
         var opens = 0
-        fun link(restored: CompletableDeferred<Unit>) = playerLinkTarget({ PlayerLinkState({ loaded }, restored, { opens++ }) }, scope)
+        fun link(restored: CompletableDeferred<Unit>) = playerLinkTarget({ PlayerLinkState({ loaded }, { shown }, restored, { opens++ }) }, scope)
 
         // The tap comes before the last session is back; the episode returns within the wait.
         val restoring = CompletableDeferred<Unit>()
@@ -158,6 +167,18 @@ class PushActionRouterTest {
         assertEquals(0, opens)
         loaded = false
         assertFalse("Once the session is settled, no episode means nothing to open", link(nothing).open())
+
+        // The episode comes back while a page hides the player: no request waits for that page to close.
+        shown = false
+        val hidden = CompletableDeferred<Unit>()
+        assertTrue(link(hidden).open())
+        loaded = true
+        hidden.complete(Unit)
+        scope.runCurrent()
+        shown = true
+        scope.advanceTimeBy(10_000)
+        assertEquals(0, opens)
+        loaded = false
 
         // A restore slower than the wait: the link gives up, and the late episode doesn't open the player.
         val slow = CompletableDeferred<Unit>()
@@ -379,7 +400,7 @@ class PushActionRouterTest {
         openExternal = { external.add(it) },
         openUpdater = { updates += it },
         // The session is already back, so a player link decides at once.
-        player = playerLinkTarget({ PlayerLinkState({ episodeLoaded }, CompletableDeferred(Unit), { playerOpens++ }) }, CoroutineScope(Dispatchers.Unconfined)),
+        player = playerLinkTarget({ PlayerLinkState({ episodeLoaded }, { playerShown }, CompletableDeferred(Unit), { playerOpens++ }) }, CoroutineScope(Dispatchers.Unconfined)),
         echo = echoLinkTarget({ onboardingCompleted }, ::route, { echoStarts++ }, { navController.navigate(it) }),
     )
 

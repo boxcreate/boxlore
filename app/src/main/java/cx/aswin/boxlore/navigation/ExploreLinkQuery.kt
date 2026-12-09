@@ -8,16 +8,22 @@ internal const val ExploreLinkQueryAppliedKey = "explore_link_query_applied"
 /** The longest search a link may type into Explore. */
 internal const val EXPLORE_LINK_QUERY_MAX_LENGTH = 100
 
-private val controlCharacters = Regex("""\p{Cntrl}+""")
+/** Control characters, which become spaces. */
+private val controlCharacters = Regex("""\p{Cc}+""")
+
+/** Invisible format characters (bidi overrides, zero-width marks) and lone surrogate halves, which are dropped. */
+private val invisibleCharacters = Regex("""[\p{Cf}\p{Cs}]+""")
 
 /**
  * The search an `explore?query=` link types into Explore, or null when there is nothing to type: no
- * query, only spaces, or [alreadyApplied]. Control characters become spaces and the text is cut to
- * [EXPLORE_LINK_QUERY_MAX_LENGTH] characters.
+ * query, only spaces, or [alreadyApplied]. Invisible characters are dropped, control characters become
+ * spaces, and the text is cut to [EXPLORE_LINK_QUERY_MAX_LENGTH] characters without splitting one in two.
  */
 internal fun exploreLinkQueryToApply(query: String?, alreadyApplied: Boolean): String? {
     if (alreadyApplied) return null
-    return query?.replace(controlCharacters, " ")?.trim()?.take(EXPLORE_LINK_QUERY_MAX_LENGTH)?.trim()?.ifEmpty { null }
+    val cleaned = query?.replace(invisibleCharacters, "")?.replace(controlCharacters, " ")?.trim() ?: return null
+    val cut = cleaned.take(EXPLORE_LINK_QUERY_MAX_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+    return cut.trim().ifEmpty { null }
 }
 
 /**
