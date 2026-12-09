@@ -10,7 +10,7 @@ It does not own analytics event storage, playback behaviour, ranking storage, ca
 
 - `UserPreferencesRepository`: the one entry point for DataStore settings, as Flows plus `suspend` setters. It delegates to internal same-package helpers that share the one DataStore.
 - `Context.userPreferencesDataStore`: the `user_preferences` DataStore delegate.
-- `BoxcastPrefs`: typed facade for `boxlore_prefs` (onboarding, genres, recommendation caches, feedback drafts, sync cursors, device IDs, one-time notices).
+- `BoxcastPrefs`: typed facade for `boxlore_prefs` (onboarding, genres, recommendation caches, feedback drafts, sync cursors, device IDs and form, one-time notices).
 - `PrefsFileMigrator`: opens canonical SharedPreferences files and reads through to their legacy `boxcast_*` names.
 - `ThemeSelection`: opaque brand, surface and wallpaper-colour inputs; `setThemeSelection` and `setThemePreset` write them in one update, DataStore and fast cache together.
 - `FontRoundnessAxis`: lettering preset keys and ROND axis values for non-Compose readers, plus the `boxlore_theme_fast_cache` file name.

@@ -32,7 +32,7 @@ internal object LiveTvContainer {
         val main = MainScope()
         val tokens = TvAccountStore.create(context)
         val pairing = TvPairing(tokens)
-        val apis = TvServer.start(context, BuildConfig.BOXLORE_API_BASE_URL, BuildConfig.VERSION_NAME, work, pairing)
+        val apis = TvServer.start(context, BuildConfig.BOXLORE_API_BASE_URL, BuildConfig.VERSION_NAME, BuildConfig.BOXLORE_RELEASE_CODE, work, pairing)
         val signedIn = MutableStateFlow(tokens.token != null)
         val store = TvLibraryStore.create(context, work)
         val catalog = apis?.catalog?.let { api -> SignedInTvCatalog(ApiTvCatalog(api)) { tokens.token != null } } ?: NoTvCatalog

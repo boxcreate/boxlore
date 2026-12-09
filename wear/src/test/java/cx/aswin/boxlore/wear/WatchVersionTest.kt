@@ -15,6 +15,12 @@ class WatchVersionTest {
         assertEquals(phone("""^\s*versionName\s*=\s*"([^"]+)"\s*$"""), BuildConfig.VERSION_NAME)
     }
 
+    // boxlore's API reads the build the phone, the watch and the TV share, not each app's own Play version code.
+    @Test
+    fun `the watch tells the API the phone's release number`() {
+        assertEquals(phone("""^\s*versionCode\s*=\s*(\d+)\s*$""").toInt(), BuildConfig.BOXLORE_RELEASE_CODE)
+    }
+
     // Google Play takes each version code once per app, and the watch app and the phone app are one app there.
     @Test
     fun `the watch's version code is the phone's plus a million, so the two never collide`() {
