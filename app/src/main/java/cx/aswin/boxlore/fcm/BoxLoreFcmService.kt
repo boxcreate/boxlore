@@ -146,7 +146,8 @@ class BoxLoreFcmService : FirebaseMessagingService() {
             notificationManager.createNotificationChannel(channel)
         }
 
-        val announcementKey = notification.podcastId ?: notification.route ?: notification.title
+        // A message sent again with the same `message_id` replaces its notification instead of adding one.
+        val announcementKey = notification.messageId ?: notification.podcastId ?: notification.route ?: notification.title
         val slot = NewEpisodeFcmLogic.announcementSlot(announcementKey)
         val notificationId = NewEpisodeFcmLogic.ANNOUNCEMENT_NOTIFICATION_ID_BASE + slot
         val contentRequestCode = NewEpisodeFcmLogic.ANNOUNCEMENT_REQUEST_CODE_BASE + slot

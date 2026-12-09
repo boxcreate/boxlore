@@ -19,17 +19,29 @@ import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.analytics.AnnouncementRef
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 
-/** Native Material 3 presentation; the admin's browser preview follows the same visual specification. */
+/**
+ * Native Material 3 presentation; the admin's browser preview follows the same visual specification.
+ * [recordView] counts the view and says whether it is the first in this session; only then is
+ * `viewed` sent, so a window change or a recreated screen never sends it twice.
+ */
 @Composable
-fun InAppAnnouncementDialog(announcement: Announcement, onDismiss: () -> Unit, onAction: (route: String) -> Unit) {
+fun InAppAnnouncementDialog(
+    announcement: Announcement,
+    onDismiss: () -> Unit,
+    onAction: (route: String) -> Unit,
+    recordView: suspend () -> Boolean = { true },
+) {
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
     val actions = remember(announcement) { announcementActions(announcement) }
     val fullscreen = announcement.presentation == "fullscreen"
     val colors = announcementColors(MaterialTheme.colorScheme, announcement.tone)
-    val ref = remember(announcement) { AnnouncementRef(announcement.timestamp.toString(), announcement.title, announcement.presentation) }
+    val ref = remember(announcement) {
+        AnnouncementRef(announcement.timestamp.toString(), announcement.title, announcement.presentation, announcement.schedule?.messageId)
+    }
     val hasImage = !announcement.imageUrl.isNullOrBlank()
     // Whether the alert shows a button that does something, from the buttons it actually draws.
     val hasAction = actions.isNotEmpty()
@@ -42,8 +54,8 @@ fun InAppAnnouncementDialog(announcement: Announcement, onDismiss: () -> Unit, o
         AnalyticsHelper.trackInAppAnnouncementAction(announcement.category, hasImage, kind.name.lowercase(), ref)
         onAction(route)
     }
-    LaunchedEffect(announcement.timestamp) {
-        AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
+    LaunchedEffect(AnnouncementQueue.key(announcement)) {
+        if (recordView()) AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
     val bodyScroll = rememberScrollState()

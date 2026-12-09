@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -92,7 +91,7 @@ import cx.aswin.boxlore.navigation.shouldShowBottomNav
 import cx.aswin.boxlore.navigation.shouldShowPlayerChrome
 import cx.aswin.boxlore.navigation.snapshotNavBackStack
 import cx.aswin.boxlore.ui.announcement.FeatureAnnouncementOverlay
-import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
+import cx.aswin.boxlore.ui.announcement.inAppMessageStore
 import cx.aswin.boxlore.ui.libraryimport.LibraryImportViewModel
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialog
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialogActions
@@ -109,7 +108,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -127,7 +125,6 @@ fun BoxLoreAppRoot(
     warmStartIntent: MutableState<android.content.Intent?>,
     onPlaybackRepositoryReady: (PlaybackRepository) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val navController = rememberNavController()
     val tabletNavigation = cx.aswin.boxlore.navigation.rememberTabletDetailNavigation(navController)
 
@@ -459,7 +456,10 @@ fun BoxLoreAppRoot(
             FontRoundness.axisValue(fontRoundnessKey)
         }
     val hasSeenMarkPlayedTip by userPrefs.hasSeenMarkPlayedTip.collectAsState(initial = true)
-    val activeAnnouncement by userPrefs.activeAnnouncementStream.collectAsState(initial = null)
+    val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
+    val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
+    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(announcementQueue, announcementSession)
+    LaunchedEffect(announcementSession) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
 
@@ -575,42 +575,27 @@ fun BoxLoreAppRoot(
             }
 
             if (onboardingCompleted && activeAnnouncement != null) {
-                val announcement = activeAnnouncement!!
-                val suppressWhatsNewOnPlay =
-                    remember(announcement) {
-                        activity.shouldSuppressAnnouncement(announcement)
-                    }
-                if (suppressWhatsNewOnPlay) {
-                    LaunchedEffect(announcement.timestamp, announcement.category) {
-                        userPrefs.clearAnnouncement()
-                    }
-                } else {
-                    InAppAnnouncementDialog(
-                        announcement = announcement,
-                        onDismiss = { scope.launch { userPrefs.clearAnnouncement() } },
-                        onAction = { route ->
-                            if (cx.aswin.boxlore.fcm.shouldDismissAnnouncementForAction(announcement, route)) scope.launch { userPrefs.clearAnnouncement() }
-                            if (isUpdaterAnnouncementAction(announcement, route)) {
-                                if (route == "boxlore://updates/download") {
-                                    application.container.appUpdates.openAndDownload()
-                                } else {
-                                    application.container.appUpdates.open(checkNow = true)
-                                }
+                cx.aswin.boxlore.ui.announcement.InAppMessageHost(
+                    announcement = activeAnnouncement,
+                    session = announcementSession,
+                    store = remember(userPrefs) { userPrefs.inAppMessageStore() },
+                    isSuppressed = activity::shouldSuppressAnnouncement,
+                    onOpen = { announcement, route ->
+                        if (isUpdaterAnnouncementAction(announcement, route)) {
+                            if (route == "boxlore://updates/download") {
+                                application.container.appUpdates.openAndDownload()
                             } else {
-                                try {
-                                val intent =
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(route),
-                                    )
-                                activity.startActivity(intent)
+                                application.container.appUpdates.open(checkNow = true)
+                            }
+                        } else {
+                            try {
+                                activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(route)))
                             } catch (e: Exception) {
                                 Log.e("Announcement", "Failed to open route", e)
                             }
-                            }
-                        },
-                    )
-                }
+                        }
+                    },
+                )
             }
 
             if (showFeatureDialog) {

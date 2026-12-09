@@ -47,6 +47,7 @@ internal object DiscoveryAnalyticsTracks {
                 put("announcement_id", it.id)
                 put("announcement_title", it.title.take(ANNOUNCEMENT_TITLE_MAX))
                 put("presentation", it.presentation)
+                it.messageId?.let { messageId -> put("message_id", messageId) }
             }
         }
 

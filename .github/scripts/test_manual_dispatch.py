@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -65,6 +66,37 @@ class ManualDispatchTest(unittest.TestCase):
                 self.assertEqual(style, sender.notification_plan(args("--style", style))["data"]["style"])
         with self.assertRaisesRegex(ValueError, "supported style"):
             sender.notification_plan(args("--style", "poll"))
+
+    def test_queue_keys_are_optional_validated_and_sent_only_when_set(self):
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        plain = sender.notification_plan(args(), now=now)
+        self.assertFalse(set(sender.SCHEDULE_FIELDS) & set(plain["data"]), "messages without the keys keep their payload and digest")
+        keys = {"message_id": "winter:tip-1", "starts_at": "2026-12-20T00:00:00Z", "ends_at": "2027-01-10T00:00:00Z", "max_shows": "2"}
+        flags = [part for field, value in keys.items() for part in ("--" + field.replace("_", "-"), value)]
+        data = sender.notification_plan(args("--dry-run", "true", *flags), now=now)["data"]
+        self.assertEqual(keys, {field: data[field] for field in sender.SCHEDULE_FIELDS})
+        packed = sender.notification_plan(args("--dry-run", "true", "--schedule", ",".join(keys.values())), now=now)["data"]
+        self.assertEqual(data, packed)
+        only_id = sender.notification_plan(args("--dry-run", "true", "--type", "push", "--schedule", "winter:tip-1,,,"), now=now)["data"]
+        self.assertEqual("winter:tip-1", only_id["message_id"])
+        self.assertFalse({"starts_at", "ends_at", "max_shows"} & set(only_id))
+        for extra, message in (
+            (("--max-shows", "2"), "Add a message_id"),
+            (("--message-id", "has space"), "message_id takes"),
+            (("--message-id", "x" * 65), "message_id takes"),
+            (("--message-id", "a", "--starts-at", "2026-12-20"), "UTC time"),
+            (("--message-id", "a", "--starts-at", "2026-02-30T00:00:00Z"), "real date"),
+            (("--message-id", "a", "--starts-at", "2026-12-20T00:00:00Z", "--ends-at", "2026-12-20T00:00:00Z"), "after starts_at"),
+            (("--message-id", "a", "--ends-at", "2026-12-01T00:00:00Z"), "already passed"),
+            (("--message-id", "a", "--ends-at", "2027-01-09T00:00:01Z"), "at most 30 days"),
+            (("--message-id", "a", "--starts-at", "2026-12-20T00:00:00Z", "--ends-at", "2027-01-19T00:00:01Z"), "at most 30 days"),
+            (("--message-id", "a", "--max-shows", "4"), "max_shows"),
+            (("--message-id", "a", "--schedule", "b"), "set twice"),
+            (("--schedule", "a,,,1,extra"), "schedule takes"),
+            (("--type", "push", "--message-id", "a", "--max-shows", "2"), "only apply to in-app"),
+        ):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, message):
+                sender.notification_plan(args("--dry-run", "true", *extra), now=now)
 
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()
