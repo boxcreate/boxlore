@@ -2,6 +2,7 @@ package cx.aswin.boxlore.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import cx.aswin.boxlore.navigation.FEEDBACK_ROUTE
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -48,7 +49,7 @@ class AdaptivePlayerChromeControllerTest {
 
     @Test
     fun `Feedback keeps the small player on every pane, like Lore`() {
-        controller.configure(true, "episode-a", "feedback?thread={thread}")
+        controller.configure(true, "episode-a", FEEDBACK_ROUTE)
         assertTrue(controller.isCompact)
         browse(-200f)
         assertTrue(controller.isCompact)

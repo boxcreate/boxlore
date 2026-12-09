@@ -74,6 +74,9 @@ class SupportRepositoryTest {
         )
         assertEquals(meta, repo.meta.value)
         assertEquals("/support/threads", server.takeRequest().path)
+        // Links are checked the same way as the server's list.
+        assertTrue(isValidSupportCategoryId("account"))
+        listOf("Bad Id", "", "a".repeat(33), "bug/../x").forEach { assertFalse(isValidSupportCategoryId(it), it) }
     }
 
     @Test
@@ -85,7 +88,13 @@ class SupportRepositoryTest {
         assertTrue(body.contains("\"requestId\":\"retry-key-0001\""))
         assertTrue(body.contains("\"category\":\"audio\""))
         assertTrue(body.contains("\"device\":\"Pixel 9\""))
+        assertFalse(body.contains("\"source\""), "No link opened the form, so nothing names one")
         assertTrue(legacyCalls.isEmpty())
+
+        // A message started from a boxlore link names that link's message.
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"thread":{"id":"a1b2c3d4e5f6a1b2c3d4e5f6","status":{"key":"waiting"}}}"""))
+        repository().send(feedback.copy(source = "news:2026-12.a"))
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"source\":\"news:2026-12.a\""))
     }
 
     @Test

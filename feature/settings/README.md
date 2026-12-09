@@ -11,7 +11,7 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 - Shell callbacks on `SettingsScreenConfig`: `onSendFeedback`, `onCheckForUpdates` (the shell owns release checks and installation), and `onSupportPageVisibilityChanged` / `onAccountPageVisibilityChanged`, used to hide player chrome.
 - `SettingsViewModel`, built by `SettingsViewModelAssembler` (`create` / `factory`): the Add RSS flow and Reset recommendations.
 - `AppearanceUiState`, `AppearanceActions`, `AddableWidget`, `AppearanceHeroPreview` and `AppearanceWidgetPreview`; `PlaybackUiState` and `PlaybackActions`; `LibraryDiscoveryPreferences` and `SavedShowsControl`. App wiring persists every value through `:core:prefs`.
-- `FeedbackScreen(supportRepository, boxcastPrefs, onBack, bottomContentPadding, openThreadId)` on the app's `feedback?thread=<id>` route, plus `FeedbackViewModel`, `DiagnosticCollector`, `LogcatCollector` and `SharedPrefsRetryKeyStore`.
+- `FeedbackScreen(supportRepository, boxcastPrefs, onBack, bottomContentPadding, openThreadId, topic)`, `FeedbackTopic`, `FeedbackViewModel`, `DiagnosticCollector`, `LogcatCollector`, `SharedPrefsRetryKeyStore`.
 - `AutoDownloadSettingsScreen` and `SmartDownloadsSettingsScreen`, each taking `UserPreferencesRepository` and `onBack`.
 - `LogsPreviewDialog` (in `feedback/FeedbackDialogs.kt`).
 
@@ -46,9 +46,9 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 
 ## Feedback and support conversations
 
-- `FeedbackScreen` opens on the `openThreadId` conversation, else the list once conversations exist, else the form (`initialFeedbackPane`). Back walks conversation → list → out (`feedbackBack`).
-- Categories, message limit, photos and the pause notice come from the server's support metadata; built-in categories are the offline fallback (`FeedbackChoice`). The server can refuse a send, and the draft stays.
-- Drafts persist through `BoxcastPrefs` and lock while sending. The phone model goes only with diagnostics on.
+- `FeedbackScreen` opens, in order: the `openThreadId` conversation, a `topic`'s form, the list if any, the form (`initialFeedbackPane`). Back: conversation → list → out (`feedbackBack`).
+- Categories, message limit, photos and the pause notice come from the server; built-in categories are the offline fallback (`FeedbackChoice`). A refused send keeps the draft.
+- Drafts (`BoxcastPrefs`) lock while sending and outrank a `topic`'s category; its prompt shows as plain text, its `source` is sent. Only diagnostics carry the phone model.
 - Each send carries a retry key (`RetryKeys`), so a resend after a lost answer is saved once; an edited message gets a new key.
 - `FeedbackSentScreen` offers a notifications prompt only when the message became a conversation and notifications are off (`canAskForNotifications`).
 - A conversation (`FeedbackThreadScreen`, `FeedbackThreadViewModel`) loads fresh each time it shows, reloads on a reply push, and is marked read only once on screen. Replies keep their draft and retry key in saved state.

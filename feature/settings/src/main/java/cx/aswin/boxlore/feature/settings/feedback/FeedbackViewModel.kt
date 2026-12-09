@@ -85,6 +85,8 @@ data class FeedbackUiState(
     val diagnosticInfo: DiagnosticInfo? = null,
     val logsPreview: String? = null,
     val isLoadingLogs: Boolean = false,
+    /** A link's question, shown above the form as plain text. */
+    val prompt: String? = null,
 ) {
     val choices: List<FeedbackChoice> get() = meta.categories.map { FeedbackChoice(it.id, UiText.raw(it.label)) }.ifEmpty { DEFAULT_CHOICES }
     val choice: FeedbackChoice get() = choices.firstOrNull { it.id == categoryId } ?: choices.first()
@@ -111,6 +113,17 @@ internal fun limitedMessage(current: String, next: String, limit: Int): String =
     next.length < current.length -> next
     current.length > limit -> current
     else -> next.take(limit)
+}
+
+/**
+ * The form after a link's [topic]: its prompt always shows, but its category is picked only when no draft
+ * came back, so a message already being written keeps its own. The id is kept even before the server lists
+ * it; until then the form shows (and sends) the first choice.
+ */
+internal fun FeedbackUiState.withTopic(topic: FeedbackTopic): FeedbackUiState {
+    val category = topic.category?.takeUnless { isDraftRestored } ?: return copy(prompt = topic.prompt)
+    val isBugReport = FeedbackCategory.entries.find { it.id == category }?.isBugReport == true
+    return copy(categoryId = category, attachDiagnostics = isBugReport, prompt = topic.prompt)
 }
 
 /** Where a retry key outlives the screen: (fingerprint of the content, key). */
@@ -207,6 +220,8 @@ class FeedbackViewModel internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val readPhoto: (Uri) -> ByteArray? = { uri -> PhotoPrep.prepare(context.contentResolver, uri) },
     private val retryKeys: RetryKeys = RetryKeys(),
+    /** What the link that opened this form asked it to be about; applied once, when the form starts. */
+    private val topic: FeedbackTopic? = null,
 ) : ViewModel() {
 
     /** Photos already uploaded for this message, so a retry doesn't upload (and count) them again. */
@@ -243,6 +258,7 @@ class FeedbackViewModel internal constructor(
         } else {
             _uiState.update { it.copy(diagnosticInfo = diagnostics) }
         }
+        topic?.let { linked -> _uiState.update { it.withTopic(linked) } }
     }
 
     fun onCategorySelected(id: String) {
@@ -357,6 +373,7 @@ class FeedbackViewModel internal constructor(
                     logs = sanitizedLogs,
                     photoIds = (photos as? PhotoBatch.Uploaded)?.ids.orEmpty(),
                     requestId = requestId,
+                    source = topic?.source,
                 ),
             )
             handleResult(choice, state, result, photosDropped = photos is PhotoBatch.Unavailable)
@@ -429,6 +446,7 @@ class FeedbackViewModel internal constructor(
         private val supportRepository: SupportRepository,
         private val boxcastPrefs: BoxcastPrefs,
         private val context: Context,
+        private val topic: FeedbackTopic? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = FeedbackViewModel(
@@ -441,6 +459,7 @@ class FeedbackViewModel internal constructor(
             boxcastPrefs = boxcastPrefs,
             context = context.applicationContext,
             retryKeys = RetryKeys(store = SharedPrefsRetryKeyStore(context.applicationContext)),
+            topic = topic,
         ) as T
     }
 }

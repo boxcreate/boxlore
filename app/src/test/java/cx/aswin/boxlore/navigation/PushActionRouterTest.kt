@@ -265,9 +265,57 @@ class PushActionRouterTest {
                 assertFalse(target, arguments?.getBoolean("fromImport") ?: true)
             }
         }
-        assertEquals("settings", normalizeRoute("settings?fromOnboarding=true"))
-        assertEquals("settings?page=privacy", normalizeRoute("settings?fromImport=1&page=privacy"))
-        assertEquals("feedback?thread=a", normalizeRoute("feedback?thread=a"))
+        assertEquals("settings", LinkOrigin.Trusted.normalizeRoute("settings?fromOnboarding=true"))
+        assertEquals("settings?page=privacy", LinkOrigin.External.normalizeRoute("settings?fromImport=1&page=privacy"))
+        assertEquals("feedback?thread=a", LinkOrigin.External.normalizeRoute("feedback?thread=a"))
+    }
+
+    @Test fun `a feedback link opens the form on its topic, with its words decoded`() {
+        render()
+        // Regression: the route once named only `thread`, so a link's topic never reached Feedback.
+        listOf(
+            "feedback?category=bug&prompt=What%20broke%3F&source=news.42",
+            "boxlore://feedback?category=bug&prompt=What%20broke%3F&source=news.42",
+        ).forEach { target ->
+            assertTrue(target, dispatch(target))
+            assertEquals(FEEDBACK, route())
+            val arguments = navController.currentBackStackEntry?.arguments
+            assertEquals("bug", arguments?.getString("category"))
+            assertEquals("What broke?", arguments?.getString("prompt"))
+            assertEquals("news.42", arguments?.getString("source"))
+            assertNull(arguments?.getString("thread"))
+        }
+        assertTrue(dispatch("feedback?thread=0123456789abcdef01234567&category=bug"))
+        assertEquals("0123456789abcdef01234567", navController.currentBackStackEntry?.arguments?.getString("thread"))
+    }
+
+    @Test fun `an outside feedback link picks the topic but never brings its own words or source`() {
+        render()
+        listOf(
+            "boxlore://feedback?category=bug&prompt=x&source=y",
+            "boxcast://feedback?prompt=x&category=bug&%73ource=y&prompt=z",
+        ).forEach { target ->
+            assertTrue(target, dispatch(target, LinkOrigin.External))
+            assertEquals(FEEDBACK, route())
+            val arguments = navController.currentBackStackEntry?.arguments
+            assertEquals("bug", arguments?.getString("category"))
+            assertNull(target, arguments?.getString("prompt"))
+            assertNull(target, arguments?.getString("source"))
+        }
+        assertEquals("feedback", LinkOrigin.External.normalizeRoute("feedback?prompt=x&source=y"))
+        assertEquals("feedback?thread=a&category=bug", LinkOrigin.External.normalizeRoute("feedback?thread=a&prompt=x&category=bug"))
+        assertEquals("feedback?category=bug&prompt=x", LinkOrigin.Trusted.normalizeRoute("feedback?category=bug&prompt=x"))
+    }
+
+    @Test fun `on Feedback's older route, a topic link still opens plain Feedback`() {
+        // Builds from before topics name only `thread`: the same links must still open Feedback there.
+        render(feedbackRoute = OLD_FEEDBACK)
+        listOf("feedback?category=bug&prompt=What%20broke%3F&source=news.42", "boxlore://feedback?category=bug&prompt=Hi").forEach { target ->
+            composeRule.runOnUiThread { navController.navigate("home") }
+            composeRule.waitForIdle()
+            assertTrue(target, dispatch(target))
+            assertEquals(OLD_FEEDBACK, route())
+        }
     }
 
     @Test fun `a notification's route and an outside link's data both open through the router`() {
@@ -351,14 +399,16 @@ class PushActionRouterTest {
         assertEquals(uri, intent.data)
     }
 
-    private fun render() {
+    private fun render(feedbackRoute: String = FEEDBACK) {
+        // The app's Feedback arguments, or only `thread` for the older route.
+        val feedbackArguments = if (feedbackRoute == FEEDBACK) listOf("thread", "category", "prompt", "source") else listOf("thread")
         composeRule.setContent {
             navController = rememberNavController()
             NavHost(navController, startDestination = "home") {
                 composable("home") {}
                 composable("debug") {}
                 composable(ECHO_ROUTE) {}
-                composable(FEEDBACK, arguments = listOf(optionalText("thread"))) {}
+                composable(feedbackRoute, arguments = feedbackArguments.map(::optionalText)) {}
                 composable(BRIEFING, arguments = listOf(optionalText("region"))) {}
                 composable("library/downloads") {}
                 composable(
@@ -422,7 +472,8 @@ class PushActionRouterTest {
     }
 
     private companion object {
-        const val FEEDBACK = "feedback?thread={thread}"
+        const val FEEDBACK = FEEDBACK_ROUTE
+        const val OLD_FEEDBACK = "feedback?thread={thread}"
         const val BRIEFING = "briefing?region={region}"
         const val SETTINGS = "settings?page={page}&fromOnboarding={fromOnboarding}&fromImport={fromImport}"
         const val NAV_IDS = "android-support-nav:controller:deepLinkIds"
