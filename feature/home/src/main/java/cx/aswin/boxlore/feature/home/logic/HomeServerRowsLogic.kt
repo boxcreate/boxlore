@@ -142,12 +142,7 @@ internal object HomeServerRows {
             val definition = row.definition
             val cap = if (definition.layout == HomeEditorialRowLayout.COMPACT_LIST) listCap(row) else row.maximumItems
             if (cap <= 0) return@mapNotNull null
-            val picked = ShownShows()
-            for (podcast in podcastsByQuery[definition.queryId].orEmpty()) {
-                if (picked.podcasts.size >= cap) break
-                val eligible = podcast.isPlayable() && podcast.isFresh(row.freshnessDays, nowMs)
-                if (eligible && !shown.has(podcast) && !picked.has(podcast)) picked.add(podcast)
-            }
+            val picked = pickShows(podcastsByQuery[definition.queryId].orEmpty(), row.freshnessDays, cap, shown, nowMs)
             val needed = maxOf(row.minimumItems, row.minimumDistinctShows, 1).coerceAtMost(cap)
             if (picked.podcasts.size < needed) return@mapNotNull null
             picked.podcasts.forEach(shown::add)
@@ -160,6 +155,17 @@ internal object HomeServerRows {
                 layout = definition.layout,
             )
         }
+    }
+
+    /** Up to [cap] playable, fresh shows from [candidates] that no earlier row ([shown]) already holds. */
+    private fun pickShows(candidates: List<Podcast>, freshnessDays: Int?, cap: Int, shown: ShownShows, nowMs: Long,): ShownShows {
+        val picked = ShownShows()
+        for (podcast in candidates) {
+            if (picked.podcasts.size >= cap) break
+            val eligible = podcast.isPlayable() && podcast.isFresh(freshnessDays, nowMs)
+            if (eligible && !shown.has(podcast) && !picked.has(podcast)) picked.add(podcast)
+        }
+        return picked
     }
 
     private fun rowFor(intent: ContentIntent, stringForKey: (String) -> String?,): HomeServerRowDefinition? {

@@ -4,6 +4,7 @@ import android.content.Context
 import com.posthog.PostHog
 import cx.aswin.boxlore.core.analytics.PostHogStartup
 import java.io.File
+import java.nio.file.Files
 
 /**
  * A PostHog rollout flag that fails closed and keeps one value for the whole process:
@@ -137,7 +138,7 @@ internal class FileLastKnownFlag(private val file: File) : LastKnownFlag {
                 temp.writeText(text)
                 if (!temp.renameTo(file)) file.writeText(text)
             } finally {
-                temp.delete()
+                Files.deleteIfExists(temp.toPath())
             }
         }
     }
