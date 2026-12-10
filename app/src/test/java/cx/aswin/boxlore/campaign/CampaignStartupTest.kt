@@ -13,7 +13,6 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -26,7 +25,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * The app's campaign wiring: flag reads, the startup gate and boundaries reach the repository in order.
@@ -34,7 +35,10 @@ import org.junit.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CampaignStartupTest {
-    private val dir: File = Files.createTempDirectory("campaign").toFile().apply { deleteOnExit() }
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val dir: File get() = temp.root
     private val art = "still".toByteArray()
     private val artSha = MessageDigest.getInstance("SHA-256").digest(art).joinToString("") { "%02x".format(it) }
     private var now = START_MS + TimeUnit.DAYS.toMillis(1)
