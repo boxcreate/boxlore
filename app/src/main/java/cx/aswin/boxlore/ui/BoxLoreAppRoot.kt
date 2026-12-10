@@ -462,6 +462,8 @@ fun BoxLoreAppRoot(
     val activeAnnouncement by userPrefs.activeAnnouncementStream.collectAsState(initial = null)
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
+    // The update page always wins: messages and polls wait while it is up.
+    val updatePageUp by container.serverUpdateAsks.messagesWait.collectAsStateWithLifecycle()
 
     val isPlaying by remember(playbackRepository) {
         playbackRepository.playerState.map { it.isPlaying }.distinctUntilChanged()
@@ -574,7 +576,7 @@ fun BoxLoreAppRoot(
                 queueLoreEpisode(episode)
             }
 
-            if (onboardingCompleted && activeAnnouncement != null) {
+            if (onboardingCompleted && activeAnnouncement != null && !updatePageUp) {
                 val announcement = activeAnnouncement!!
                 val suppressWhatsNewOnPlay =
                     remember(announcement) {
@@ -613,13 +615,16 @@ fun BoxLoreAppRoot(
                 }
             }
 
+            // A release message asks for the update itself; the prompt then waits for the next session.
+            val releaseMessage = remember(activeAnnouncement) { activeAnnouncement?.let { cx.aswin.boxlore.updates.showsReleaseMessage(activity, it) } == true }
             cx.aswin.boxlore.updates.ServerUpdateAskHost(
                 asks = application.container.serverUpdateAsks,
                 updates = application.container.appUpdates,
                 promptAllowed = onboardingCompleted && activeAnnouncement == null && !showFeatureDialog,
+                releaseMessageUp = onboardingCompleted && !updatePageUp && releaseMessage,
             )
 
-            if (showFeatureDialog) {
+            if (showFeatureDialog && !updatePageUp) {
                 FeatureAnnouncementOverlay(
                     featureAnnouncementId = featureAnnouncementId,
                     userPrefs = userPrefs,

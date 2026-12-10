@@ -3,23 +3,28 @@ package cx.aswin.boxlore.updates
 import android.content.Context
 import androidx.core.content.edit
 import cx.aswin.boxlore.BuildConfig
+import cx.aswin.boxlore.core.analytics.AppUpdateAskAnalyticsTracks
 import cx.aswin.boxlore.core.network.AppUpdateAsk
+import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
+import cx.aswin.boxlore.fcm.isReleaseAnnouncement
+import cx.aswin.boxlore.fcm.shouldSuppressAnnouncement
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** What the app shows for boxlore's server asking for a newer version ([ServerUpdateAsks]). */
 sealed interface UpdateAskScreen {
     data object None : UpdateAskScreen
 
-    /** A calm prompt the listener can put off; [until] is the day the server named, when it named one. */
+    /** A calm prompt the listener can put off; [until] is the day to update by, when the server named one. */
     data class Prompt(val until: LocalDate?) : UpdateAskScreen
 
-    /** The page that stays until boxlore is updated, or until the listener keeps listening to downloads. */
+    /** The page that stays until boxlore is updated, or until the listener continues without updating. */
     data object Required : UpdateAskScreen
 }
 
@@ -34,14 +39,21 @@ internal class MemoryUpdateAskStore : UpdateAskStore {
     override var promptedVersion = -1L
 }
 
+/** How long boxlore stays in the background before coming back starts a new session, as for messages. */
+internal const val UPDATE_ASK_SESSION_GAP_MS = 30L * 60 * 1000
+
 /**
  * The server's update ask turned into what the app shows (application-scoped, so it survives
  * Activity recreation and window changes). It fails open:
  * - the page shows only once the server said `required` in this process ([ask] starts at none in
  *   every launch and never comes from a cache), only while online, and closes for the rest of the
- *   process when the listener keeps listening to downloads;
+ *   process when the listener continues without updating. While it is up, messages and polls wait
+ *   ([messagesWait]);
  * - the prompt shows at most once a day for each version: [promptShown] records it when it is on
- *   screen, and it stays until [closePrompt].
+ *   screen, and it stays until the listener answers it. After a message about a newer release
+ *   ([releaseMessageUp]) it waits for the next session, so the two never ask back to back.
+ *
+ * Each showing and each choice is sent once as `app_update_ask_action` ([track]).
  */
 class ServerUpdateAsks internal constructor(
     ask: StateFlow<AppUpdateAsk>,
@@ -50,58 +62,135 @@ class ServerUpdateAsks internal constructor(
     private val versionCode: Long,
     private val today: () -> LocalDate,
     scope: CoroutineScope,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val track: (kind: String, action: String) -> Unit = AppUpdateAskAnalyticsTracks::trackAppUpdateAskAction,
 ) {
     private val promptOpen = MutableStateFlow(false)
-    private val keptListening = MutableStateFlow(false)
+    private val continued = MutableStateFlow(false)
 
-    // Bumped when the prompt's record changes or the app comes to the foreground, so a new day is seen.
+    // A message about a newer release was up in this session: the prompt waits for the next one.
+    @Volatile private var promptHeld = false
+    private var stoppedAtMs: Long? = null
+    private var pageSent = false
+
+    // Bumped when the prompt's record or hold changes or the app comes to the foreground, so a new day is seen.
     private val recheck = MutableStateFlow(0)
 
-    val screen: StateFlow<UpdateAskScreen> = combine(ask, online, promptOpen, keptListening, recheck) { ask, online, open, kept, _ ->
-        updateAskScreen(ask, online = online, keptListening = kept, promptOpen = open, promptDue = promptDue(), today = today())
+    val screen: StateFlow<UpdateAskScreen> = combine(ask, online, promptOpen, continued, recheck) { ask, online, open, continued, _ ->
+        updateAskScreen(ask, online = online, continued = continued, promptOpen = open, promptDue = promptDue(), promptHeld = promptHeld, today = today())
     }.stateIn(scope, SharingStarted.Eagerly, UpdateAskScreen.None)
+
+    /** True while the update page is up (or the updater above it): messages and polls wait, so the page always wins. */
+    val messagesWait: StateFlow<Boolean> = screen.map { it == UpdateAskScreen.Required }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private fun promptDue(): Boolean = store.promptedVersion != versionCode || store.promptedDay != today().toEpochDay()
 
-    /** The prompt is on screen: it counts as today's and stays until [closePrompt]. */
+    /** The prompt is on screen: it counts as today's and stays until it is answered. Sent once per showing. */
     fun promptShown() {
         store.promptedDay = today().toEpochDay()
         store.promptedVersion = versionCode
+        if (!promptOpen.value) track(KIND_SOFT, "shown")
         promptOpen.value = true
         recheck.value++
     }
 
-    /** Not now, or the update was started from the prompt. */
-    fun closePrompt() {
+    /** The prompt's update button: the prompt closes and the updater takes over. */
+    fun promptUpdate() = closePrompt("update")
+
+    /** Not now, Back or a tap outside the prompt: put off until it is due again. */
+    fun promptNotNow() = closePrompt("not_now")
+
+    private fun closePrompt(action: String) {
+        if (promptOpen.value) track(KIND_SOFT, action)
         promptOpen.value = false
         recheck.value++
     }
 
-    /** Closes the page for the rest of this process; downloads keep playing. */
-    fun keepListening() {
-        keptListening.value = true
+    /** The page is on screen. Sent once per process, however often the updater covers it or the window changes. */
+    fun pageShown() {
+        if (pageSent) return
+        pageSent = true
+        track(KIND_REQUIRED, "shown")
+    }
+
+    /** The page's update button; the updater opens above it. */
+    fun pageUpdate() = track(KIND_REQUIRED, "update")
+
+    /** The page's Check for updates, when the last check found nothing to install. */
+    fun pageCheck() = track(KIND_REQUIRED, "check")
+
+    /** Closes the page for the rest of this process; followed shows and downloads keep playing. */
+    fun continueWithoutUpdating() {
+        if (!continued.value) track(KIND_REQUIRED, "continue")
+        continued.value = true
+    }
+
+    /**
+     * A message about a newer release is up: it already asks for the update, so the prompt waits for
+     * the next session instead of following it (and closes if it was open behind the message).
+     */
+    fun releaseMessageUp() {
+        if (promptHeld) return
+        promptHeld = true
+        promptOpen.value = false
+        recheck.value++
+    }
+
+    /** boxlore's screen started: after [UPDATE_ASK_SESSION_GAP_MS] or more in the background, a new session begins. */
+    fun started() {
+        val stoppedAt = stoppedAtMs
+        stoppedAtMs = null
+        if (stoppedAt != null && nowMs() - stoppedAt >= UPDATE_ASK_SESSION_GAP_MS && promptHeld) {
+            promptHeld = false
+            recheck.value++
+        }
+    }
+
+    /** boxlore's screen stopped (the background, or a recreated screen, which starts again at once). */
+    fun stopped() {
+        stoppedAtMs = nowMs()
     }
 
     /** The app came to the foreground: a prompt put off yesterday may show again today. */
     fun foreground() {
         recheck.value++
     }
+
+    private companion object {
+        const val KIND_SOFT = "soft"
+        const val KIND_REQUIRED = "required"
+    }
 }
 
 /** The pure rule behind [ServerUpdateAsks.screen]. */
 @Suppress("LongParameterList") // One input per rule.
-internal fun updateAskScreen(ask: AppUpdateAsk, online: Boolean, keptListening: Boolean, promptOpen: Boolean, promptDue: Boolean, today: LocalDate): UpdateAskScreen = when {
-    ask is AppUpdateAsk.Required -> if (online && !keptListening) UpdateAskScreen.Required else UpdateAskScreen.None
-    // A day that has come or gone is no deadline to name.
-    ask is AppUpdateAsk.Soft && (promptOpen || promptDue) -> UpdateAskScreen.Prompt(ask.until?.takeIf { it.isAfter(today) })
+internal fun updateAskScreen(
+    ask: AppUpdateAsk,
+    online: Boolean,
+    continued: Boolean,
+    promptOpen: Boolean,
+    promptDue: Boolean,
+    promptHeld: Boolean,
+    today: LocalDate,
+): UpdateAskScreen = when {
+    ask is AppUpdateAsk.Required -> if (online && !continued) UpdateAskScreen.Required else UpdateAskScreen.None
+    // The day to update by is named through that day; a day gone is no deadline to name.
+    ask is AppUpdateAsk.Soft && !promptHeld && (promptOpen || promptDue) -> UpdateAskScreen.Prompt(ask.until?.takeUnless { it.isBefore(today) })
     else -> UpdateAskScreen.None
 }
 
 /**
  * The updater finished a check and found nothing this device can install: the server asked too early
- * for this store, or the update needs a newer Android. The page then says so instead of offering an update.
+ * for this store ([UpdateCheckStatus.CURRENT]), or the update needs a newer Android
+ * ([UpdateCheckStatus.INCOMPATIBLE]). The page then says so instead of offering an update.
  */
 internal fun UpdateCheckState.noUpdateToInstall(): Boolean = offer == null && (status == UpdateCheckStatus.CURRENT || status == UpdateCheckStatus.INCOMPATIBLE)
+
+/**
+ * A message about a release that this install shows ([shouldSuppressAnnouncement] lets it through):
+ * an update ask of its own, so the prompt doesn't follow it ([ServerUpdateAsks.releaseMessageUp]).
+ */
+internal fun showsReleaseMessage(context: Context, announcement: Announcement): Boolean = isReleaseAnnouncement(announcement) && !context.shouldSuppressAnnouncement(announcement)
 
 internal fun createServerUpdateAsks(context: Context, ask: StateFlow<AppUpdateAsk>, online: StateFlow<Boolean>, scope: CoroutineScope): ServerUpdateAsks =
     ServerUpdateAsks(ask, online, AndroidUpdateAskStore(context), BuildConfig.VERSION_CODE.toLong(), LocalDate::now, scope)

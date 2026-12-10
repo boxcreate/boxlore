@@ -129,6 +129,8 @@ object AnalyticsGlossary {
             "own_ids_upgrade_completed",
             // Home's tidy-up of unfinished episodes: listener actions and automatic clean-up runs
             "unfinished_tidy_up",
+            // The update prompt or page boxlore's server asked for: shown, and each choice on it
+            "app_update_ask_action",
         )
 
     val PHASE_A_UNION_B_UNION_C: Set<String> = PHASE_A_UNION_B + PHASE_C

@@ -28,11 +28,13 @@
     <string name="updates_read_notes">Lire les notes de version</string>
     <string name="updates_upcoming">Prochainement</string>
     <string name="updates_unreleased">Pas encore publié</string>
-    <string name="update_ask_prompt_body_until">Une nouvelle version de boxlore est prête. Mettez à jour avant le %1$s pour que tout continue de fonctionner.</string>
+    <string name="update_ask_prompt_body_until">Une nouvelle version de boxlore est prête. Mettez à jour d’ici le %1$s pour que tout continue de fonctionner.</string>
     <string name="update_ask_prompt_body">Une nouvelle version de boxlore est prête. Mettez à jour pour que tout continue de fonctionner.</string>
     <string name="update_ask_not_now">Plus tard</string>
-    <string name="update_ask_required_title">Mettez à jour boxlore pour continuer à écouter</string>
-    <string name="update_ask_required_body">Cette version ne fonctionne plus avec les serveurs de boxlore, donc la plupart de l’app ne se charge plus. Mettez à jour pour tout retrouver. Les épisodes téléchargés restent lisibles.</string>
-    <string name="update_ask_required_body_no_update">Cette version ne fonctionne plus avec les serveurs de boxlore, et aucune mise à jour ne peut encore être installée. Les épisodes téléchargés restent lisibles. Revenez vérifier plus tard.</string>
-    <string name="update_ask_keep_listening">Écouter les téléchargements</string>
+    <string name="update_ask_update">Mettre à jour boxlore</string>
+    <string name="update_ask_required_title">Il est temps de mettre à jour boxlore</string>
+    <string name="update_ask_required_body">Cette version ne fonctionne plus avec les serveurs de boxlore : la recherche, Explorer et la synchronisation ne marcheront qu’après la mise à jour. Les podcasts que vous suivez et vos téléchargements restent lisibles.</string>
+    <string name="update_ask_required_body_no_update">Cette version ne fonctionne plus avec les serveurs de boxlore, et aucune mise à jour ne peut encore être installée. Les podcasts que vous suivez et vos téléchargements restent lisibles. Revenez vérifier plus tard.</string>
+    <string name="update_ask_required_body_incompatible">Cette version ne fonctionne plus avec les serveurs de boxlore, et la dernière mise à jour nécessite une version plus récente d’Android. Les podcasts que vous suivez et vos téléchargements restent lisibles.</string>
+    <string name="update_ask_continue">Continuer sans mettre à jour</string>
 </resources>

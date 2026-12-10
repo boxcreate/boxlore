@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
@@ -47,63 +49,96 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.TimeZone
 
+/** What the listener can do with the prompt and the page; [ServerUpdateAskHost] records each and opens the updater. */
+internal interface UpdateAskActions {
+    fun promptShown()
+
+    fun promptUpdate()
+
+    /** Not now, Back or a tap outside the prompt. */
+    fun promptNotNow()
+
+    fun pageShown()
+
+    fun pageUpdate()
+
+    fun pageCheck()
+
+    fun continueWithoutUpdating()
+}
+
 /**
  * Shows what boxlore's server asks of this version ([ServerUpdateAsks]): the page whenever it is
  * required, the prompt only when [promptAllowed] (after onboarding, with no other message open) and
- * the updater has found an update. Both update the way announcements do: the updater opens, and a
- * direct install starts downloading. While the updater is open it covers the page, so its progress
- * and Install stay on top; closing it returns to the page.
+ * the updater has found an update. While [releaseMessageUp] (a message about a newer release is
+ * showing) the prompt is put off to the next session, so the two never ask back to back. Both update
+ * the way announcements do: the updater opens, and a direct install starts downloading. While the
+ * updater is open it covers the page, so its progress and Install stay on top; closing it returns to the page.
  */
 @Composable
-fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllowed: Boolean) {
+fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllowed: Boolean, releaseMessageUp: Boolean = false) {
     val screen by asks.screen.collectAsStateWithLifecycle()
     val updaterOpen by updates.visible.collectAsStateWithLifecycle()
     val check by updates.checker.state.collectAsStateWithLifecycle()
-    ServerUpdateAskContent(
-        screen = screen,
-        usesPlay = updates.usesPlay,
-        promptAllowed = promptAllowed,
-        updaterOpen = updaterOpen,
-        check = check,
-        onUpdate = { if (updates.usesPlay) updates.open(checkNow = true) else updates.openAndDownload() },
-        onCheck = { updates.open(checkNow = true) },
-        onPromptShown = asks::promptShown,
-        onClosePrompt = asks::closePrompt,
-        onKeepListening = asks::keepListening,
-    )
+    // Sessions as messages count them: a new one after half an hour or more in the background.
+    LifecycleStartEffect(asks) {
+        asks.started()
+        onStopOrDispose { asks.stopped() }
+    }
+    LaunchedEffect(asks, releaseMessageUp) {
+        if (releaseMessageUp) asks.releaseMessageUp()
+    }
+    val actions = remember(asks, updates) {
+        val openUpdater = { if (updates.usesPlay) updates.open(checkNow = true) else updates.openAndDownload() }
+        object : UpdateAskActions {
+            override fun promptShown() = asks.promptShown()
+
+            override fun promptUpdate() {
+                asks.promptUpdate()
+                openUpdater()
+            }
+
+            override fun promptNotNow() = asks.promptNotNow()
+
+            override fun pageShown() = asks.pageShown()
+
+            override fun pageUpdate() {
+                asks.pageUpdate()
+                openUpdater()
+            }
+
+            override fun pageCheck() {
+                asks.pageCheck()
+                updates.open(checkNow = true)
+            }
+
+            override fun continueWithoutUpdating() = asks.continueWithoutUpdating()
+        }
+    }
+    ServerUpdateAskContent(screen, updates.usesPlay, promptAllowed, updaterOpen, check, actions)
 }
 
 @Composable
-@Suppress("LongParameterList") // What is shown, and one callback per thing the listener can do.
 internal fun ServerUpdateAskContent(
     screen: UpdateAskScreen,
     usesPlay: Boolean,
     promptAllowed: Boolean,
     updaterOpen: Boolean,
     check: UpdateCheckState,
-    onUpdate: () -> Unit,
-    onCheck: () -> Unit,
-    onPromptShown: () -> Unit,
-    onClosePrompt: () -> Unit,
-    onKeepListening: () -> Unit,
+    actions: UpdateAskActions,
 ) {
     // Above the page's window, so the page keeps its place when the window resizes or folds.
     val pageScroll = rememberScrollState()
     // The updater is full screen; a page or prompt above it would hide its progress and Install.
     if (updaterOpen) return
     when (screen) {
-        UpdateAskScreen.Required -> UpdateRequiredPage(usesPlay, check.noUpdateToInstall(), pageScroll, onUpdate, onCheck, onKeepListening)
+        UpdateAskScreen.Required -> {
+            LaunchedEffect(Unit) { actions.pageShown() }
+            UpdateRequiredPage(usesPlay, check, pageScroll, actions)
+        }
         is UpdateAskScreen.Prompt -> if (promptAllowed && check.updateAvailable) {
-            LaunchedEffect(Unit) { onPromptShown() }
-            UpdatePrompt(
-                until = screen.until,
-                usesPlay = usesPlay,
-                onUpdate = {
-                    onClosePrompt()
-                    onUpdate()
-                },
-                onDismiss = onClosePrompt,
-            )
+            LaunchedEffect(Unit) { actions.promptShown() }
+            UpdatePrompt(until = screen.until, usesPlay = usesPlay, onUpdate = actions::promptUpdate, onDismiss = actions::promptNotNow)
         }
         UpdateAskScreen.None -> Unit
     }
@@ -111,7 +146,7 @@ internal fun ServerUpdateAskContent(
 
 @Composable
 private fun UpdatePrompt(until: LocalDate?, usesPlay: Boolean, onUpdate: () -> Unit, onDismiss: () -> Unit) {
-    TrackScreenView("app_update_prompt")
+    TrackScreenView("app_update_prompt", send = {}) // app_update_ask_action shown is its view
     val locale = currentLocale()
     val body = if (until != null) {
         val day = LocaleFormats.date(until.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), LocaleFormats.DateStyle.LONG_DAY_MONTH_YEAR, locale, UTC)
@@ -131,12 +166,17 @@ private fun UpdatePrompt(until: LocalDate?, usesPlay: Boolean, onUpdate: () -> U
 
 /**
  * Full screen at every size, with its content in one fold-safe region; Back and outside taps never close it.
- * When the updater found nothing to install ([noUpdate]), it says so and offers a new check instead.
+ * When the updater found nothing to install ([noUpdateToInstall]), it says why and offers a new check instead.
  */
 @Composable
-@Suppress("LongParameterList") // What is shown, and one callback per action.
-private fun UpdateRequiredPage(usesPlay: Boolean, noUpdate: Boolean, scroll: ScrollState, onUpdate: () -> Unit, onCheck: () -> Unit, onKeepListening: () -> Unit) {
-    TrackScreenView("app_update_required")
+private fun UpdateRequiredPage(usesPlay: Boolean, check: UpdateCheckState, scroll: ScrollState, actions: UpdateAskActions) {
+    TrackScreenView("app_update_required", send = {}) // app_update_ask_action shown is its view
+    val noUpdate = check.noUpdateToInstall()
+    val body = when {
+        !noUpdate -> R.string.update_ask_required_body
+        check.status == UpdateCheckStatus.INCOMPATIBLE -> R.string.update_ask_required_body_incompatible
+        else -> R.string.update_ask_required_body_no_update
+    }
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -163,7 +203,7 @@ private fun UpdateRequiredPage(usesPlay: Boolean, noUpdate: Boolean, scroll: Scr
                             modifier = Modifier.semantics { heading() },
                         )
                         Text(
-                            stringResource(if (noUpdate) R.string.update_ask_required_body_no_update else R.string.update_ask_required_body),
+                            stringResource(body),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -175,11 +215,11 @@ private fun UpdateRequiredPage(usesPlay: Boolean, noUpdate: Boolean, scroll: Scr
                         )
                     }
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = if (noUpdate) onCheck else onUpdate, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Button(onClick = if (noUpdate) actions::pageCheck else actions::pageUpdate, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                             Text(stringResource(if (noUpdate) R.string.updates_check else updateLabel(usesPlay)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         }
-                        TextButton(onClick = onKeepListening, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.update_ask_keep_listening), textAlign = TextAlign.Center)
+                        TextButton(onClick = actions::continueWithoutUpdating, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.update_ask_continue), textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -188,8 +228,11 @@ private fun UpdateRequiredPage(usesPlay: Boolean, noUpdate: Boolean, scroll: Scr
     }
 }
 
-/** The announcements' update labels: the updater opens on Google Play installs, a direct install downloads. */
-private fun updateLabel(usesPlay: Boolean): Int = if (usesPlay) R.string.announcement_play else R.string.announcement_download
+/**
+ * What the update button does: on Google Play installs it opens boxlore's updater, which then offers
+ * Google Play's update; a direct install starts downloading.
+ */
+private fun updateLabel(usesPlay: Boolean): Int = if (usesPlay) R.string.update_ask_update else R.string.updates_download
 
 private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
 

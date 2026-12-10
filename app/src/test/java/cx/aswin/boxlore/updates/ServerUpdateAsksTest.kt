@@ -17,8 +17,11 @@ class ServerUpdateAsksTest {
     private val online = MutableStateFlow(true)
     private val store = MemoryUpdateAskStore()
     private var today = LocalDate.of(2026, 12, 10)
+    private var nowMs = 1_000_000L
+    private val events = mutableListOf<Pair<String, String>>()
 
-    private fun asks(scope: CoroutineScope, version: Long = 35) = ServerUpdateAsks(ask, online, store, version, { today }, scope)
+    private fun asks(scope: CoroutineScope, version: Long = 35) =
+        ServerUpdateAsks(ask, online, store, version, { today }, scope, nowMs = { nowMs }, track = { kind, action -> events += kind to action })
 
     private fun TestScope.settle() = testScheduler.runCurrent()
 
@@ -41,9 +44,9 @@ class ServerUpdateAsksTest {
         assertEquals(UpdateAskScreen.None, asks.screen.value, "a lifted rule lets the listener back in")
         ask.value = AppUpdateAsk.Required
         settle()
-        asks.keepListening()
+        asks.continueWithoutUpdating()
         settle()
-        assertEquals(UpdateAskScreen.None, asks.screen.value, "keep listening closes it")
+        assertEquals(UpdateAskScreen.None, asks.screen.value, "continuing without updating closes it")
         ask.value = AppUpdateAsk.None
         ask.value = AppUpdateAsk.Required
         settle()
@@ -68,7 +71,7 @@ class ServerUpdateAsksTest {
         asks.foreground()
         settle()
         assertEquals(UpdateAskScreen.Prompt(until), asks.screen.value, "an open prompt stays across foreground and recreation")
-        asks.closePrompt()
+        asks.promptNotNow()
         settle()
         assertEquals(UpdateAskScreen.None, asks.screen.value)
         assertEquals(UpdateAskScreen.None, asks(backgroundScope).also { settle() }.screen.value, "not again today, even after a restart")
@@ -78,7 +81,7 @@ class ServerUpdateAsksTest {
         settle()
         assertEquals(UpdateAskScreen.Prompt(until), asks.screen.value, "again the next day")
         asks.promptShown()
-        asks.closePrompt()
+        asks.promptUpdate()
 
         val updated = asks(backgroundScope, version = 36)
         settle()
@@ -86,19 +89,106 @@ class ServerUpdateAsksTest {
     }
 
     @Test
-    fun `a prompt gives way to the page, only a soft ask prompts, and a day that came is not named`() {
+    fun `a prompt gives way to the page, only a soft ask prompts, and the day to update by is named through that day`() {
         val soft = AppUpdateAsk.Soft(null)
         val day = LocalDate.of(2026, 12, 10)
-        fun screen(ask: AppUpdateAsk, online: Boolean = true, kept: Boolean = false, open: Boolean = true, due: Boolean = true) =
-            updateAskScreen(ask, online = online, keptListening = kept, promptOpen = open, promptDue = due, today = day)
+        fun screen(ask: AppUpdateAsk, online: Boolean = true, continued: Boolean = false, open: Boolean = true, due: Boolean = true, held: Boolean = false) =
+            updateAskScreen(ask, online = online, continued = continued, promptOpen = open, promptDue = due, promptHeld = held, today = day)
         assertEquals(UpdateAskScreen.Required, screen(AppUpdateAsk.Required))
+        assertEquals(UpdateAskScreen.Required, screen(AppUpdateAsk.Required, held = true), "a release message never holds the page")
         assertEquals(UpdateAskScreen.None, screen(AppUpdateAsk.Required, online = false))
         assertEquals(UpdateAskScreen.None, screen(AppUpdateAsk.None))
         assertEquals(UpdateAskScreen.None, screen(soft, open = false, due = false))
-        assertEquals(UpdateAskScreen.Prompt(null), screen(soft, online = false, kept = true, open = false))
+        assertEquals(UpdateAskScreen.None, screen(soft, held = true), "held for the session, even if it was open")
+        assertEquals(UpdateAskScreen.Prompt(null), screen(soft, online = false, continued = true, open = false))
         assertEquals(UpdateAskScreen.Prompt(day.plusDays(1)), screen(AppUpdateAsk.Soft(day.plusDays(1))))
-        assertEquals(UpdateAskScreen.Prompt(null), screen(AppUpdateAsk.Soft(day)), "today is no deadline")
-        assertEquals(UpdateAskScreen.Prompt(null), screen(AppUpdateAsk.Soft(day.minusDays(3))), "nor is a day gone")
+        assertEquals(UpdateAskScreen.Prompt(day), screen(AppUpdateAsk.Soft(day)), "the day to update by is still named on that day")
+        assertEquals(UpdateAskScreen.Prompt(null), screen(AppUpdateAsk.Soft(day.minusDays(1))), "a day gone is not")
+    }
+
+    @Test
+    fun `messages and polls wait only while the page is up`() = runTest {
+        val asks = asks(backgroundScope)
+        ask.value = AppUpdateAsk.Soft(null)
+        settle()
+        assertFalse(asks.messagesWait.value, "a prompt never holds messages back")
+        ask.value = AppUpdateAsk.Required
+        settle()
+        assertTrue(asks.messagesWait.value, "the page always wins")
+        online.value = false
+        settle()
+        assertFalse(asks.messagesWait.value, "no page offline, so nothing to wait for")
+        online.value = true
+        settle()
+        assertTrue(asks.messagesWait.value)
+        asks.continueWithoutUpdating()
+        settle()
+        assertFalse(asks.messagesWait.value, "after the page closes, a waiting message shows")
+    }
+
+    @Test
+    fun `after a release message the prompt waits for the next session`() = runTest {
+        val asks = asks(backgroundScope)
+        ask.value = AppUpdateAsk.Soft(null)
+        settle()
+        assertEquals(UpdateAskScreen.Prompt(null), asks.screen.value)
+
+        // The message comes up and is closed: the prompt doesn't follow it.
+        asks.releaseMessageUp()
+        settle()
+        assertEquals(UpdateAskScreen.None, asks.screen.value)
+        asks.foreground()
+        settle()
+        assertEquals(UpdateAskScreen.None, asks.screen.value, "not later in the session")
+
+        // A short trip to the background or a recreated screen is the same session.
+        asks.stopped()
+        nowMs += UPDATE_ASK_SESSION_GAP_MS - 1
+        asks.started()
+        settle()
+        assertEquals(UpdateAskScreen.None, asks.screen.value, "same session")
+
+        asks.stopped()
+        nowMs += UPDATE_ASK_SESSION_GAP_MS
+        asks.started()
+        settle()
+        assertEquals(UpdateAskScreen.Prompt(null), asks.screen.value, "the next session")
+
+        // A prompt already open behind a message closes; a new process starts a new session.
+        asks.promptShown()
+        asks.releaseMessageUp()
+        settle()
+        assertEquals(UpdateAskScreen.None, asks.screen.value)
+        assertEquals(UpdateAskScreen.None, asks(backgroundScope).also { settle() }.screen.value, "today's prompt already showed")
+        today = today.plusDays(1)
+        assertEquals(UpdateAskScreen.Prompt(null), asks(backgroundScope).also { settle() }.screen.value, "a fresh launch is a new session")
+    }
+
+    @Test
+    fun `each showing and each choice is sent once`() = runTest {
+        val asks = asks(backgroundScope)
+        ask.value = AppUpdateAsk.Soft(null)
+        settle()
+        asks.promptShown()
+        asks.promptShown() // shown again after a message or a recreated screen
+        asks.promptNotNow()
+        today = today.plusDays(1)
+        asks.promptShown()
+        asks.promptUpdate()
+        assertEquals(listOf("soft" to "shown", "soft" to "not_now", "soft" to "shown", "soft" to "update"), events)
+
+        events.clear()
+        ask.value = AppUpdateAsk.Required
+        settle()
+        repeat(3) { asks.pageShown() } // the updater opened and closed over it, the window changed
+        asks.pageCheck()
+        asks.pageUpdate()
+        asks.continueWithoutUpdating()
+        asks.continueWithoutUpdating()
+        assertEquals(
+            listOf("required" to "shown", "required" to "check", "required" to "update", "required" to "continue"),
+            events,
+        )
     }
 
     @Test

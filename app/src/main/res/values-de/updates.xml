@@ -27,11 +27,13 @@
     <string name="updates_read_notes">Versionshinweise lesen</string>
     <string name="updates_upcoming">Demnächst</string>
     <string name="updates_unreleased">Noch nicht veröffentlicht</string>
-    <string name="update_ask_prompt_body_until">Eine neue Version von boxlore ist bereit. Aktualisiere vor dem %1$s, damit alles weiter funktioniert.</string>
+    <string name="update_ask_prompt_body_until">Eine neue Version von boxlore ist bereit. Aktualisiere bis zum %1$s, damit alles weiter funktioniert.</string>
     <string name="update_ask_prompt_body">Eine neue Version von boxlore ist bereit. Aktualisiere, damit alles weiter funktioniert.</string>
     <string name="update_ask_not_now">Nicht jetzt</string>
-    <string name="update_ask_required_title">Aktualisiere boxlore, um weiterzuhören</string>
-    <string name="update_ask_required_body">Diese Version funktioniert nicht mehr mit den Servern von boxlore, deshalb lädt der Großteil der App nicht. Aktualisiere, um alles zurückzubekommen. Heruntergeladene Folgen lassen sich weiter abspielen.</string>
-    <string name="update_ask_required_body_no_update">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und es gibt noch kein Update, das du installieren kannst. Heruntergeladene Folgen lassen sich weiter abspielen. Schau später noch einmal nach.</string>
-    <string name="update_ask_keep_listening">Downloads weiterhören</string>
+    <string name="update_ask_update">boxlore aktualisieren</string>
+    <string name="update_ask_required_title">Zeit, boxlore zu aktualisieren</string>
+    <string name="update_ask_required_body">Diese Version funktioniert nicht mehr mit den Servern von boxlore, deshalb gehen Suche, Entdecken und Synchronisierung erst nach dem Update wieder. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen.</string>
+    <string name="update_ask_required_body_no_update">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und es gibt noch kein Update, das du installieren kannst. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen. Schau später noch einmal nach.</string>
+    <string name="update_ask_required_body_incompatible">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und das neueste Update braucht eine neuere Android-Version. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen.</string>
+    <string name="update_ask_continue">Ohne Update weiter</string>
 </resources>
