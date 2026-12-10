@@ -12,6 +12,7 @@ import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.ranking.AdaptiveCandidateScorer
 import cx.aswin.boxlore.core.rss.RssPodcastRepository
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
 
 /** Shared dependencies for [HomeViewModel] construction (keeps assembler APIs ≤7 params). */
 data class HomeViewModelDeps(
@@ -24,6 +25,8 @@ data class HomeViewModelDeps(
     val adaptiveScorer: AdaptiveCandidateScorer,
     val localCatalog: LocalCatalogPort,
     val userPreferencesRepository: UserPreferencesRepository,
+    /** The app's campaigns; null keeps the wordmark. */
+    val campaigns: HomeCampaigns? = null,
 )
 
 /** Builds [HomeViewModel] from shared container deps (production or test doubles). */
@@ -42,7 +45,7 @@ object HomeViewModelAssembler {
         adaptiveScorer = deps.adaptiveScorer,
         localCatalog = deps.localCatalog,
         userPreferencesRepository = deps.userPreferencesRepository,
-    )
+    ).also { it.campaignLogo.start(deps.campaigns) }
 
     fun factory(
         application: Application,

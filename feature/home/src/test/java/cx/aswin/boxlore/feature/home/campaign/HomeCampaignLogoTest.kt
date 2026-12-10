@@ -1,0 +1,349 @@
+package cx.aswin.boxlore.feature.home.campaign
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.airbnb.lottie.LottieCompositionFactory
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.home.HeroType
+import cx.aswin.boxlore.feature.home.HomeFeedCallbacks
+import cx.aswin.boxlore.feature.home.HomePlaybackUi
+import cx.aswin.boxlore.feature.home.HomeScreen
+import cx.aswin.boxlore.feature.home.HomeScreenCallbacks
+import cx.aswin.boxlore.feature.home.HomeSheetUi
+import cx.aswin.boxlore.feature.home.HomeUiState
+import cx.aswin.boxlore.feature.home.SmartHeroItem
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoFixtures.LABEL
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoFixtures.TAP_HINT
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoFixtures.campaign
+import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
+import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
+import cx.aswin.boxlore.feature.home.components.TopControlBar
+import cx.aswin.boxlore.feature.home.components.homeHeroStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The campaign logo in Home's top bar: its fallbacks, motion, tooltip, TalkBack name and action,
+ * geometry and tap, and that a window change, fold or recreation never replays the animation or
+ * shows the hint again.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1400dp-h1400dp-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomeCampaignLogoTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val source = FakeHomeCampaigns()
+    private val opened = mutableListOf<ActiveCampaign>()
+    private val window = mutableStateOf(BoxloreTestWindows.PHONE)
+    private val style = mutableStateOf(HeroCardStyle.MARQUEE)
+    private val motion = mutableStateOf(true)
+
+    private val still = ImageBitmap(160, 20)
+    private val animation = LottieCompositionFactory.fromJsonStringSync(CampaignLogoFixtures.lottieJson(), null).value!!
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    /** The presenter Home uses, fed by a repository with [campaign] armed and decoded in time. */
+    private fun presenter(campaign: ActiveCampaign? = campaign()): HomeCampaignLogoPresenter {
+        source.active.value = campaign
+        return HomeCampaignLogoPresenter(
+            scope = scope,
+            firstSnapshot = {},
+            decoder = { CampaignLogoArt(still, still.takeIf { campaign?.logo?.tint == CampaignLogoTint.NONE }, animation, null) },
+            decodeDispatcher = Dispatchers.Unconfined,
+            onFirstShown = {},
+        ).also { it.start(source) }
+    }
+
+    @Test
+    fun `without a campaign, or when anything fails, the bar shows the wordmark`() {
+        val presenter = presenter(campaign = null)
+        renderHome(presenter)
+        assertTrue(exists("home_wordmark"))
+        assertFalse(exists(CAMPAIGN_LOGO_TAG))
+
+        source.online = false
+        source.active.value = campaign()
+        presenter.onHomeStarted()
+        composeRule.waitForIdle()
+        assertTrue("offline at the boundary", exists("home_wordmark"))
+    }
+
+    @Test
+    fun `the logo is a button named by the payload with the tap hint as its action`() {
+        val presenter = presenter()
+        renderHome(presenter)
+        assertFalse(exists("home_wordmark"))
+        val node = composeRule.onNodeWithTag(CAMPAIGN_LOGO_TAG).fetchSemanticsNode()
+        assertEquals(listOf(LABEL), node.config[SemanticsProperties.ContentDescription])
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
+        assertEquals(TAP_HINT, node.config[SemanticsActions.OnClick].label)
+
+        composeRule.onNodeWithTag(CAMPAIGN_LOGO_TAG).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(campaign()), opened)
+        assertEquals(CampaignHintStep.DONE, presenter.logo.value?.hint)
+        assertEquals(listOf(CampaignHint.TAPPED), source.hintEvents)
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS)
+        assertFalse("no hint after a tap", tooltipShown())
+    }
+
+    @Test
+    fun `the logo keeps the bar's height and stays within 160dp with a 48dp touch target`() {
+        val shown = mutableStateOf<HomeCampaignLogo?>(null)
+        val shortcuts = mutableStateOf(true)
+        val scroll = mutableStateOf(0f)
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalCampaignMotionAllowed provides false) {
+                    TopControlBar(
+                        scrollFractionProvider = { scroll.value },
+                        showUtilityIcons = shortcuts.value,
+                        logo = shown.value?.let { logo -> { color, over -> CampaignLogo(logo, color, over, HomeCampaignCallbacks()) } },
+                    )
+                }
+            }
+        }
+        fun barHeight(): Float {
+            composeRule.waitForIdle()
+            return composeRule.onNodeWithTag("home_top_bar").fetchSemanticsNode().boundsInRoot.height
+        }
+        for (aspect in listOf(2.0, 7.58, 8.0)) {
+            val logo = campaign(aspectRatio = aspect).let { HomeCampaignLogo(it, it.logo!!, CampaignLogoArt(still, null, null, null)) }
+            for ((withShortcuts, fraction) in listOf(true to 0f, true to 1f, false to 0f, false to 1f)) {
+                val label = "aspect $aspect, shortcuts $withShortcuts, scroll $fraction"
+                shortcuts.value = withShortcuts
+                scroll.value = fraction
+                shown.value = null
+                val wordmark = barHeight()
+                shown.value = logo
+                assertEquals(label, wordmark, barHeight(), 0.5f)
+                val node = composeRule.onNodeWithTag(CAMPAIGN_LOGO_TAG).fetchSemanticsNode()
+                assertTrue("$label: ${node.boundsInRoot.width}dp wide", node.boundsInRoot.width <= 160.5f)
+                assertEquals("$label: measured height", 20f, node.boundsInRoot.height, 0.5f)
+                assertTrue("$label: touch height ${node.touchBoundsInRoot.height}", node.touchBoundsInRoot.height >= 47.5f)
+            }
+        }
+    }
+
+    @Test
+    fun `with motion off the still is drawn and nothing plays`() {
+        motion.value = false
+        val presenter = presenter()
+        renderHome(presenter)
+        assertTrue(exists(CAMPAIGN_LOGO_STILL_TAG))
+        assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        assertFalse(presenter.logo.value!!.played)
+    }
+
+    @Test
+    fun `the animation plays its loops once, then rests on the still`() {
+        composeRule.mainClock.autoAdvance = false
+        val presenter = presenter(campaign(loops = 2))
+        renderHome(presenter)
+        composeRule.mainClock.advanceTimeByFrame()
+        assertTrue(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        assertFalse("two loops of a second each", presenter.logo.value!!.played)
+        composeRule.mainClock.advanceTimeBy(1_500L)
+        assertTrue(presenter.logo.value!!.played)
+        assertTrue(exists(CAMPAIGN_LOGO_STILL_TAG))
+        assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+    }
+
+    @Test
+    fun `full-colour art uses the dark file in a dark theme and never borrows the light animation`() {
+        val art = CampaignLogoArt(still, ImageBitmap(160, 20), animation, null)
+        assertSame(art.still, art.stillFor(dark = false))
+        assertSame(art.darkStill, art.stillFor(dark = true))
+        assertSame(animation, art.animationFor(dark = false))
+        assertNull(art.animationFor(dark = true))
+    }
+
+    @Test
+    fun `the tap hint shows once, under the logo, without moving anything`() {
+        val presenter = presenter()
+        renderHome(presenter)
+        val before = composeRule.onNodeWithTag("home_top_bar").fetchSemanticsNode().boundsInRoot
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS)
+        composeRule.waitForIdle()
+        assertTrue("the tooltip opened", tooltipShown())
+        assertEquals(before, composeRule.onNodeWithTag("home_top_bar").fetchSemanticsNode().boundsInRoot)
+        assertEquals(listOf(CampaignHint.SHOWING), source.hintEvents)
+        assertEquals(CampaignHintStep.DONE, presenter.logo.value!!.hint)
+    }
+
+    /**
+     * The logo moves between Marquee's bar (phones) and the plain column's (tablets) as the window
+     * crosses the 600dp and 480dp gates, a foldable opens and closes, and the window is resized; and
+     * the Activity is recreated. The same logo stays, its animation never replays and its hint never
+     * shows again.
+     */
+    @Test
+    fun `window changes, folds and recreation never replay the animation or show the hint again`() {
+        val presenter = presenter()
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { HomeContent(presenter) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS + 3_000L)
+        composeRule.waitForIdle()
+        val logo = presenter.logo.value!!
+        assertTrue("played on the phone", logo.played)
+        assertEquals(listOf(CampaignHint.SHOWING), source.hintEvents)
+
+        val steps = listOf(
+            BoxloreTestWindows.PIXEL_FOLD,
+            BoxloreTestWindows.PHONE,
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.GATE_600x480,
+            BoxloreTestWindows.GATE_599x479,
+            BoxloreTestWindows.TABLET,
+            BoxloreTestWindows.FOLD_BOOK,
+            BoxloreTestWindows.FOLD_TABLETOP,
+            BoxloreTestWindows.SPLIT_HALF,
+            BoxloreWindowLayout(700f, 900f),
+            BoxloreTestWindows.COVER_443,
+        )
+        for (layout in steps) {
+            window.value = layout
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS)
+            composeRule.waitForIdle()
+            assertStill("${layout.widthDp}x${layout.heightDp}", presenter, logo)
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS)
+        composeRule.waitForIdle()
+        assertStill("after recreation", presenter, logo)
+    }
+
+    @Test
+    fun `a resize while the animation plays shows the still from then on`() {
+        composeRule.mainClock.autoAdvance = false
+        val presenter = presenter(campaign(loops = 3))
+        renderHome(presenter)
+        composeRule.mainClock.advanceTimeBy(500L)
+        assertTrue(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        window.value = BoxloreTestWindows.PIXEL_FOLD
+        composeRule.mainClock.advanceTimeBy(100L)
+        assertTrue(presenter.logo.value!!.played)
+        assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        window.value = BoxloreTestWindows.PHONE
+        composeRule.mainClock.advanceTimeBy(100L)
+        assertFalse("no replay after unfolding", exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+    }
+
+    private fun assertStill(label: String, presenter: HomeCampaignLogoPresenter, logo: HomeCampaignLogo) {
+        assertSame("$label: the same logo", logo, presenter.logo.value)
+        assertTrue("$label: the logo is shown", exists(CAMPAIGN_LOGO_TAG))
+        assertFalse("$label: the wordmark came back", exists("home_wordmark"))
+        assertFalse("$label: the animation replayed", exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        assertTrue("$label: the still", exists(CAMPAIGN_LOGO_STILL_TAG))
+        assertEquals("$label: the hint was asked for again", listOf(CampaignHint.SHOWING), source.hintEvents)
+    }
+
+    private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun tooltipShown() = composeRule.onAllNodesWithText(TAP_HINT).fetchSemanticsNodes().isNotEmpty()
+
+    private fun renderHome(presenter: HomeCampaignLogoPresenter) {
+        composeRule.setContent { HomeContent(presenter) }
+        composeRule.waitForIdle()
+    }
+
+    @Composable
+    private fun HomeContent(presenter: HomeCampaignLogoPresenter) {
+        val layout = window.value
+        val logo = presenter.logo.collectAsState().value
+        CompositionLocalProvider(
+            LocalBoxloreWindowLayout provides layout,
+            LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
+            LocalMarqueeAutoAdvance provides false,
+            LocalCampaignMotionAllowed provides motion.value,
+        ) {
+            BoxLoreTheme(dynamicColor = false) {
+                Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
+                    HomeScreen(
+                        uiState = HomeUiState(heroItems = heroItems, discoverPodcasts = emptyList(), isRecommendationsLoading = false, isEditorialRowsLoading = false),
+                        playback = HomePlaybackUi(null, null, false),
+                        sheets = HomeSheetUi(),
+                        callbacks = HomeScreenCallbacks(
+                            feed = feedCallbacks(),
+                            campaign = HomeCampaignCallbacks(
+                                onLogoShown = presenter::onLogoShown,
+                                onHintReady = presenter::onHintReady,
+                                onLogoClick = { opened += presenter.onLogoClick(it) },
+                            ),
+                        ),
+                        campaignLogo = logo,
+                    )
+                }
+            }
+        }
+    }
+
+    private val heroItems = List(3) { index ->
+        val podcast = TestFixtures.podcast(id = "$index", title = "Show $index", imageUrl = "")
+            .copy(latestEpisode = TestFixtures.episode(id = "e$index", title = "Episode $index", podcastId = "$index"))
+        SmartHeroItem(HeroType.RESUME, podcast, "Continue listening")
+    }
+
+    private fun feedCallbacks() = HomeFeedCallbacks(
+        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = { _: Episode, _: Podcast, _: String? -> },
+        onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
+        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
+        onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
+        onDismissBriefingForever = {}, onFeedbackClick = {},
+    )
+
+    private companion object {
+        /** Longer than the hint's wait after the logo comes on screen. */
+        const val HINT_WAIT_MS = 1_500L
+    }
+}
