@@ -11,7 +11,11 @@ data class ContentCatalogSnapshot(
     val validUntil: Long,
     val intents: List<ContentIntent>,
 ) {
-    fun isSupported(now: Long): Boolean = schemaVersion == SUPPORTED_SCHEMA_VERSION &&
+    /**
+     * A newer [schemaVersion] only adds to schema 1, so it is read as schema 1. A breaking change
+     * moves the catalog to a new route instead (`/v4`), as `/v3` did.
+     */
+    fun isSupported(now: Long): Boolean = schemaVersion >= SUPPORTED_SCHEMA_VERSION &&
         catalogVersion.isNotBlank() &&
         validUntil > now &&
         intents.isNotEmpty() &&

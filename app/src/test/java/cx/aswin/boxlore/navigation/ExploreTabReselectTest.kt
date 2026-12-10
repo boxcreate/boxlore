@@ -2,6 +2,7 @@ package cx.aswin.boxlore.navigation
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -59,6 +60,44 @@ class ExploreTabReselectTest {
         assertOnExplore(searchRequested = null)
     }
 
+    @Test fun `a link's search opens Explore with the decoded query and stays the reselect target`() {
+        assertEquals(ExploreTabRoutePattern, bottomNavTabRoutePattern("explore"))
+        render()
+        composeRule.runOnUiThread { navController.navigate("explore?query=history%20of%20rome") }
+        composeRule.waitForIdle()
+        assertEquals(ExploreTabRoutePattern, navController.currentDestination?.route)
+        assertEquals("history of rome", navController.currentBackStackEntry?.arguments?.getString("query"))
+    }
+
+    @Test fun `a link's search is typed in once per Explore page, never again after recreation`() {
+        val handle = SavedStateHandle()
+        val typed = mutableListOf<String>()
+        applyExploreLinkQuery(handle, "  history  ", typed::add)
+        assertEquals(listOf("history"), typed)
+        assertEquals(true, handle.get<Boolean>(ExploreSearchRequestKey))
+        // Rotation, a resize or process death keeps the page's saved state, mark included.
+        handle[ExploreSearchRequestKey] = false
+        val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        applyExploreLinkQuery(restored, "  history  ", typed::add)
+        assertEquals(listOf("history"), typed)
+        assertEquals(false, restored.get<Boolean>(ExploreSearchRequestKey))
+
+        listOf(null, "", "   ", "\n\t").forEach { blank ->
+            val fresh = SavedStateHandle()
+            applyExploreLinkQuery(fresh, blank, typed::add)
+            assertNull(fresh.get<Boolean>(ExploreSearchRequestKey))
+        }
+        assertEquals(listOf("history"), typed)
+        assertEquals("a b", exploreLinkQueryToApply("a\u0000\nb", alreadyApplied = false))
+        // Bidi overrides, zero-width marks and lone surrogate halves never reach the search field.
+        assertEquals("history", exploreLinkQueryToApply("\u202Ehis\u200Bto\uD800ry\uFEFF", alreadyApplied = false))
+        assertEquals(EXPLORE_LINK_QUERY_MAX_LENGTH, exploreLinkQueryToApply("x".repeat(500), alreadyApplied = false)?.length)
+        // The cut never splits an emoji in two.
+        assertEquals("x".repeat(99), exploreLinkQueryToApply("x".repeat(99) + "\uD83C\uDF99" + "x", alreadyApplied = false))
+        assertEquals("x".repeat(98) + "🎙", exploreLinkQueryToApply("x".repeat(98) + "🎙" + "x", alreadyApplied = false))
+        assertNull(exploreLinkQueryToApply("history", alreadyApplied = true))
+    }
+
     private fun tap(route: String, activeTab: String, revealedPrimary: Boolean = false) {
         composeRule.runOnUiThread { navController.selectBottomNavTab(route, activeTab, revealedPrimary) }
         composeRule.waitForIdle()
@@ -79,7 +118,7 @@ class ExploreTabReselectTest {
                 composable("home") {}
                 composable(
                     ExploreTabRoutePattern,
-                    arguments = listOf("category", "entryPoint", "tab").map { name ->
+                    arguments = listOf("category", "entryPoint", "tab", "query").map { name ->
                         navArgument(name) {
                             nullable = true
                             defaultValue = null

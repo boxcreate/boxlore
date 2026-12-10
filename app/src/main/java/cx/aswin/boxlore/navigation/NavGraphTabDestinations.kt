@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.navigation
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -296,9 +297,14 @@ internal fun androidx.navigation.NavGraphBuilder.addExploreDestination(w: NavGra
     // Explore
     // -----------------------------------------------------------------------
     composable(
-        route = "explore?category={category}&entryPoint={entryPoint}&tab={tab}",
+        route = ExploreTabRoutePattern,
         arguments =
         listOf(
+            navArgument("query") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
             navArgument("category") {
                 type = NavType.StringType
                 nullable = true
@@ -338,6 +344,11 @@ internal fun androidx.navigation.NavGraphBuilder.addExploreDestination(w: NavGra
                     ) as T
                 },
             )
+
+        // A link's search is typed in once for this page, never again after rotation or process death.
+        LaunchedEffect(backStackEntry) {
+            applyExploreLinkQuery(backStackEntry.savedStateHandle, backStackEntry.arguments?.getString("query"), viewModel::onSearchQueryChanged)
+        }
 
         val searchRequested by remember(backStackEntry) {
             backStackEntry.savedStateHandle.getStateFlow(ExploreSearchRequestKey, false)

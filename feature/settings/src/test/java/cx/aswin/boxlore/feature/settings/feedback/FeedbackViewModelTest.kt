@@ -83,8 +83,8 @@ class FeedbackViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(support: FakeSupport, readPhoto: (Uri) -> ByteArray? = { ByteArray(10) }) =
-        FeedbackViewModel(support.asSupport(), prefs, context, ioDispatcher = testDispatcher, readPhoto = readPhoto)
+    private fun viewModel(support: FakeSupport, topic: FeedbackTopic? = null, readPhoto: (Uri) -> ByteArray? = { ByteArray(10) }) =
+        FeedbackViewModel(support.asSupport(), prefs, context, ioDispatcher = testDispatcher, readPhoto = readPhoto, topic = topic)
 
     @Test
     fun an_old_draft_comes_back_with_its_steps_joined_to_the_message() {
@@ -558,5 +558,75 @@ class FeedbackViewModelTest {
 
         vm.onCategorySelected(FeedbackCategory.OTHER.id)
         assertFalse(vm.uiState.value.attachDiagnostics)
+    }
+
+    @Test
+    fun a_links_topic_picks_its_category_with_diagnostics_shows_its_prompt_and_sends_its_source() = runTest(testDispatcher) {
+        val support = FakeSupport()
+        val vm = viewModel(support, topic = FeedbackTopic("bug", "What broke?", "news.42"))
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertEquals("bug", state.choice.id)
+        assertTrue(state.attachDiagnostics)
+        assertEquals("What broke?", state.prompt)
+        // Nothing is typed for the listener.
+        assertEquals("", state.message)
+
+        vm.onMessageChanged("Skips back on resume")
+        vm.onSubmit()
+        advanceUntilIdle()
+        assertEquals("bug", support.sent.single().category)
+        assertEquals("news.42", support.sent.single().source)
+
+        val plain = viewModel(support)
+        plain.onMessageChanged("An idea")
+        plain.onSubmit()
+        advanceUntilIdle()
+        assertNull(support.sent.last().source)
+        assertNull(plain.uiState.value.prompt)
+    }
+
+    @Test
+    fun a_restored_draft_keeps_its_category_while_the_links_prompt_still_shows() {
+        prefs.saveFeedbackDraft(FeedbackDraft(category = "feature", message = "Half a thought", email = "", stepsToReproduce = "", attachDiagnostics = false))
+        val state = viewModel(FakeSupport(), topic = FeedbackTopic("bug", "What broke?", null)).uiState.value
+        assertEquals("feature", state.choice.id)
+        assertEquals("Half a thought", state.message)
+        assertFalse(state.attachDiagnostics)
+        assertEquals("What broke?", state.prompt)
+    }
+
+    @Test
+    fun a_linked_category_the_server_doesnt_list_yet_is_kept_for_when_it_does() = runTest(testDispatcher) {
+        val support = FakeSupport()
+        val vm = viewModel(support, topic = FeedbackTopic("account", null, null))
+        advanceUntilIdle()
+        // Until the server lists it, the first choice shows, and nothing turns diagnostics on.
+        assertEquals("feature", vm.uiState.value.choice.id)
+        assertFalse(vm.uiState.value.attachDiagnostics)
+        support.meta.value = SupportMeta.Offline.copy(categories = listOf(SupportCategory("feature", "Idea"), SupportCategory("account", "Account and sync")))
+        advanceUntilIdle()
+        assertEquals("account", vm.uiState.value.choice.id)
+        vm.onMessageChanged("Sync stopped")
+        vm.onSubmit()
+        advanceUntilIdle()
+        assertEquals("account", support.sent.single().category)
+
+        // A linked bug report the server doesn't list leaves diagnostics off under the choice that shows,
+        // and turns them on once the bug report itself shows.
+        val bugSupport = FakeSupport(SupportMeta.Offline.copy(categories = listOf(SupportCategory("feature", "Idea"), SupportCategory("other", "Other"))))
+        val bug = viewModel(bugSupport, topic = FeedbackTopic("bug", null, null))
+        advanceUntilIdle()
+        assertEquals("feature", bug.uiState.value.choice.id)
+        assertFalse(bug.uiState.value.attachDiagnostics)
+        bugSupport.meta.value = bugSupport.meta.value.copy(categories = listOf(SupportCategory("bug", "Bug"), SupportCategory("other", "Other")))
+        advanceUntilIdle()
+        assertEquals("bug", bug.uiState.value.choice.id)
+        assertTrue(bug.uiState.value.attachDiagnostics)
+        // Once the listener picks, the server's list no longer moves diagnostics.
+        bug.onAttachDiagnosticsChanged(false)
+        bugSupport.meta.value = bugSupport.meta.value.copy(notice = "Busy week")
+        advanceUntilIdle()
+        assertFalse(bug.uiState.value.attachDiagnostics)
     }
 }

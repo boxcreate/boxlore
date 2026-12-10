@@ -11,7 +11,7 @@
 - `ui/BoxLoreAppRoot` is the root composable: theme, NavHost, player overlay, startup effects and the single Turnstile host.
 - `BoxLoreNavHost` and the `NavGraph*Destinations` files register every route and delegate screen bodies to features.
 - `LegacyWorkerFactory` resolves historical worker class names for WorkManager.
-- `PushTargetRouteAllowlist` is the only list of in-app routes a push may open.
+- `PushTargetRouteAllowlist` lists every route a push, link or announcement may open.
 
 ## Composition root and startup
 
@@ -45,7 +45,7 @@
 - `BoxLoreFcmService` saves each new-episode push as unique `NewEpisodeDeliveryWorker` work before any network call. Download scheduling and notification display fail independently.
 - `NewEpisodePushHydration` matches a push by GUID or enclosure, then catalog key, then show and recipe ID; without a match the notification opens the push's own IDs.
 - New-episode notifications are tagged by show ID and grouped under `boxlore_new_episodes` (silent summary from two; at most 16, newest replacing oldest). Taps open `MainActivity` with `target_route`; the show ID in the intent identifier keeps each PendingIntent distinct; without quota it posts with no tap action.
-- `dispatchPushAction` routes push actions on cold and warm launches: allowlisted routes navigate, registered links use Navigation, update targets open the updater, and other web links open externally with boxlore excluded from the chooser.
+- `dispatchAppAction` opens pushes, launch links and announcement buttons as URI-only Intents after `sanitizeLaunchIntent` drops Navigation's extras: routes navigate, `player` opens the player, boxlore's `echo` links start Echo, others use Navigation, the updater or browser.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
 - Announcements are native Compose surfaces with a Markdown subset; payload HTML stays text. Only release alerts are filtered by install channel and version.
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (a `TIP` announcement if opened while driving, else a notification when a drive starts mid-playback), never after Android Auto opened boxlore's lists; its record (`boxlore_android_auto_tip`) isn't backed up.
@@ -61,7 +61,7 @@
 
 ## API sessions
 
-- `ApiSessionSetup.install` starts the `:core:network` session manager behind the splash, sets version and channel headers, supplies App Check (`FirebaseAppCheckTokenSource`) to the session exchange only, and forwards foreground and connectivity. Details: [`core/network/README.md`](../core/network/README.md).
+- `ApiSessionSetup.install` starts the `:core:network` session manager behind the splash, sets the client headers (`ClientFormFactor`), supplies App Check (`FirebaseAppCheckTokenSource`) to the session exchange only, and forwards foreground and connectivity. Details: [`core/network/README.md`](../core/network/README.md).
 - `session/turnstile` runs the check (sign-in without App Check, or a route asking for verification) while on screen: an invisible, origin-locked WebView, in the shared sheet when it needs interaction. Failure, timeout or Skip continues without it; a remote switch stops step-ups.
 
 ## Sync, switches and repair jobs

@@ -124,6 +124,8 @@ data class SupportNewThreadRequest(
     val logs: String? = null,
     /** Same key for a retry of the same message, so the API saves it once. */
     val requestId: String? = null,
+    /** The boxlore message whose link opened the form; left out when null. */
+    val source: String? = null,
 )
 
 /** Error bodies (`paused`, `limit`, `photos_off`, ...) with an optional message to show as is. */
