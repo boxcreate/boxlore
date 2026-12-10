@@ -47,6 +47,7 @@ import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
 import cx.aswin.boxlore.core.testing.walkWindows
+import cx.aswin.boxlore.feature.player.v2.RetainedPlayerPresentation
 import cx.aswin.boxlore.navigation.LinkOrigin
 import cx.aswin.boxlore.navigation.TabletContextRoot
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
@@ -183,10 +184,47 @@ class TabletAppShellTest {
         fixture.compose.onNodeWithText("Docked playback").assertExists()
         val details = fixture.compose.onNodeWithTag("detail_pane").fetchSemanticsNode().boundsInRoot
         assertTrue(details.bottom < 960f)
-        fixture.compose.runOnUiThread { navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://episode/notification"))) }
+        val link = Uri.parse("boxlore://episode/notification")
+        fixture.compose.runOnUiThread { navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, link)) }
         advance()
         assertEquals(TabletContextRoot, navigation.detail.currentDestination?.route)
         assertEquals("notification", navigation.primary.currentBackStackEntry?.arguments?.getString("id"))
+        // The linked screen opens over Home, and Back returns there after a resize across the tablet gates.
+        assertEquals(listOf("home", "episode/{id}"), primaryRoutes())
+        listOf(BoxloreWindowLayout(1_280f, 800f), BoxloreWindowLayout(480f, 960f)).forEach { size ->
+            fixture.compose.runOnIdle { window.value = size }
+            advance()
+        }
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        advance()
+        assertEquals(listOf("home"), primaryRoutes())
+        // A cold start's launch Intent is opened by Navigation itself first; the router stacks no second copy.
+        fixture.compose.runOnUiThread {
+            navigation.primary.handleDeepLink(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }
+        advance()
+        fixture.compose.runOnUiThread { assertTrue(navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, link))) }
+        advance()
+        assertEquals(listOf("home", "episode/{id}"), primaryRoutes())
+        // A page inside Library opens on the Library tab on a split tablet too, and Back walks that tab
+        // after a resize across the tablet gates.
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(1_280f, 800f) }
+        advance()
+        fixture.compose.runOnUiThread {
+            assertTrue(navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://library/subscriptions?tab=1"))))
+        }
+        advance()
+        assertEquals(listOf("home", "library", "library/subscriptions?tab={tab}"), primaryRoutes())
+        listOf(BoxloreWindowLayout(480f, 960f), BoxloreWindowLayout(1_280f, 800f)).forEach { size ->
+            fixture.compose.runOnIdle { window.value = size }
+            advance()
+        }
+        listOf(listOf("home", "library"), listOf("home")).forEach { expected ->
+            fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+            advance()
+            assertEquals(expected, primaryRoutes())
+        }
     }
 
     @Test
@@ -443,7 +481,9 @@ class TabletAppShellTest {
                 openShowAt(size)
                 var opened = false
                 fixture.compose.runOnUiThread {
+                    // The full player is open, full screen on a tablet or as the phone's sheet.
                     navigation.immersive = !link.startsWith("https")
+                    requireNotNull(navigation.playerPresentation).expanded = !link.startsWith("https")
                     opened = openAppLink(link, LinkOrigin.Trusted, links)
                 }
                 advance()
@@ -455,8 +495,8 @@ class TabletAppShellTest {
                 } else {
                     assertEquals("$link at $size", split, navigation.hasDetail)
                     assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
-                    // The linked page opens in front of the full-screen player.
-                    assertTrue(!navigation.immersive)
+                    // The linked page opens in front of the full player, which a narrower window docks closed.
+                    assertTrue(!navigation.immersive && navigation.playerPresentation?.expanded == false)
                 }
             }
         }
@@ -579,6 +619,7 @@ class TabletAppShellTest {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.width(window.value.widthDp.dp).height(window.value.heightDp.dp)) {
+                        RetainedPlayerPresentation(window.value.usesTabletLayout) {
                         TabletAppShell(
                             navigation,
                             navigationVisible.value,
@@ -612,6 +653,10 @@ class TabletAppShellTest {
                                     composable("feedback") { Text("Primary feedback") }
                                     composable("explore") { Text("Primary explore") }
                                     composable("library") { Text("Primary library") }
+                                    composable(
+                                        "library/subscriptions?tab={tab}",
+                                        deepLinks = listOf(navDeepLink { uriPattern = "boxlore://library/subscriptions?tab={tab}" }),
+                                    ) { Text("Primary subscriptions") }
                                     composable("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Primary episode") }
                                 }
                             },
@@ -639,6 +684,7 @@ class TabletAppShellTest {
                             player = { context -> Text(if (context) "Pane playback" else "Docked playback") },
                             ),
                         )
+                        }
                         overlay()
                     }
                 }
@@ -646,6 +692,8 @@ class TabletAppShellTest {
         }
         advance()
     }
+
+    private fun primaryRoutes() = navigation.primary.currentBackStack.value.mapNotNull { it.destination.route }
 
     private fun advance() {
         Snapshot.sendApplyNotifications()
