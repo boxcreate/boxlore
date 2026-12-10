@@ -8,12 +8,15 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
 TOPIC_PAYLOAD_LIMIT = 2048  # FCM counts UTF-8 data keys and values for topics.
 AUDIENCES = ("all_users", "debug_users", "prod_users", "test_users", "direct_users")
+# A link's own scheme (https:, boxlore:). A colon after the screen's name, as in feedback?source=wear:dec, is not one.
+LINK_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 
 
 def boolean(value, field):
@@ -122,7 +125,7 @@ def openable_link(args):
         categories = parse_qs(urlparse(screen).query).get("category", [])
         if any(category.strip() not in FEEDBACK_CATEGORIES for category in categories):
             raise ValueError("A Feedback link's category must be one of " + ", ".join(FEEDBACK_CATEGORIES))
-    if not route or ":" in route or args.type not in ("in-app", "both"):
+    if not route or LINK_SCHEME.match(route) or args.type not in ("in-app", "both"):
         return args
     return argparse.Namespace(**{**vars(args), "route": "boxlore://" + route})
 
