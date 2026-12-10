@@ -74,8 +74,9 @@ internal class TabletDetailNavigation(
     }
 
     /**
-     * Opens a link's screen in front of the player, over the screen showing, which Back returns to. A link
-     * neither graph knows changes nothing here, so a caller's fallback decides what closes.
+     * Opens a link's screen in front of the player, over the screen showing, which Back returns to; a page of
+     * another tab opens on that tab ([enterLinkTab]). A link neither graph knows changes nothing here, so a
+     * caller's fallback decides what closes.
      */
     fun handleDeepLink(intent: Intent): Boolean {
         val request = intent.data?.let { deepLinkRequest(intent, it) }
@@ -90,9 +91,15 @@ internal class TabletDetailNavigation(
         // NavController.handleDeepLink would replace the whole back stack, so Back would leave boxlore.
         if (request == null || !graphSet) return primary.handleDeepLink(intent)
         // On a cold start Navigation has already opened the launch Intent's screen itself.
-        if (!showsLink(request)) primary.navigate(request)
+        if (!showsLink(request)) {
+            val options = linkedRoute(request)?.let(primary::enterLinkTab) ?: {}
+            primary.navigate(request, navOptions(options))
+        }
         return true
     }
+
+    /** The route of the primary screen whose registered link matches [request]. */
+    private fun linkedRoute(request: NavDeepLinkRequest): String? = primary.graph.firstOrNull { it.hasDeepLink(request) }?.route
 
     /** Closes the full player, a phone's open sheet or a tablet's full screen, so a linked screen shows. */
     fun closeFullPlayer() {
