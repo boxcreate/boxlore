@@ -15,8 +15,8 @@ internal object GuidedOnboardingLogic {
      * The turn to show for [turn], or an exception when it can't be shown safely (a failed turn).
      * A newer API only adds to version 1: a newer `version` is read as version 1, and an `intent`
      * this build doesn't know keeps its kind. A `kind` this build doesn't know becomes a plain
-     * question when it carries a usable question (at most [QUESTION_CHOICES] valid choices, or
-     * none) and never a finish. Each of these fallbacks goes to [onFallback] once.
+     * question, never a finish, when it carries a usable question and [QUESTION_CHOICES] valid
+     * choices, the only shape the answer layout is built for. Each fallback goes to [onFallback] once.
      */
     fun accept(turn: GuidedOnboardingTurn, onFallback: (String) -> Unit = {}): GuidedOnboardingTurn {
         require(turn.version >= 1)
@@ -28,7 +28,7 @@ internal object GuidedOnboardingLogic {
         val intents = KNOWN_INTENTS[turn.kind]
         if (intents == null) {
             requireQuestion(turn)
-            require(turn.choices.size <= QUESTION_CHOICES)
+            require(turn.choices.size == QUESTION_CHOICES)
             onFallback("kind ${turn.kind} shown as a plain question")
             return turn.copy(kind = QUESTION, actions = emptyList())
         }
@@ -82,7 +82,7 @@ internal object GuidedOnboardingLogic {
     private const val READY = "ready"
     private const val RECOVERY = "recovery"
 
-    /** A question turn's choices; a plain question from an unknown kind shows at most this many. */
+    /** A question turn's choices, also required of an unknown kind shown as a plain question. */
     private const val QUESTION_CHOICES = 4
 
     /** The intents this build was written for, by kind; any other kind is unknown. */
