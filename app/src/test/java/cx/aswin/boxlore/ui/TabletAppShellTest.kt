@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -577,8 +578,7 @@ class TabletAppShellTest {
             fixture.compose.runOnIdle { window.value = BoxloreTestWindows.FOLD_BOOK }
             advance()
             val beside = !navigation.detailCoversPrimaryWhenShown
-            fixture.compose.runOnIdle { card.value = news.copy(route = "settings?page=privacy", showActionInApp = true, actionLabel = "Open Settings", timestamp = 3) }
-            advance()
+            showCard(card, news.copy(route = "settings?page=privacy", showActionInApp = true, actionLabel = "Open Settings", timestamp = 3))
             fixture.compose.onNodeWithText("Open Settings").performClick()
             advance()
             assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
@@ -586,8 +586,7 @@ class TabletAppShellTest {
             assertEquals(beside, navigation.hasDetail)
             // Half open as a tabletop with a show open, Feedback replaces the show.
             openShowAt(BoxloreTestWindows.FOLD_TABLETOP)
-            fixture.compose.runOnIdle { card.value = news.copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback", timestamp = 2) }
-            advance()
+            showCard(card, news.copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback", timestamp = 2))
             fixture.compose.onNodeWithText("Open Feedback").performClick()
             advance()
             assertEquals("feedback", navigation.primary.currentDestination?.route)
@@ -690,6 +689,16 @@ class TabletAppShellTest {
                 }
             }
         }
+        advance()
+    }
+
+    /**
+     * Shows [message] as the [card]. Its window composes while the looper idles, after the frames that
+     * showed it, and fits its buttons to its panel on the frames after that, so it settles before a tap.
+     */
+    private fun showCard(card: MutableState<Announcement?>, message: Announcement) {
+        fixture.compose.runOnIdle { card.value = message }
+        advance()
         advance()
     }
 
