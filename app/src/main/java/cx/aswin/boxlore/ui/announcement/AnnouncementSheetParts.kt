@@ -19,11 +19,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import coil.compose.AsyncImage
+import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.echo.EchoCharacter
 import cx.aswin.boxlore.core.designsystem.echo.EchoFloorLine
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
@@ -65,6 +70,7 @@ internal const val ANNOUNCEMENT_LABEL_TAG = "announcement_label"
 internal const val ANNOUNCEMENT_ECHO_TAG = "announcement_echo"
 internal const val ANNOUNCEMENT_IMAGE_TAG = "announcement_image"
 internal const val ANNOUNCEMENT_STEPS_TAG = "announcement_steps"
+internal const val ANNOUNCEMENT_CLOSE_TAG = "announcement_close"
 
 /** Echo's part when it asks a question. */
 internal const val ANNOUNCEMENT_ECHO_SEQUENCE = "survey-ask"
@@ -284,6 +290,25 @@ internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<Announcem
         }
     }
 }
+
+/**
+ * The close icon every message keeps in its top end corner, over the header ([ANNOUNCEMENT_CLOSE_INSET]
+ * in from its corner) in every presentation and whatever the scroll. It sits on a solid circle of the
+ * surface behind the message ([containerColor]) so it reads over any header colour or picture.
+ */
+@Composable
+internal fun AnnouncementCloseButton(onClick: () -> Unit, containerColor: Color, modifier: Modifier = Modifier) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = modifier.testTag(ANNOUNCEMENT_CLOSE_TAG),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+    ) {
+        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.announcement_close))
+    }
+}
+
+/** How far the close icon sits in from the header's top end corner. */
+internal val ANNOUNCEMENT_CLOSE_INSET = 8.dp
 
 /**
  * Material's handle, with its spoken "Drag handle" name and the sheet's swipe actions, drawn 32 by

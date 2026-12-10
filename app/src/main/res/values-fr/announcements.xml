@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcement_open">Ouvrir</string>
+    <string name="announcement_close">Fermer l’annonce</string>
     <string name="announcement_dismiss">Pas maintenant</string>
     <string name="announcement_got_it">Compris</string>
     <string name="announcement_download">Télécharger la mise à jour</string>
