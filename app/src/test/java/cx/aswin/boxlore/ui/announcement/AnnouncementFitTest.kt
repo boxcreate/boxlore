@@ -39,6 +39,8 @@ class AnnouncementFitTest {
         // A picture takes what the words and buttons leave, within its share of the window and never below its minimum.
         assertEquals(915.dp * ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE, announcementPictureRoom(room(900.dp), fit(900.dp, picture = true), 915.dp))
         assertEquals(400.dp - 68.dp - 56.dp - words, announcementPictureRoom(room(400.dp), fit(400.dp, picture = true), 915.dp))
+        // Full screen's label row keeps a gap under the status bar; the picture leaves room for it too.
+        assertEquals(400.dp - 68.dp - 56.dp - 8.dp - words, announcementPictureRoom(room(400.dp), fit(400.dp, picture = true), 915.dp, labelRowGap = 8.dp))
         assertEquals(300.dp - 68.dp - 56.dp, announcementPictureRoom(room(300.dp), fit(300.dp, picture = true), 915.dp))
         assertEquals(ANNOUNCEMENT_PICTURE_MIN_HEIGHT, announcementPictureRoom(room(180.dp), fit(180.dp, picture = true), 915.dp))
         // A banner takes the whole width at 16:9 while that fits, else a narrower 16:9; a cover keeps the width.
