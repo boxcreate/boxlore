@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.navigation
 
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 
 /** One-shot flag on the Explore root entry: tapping its tab again opens search. */
@@ -104,4 +106,36 @@ fun NavHostController.navigateBottomNavTab(route: String, activeTab: String) {
             }
         }
     }
+}
+
+/**
+ * Readies the back stack for a link to [route] and returns how the link then opens it. A tab's own page
+ * (Home, Learn, Explore, Library) switches tabs as a tap on that tab does: the tab left is saved, and a bare
+ * link returns to the linked tab as it was left, while one with its own query opens a fresh page. On the tab
+ * already open, the link replaces what is stacked on it. A page inside another tab, such as Library's
+ * Subscriptions from Home, first switches to that tab the same way, then opens over it. Stacked on the open
+ * tab instead, either page would come back each time that tab is tapped. Other screens, and pages of the
+ * open tab, open over the one showing.
+ */
+internal fun NavController.enterLinkTab(route: String): NavOptionsBuilder.() -> Unit {
+    val page = route.substringBefore('?')
+    val tab = ownerBottomNavTab(page) ?: return {}
+    val leavingTab = openTab() != tab
+    if (bottomNavTabRoutePattern(page) == null) {
+        if (leavingTab) navigate(tab) { switchTab(saveLeft = true, restore = true) }
+        return {}
+    }
+    return { switchTab(saveLeft = leavingTab, restore = leavingTab && page == route) }
+}
+
+private fun NavOptionsBuilder.switchTab(saveLeft: Boolean, restore: Boolean) {
+    popUpTo("home") { saveState = saveLeft }
+    launchSingleTop = true
+    restoreState = restore
+}
+
+/** The tab whose pages the back stack holds: the tab of the page right above Home, else Home. */
+private fun NavController.openTab(): String {
+    val routes = snapshotNavBackStack(this).mapNotNull { it.destination.route }
+    return routes.getOrNull(routes.indexOf("home") + 1)?.let(::ownerBottomNavTab) ?: "home"
 }
