@@ -148,7 +148,10 @@ internal fun TabletAppShell(
     LaunchedEffect(window.usesTabletLayout, presentation?.expanded) {
         if (!window.usesTabletLayout && presentation?.expanded == false) navigation.immersive = false
     }
-    SideEffect { navigation.updateShellState(geometry, window, navigationVisible && playerAllowed) }
+    SideEffect {
+        navigation.playerPresentation = presentation
+        navigation.updateShellState(geometry, window, navigationVisible && playerAllowed)
+    }
     CompositionLocalProvider(
         LocalTabletDetailNavigation provides navigation,
         cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreNavigationRailVisible provides geometry.railVisible,
@@ -186,6 +189,7 @@ internal fun TabletAppShell(
 private fun TabletDetailNavigation.updateShellState(geometry: TabletShellGeometry, window: BoxloreWindowLayout, contextAllowed: Boolean) {
     detailActive = geometry.detailVisible
     detailCoversPrimary = geometry.detailVisible && geometry.context == null
+    detailCoversPrimaryWhenShown = hasDetail && boxlorePaneSpec(window, true).context == null
     playerPaneAvailable = contextAllowed && boxlorePaneSpec(window, true, playerOnly = true).context != null
     splitAllowed = contextAllowed && (window.usesSplitLayout || window.usesHingeSplit)
     if (window.usesTabletLayout) hostEnabled = true

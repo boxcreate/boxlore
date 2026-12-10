@@ -28,9 +28,15 @@ class AnnouncementPolicyTest {
 
     @Test fun `isolated builds unsubscribe every production audience and Play preserves normal audiences`() {
         val isolated = announcementTopics(false, true, false)
-        assertEquals(setOf("test_users"), isolated.first)
+        assertEquals(setOf("test_users", "client_caps_1"), isolated.first)
         assertTrue(isolated.second.containsAll(setOf("all_users", "prod_users", "play_users", "direct_users")))
-        assertEquals(setOf("all_users", "prod_users", "play_users"), announcementTopics(false, false, true).first)
+        assertEquals(setOf("all_users", "prod_users", "play_users", "client_caps_1"), announcementTopics(false, false, true).first)
+        // Every build joins the capability topic beside its audience, and none ever leaves it.
+        for ((debug, test, play) in listOf(Triple(true, false, false), Triple(false, false, false))) {
+            val (joined, left) = announcementTopics(debug, test, play)
+            assertTrue("client_caps_1" in joined && "all_users" in joined)
+            assertFalse("client_caps_1" in left)
+        }
     }
 
     @Test fun `legacy payload defaults to compact and new payload preserves exact presentation`() {
@@ -58,7 +64,7 @@ class AnnouncementPolicyTest {
 
         val card = fallback(payload)
         assertFalse(isReleaseAnnouncement(card))
-        assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card).map { it.kind })
+        assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card) { true }.map { it.kind })
         assertTrue(announcementAllowed(card, play = true, testBuild = false, installedVersion = 28))
         assertFalse(announcementAllowed(fallback(payload + ("test_mode" to "true")), play = false, testBuild = false, installedVersion = 28))
     }
@@ -71,5 +77,15 @@ class AnnouncementPolicyTest {
         assertFalse(shouldDismissAnnouncementForAction(value, releaseAnnouncementUrl(value)))
         assertTrue(shouldDismissAnnouncementForAction(value, "boxlore://updates/download"))
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", releaseAnnouncementUrl(value.copy(releaseUrl = "https://evil.example/releases/tag/v30")))
+    }
+
+    @Test fun `a card stays up when its button opened nothing`() {
+        val ordinary = alert().copy(releaseAlert = false, route = "feedback")
+        assertTrue(clearsAnnouncementAfterAction(ordinary, "feedback", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(ordinary, "feedback", opened = false))
+        val release = alert().copy(releaseAlert = true)
+        assertTrue(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = false))
+        assertFalse(clearsAnnouncementAfterAction(release, releaseAnnouncementUrl(release), opened = true))
     }
 }
