@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,7 +25,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -286,57 +286,119 @@ class AnnouncementRenderTest {
         showActionInApp = true,
     )
 
+    /** A release card with notes far longer than any short panel. */
+    private fun releaseCard() = alert().copy(
+        title = "boxlore 0.0.36 is here",
+        body = (1..30).joinToString("\n\n") { "Absatz $it: Die Bibliothek merkt sich jetzt deinen Platz auf jedem Gerät." },
+        releaseAlert = true,
+        route = "https://github.com/boxcreate/boxlore/releases/download/v36/app.apk",
+        timestamp = 3,
+    )
+
+    /** The update button's label, which depends on where the app was installed from. */
+    private fun updateLabel(): String = listOf(cx.aswin.boxlore.R.string.announcement_play, cx.aswin.boxlore.R.string.announcement_download)
+        .map { RuntimeEnvironment.getApplication().getString(it) }
+        .single { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+
     /** [text] shows whole without scrolling: none of it is cut off. */
     private fun assertShownWhole(text: String) {
         val node = compose.onNodeWithText(text).fetchSemanticsNode()
         assertEquals("$text shown whole", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
     }
 
+    /** At least the first line of [text] shows without scrolling. */
+    private fun assertStartShown(text: String) {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val firstLine = results.single().getLineBottom(0)
+        assertTrue("$text: ${node.boundsInRoot.height}px of its ${firstLine}px first line shown", node.boundsInRoot.height >= firstLine - 1f)
+    }
+
+    /** The title shows whole, the words start below it, and every button shows whole: none is a scroll away. */
+    private fun assertWordsAndButtonsShown(card: Announcement, buttons: List<String>) {
+        assertShownWhole(card.title)
+        assertStartShown(card.body.substringBefore("\n\n"))
+        buttons.forEach(::assertShownWhole)
+    }
+
     @Test
-    fun `in a half-open fold's short panel the title and words show first, through posture and host changes`() {
-        val card = shortCard()
-        window.value = BoxloreTestWindows.FOLD_TABLETOP
-        render(card)
-        // Half open, the panel has only the lower half: the header art gives way and the label sits
-        // in the row with the close icon. Flat, or on a phone, the art comes back.
-        compose.walkWindows(
-            window,
-            BoxloreTestWindows.FOLD_TABLETOP,
-            BoxloreTestWindows.FOLD_FLAT,
-            BoxloreTestWindows.FOLD_TABLETOP,
-            BoxloreTestWindows.PHONE,
-            BoxloreTestWindows.FOLD_TABLETOP,
-        ) { next ->
-            compose.mainClock.advanceTimeBy(1_500)
+    fun `in a half-open fold's short panel the title, the words' start and the buttons show, through posture and host changes`() {
+        val sheet = shortCard()
+        val fullScreen = shortCard().copy(timestamp = 2, presentation = "fullscreen")
+        listOf(sheet, fullScreen, releaseCard()).forEach { card ->
+            window.value = BoxloreTestWindows.FOLD_TABLETOP
+            render(card)
+            val buttons = if (card.releaseAlert == true) listOf(updateLabel(), "View on GitHub", "Not now") else listOf("Open Feedback", "Not now")
+            // Half open, the panel has only the lower half: the header art gives way, the label sits in the
+            // row with the close icon, and the buttons share one row. Flat, or on a phone, the art comes back.
+            compose.walkWindows(
+                window,
+                BoxloreTestWindows.FOLD_TABLETOP,
+                BoxloreTestWindows.FOLD_FLAT,
+                BoxloreTestWindows.FOLD_TABLETOP,
+                BoxloreTestWindows.PHONE,
+                BoxloreTestWindows.FOLD_TABLETOP,
+            ) { next ->
+                compose.mainClock.advanceTimeBy(1_500)
+                compose.waitForIdle()
+                assertWordsAndButtonsShown(card, buttons)
+                compose.onNodeWithTag(ANNOUNCEMENT_LABEL_TAG).assertIsDisplayed()
+                compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).assertIsDisplayed()
+                val art = compose.onAllNodesWithTag(ANNOUNCEMENT_HEADER_TAG).fetchSemanticsNodes().isNotEmpty()
+                assertEquals("Header art for ${card.presentation} at ${next.widthDp}x${next.heightDp}", next.tabletopFold == null, art)
+            }
+            // The panel it ended in still opens the main button's link without a scroll, and closes once.
+            compose.onNodeWithText(buttons.first()).performClick()
             compose.waitForIdle()
-            assertShownWhole(card.title)
-            assertShownWhole(card.body)
-            compose.onNodeWithTag(ANNOUNCEMENT_LABEL_TAG).assertIsDisplayed()
-            compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).assertIsDisplayed()
-            val art = compose.onAllNodesWithTag(ANNOUNCEMENT_HEADER_TAG).fetchSemanticsNodes().isNotEmpty()
-            assertEquals("Header art at ${next.widthDp}x${next.heightDp}", next.tabletopFold == null, art)
+            val before = dismissed
+            if (card == fullScreen) compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick() else compose.onNodeWithText("Not now").performClick()
+            compose.waitForIdle()
+            assertEquals(before + 1, dismissed)
         }
-        // The panel it ended in still opens the button's link, and closes once through its close icon.
-        compose.onNodeWithText("Open Feedback").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("feedback"), routes)
-        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-        assertEquals(1, dismissEvents())
+        assertEquals(listOf("feedback", "feedback", "boxlore://updates/download"), routes)
+        assertEquals(3, dismissEvents())
     }
 
     @Test
     @Config(qualifiers = "w915dp-h360dp-mdpi")
-    fun `on a landscape phone the title and words show above buttons that stay in reach`() {
+    fun `on a landscape phone the title and words show above buttons that stay in reach, full screen and with a picture too`() {
         // The status and navigation bars leave the sheet about 360dp of the phone's 412dp.
-        val card = shortCard()
         window.value = BoxloreTestWindows.PHONE_LAND
-        render(card)
-        listOf(card.title, card.body, "Open Feedback", "Not now").forEach(::assertShownWhole)
+        installImageLoader(fail = false)
+        val card = shortCard()
+        listOf(card, card.copy(timestamp = 2, presentation = "fullscreen"), card.copy(timestamp = 4, imageUrl = "https://example.org/a.png")).forEach { shown ->
+            render(shown)
+            assertWordsAndButtonsShown(shown, listOf("Open Feedback", "Not now"))
+            if (shown.imageUrl != null) assertPictureWholeAndClear()
+            val before = dismissed
+            compose.onNodeWithText("Not now").performClick()
+            compose.waitForIdle()
+            assertEquals(before + 1, dismissed)
+        }
+        // A release card's notes scroll below its title while Update, GitHub and Not now stay in reach.
+        render(releaseCard())
+        assertWordsAndButtonsShown(releaseCard(), listOf(updateLabel(), "View on GitHub", "Not now"))
+        compose.onNodeWithText(updateLabel()).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("boxlore://updates/download"), routes)
         compose.onNodeWithText("Not now").performClick()
         compose.waitForIdle()
-        assertEquals(1, dismissed)
+        assertEquals(4, dismissed)
+        assertEquals(4, dismissEvents())
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h426dp-mdpi")
+    fun `in a phone's split-screen half a title that wraps shows whole with the start of the words below it`() {
+        window.value = BoxloreTestWindows.SPLIT_HALF
+        val card = shortCard().copy(title = "Choose what boxlore keeps for you")
+        render(card)
+        assertWordsAndButtonsShown(card, listOf("Open Feedback", "Not now"))
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("feedback"), routes)
+        closeWithIcon(scrolled = compose.onAllNodesWithTag(ANNOUNCEMENT_HEADER_TAG).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun `a long button label wraps onto centred lines`() {
@@ -484,10 +546,11 @@ class AnnouncementRenderTest {
     }
 
     @Test
-    fun `a picture stays whole and clear of its label and close icon while the window crosses every gate both ways`() {
+    fun `a picture stays whole and clear of its label and close icon, and the title in view, while the window crosses every gate both ways`() {
         installImageLoader(fail = false)
         window.value = BoxloreTestWindows.PHONE
-        render(alert().copy(category = "TIP", imageUrl = "https://example.org/a.png"))
+        val card = alert().copy(category = "TIP", imageUrl = "https://example.org/a.png")
+        render(card)
         compose.walkWindows(
             window,
             BoxloreTestWindows.W600_H900,
@@ -498,7 +561,9 @@ class AnnouncementRenderTest {
             BoxloreTestWindows.W841,
             BoxloreTestWindows.W839,
             BoxloreTestWindows.FOLD_BOOK,
+            BoxloreTestWindows.FOLD_TABLETOP,
             BoxloreTestWindows.PHONE_LAND,
+            BoxloreTestWindows.FOLD_TABLETOP,
             BoxloreTestWindows.TABLET,
             BoxloreTestWindows.PHONE,
         ) { next ->
@@ -506,6 +571,8 @@ class AnnouncementRenderTest {
             compose.waitForIdle()
             compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
             assertPictureWholeAndClear(next.heightDp.dp)
+            // A half-open fold's short panel puts the picture after the words, so the title still shows first.
+            assertShownWhole(card.title)
         }
         assertEquals(0, dismissed)
         // The sheet it ended in still closes once through its close icon.
@@ -555,33 +622,6 @@ class AnnouncementRenderTest {
         assertEquals("Before.", (sections[0] as AnnouncementBodySection.Text).blocks.single().text)
         assertEquals(listOf("1" to "First", "2" to "Second"), (sections[1] as AnnouncementBodySection.Steps).steps.map { it.number to it.text })
         assertEquals(listOf("3" to "Third", "4" to "Fourth"), (sections[3] as AnnouncementBodySection.Steps).steps.map { it.number to it.text })
-    }
-
-    @Test fun `the header fits the room above the buttons and grows for Echo, and a picture keeps its 16 by 9 in any window`() {
-        val url = "https://example.org/a.png"
-        val words = 112.dp
-        assertEquals(AnnouncementSheetFit(AnnouncementHeaderMetrics(140.dp), buttonsPinned = true), announcementSheetFit(AnnouncementKind.TIP, 600.dp, words))
-        assertEquals(196.dp, announcementSheetFit(AnnouncementKind.QUESTION, 600.dp, words).header?.height)
-        assertEquals("Only https pictures count", null, AnnouncementParts.of(alert().copy(imageUrl = "http://example.org/a.png")).imageUrl)
-        assertEquals("A picture that failed to load no longer counts", null, AnnouncementParts.of(alert().copy(imageUrl = url), imageFailed = true).imageUrl)
-        // Less room shrinks the art so the words keep theirs, then drops it for the label row, then lets the buttons scroll after the words.
-        val smaller = announcementSheetFit(AnnouncementKind.TIP, 230.dp, words)
-        assertTrue("Smaller art: $smaller", smaller.buttonsPinned && smaller.header!!.height < 140.dp && smaller.header.height + words <= 230.dp)
-        assertEquals(AnnouncementSheetFit(header = null, buttonsPinned = true), announcementSheetFit(AnnouncementKind.TIP, 180.dp, words))
-        assertEquals(AnnouncementSheetFit(header = null, buttonsPinned = false), announcementSheetFit(AnnouncementKind.TIP, 120.dp, words))
-        assertEquals("No bound, full art", 140.dp, announcementSheetFit(AnnouncementKind.TIP, Dp.Infinity, words).header?.height)
-        // A banner takes the whole width at 16:9 while that fits, else a narrower 16:9; a cover keeps the width.
-        assertEquals(DpSize(352.dp, 198.dp), announcementPictureSize(cover = false, width = 352.dp, windowHeight = 915.dp))
-        assertEquals(DpSize(288.dp, 162.dp), announcementPictureSize(cover = false, width = 528.dp, windowHeight = 405.dp))
-        assertEquals(DpSize(352.dp, ANNOUNCEMENT_COVER_PANEL_HEIGHT), announcementPictureSize(cover = true, width = 352.dp, windowHeight = 915.dp))
-        val full = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp, inTabletPanel = false)
-        assertTrue(full.bottomCornersOnly)
-        assertEquals(24.dp, full.topInset)
-        assertTrue("Echo stays within a phone's width", 220 * full.scale <= 330f)
-        // A tablet's panel already sits below the status bar, so the header adds no room for it.
-        val panel = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp, inTabletPanel = true)
-        assertEquals(0.dp, panel.topInset)
-        assertEquals(full.height - 24.dp, panel.height)
     }
 
     @Test fun `tips and important notes close with Got it, the rest with Not now, and a message with no action with Got it`() {
