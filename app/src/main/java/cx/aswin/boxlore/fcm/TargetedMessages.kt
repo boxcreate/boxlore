@@ -9,9 +9,10 @@ import java.util.Base64
  * gives it a fallback type. The list names phones by their PostHog distinct id, as salted hashes:
  * `audience_hashes` holds, comma-separated, the unpadded base64url of the first 8 bytes of
  * SHA-256("boxlore-msg-v1|" + message_id + "|" + audience_salt + "|" + distinct id), the id in
- * lowercase. Only the phone works out whether it is on the list, and nothing about the match is
- * reported. A phone the message is for shows it as an ordinary message of `targeted_type`. Polls are
- * not sent to lists.
+ * lowercase. Only the phone works out whether it is on the list. A phone the message is for shows it
+ * as an ordinary message of `targeted_type` and reports it like any other message: its viewed,
+ * dismissed and tap events carry the list's `message_id`, so analytics can tell which phones showed
+ * it. Polls are not sent to lists.
  */
 object TargetedMessages {
     const val TYPE = "targeted"
