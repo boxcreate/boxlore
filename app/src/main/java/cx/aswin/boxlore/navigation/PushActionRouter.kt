@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // Every rule a link passes, from parsing to the launch Intent, stays in one file.
+
 package cx.aswin.boxlore.navigation
 
 import android.content.ComponentName
