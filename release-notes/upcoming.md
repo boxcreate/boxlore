@@ -31,7 +31,8 @@ Announcement title:
 
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
 - On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
-- Messages from boxlore now have a coloured header, a label saying what kind of message it is and big buttons within reach. On phones they slide up from the bottom; on tablets and half-open foldables they open as a panel in the middle. Steps in a tip now show as a numbered list. Tapping outside a message no longer closes it by accident; use its close button or its own button instead.
+- Messages from boxlore now have a coloured header, a label saying what kind of message it is and big buttons within reach. On phones and tablets held upright they slide up from the bottom; on tablets turned sideways and half-open foldables they open as a panel in the middle. Steps in a tip now show as a numbered list. Tapping outside a message no longer closes it by accident; use its close button or its own button instead.
+- Messages and notifications can now also open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.
 - When boxlore has more than one message for you, they now show one after another, and some only appear for a limited time.
 
 ## Fixed
@@ -40,4 +41,4 @@ Announcement title:
 - On show pages, an episode's picture sits level with its title and description when both run to two lines.
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
-- Buttons on messages from boxlore now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows. Messages and notifications can now also open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.
+- Buttons on messages from boxlore now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows.
