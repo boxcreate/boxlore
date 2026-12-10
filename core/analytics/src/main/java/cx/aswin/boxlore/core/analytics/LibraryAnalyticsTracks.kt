@@ -303,6 +303,7 @@ internal object LibraryAnalyticsTracks {
         episodeId: String? = null,
         channel: String? = null,
         surface: String? = null,
+        campaignId: String? = null,
     ) {
         AnalyticsEmit.event(
             "share_content",
@@ -312,6 +313,7 @@ internal object LibraryAnalyticsTracks {
                 episodeId?.let { put("episode_id", it) }
                 channel?.let { put("channel", it) }
                 surface?.let { put("surface", it) }
+                campaignId?.let { put("campaign_id", it) }
             },
         )
     }

@@ -46,7 +46,7 @@ Aliases (normalized in app; do not add as new enum values): `learn_history` → 
 
 ### Screens
 
-`screen` and `previous_screen` (`screen_viewed`, `screen_left`, plays): snake_case screen names from `TrackScreenView`. Screens with a view event of their own (`podcast_detail_viewed`, `episode_detail_viewed`, `explore_screen_viewed`, `library_destination_viewed`, `learn_screen_viewed`, `support_page_viewed`, `onboarding_step_viewed`, `settings_interaction` views) keep it and send nothing else; their leaving summaries are `screen_left`, under the same screen names. On a two-pane tablet layout, `screen` on a play is the pane opened most recently.
+`screen` and `previous_screen` (`screen_viewed`, `screen_left`, plays; `podcast_detail_viewed` carries `previous_screen` only): snake_case screen names from `TrackScreenView`. Screens with a view event of their own (`podcast_detail_viewed`, `episode_detail_viewed`, `explore_screen_viewed`, `library_destination_viewed`, `learn_screen_viewed`, `support_page_viewed`, `onboarding_step_viewed`, `settings_interaction` views) keep it and send nothing else; their leaving summaries are `screen_left`, under the same screen names. On a two-pane tablet layout, `screen` on a play is the pane opened most recently.
 
 ### Home hero look
 
@@ -153,7 +153,7 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 | `download_failed` | Download failed | error_type:string | episode_id:string; recipe_id:string; podcast_id:string; source:string; error_message:string | none |
 | `smart_download_sync` | Smart Downloads sync ran | — | requested_count:int; completed_count:int; failed_count:int; cleaned_count:int; trigger:string | none |
 | `show_notification_toggled` | Per-show notification preference changed | podcast_id:string; enabled:bool | — | none |
-| `share_content` | User shared podcast/episode/app | content_type:enum | podcast_id:string; episode_id:string; recipe_id:string; channel:string; surface:string | none |
+| `share_content` | User shared podcast/episode/app | content_type:enum | podcast_id:string; episode_id:string; recipe_id:string; channel:string; surface:string; campaign_id:string | none |
 | `backup_restore_result` | Library backup or restore finished; `action` is `export`, `import` or `auto_backup` (each scheduled backup, with `error_message` `permission_lost`, `folder_missing`, `io_error` or `export_failed`) | action:string; success:bool | item_count:int; format:string; error_message:string | none |
 | `survey shown` | The NPS survey sheet was on screen (PostHog's standard survey event) | $survey_id:string | — | none |
 | `survey sent` | NPS answers so far: the score at once (partial), then the follow-up (completed); answers as `$survey_response_<question_id>` | $survey_id:string; $survey_submission_id:string; $survey_completed:bool; $survey_questions:list | — | logged_by_policy |
@@ -162,7 +162,7 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 | `store_review_opened` | boxlore launched Play's review flow (Play may still not show the sheet) or opened the store page | method:string; source:string | — | none |
 | `feedback_sent` | In-app feedback form accepted by the server | category:string; with_email:bool; with_diagnostics:bool | — | none |
 | `library_destination_viewed` | Library hub or sub-destination opened | destination:string | item_count:int | none |
-| `podcast_detail_viewed` | Podcast info screen opened | podcast_id:string | is_subscribed:bool | none |
+| `podcast_detail_viewed` | Podcast info screen opened | podcast_id:string | is_subscribed:bool; previous_screen:string | none |
 | `episode_detail_viewed` | Episode info screen opened | episode_id:string; podcast_id:string | recipe_id:string | none |
 | `nav_tab_clicked` | Bottom nav tab selected | tab:string | previous_tab:string | none |
 | `settings_interaction` | Settings screen view or control; a control reports only when its value changes (`smart_downloads_*`, `auto_download_*`, `mini_player_seek_buttons_toggled`, `full_player_style_changed` among the keys) | action:string | setting_key:string; value:string | none |

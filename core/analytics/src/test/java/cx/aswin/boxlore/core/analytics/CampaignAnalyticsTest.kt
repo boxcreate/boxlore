@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-/** `campaign_action` property shapes and the `campaign` entry point. */
+/** `campaign_action` property shapes, campaign shares, a show opened from the page, and the `campaign` entry point. */
 class CampaignAnalyticsTest {
     private val recorder = mutableListOf<Pair<String, Map<String, Any>>>()
     private lateinit var restore: () -> Unit
@@ -18,6 +18,7 @@ class CampaignAnalyticsTest {
     @AfterEach
     fun tearDown() {
         restore()
+        ScreenViews.resetForTest()
     }
 
     @Test
@@ -50,5 +51,34 @@ class CampaignAnalyticsTest {
     @Test
     fun `the campaign entry point is a glossary value of its own`() {
         assertEquals("campaign", AnalyticsGlossary.normalizeEntryPoint(CampaignAnalyticsTracks.ENTRY_POINT))
+    }
+
+    @Test
+    fun `a share from the page is share_content on the campaign surface, with its campaign`() {
+        CampaignAnalyticsTracks.trackShared("ipl-2027", contentType = "page")
+        CampaignAnalyticsTracks.trackShared("ipl-2027", contentType = "podcast", podcastId = "42")
+
+        assertEquals(
+            listOf(
+                "share_content" to mapOf("content_type" to "page", "surface" to "campaign", "campaign_id" to "ipl-2027"),
+                "share_content" to mapOf("content_type" to "podcast", "podcast_id" to "42", "surface" to "campaign", "campaign_id" to "ipl-2027"),
+            ),
+            recorder,
+        )
+    }
+
+    @Test
+    fun `a show opened from a campaign page names it as the screen before`() {
+        ScreenViews.show(ScreenViews.Registration(), "campaign")
+        val show = ScreenViews.Registration()
+        ScreenViews.show(show, "podcast_detail")
+        AnalyticsHelper.trackPodcastInfoScreenViewed("42", entryPoint = "campaign")
+
+        // The show's page already left: the trail no longer says where it came from.
+        ScreenViews.leave(show)
+        AnalyticsHelper.trackPodcastInfoScreenViewed("43")
+
+        assertEquals(listOf("campaign", null), recorder.map { it.second["previous_screen"] })
+        assertEquals("campaign", recorder.first().second["source"])
     }
 }

@@ -43,6 +43,13 @@ object CampaignAnalyticsTracks {
         AnalyticsEmit.event(EVENT, mapOf("action" to "page_failed", "campaign_id" to id, "campaign_rev" to rev, "reason" to reason))
 
     /**
+     * The listener shared from campaign [id]'s page: the page itself ([contentType] `page`) or a show
+     * on it (`podcast`, with [podcastId]). Sent as `share_content` with `surface` `campaign`.
+     */
+    fun trackShared(id: String, contentType: String, podcastId: String? = null) =
+        LibraryAnalyticsTracks.trackShareContent(contentType = contentType, podcastId = podcastId, surface = ENTRY_POINT, campaignId = id)
+
+    /**
      * A payload or its files were refused; [reason] is one of `invalid_payload`, `too_big`,
      * `asset_hash`, `asset_size`, `asset_type` or `art_limits`. [id] and [rev] are left out when
      * the payload couldn't be read far enough to know them.
