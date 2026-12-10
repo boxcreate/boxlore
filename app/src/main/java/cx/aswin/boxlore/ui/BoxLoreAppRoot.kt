@@ -459,10 +459,12 @@ fun BoxLoreAppRoot(
             FontRoundness.axisValue(fontRoundnessKey)
         }
     val hasSeenMarkPlayedTip by userPrefs.hasSeenMarkPlayedTip.collectAsState(initial = true)
+    // One session of boxlore's screen: kept through window changes, a recreated screen and a restored process.
+    val announcementSession = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val activeAnnouncement by userPrefs.activeAnnouncementStream.collectAsState(initial = null)
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
-    // The update page always wins: messages and polls wait while it is up.
+    // The update page always wins: nothing else of boxlore's opens over it.
     val updatePageUp by container.serverUpdateAsks.messagesWait.collectAsStateWithLifecycle()
 
     val isPlaying by remember(playbackRepository) {
@@ -576,7 +578,9 @@ fun BoxLoreAppRoot(
                 queueLoreEpisode(episode)
             }
 
-            if (onboardingCompleted && activeAnnouncement != null && !updatePageUp) {
+            // The update page always wins: messages and polls wait behind it.
+            cx.aswin.boxlore.updates.BehindUpdatePage(application.container.serverUpdateAsks) {
+            if (onboardingCompleted && activeAnnouncement != null) {
                 val announcement = activeAnnouncement!!
                 val suppressWhatsNewOnPlay =
                     remember(announcement) {
@@ -614,6 +618,7 @@ fun BoxLoreAppRoot(
                     )
                 }
             }
+            }
 
             // A release message asks for the update itself; the prompt then waits for the next session.
             val releaseMessage = remember(activeAnnouncement) { activeAnnouncement?.let { cx.aswin.boxlore.updates.showsReleaseMessage(activity, it) } == true }
@@ -621,6 +626,7 @@ fun BoxLoreAppRoot(
                 asks = application.container.serverUpdateAsks,
                 updates = application.container.appUpdates,
                 promptAllowed = onboardingCompleted && activeAnnouncement == null && !showFeatureDialog,
+                session = announcementSession,
                 releaseMessageUp = onboardingCompleted && !updatePageUp && releaseMessage,
             )
 

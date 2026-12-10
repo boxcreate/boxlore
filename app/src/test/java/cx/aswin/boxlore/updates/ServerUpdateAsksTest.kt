@@ -17,11 +17,10 @@ class ServerUpdateAsksTest {
     private val online = MutableStateFlow(true)
     private val store = MemoryUpdateAskStore()
     private var today = LocalDate.of(2026, 12, 10)
-    private var nowMs = 1_000_000L
     private val events = mutableListOf<Pair<String, String>>()
 
-    private fun asks(scope: CoroutineScope, version: Long = 35) =
-        ServerUpdateAsks(ask, online, store, version, { today }, scope, nowMs = { nowMs }, track = { kind, action -> events += kind to action })
+    private fun asks(scope: CoroutineScope, version: Long = 35, session: String? = "launch") =
+        ServerUpdateAsks(ask, online, store, version, { today }, scope, track = { kind, action -> events += kind to action }).also { asks -> session?.let(asks::inSession) }
 
     private fun TestScope.settle() = testScheduler.runCurrent()
 
@@ -127,41 +126,40 @@ class ServerUpdateAsksTest {
     }
 
     @Test
-    fun `after a release message the prompt waits for the next session`() = runTest {
-        val asks = asks(backgroundScope)
+    fun `after a release message the prompt waits for the next session, even across a restored process`() = runTest {
         ask.value = AppUpdateAsk.Soft(null)
+        val asks = asks(backgroundScope, session = null)
+        settle()
+        assertEquals(UpdateAskScreen.None, asks.screen.value, "nothing until the screen names its session")
+        asks.inSession("a")
         settle()
         assertEquals(UpdateAskScreen.Prompt(null), asks.screen.value)
 
-        // The message comes up and is closed: the prompt doesn't follow it.
-        asks.releaseMessageUp()
+        // The message comes up in session a and is closed: the prompt doesn't follow it.
+        asks.releaseMessageUp("a")
         settle()
         assertEquals(UpdateAskScreen.None, asks.screen.value)
         asks.foreground()
+        asks.inSession("a") // a recreated screen keeps its session
         settle()
         assertEquals(UpdateAskScreen.None, asks.screen.value, "not later in the session")
 
-        // A short trip to the background or a recreated screen is the same session.
-        asks.stopped()
-        nowMs += UPDATE_ASK_SESSION_GAP_MS - 1
-        asks.started()
+        // Android ended the process in the background and restored the screen: still session a.
+        val restored = asks(backgroundScope, session = "a")
         settle()
-        assertEquals(UpdateAskScreen.None, asks.screen.value, "same session")
+        assertEquals(UpdateAskScreen.None, restored.screen.value, "the same session after a restored process")
 
-        asks.stopped()
-        nowMs += UPDATE_ASK_SESSION_GAP_MS
-        asks.started()
+        restored.inSession("b")
         settle()
-        assertEquals(UpdateAskScreen.Prompt(null), asks.screen.value, "the next session")
+        assertEquals(UpdateAskScreen.Prompt(null), restored.screen.value, "the next session")
 
-        // A prompt already open behind a message closes; a new process starts a new session.
-        asks.promptShown()
-        asks.releaseMessageUp()
+        // A prompt already open behind a message closes.
+        restored.promptShown()
+        restored.releaseMessageUp("b")
         settle()
-        assertEquals(UpdateAskScreen.None, asks.screen.value)
-        assertEquals(UpdateAskScreen.None, asks(backgroundScope).also { settle() }.screen.value, "today's prompt already showed")
+        assertEquals(UpdateAskScreen.None, restored.screen.value)
         today = today.plusDays(1)
-        assertEquals(UpdateAskScreen.Prompt(null), asks(backgroundScope).also { settle() }.screen.value, "a fresh launch is a new session")
+        assertEquals(UpdateAskScreen.Prompt(null), asks(backgroundScope, session = "c").also { settle() }.screen.value, "a fresh launch is a new session")
     }
 
     @Test

@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -21,8 +20,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.window.Dialog as ComposeDialog
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -52,7 +49,8 @@ import org.robolectric.shadows.ShadowDialog
  * The update page and prompt keep one window and one owner while the window crosses the tablet
  * gates (600dp wide, 480dp tall) and the 840dp split width in both directions, turns, and folds:
  * window changes never close them, never record the prompt twice, and leave every action working.
- * The page always wins over messages and polls, and the prompt never follows a release message.
+ * The page always wins over messages and polls, and the prompt never follows a release message in
+ * the same session.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1300dp-mdpi", application = Application::class)
@@ -317,7 +315,7 @@ class ServerUpdateAskHostTest {
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
-                    AppUpdatesHost(appUpdates, compose.activity) { ServerUpdateAskHost(asks, appUpdates, promptAllowed = true) }
+                    AppUpdatesHost(appUpdates, compose.activity) { ServerUpdateAskHost(asks, appUpdates, promptAllowed = true, session = SESSION) }
                 }
             }
         }
@@ -359,9 +357,9 @@ class ServerUpdateAskHostTest {
     }
 
     /**
-     * As in BoxLoreAppRoot, the message host is composed only while [ServerUpdateAsks.messagesWait] is
-     * false. A message or poll queued before or while the page is up never covers it or counts a view
-     * behind it, through every window change; once the listener continues without updating, it shows.
+     * The message and poll host sits in [BehindUpdatePage], as in BoxLoreAppRoot. A message or poll
+     * queued before or while the page is up never covers it or counts a view behind it, through every
+     * window change; once the listener continues without updating, it shows.
      */
     @Test
     fun `a queued message or poll waits behind the required page through every window change`() {
@@ -374,9 +372,10 @@ class ServerUpdateAskHostTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     AppUpdatesHost(appUpdates, compose.activity) {
-                        val updatePageUp by asks.messagesWait.collectAsStateWithLifecycle()
-                        if (queued.value && !updatePageUp) QueuedMessage(onViewed = { messageViews++ })
-                        ServerUpdateAskHost(asks, appUpdates, promptAllowed = !queued.value)
+                        BehindUpdatePage(asks) {
+                            if (queued.value) QueuedMessage(onViewed = { messageViews++ })
+                        }
+                        ServerUpdateAskHost(asks, appUpdates, promptAllowed = !queued.value, session = SESSION)
                     }
                 }
             }
@@ -408,9 +407,8 @@ class ServerUpdateAskHostTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     AppUpdatesHost(appUpdates, compose.activity) {
-                        val updatePageUp by asks.messagesWait.collectAsStateWithLifecycle()
-                        if (!updatePageUp) QueuedMessage(onViewed = {})
-                        ServerUpdateAskHost(asks, appUpdates, promptAllowed = false)
+                        BehindUpdatePage(asks) { QueuedMessage(onViewed = {}) }
+                        ServerUpdateAskHost(asks, appUpdates, promptAllowed = false, session = SESSION)
                     }
                 }
             }
@@ -433,22 +431,25 @@ class ServerUpdateAskHostTest {
 
     /**
      * A release message already asks for the update: once it closes, the prompt doesn't follow it in
-     * that session, through window changes; it comes back only after half an hour in the background.
-     * An ordinary message is followed by the prompt as before.
+     * that session (the one messages count), through window changes and a process Android ended and
+     * restored with the screen's saved session; it comes back in the next session. An ordinary message
+     * is followed by the prompt as before.
      */
     @Test
-    fun `the prompt never follows a release message in the same session`() {
+    fun `the prompt never follows a release message in the same session, even after a restored process`() {
         val appUpdates = appUpdates()
         val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.Soft(null))
-        var nowMs = 1_000_000L
-        val asks = ServerUpdateAsks(ask, MutableStateFlow(true), MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, nowMs = { nowMs }, track = { _, _ -> })
+        val store = MemoryUpdateAskStore()
+        fun process() = ServerUpdateAsks(ask, MutableStateFlow(true), store, 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _ -> })
+        val asks = mutableStateOf(process())
+        val session = mutableStateOf("a")
         val message = mutableStateOf<String?>("release")
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     AppUpdatesHost(appUpdates, compose.activity) {
                         if (message.value != null) QueuedMessage(onViewed = {})
-                        ServerUpdateAskHost(asks, appUpdates, promptAllowed = message.value == null, releaseMessageUp = message.value == "release")
+                        ServerUpdateAskHost(asks.value, appUpdates, promptAllowed = message.value == null, session = session.value, releaseMessageUp = message.value == "release")
                     }
                 }
             }
@@ -461,15 +462,13 @@ class ServerUpdateAskHostTest {
             compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertDoesNotExist()
         }
 
-        // A short trip to the background keeps the session; half an hour or more starts a new one.
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        nowMs += UPDATE_ASK_SESSION_GAP_MS - 1
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitForIdle()
+        // Android ends the process in the background; the restored screen keeps session a.
+        compose.runOnIdle { asks.value = process() }
+        move(BoxloreTestWindows.FOLD_BOOK)
+        move(BoxloreTestWindows.PHONE)
         compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertDoesNotExist()
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        nowMs += UPDATE_ASK_SESSION_GAP_MS
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        compose.runOnIdle { session.value = "b" }
         compose.onNodeWithTag(UPDATE_PROMPT_TAG).assertIsDisplayed()
 
         // An ordinary message isn't an update ask: the prompt, put back behind it, returns when it closes.
@@ -491,5 +490,6 @@ class ServerUpdateAskHostTest {
 
     private companion object {
         const val MESSAGE = "A queued message"
+        const val SESSION = "session"
     }
 }

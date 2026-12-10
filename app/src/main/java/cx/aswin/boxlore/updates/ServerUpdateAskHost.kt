@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
@@ -70,23 +69,21 @@ internal interface UpdateAskActions {
 /**
  * Shows what boxlore's server asks of this version ([ServerUpdateAsks]): the page whenever it is
  * required, the prompt only when [promptAllowed] (after onboarding, with no other message open) and
- * the updater has found an update. While [releaseMessageUp] (a message about a newer release is
- * showing) the prompt is put off to the next session, so the two never ask back to back. Both update
- * the way announcements do: the updater opens, and a direct install starts downloading. While the
- * updater is open it covers the page, so its progress and Install stay on top; closing it returns to the page.
+ * the updater has found an update. [session] is the screen's session as messages count it; while
+ * [releaseMessageUp] (a message about a newer release is showing) the prompt is put off to the next
+ * one, so the two never ask back to back. Both update the way announcements do: the updater opens,
+ * and a direct install starts downloading. While the updater is open it covers the page, so its
+ * progress and Install stay on top; closing it returns to the page.
  */
 @Composable
-fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllowed: Boolean, releaseMessageUp: Boolean = false) {
+fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllowed: Boolean, session: String, releaseMessageUp: Boolean = false) {
     val screen by asks.screen.collectAsStateWithLifecycle()
     val updaterOpen by updates.visible.collectAsStateWithLifecycle()
     val check by updates.checker.state.collectAsStateWithLifecycle()
-    // Sessions as messages count them: a new one after half an hour or more in the background.
-    LifecycleStartEffect(asks) {
-        asks.started()
-        onStopOrDispose { asks.stopped() }
-    }
-    LaunchedEffect(asks, releaseMessageUp) {
-        if (releaseMessageUp) asks.releaseMessageUp()
+    LaunchedEffect(asks, session, releaseMessageUp) {
+        // The hold first, so the new session never opens the prompt behind the message.
+        if (releaseMessageUp) asks.releaseMessageUp(session)
+        asks.inSession(session)
     }
     val actions = remember(asks, updates) {
         val openUpdater = { if (updates.usesPlay) updates.open(checkNow = true) else updates.openAndDownload() }
@@ -116,6 +113,17 @@ fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllow
         }
     }
     ServerUpdateAskContent(screen, updates.usesPlay, promptAllowed, updaterOpen, check, actions)
+}
+
+/**
+ * boxlore's message and poll sheets ([content]), composed only while the update page isn't up: the
+ * page always wins. A message that waits stays queued, uncounted, and comes up once the listener
+ * continues without updating.
+ */
+@Composable
+fun BehindUpdatePage(asks: ServerUpdateAsks, content: @Composable () -> Unit) {
+    val pageUp by asks.messagesWait.collectAsStateWithLifecycle()
+    if (!pageUp) content()
 }
 
 @Composable

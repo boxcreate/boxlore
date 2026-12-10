@@ -28,19 +28,22 @@ sealed interface UpdateAskScreen {
     data object Required : UpdateAskScreen
 }
 
-/** When the update prompt last showed, so it shows at most once a day for each version. */
+/**
+ * When the update prompt last showed, so it shows at most once a day for each version, and the
+ * session in which a message about a newer release was up ([heldSession]), so the prompt waits for
+ * the next one. Both outlive the process, as a restored screen keeps its session.
+ */
 internal interface UpdateAskStore {
     var promptedDay: Long
     var promptedVersion: Long
+    var heldSession: String?
 }
 
 internal class MemoryUpdateAskStore : UpdateAskStore {
     override var promptedDay = -1L
     override var promptedVersion = -1L
+    override var heldSession: String? = null
 }
-
-/** How long boxlore stays in the background before coming back starts a new session, as for messages. */
-internal const val UPDATE_ASK_SESSION_GAP_MS = 30L * 60 * 1000
 
 /**
  * The server's update ask turned into what the app shows (application-scoped, so it survives
@@ -50,8 +53,9 @@ internal const val UPDATE_ASK_SESSION_GAP_MS = 30L * 60 * 1000
  *   process when the listener continues without updating. While it is up, messages and polls wait
  *   ([messagesWait]);
  * - the prompt shows at most once a day for each version: [promptShown] records it when it is on
- *   screen, and it stays until the listener answers it. After a message about a newer release
- *   ([releaseMessageUp]) it waits for the next session, so the two never ask back to back.
+ *   screen, and it stays until the listener answers it. Sessions are the ones messages count
+ *   ([inSession]); after a message about a newer release ([releaseMessageUp]) the prompt waits for
+ *   the next one, so the two never ask back to back.
  *
  * Each showing and each choice is sent once as `app_update_ask_action` ([track]).
  */
@@ -62,28 +66,28 @@ class ServerUpdateAsks internal constructor(
     private val versionCode: Long,
     private val today: () -> LocalDate,
     scope: CoroutineScope,
-    private val nowMs: () -> Long = System::currentTimeMillis,
     private val track: (kind: String, action: String) -> Unit = AppUpdateAskAnalyticsTracks::trackAppUpdateAskAction,
 ) {
     private val promptOpen = MutableStateFlow(false)
     private val continued = MutableStateFlow(false)
 
-    // A message about a newer release was up in this session: the prompt waits for the next one.
-    @Volatile private var promptHeld = false
-    private var stoppedAtMs: Long? = null
+    // The session as messages count it; until the screen names it, the prompt waits.
+    @Volatile private var session: String? = null
     private var pageSent = false
 
-    // Bumped when the prompt's record or hold changes or the app comes to the foreground, so a new day is seen.
+    // Bumped when the prompt's record, the session or the hold changes, or the app comes to the foreground, so a new day is seen.
     private val recheck = MutableStateFlow(0)
 
     val screen: StateFlow<UpdateAskScreen> = combine(ask, online, promptOpen, continued, recheck) { ask, online, open, continued, _ ->
-        updateAskScreen(ask, online = online, continued = continued, promptOpen = open, promptDue = promptDue(), promptHeld = promptHeld, today = today())
+        updateAskScreen(ask, online = online, continued = continued, promptOpen = open, promptDue = promptDue(), promptHeld = promptHeld(), today = today())
     }.stateIn(scope, SharingStarted.Eagerly, UpdateAskScreen.None)
 
     /** True while the update page is up (or the updater above it): messages and polls wait, so the page always wins. */
     val messagesWait: StateFlow<Boolean> = screen.map { it == UpdateAskScreen.Required }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private fun promptDue(): Boolean = store.promptedVersion != versionCode || store.promptedDay != today().toEpochDay()
+
+    private fun promptHeld(): Boolean = session.let { it == null || it == store.heldSession }
 
     /** The prompt is on screen: it counts as today's and stays until it is answered. Sent once per showing. */
     fun promptShown() {
@@ -126,29 +130,24 @@ class ServerUpdateAsks internal constructor(
     }
 
     /**
-     * A message about a newer release is up: it already asks for the update, so the prompt waits for
-     * the next session instead of following it (and closes if it was open behind the message).
+     * The screen's session, as messages count it: kept through window changes, a recreated screen and
+     * a restored process; a new one is where a prompt held after a release message may show again.
      */
-    fun releaseMessageUp() {
-        if (promptHeld) return
-        promptHeld = true
-        promptOpen.value = false
+    fun inSession(session: String) {
+        if (this.session == session) return
+        this.session = session
         recheck.value++
     }
 
-    /** boxlore's screen started: after [UPDATE_ASK_SESSION_GAP_MS] or more in the background, a new session begins. */
-    fun started() {
-        val stoppedAt = stoppedAtMs
-        stoppedAtMs = null
-        if (stoppedAt != null && nowMs() - stoppedAt >= UPDATE_ASK_SESSION_GAP_MS && promptHeld) {
-            promptHeld = false
-            recheck.value++
-        }
-    }
-
-    /** boxlore's screen stopped (the background, or a recreated screen, which starts again at once). */
-    fun stopped() {
-        stoppedAtMs = nowMs()
+    /**
+     * A message about a newer release is up in [session]: it already asks for the update, so the
+     * prompt waits for the next session instead of following it (and closes if it was open behind it).
+     */
+    fun releaseMessageUp(session: String) {
+        if (store.heldSession == session) return
+        store.heldSession = session
+        promptOpen.value = false
+        recheck.value++
     }
 
     /** The app came to the foreground: a prompt put off yesterday may show again today. */
@@ -208,5 +207,10 @@ private class AndroidUpdateAskStore(context: Context) : UpdateAskStore {
         get() = prefs.getLong("server_ask_version", -1L)
         set(value) {
             prefs.edit { putLong("server_ask_version", value) }
+        }
+    override var heldSession: String?
+        get() = prefs.getString("server_ask_held_session", null)
+        set(value) {
+            prefs.edit { putString("server_ask_held_session", value) }
         }
 }
