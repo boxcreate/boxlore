@@ -619,9 +619,31 @@ class FeedbackViewModelTest {
         advanceUntilIdle()
         assertEquals("feature", bug.uiState.value.choice.id)
         assertFalse(bug.uiState.value.attachDiagnostics)
+        bug.onMessageChanged("It crashed")
+        assertEquals(false, prefs.getFeedbackDraft()?.attachDiagnostics)
         bugSupport.meta.value = bugSupport.meta.value.copy(categories = listOf(SupportCategory("bug", "Bug"), SupportCategory("other", "Other")))
         advanceUntilIdle()
         assertEquals("bug", bug.uiState.value.choice.id)
+        assertTrue(bug.uiState.value.attachDiagnostics)
+        // The saved draft keeps the change, so reopening Feedback doesn't turn diagnostics back off.
+        assertEquals(true, prefs.getFeedbackDraft()?.attachDiagnostics)
+
+        // While a linked report is going out, the server's list can't change what it was sent with.
+        bugSupport.sendGate = CompletableDeferred()
+        bugSupport.result = SendResult.Failed
+        bug.onSubmit()
+        advanceUntilIdle()
+        bugSupport.meta.value = bugSupport.meta.value.copy(categories = listOf(SupportCategory("feature", "Idea"), SupportCategory("other", "Other")))
+        advanceUntilIdle()
+        assertTrue(bug.uiState.value.attachDiagnostics)
+        bugSupport.sendGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(bugSupport.sent.single().diagnostics != null)
+        // Once it settles, the form follows the list again.
+        assertFalse(bug.uiState.value.attachDiagnostics)
+        bugSupport.sendGate = null
+        bugSupport.meta.value = bugSupport.meta.value.copy(categories = listOf(SupportCategory("bug", "Bug"), SupportCategory("other", "Other")))
+        advanceUntilIdle()
         assertTrue(bug.uiState.value.attachDiagnostics)
         // Once the listener picks, the server's list no longer moves diagnostics.
         bug.onAttachDiagnosticsChanged(false)

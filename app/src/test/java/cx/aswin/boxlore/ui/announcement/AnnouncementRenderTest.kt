@@ -116,7 +116,7 @@ class AnnouncementRenderTest {
         val loader = ImageLoader.Builder(context).interceptorDispatcher(Dispatchers.Unconfined).components {
             add(
                 object : Interceptor {
-                    override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (fail) {
+                    override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (fail.also { imageRequests++ }) {
                         ErrorResult(null, chain.request, IOException("offline"))
                     } else {
                         SuccessResult(ColorDrawable(android.graphics.Color.RED), chain.request, DataSource.MEMORY)
@@ -127,6 +127,7 @@ class AnnouncementRenderTest {
         Coil.setImageLoader(loader)
     }
 
+    private var imageRequests = 0
     private val shown = mutableStateOf<Announcement?>(null)
     private var composed = false
 
@@ -543,6 +544,15 @@ class AnnouncementRenderTest {
         render(picture.copy(timestamp = 2))
         compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertDoesNotExist()
         assertEquals("The header drops to the shapes' height", 140.dp, compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot().height)
+        // The failed picture stays gone through sheet, panel and fold changes, even once pictures load again.
+        installImageLoader(fail = false)
+        val requests = imageRequests
+        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.FOLD_TABLETOP, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { _ ->
+            compose.waitForIdle()
+            compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
+            compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertDoesNotExist()
+        }
+        assertEquals("No new picture request", requests, imageRequests)
         assertEquals(0, dismissed)
     }
 
