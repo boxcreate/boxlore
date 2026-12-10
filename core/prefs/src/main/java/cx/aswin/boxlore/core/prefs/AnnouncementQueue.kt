@@ -7,7 +7,7 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
  * ([startsAtMs] inclusive, [endsAtMs] exclusive; null leaves that side open), and how many app
  * sessions its card may appear in ([maxShows]). [shows] counts the sessions it has appeared in so
  * far and [lastShownSession] names the latest, so the same session never counts twice.
- * [asideSession] is the session a poll was closed unanswered in: it stays away for the rest of it.
+ * [asideSession] is the session a message or poll was set aside in: it stays away for the rest of it.
  * [answeredSession] is the session a poll was answered in: only its thank-you stays up, through a
  * recreated screen in that session, and it never returns.
  */
@@ -34,7 +34,7 @@ data class AnnouncementPoll(val surveyId: String, val questionId: String, val ch
     val questionKey: String get() = "$surveyId/$questionId"
 }
 
-/** How the listener left a message with an id ([AnnouncementQueue]). */
+/** How the listener left a message ([AnnouncementQueue]). */
 sealed interface AnnouncementOutcome {
     /** Dismissed or acted on: it leaves the queue and its id is remembered. */
     data object Finished : AnnouncementOutcome
@@ -42,7 +42,10 @@ sealed interface AnnouncementOutcome {
     /** A poll was answered in [session]: its id is remembered at once, and it stays only for its thank-you. */
     data class Answered(val session: String) : AnnouncementOutcome
 
-    /** A poll closed unanswered in [session]: that counted as one of its shows, and it may come back later. */
+    /**
+     * Set aside in [session] (Not now, Back or a swipe; a poll closed unanswered): that counted as one of
+     * its shows, and it comes back in a later session while it has shows left. The slot has no limit.
+     */
     data class SetAside(val session: String) : AnnouncementOutcome
 }
 
@@ -61,7 +64,8 @@ enum class AnnouncementPushState {
 /**
  * The rules of the in-app message queue. A message without an id ([Announcement.schedule] null) is
  * the single slot older builds use: it waits until the listener dismisses it or acts on it, as it
- * always has. Messages with an id wait in arrival order and show only while [isEligible].
+ * always has, and set aside it comes back in the next session. Messages with an id wait in arrival
+ * order and show only while [isEligible].
  */
 object AnnouncementQueue {
     /** At most this many messages wait at once, the slot included; the oldest with an id is dropped. */
@@ -78,10 +82,11 @@ object AnnouncementQueue {
 
     /**
      * Started, not ended, and with a show left (or already counted in [session], so it stays up).
-     * An answered poll, or one set aside in [session], is not.
+     * An answered poll, or a message set aside in [session], is not. The slot's message has no dates
+     * or show limit.
      */
     fun isEligible(announcement: Announcement, nowMs: Long, session: String): Boolean {
-        val schedule = announcement.schedule ?: return true
+        val schedule = announcement.schedule ?: return announcement.slotAsideSession != session
         if (schedule.answered || schedule.asideSession == session) return false
         if (schedule.startsAtMs != null && nowMs < schedule.startsAtMs) return false
         if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return false

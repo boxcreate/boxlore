@@ -43,6 +43,9 @@ internal class AnnouncementPreferences(
         /** The session the slot's message last counted a view in. */
         val SLOT_SHOWN_SESSION = stringPreferencesKey("announcement_shown_session")
 
+        /** The session the slot's message was set aside in; it comes back in the next one. */
+        val SLOT_ASIDE_SESSION = stringPreferencesKey("announcement_aside_session")
+
         /** Messages with an id, oldest first ([AnnouncementQueueJson]). */
         val QUEUE = stringPreferencesKey("announcement_queue")
 
@@ -75,6 +78,7 @@ internal class AnnouncementPreferences(
             if (announcement.schedule == null) {
                 writeSlot(pref, announcement)
                 pref.remove(AnnouncementKeys.SLOT_SHOWN_SESSION)
+                pref.remove(AnnouncementKeys.SLOT_ASIDE_SESSION)
             } else {
                 val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
                 writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs, answered))
@@ -109,14 +113,14 @@ internal class AnnouncementPreferences(
      * The listener left [announcement] as [outcome]. Dismissed or acted on, it leaves the queue; an
      * answered poll stays for its thank-you; either way its id is remembered, so a resent copy stays
      * away. An answered poll's question is remembered too, so the same question sent under another id
-     * never asks again. A poll set aside stays queued for a later session. The slot's message is only
-     * ever finished.
+     * never asks again. A message or poll set aside stays for a later session, the slot's message too.
      */
     suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) {
         dataStore.edit { pref ->
             val messageId = announcement.schedule?.messageId
             if (messageId == null) {
-                if (readSlot(pref)?.timestamp == announcement.timestamp) clearSlot(pref)
+                if (readSlot(pref)?.timestamp != announcement.timestamp) return@edit
+                if (outcome is AnnouncementOutcome.SetAside) pref[AnnouncementKeys.SLOT_ASIDE_SESSION] = outcome.session else clearSlot(pref)
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
@@ -175,6 +179,7 @@ internal class AnnouncementPreferences(
             releaseVersionCode = pref[AnnouncementKeys.RELEASE_CODE] ?: 0,
             releaseUrl = pref[AnnouncementKeys.RELEASE_URL],
             style = pref[AnnouncementKeys.STYLE],
+            slotAsideSession = pref[AnnouncementKeys.SLOT_ASIDE_SESSION],
         )
     }
 
@@ -227,6 +232,7 @@ internal class AnnouncementPreferences(
             AnnouncementKeys.TIMESTAMP, AnnouncementKeys.PRESENTATION, AnnouncementKeys.TONE, AnnouncementKeys.IMAGE_STYLE,
             AnnouncementKeys.RELEASE, AnnouncementKeys.INCLUDE_PLAY, AnnouncementKeys.TEST_ONLY, AnnouncementKeys.RELEASE_CODE,
             AnnouncementKeys.RELEASE_URL, AnnouncementKeys.STYLE, AnnouncementKeys.SLOT_SHOWN_SESSION,
+            AnnouncementKeys.SLOT_ASIDE_SESSION,
         ).forEach { pref.remove(it) }
     }
 }

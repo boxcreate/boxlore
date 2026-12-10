@@ -22,6 +22,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -552,7 +553,8 @@ private fun HomeScreenBottomSheets(
 /**
  * Home's review prompt once it is decided ([show]). It waits while boxlore's message sheet is up
  * ([LocalMessageSheetUp]), counts as shown ([onDisplayed]) once Home is resumed with it on screen, and
- * holds the next message while it shows ([PromptSheetShowing]).
+ * holds the next message while it shows ([PromptSheetShowing]). Once shown it stays up through a
+ * recreated screen, as Home's survey does, so a message coming back never takes its place.
  */
 @Composable
 @Suppress("LongParameterList") // Whether it shows, its count, and one callback per thing the listener can do.
@@ -564,10 +566,17 @@ internal fun ReviewPromptHost(
     onNavigateToReview: () -> Unit,
     onNavigateToFeedback: () -> Unit,
 ) {
-    if (!show || LocalMessageSheetUp.current) return
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(show) { if (!show) shown = false }
+    if (!show || (LocalMessageSheetUp.current && !shown)) return
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { onDisplayed() }
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (!shown) {
+                shown = true
+                onDisplayed()
+            }
+        }
     }
     PromptSheetShowing()
     cx.aswin.boxlore.feature.home.components.ReviewPromptSheet(

@@ -6,8 +6,10 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -73,6 +75,9 @@ class InAppMessageQueueTest {
     /** The session a card's button opened something in, as the app root keeps it. */
     private val actedIn = mutableStateOf<String?>(null)
 
+    /** Each frame: whether the queue was still loading, and whether Home's prompts were told a message may be up. */
+    private val promptFrames = mutableListOf<Pair<Boolean, Boolean>>()
+
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
     }
@@ -100,8 +105,13 @@ class InAppMessageQueueTest {
                 AnnouncementOutcome.Finished -> queue.value.orEmpty().filterNot { AnnouncementQueue.key(it) == key }
                 is AnnouncementOutcome.Answered ->
                     queue.value.orEmpty().map { if (AnnouncementQueue.key(it) == key) it.copy(schedule = it.schedule!!.copy(answeredSession = outcome.session)) else it }
-                is AnnouncementOutcome.SetAside ->
-                    queue.value.orEmpty().map { if (AnnouncementQueue.key(it) == key) it.copy(schedule = it.schedule!!.copy(asideSession = outcome.session)) else it }
+                is AnnouncementOutcome.SetAside -> queue.value.orEmpty().map { waiting ->
+                    when {
+                        AnnouncementQueue.key(waiting) != key -> waiting
+                        waiting.schedule == null -> waiting.copy(slotAsideSession = outcome.session)
+                        else -> waiting.copy(schedule = waiting.schedule!!.copy(asideSession = outcome.session))
+                    }
+                }
             }
         }
     }
@@ -141,9 +151,12 @@ class InAppMessageQueueTest {
                         queue.value = list.filterNot { AnnouncementQueue.isSpent(it, now, session) }
                     }
                 }
+                // The app root reads the queue from storage, so a new or recreated screen has it only after its first frame.
+                val loaded by produceState(false) { value = true }
+                val loadedQueue = queue.value.takeIf { loaded }
                 // Held and put first as the app root does.
                 val up = rememberUpAnnouncement(
-                    queue.value,
+                    loadedQueue,
                     session,
                     unsavedEndings,
                     held = held.value || actedIn.value == session,
@@ -165,6 +178,7 @@ class InAppMessageQueueTest {
                         onActionEnded = { actedIn.value = session },
                     )
                 }
+                SideEffect { promptFrames += (loadedQueue == null) to messageSheetMayBeUp(loadedQueue, up) }
             }
         }
     }
@@ -472,7 +486,7 @@ class InAppMessageQueueTest {
     }
 
     @Test
-    fun `Not now or Back sets a message aside like a poll, while its close icon ends it for good`() {
+    fun `Not now or Back sets a message aside like a poll, with or without an id, while its close icon ends it for good`() {
         val ask = message("ask", at = 1, maxShows = 3).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
         queue.value = listOf(ask)
         compose.setContent { Host() }
@@ -501,6 +515,30 @@ class InAppMessageQueueTest {
         assertTrue(queue.value!!.isEmpty())
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Message ask").assertDoesNotExist()
+
+        // A message sent without an id, such as a release card, is set aside the same way, and with no
+        // show limit it comes back in every later session until it is closed.
+        compose.runOnIdle { queue.value = listOf(slot(at = 2).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")) }
+        compose.waitForIdle()
+        compose.walkWindows(window, BoxloreTestWindows.TABLET) {
+            compose.onNodeWithText("Not now").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Message slot").assertDoesNotExist()
+        }
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message slot").assertDoesNotExist()
+        repeat(3) {
+            leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+            compose.onNodeWithText("Message slot").assertExists()
+            compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithText("Message slot").assertDoesNotExist()
+        }
+        assertEquals(4, viewedSlot(at = 2))
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
     }
 
     @Test
@@ -547,11 +585,24 @@ class InAppMessageQueueTest {
         assertShowing("first", hidden = "later")
         now = 10_000
 
+        val beforeRestore = promptFrames.size
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         assertShowing("first", hidden = "later")
         assertEquals(1, queue.value!!.first { it.schedule!!.messageId == "first" }.schedule!!.shows)
         assertEquals(1, viewed("first"))
+        // From its first frame, while the queue loads, the recreated screen tells Home's prompts a
+        // message may be up, so a waiting survey never opens under the card coming back.
+        val recreated = promptFrames.drop(beforeRestore)
+        assertTrue("The queue was still loading in the first frame", recreated.first().first)
+        assertTrue(recreated.all { (_, mayBeUp) -> mayBeUp })
+
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
+        assertFalse("With no message left the prompts may show", promptFrames.last().second)
     }
 
     private companion object {
