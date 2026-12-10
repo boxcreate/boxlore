@@ -302,6 +302,21 @@ class EchoOnboardingScreenTest {
     }
 
     @Test
+    fun `a newer turn kind with a question but no choices shows plainly and takes a written answer`() {
+        val plain = GuidedOnboardingLogic.accept(GuidedOnboardingTurn(2, "poll", "Noted.", "Anything else I should know?", intent = "poll"))
+        state.value = laterTurn().copy(aiOptions = plain.choices, aiGuidedTurn = plain)
+        render()
+        compose.onNodeWithText("Anything else I should know?").assertIsDisplayed()
+        compose.onNodeWithTag("echo_primary").assertIsNotEnabled()
+        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("echo_something_else").performClick()
+        settle()
+        compose.onNodeWithTag("echo_answer_input").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("echo_use_choices").fetchSemanticsNodes().isEmpty())
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
     fun `a named show offers a search for it`() {
         state.value = laterTurn().copy(aiSearchSuggestion = "Serial")
         render()
