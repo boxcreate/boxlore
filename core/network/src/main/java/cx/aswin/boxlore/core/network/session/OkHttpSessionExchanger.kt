@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.core.network.session
 
+import cx.aswin.boxlore.core.network.ClientIdentity
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,13 +16,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * `POST /auth/session` over a plain client (no session interceptor). The App Check token travels
- * only here, as `X-Firebase-AppCheck`.
+ * only here, as `X-Firebase-AppCheck`. [clientIdentity] gives the [ClientIdentity.HEADER] value.
  */
 class OkHttpSessionExchanger(
     apiBaseUrl: String,
     private val client: OkHttpClient,
     private val appVersion: () -> String?,
     private val channel: () -> String?,
+    private val clientIdentity: () -> String? = { null },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : SessionExchanger {
     private val url: HttpUrl = (apiBaseUrl.trimEnd('/') + ApiSessionManager.AUTH_SESSION_PATH).toHttpUrl()
@@ -40,6 +42,7 @@ class OkHttpSessionExchanger(
                 request.appCheckToken?.let { header("X-Firebase-AppCheck", it) }
                 appVersion()?.let { header("X-App-Version", it) }
                 channel()?.let { header("X-App-Channel", it) }
+                clientIdentity()?.let { header(ClientIdentity.HEADER, it) }
             }
             .build()
         try {
