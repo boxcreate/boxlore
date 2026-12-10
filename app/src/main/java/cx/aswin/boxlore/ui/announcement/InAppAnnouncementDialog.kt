@@ -26,7 +26,7 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 
 /**
- * Native Material 3 presentation; the admin's browser preview follows the same visual specification.
+ * Native Material 3 presentation.
  * A custom button shows only when [canOpen] accepts its link; the buttons are worked out again when
  * [canOpenKey], the state [canOpen] reads, changes. The card waits for [linksReady], so it is first seen,
  * and counted as viewed, with the buttons it keeps.
