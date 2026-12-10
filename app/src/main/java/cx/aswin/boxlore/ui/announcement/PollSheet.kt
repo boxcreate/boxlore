@@ -73,7 +73,8 @@ internal fun PollMessageHost(
     var answeredHere by rememberSaveable(key) { mutableStateOf(false) }
     var closed by rememberSaveable(key) { mutableStateOf(false) }
     val answered = answeredHere || announcement.schedule?.answered == true
-    LaunchedEffect(key) {
+    // Left open into a new session, it counts there too.
+    LaunchedEffect(key, session) {
         if (!answered && announcementWrite(true) { store.recordView(announcement, session) }) AnalyticsHelper.trackSurveyShown(poll.surveyId, messageId)
     }
     if (closed) return

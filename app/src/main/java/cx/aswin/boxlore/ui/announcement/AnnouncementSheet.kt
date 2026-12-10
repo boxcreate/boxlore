@@ -44,9 +44,9 @@ import cx.aswin.boxlore.ui.NativeDialogSystemBars
  * centred words, steps, and full-width buttons. Every presentation keeps a close icon in its top
  * end corner as well as the type's own close button. A message with a picture shows the picture
  * whole instead of the header art ([AnnouncementPicture]), with its label and close icon in a row
- * above it, so nothing covers the picture whatever the scroll. Swiping the sheet away, Back, the close icon and
- * the close button all go through [dismiss]; a tap outside never closes a message, so a stray tap
- * doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
+ * above it, so nothing covers the picture whatever the scroll. The close icon and Got it end the
+ * message ([dismiss]); Not now, swiping the sheet away and Back set it aside for later ([setAside]);
+ * a tap outside never closes a message, so a stray tap doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
  * changes size. A picture that fails to load gives way to the type's art for
  * as long as the message shows, whatever the window does.
  */
@@ -58,16 +58,20 @@ internal fun AnnouncementHost(
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
+    setAside: () -> Unit,
     act: (String) -> Unit,
 ) {
     var imageFailed by remember(announcement) { mutableStateOf(false) }
     val parts = remember(announcement, imageFailed) { AnnouncementParts.of(announcement, imageFailed) { imageFailed = true } }
     if (fullscreen) {
-        AnnouncementFullScreenHost(parts, actions, bodyScroll, dismiss, act)
+        AnnouncementFullScreenHost(parts, actions, bodyScroll, AnnouncementClosing(dismiss, setAside), act)
     } else {
-        AnnouncementSheetHost(parts, actions, bodyScroll, dismiss, act)
+        AnnouncementSheetHost(parts, actions, bodyScroll, AnnouncementClosing(dismiss, setAside), act)
     }
 }
+
+/** The two ways past a message: [done] ends it (the close icon, Got it); [later] sets it aside (Not now, Back, a swipe). */
+internal data class AnnouncementClosing(val done: () -> Unit, val later: () -> Unit)
 
 /** What the sheet draws for one announcement, worked out once. */
 internal data class AnnouncementParts(
@@ -99,18 +103,18 @@ private fun AnnouncementSheetHost(
     parts: AnnouncementParts,
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
-    dismiss: () -> Unit,
+    closing: AnnouncementClosing,
     act: (String) -> Unit,
 ) {
-    AnnouncementSheetFrame(parts, bodyScroll, dismiss, words = { AnnouncementWords(parts) }) { modifier ->
-        AnnouncementButtons(parts.kind, actions, dismiss, act, modifier)
+    AnnouncementSheetFrame(parts, bodyScroll, closing.done, setAside = closing.later, words = { AnnouncementWords(parts) }) { modifier ->
+        AnnouncementButtons(parts.kind, actions, closing, act, modifier)
     }
 }
 
 /**
  * The message sheet every in-app message shares: the header and [words] scroll above the [buttons],
- * which stay in reach, and a close icon stays in the top end corner. Swiping it away, Back and the
- * close icon go through [dismiss]; a tap outside leaves it open.
+ * which stay in reach, and a close icon stays in the top end corner. The close icon goes through
+ * [dismiss], swiping it away and Back through [setAside]; a tap outside leaves it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +122,7 @@ internal fun AnnouncementSheetFrame(
     parts: AnnouncementParts,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
+    setAside: () -> Unit = dismiss,
     words: @Composable () -> Unit,
     buttons: @Composable (Modifier) -> Unit,
 ) {
@@ -126,7 +131,7 @@ internal fun AnnouncementSheetFrame(
     val metrics = announcementSheetHeader(parts.kind, windowHeightDp)
     val picture = parts.imageUrl != null
     BoxloreModalBottomSheet(
-        onDismissRequest = dismiss,
+        onDismissRequest = setAside,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetMaxWidth = ANNOUNCEMENT_SHEET_MAX_WIDTH,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
@@ -161,14 +166,16 @@ private fun AnnouncementFullScreenHost(
     parts: AnnouncementParts,
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
-    dismiss: () -> Unit,
+    closing: AnnouncementClosing,
     act: (String) -> Unit,
 ) {
+    val dismiss = closing.done
     val surface = MaterialTheme.colorScheme.surface
     // On tablets the dialog's panel already sits below the system bars.
     val inTabletPanel = LocalBoxloreWindowLayout.current.usesTabletLayout
     BoxloreDialog(
-        onDismissRequest = dismiss,
+        // Back sets it aside, as Not now does.
+        onDismissRequest = closing.later,
         // On tablets it is a panel over the dimmed app; a tap there leaves it open.
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         maxWidth = 640.dp,
@@ -199,7 +206,7 @@ private fun AnnouncementFullScreenHost(
                 AnnouncementButtons(
                     parts.kind,
                     actions,
-                    dismiss,
+                    closing,
                     act,
                     Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                         .padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = 16.dp, bottom = 28.dp),

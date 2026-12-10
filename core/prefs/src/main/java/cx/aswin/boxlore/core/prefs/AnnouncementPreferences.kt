@@ -49,6 +49,9 @@ internal class AnnouncementPreferences(
         /** Ids dismissed, acted on or shown out, so a resent copy stays away. */
         val DONE_IDS = stringPreferencesKey("announcement_done_ids")
 
+        /** Questions this phone answered in a poll ([AnnouncementPoll.questionKey]), so a poll sent again under a new id never asks again. */
+        val ANSWERED_QUESTIONS = stringPreferencesKey("announcement_answered_questions")
+
         /** Ids whose notification went up, so a resend never posts a second one. */
         val NOTIFIED_IDS = stringPreferencesKey("announcement_notified_ids")
     }
@@ -73,7 +76,8 @@ internal class AnnouncementPreferences(
                 writeSlot(pref, announcement)
                 pref.remove(AnnouncementKeys.SLOT_SHOWN_SESSION)
             } else {
-                writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs))
+                val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
+                writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs, answered))
             }
             dropOldestPastLimit(pref)
         }
@@ -104,7 +108,9 @@ internal class AnnouncementPreferences(
     /**
      * The listener left [announcement] as [outcome]. Dismissed or acted on, it leaves the queue; an
      * answered poll stays for its thank-you; either way its id is remembered, so a resent copy stays
-     * away. A poll set aside stays queued for a later session. The slot's message is only ever finished.
+     * away. An answered poll's question is remembered too, so the same question sent under another id
+     * never asks again. A poll set aside stays queued for a later session. The slot's message is only
+     * ever finished.
      */
     suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) {
         dataStore.edit { pref ->
@@ -114,6 +120,11 @@ internal class AnnouncementPreferences(
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
+                val question = announcement.poll?.questionKey
+                if (outcome is AnnouncementOutcome.Answered && question != null) {
+                    val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
+                    pref[AnnouncementKeys.ANSWERED_QUESTIONS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question)))
+                }
             }
         }
     }

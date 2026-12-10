@@ -244,17 +244,20 @@ private fun Modifier.square(): Modifier = layout { measurable, constraints ->
 /**
  * Full-width buttons, the main one first. With nothing to do, one button closes the message;
  * otherwise the actions come first and a text button closes it, in the type's words
- * ([announcementDismissLabel]). Release cards keep their update and GitHub buttons.
+ * ([announcementDismissLabel]): Got it ends it, Not now sets it aside for a later session
+ * ([AnnouncementClosing]). Release cards keep their update and GitHub buttons.
  */
 @Composable
-internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<AnnouncementAction>, dismiss: () -> Unit, act: (String) -> Unit, modifier: Modifier = Modifier) {
-    val dismissLabel = stringResource(announcementDismissLabel(kind, hasActions = actions.isNotEmpty()))
+internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<AnnouncementAction>, closing: AnnouncementClosing, act: (String) -> Unit, modifier: Modifier = Modifier) {
+    val label = announcementDismissLabel(kind, hasActions = actions.isNotEmpty())
+    val close = if (label == R.string.announcement_dismiss) closing.later else closing.done
+    val dismissLabel = stringResource(label)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (actions.isEmpty()) {
-            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
+            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
         } else {
             actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
-            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
+            TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
         }
     }
 }

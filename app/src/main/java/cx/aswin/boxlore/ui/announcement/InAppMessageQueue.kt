@@ -166,6 +166,8 @@ internal fun InAppMessageHost(
     InAppAnnouncementDialog(
         announcement = announcement,
         onDismiss = { scope.launch { store.end(announcement, putAway = onUnsavedEnding) } },
+        // Not now on a message means what it means on a poll: back in a later session while it has shows left.
+        onSetAside = { scope.launch { store.end(announcement, AnnouncementOutcome.SetAside(session), onUnsavedEnding) } },
         onAction = { route ->
             if (onAction(announcement, route)) {
                 onActionEnded()

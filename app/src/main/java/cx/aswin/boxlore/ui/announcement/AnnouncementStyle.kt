@@ -78,8 +78,9 @@ private const val BOXLORE = "boxlore"
 
 /**
  * The words on the button that closes a message beside its actions: "Got it" for tips and
- * important notes the listener reads and moves on from, "Not now" for questions, updates and
- * news they may come back to. A message with no actions always closes with "Got it".
+ * important notes the listener reads and moves on from, which ends them; "Not now" for questions,
+ * updates and news they may come back to, which sets them aside until a later session while they
+ * have shows left. A message with no actions always closes with "Got it".
  */
 @StringRes
 internal fun announcementDismissLabel(kind: AnnouncementKind, hasActions: Boolean): Int = when {

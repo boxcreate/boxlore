@@ -278,6 +278,19 @@ class AnnouncementPreferencesTest {
         repository.setAnnouncement(poll, nowMs = 7L)
         assertEquals("An answered poll never comes back", listOf("Message other"), queuedTitles())
 
+        // The same question sent again under a new id is never asked again; a new question in that survey is.
+        val resent = poll.copy(title = "Asked again", timestamp = 8L, schedule = AnnouncementSchedule("poll-2"))
+        repository.setAnnouncement(resent, nowMs = 8L)
+        assertEquals(listOf("Message other"), queuedTitles())
+        val nextQuestion = resent.copy(title = "Next question", timestamp = 9L, poll = poll.poll!!.copy(questionId = "question-2"), schedule = AnnouncementSchedule("poll-3"))
+        repository.setAnnouncement(nextQuestion, nowMs = 9L)
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+        // Two copies of one question waiting under two ids: answering one takes the other away.
+        val twin = nextQuestion.copy(title = "Twin", timestamp = 10L, schedule = AnnouncementSchedule("poll-4"))
+        repository.setAnnouncement(twin, nowMs = 10L)
+        repository.finishAnnouncement(nextQuestion, AnnouncementOutcome.Answered("s3"))
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+
         // A stored poll missing its ids or answers is skipped; any other message still needs its words.
         val queueKey = stringPreferencesKey("announcement_queue")
         context.userPreferencesDataStore.edit {

@@ -2,6 +2,7 @@ package cx.aswin.boxlore.ui.announcement
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /** The queue's card as the app root hosts it, across live window changes and a recreated screen. */
 @RunWith(RobolectricTestRunner::class)
@@ -344,6 +346,14 @@ class InAppMessageQueueTest {
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Message twice").assertDoesNotExist()
         assertEquals(2, viewed("twice"))
+
+        // A poll left open counts its show in the new session too.
+        compose.runOnIdle { queue.value = listOf(poll("poll-1", at = 2, maxShows = 2)) }
+        compose.waitForIdle()
+        assertEquals(1, survey("shown", "poll-1"))
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Search").assertExists()
+        assertEquals(2, survey("shown", "poll-1"))
     }
 
     @Test
@@ -459,6 +469,38 @@ class InAppMessageQueueTest {
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Search").assertDoesNotExist()
         assertEquals("Both shows are used", 2, survey("shown", "poll-1"))
+    }
+
+    @Test
+    fun `Not now or Back sets a message aside like a poll, while its close icon ends it for good`() {
+        val ask = message("ask", at = 1, maxShows = 3).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
+        queue.value = listOf(ask)
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+
+        // It stays away for the rest of the session and comes back in the next one.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertExists()
+        assertEquals(2, viewed("ask"))
+
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertExists()
+        assertEquals(3, viewed("ask"))
+
+        // The close icon means done: it never comes back, whatever shows it had left.
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
     }
 
     @Test

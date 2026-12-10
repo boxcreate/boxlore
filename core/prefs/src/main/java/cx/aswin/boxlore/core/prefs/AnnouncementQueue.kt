@@ -29,7 +29,10 @@ data class AnnouncementSchedule(
  * A one-tap poll (FCM type `poll`): [surveyId] and [questionId] name the PostHog API survey and its
  * question, and [choices] are its answers in order. The message's title is the question.
  */
-data class AnnouncementPoll(val surveyId: String, val questionId: String, val choices: List<String>)
+data class AnnouncementPoll(val surveyId: String, val questionId: String, val choices: List<String>) {
+    /** Names the question this poll asks, whatever message carries it, so an answered one is never asked again. */
+    val questionKey: String get() = "$surveyId/$questionId"
+}
 
 /** How the listener left a message with an id ([AnnouncementQueue]). */
 sealed interface AnnouncementOutcome {
@@ -117,11 +120,19 @@ object AnnouncementQueue {
 
     /**
      * [queued] (messages with an id) after [incoming] arrives: an update to a waiting id keeps its
-     * place and its shows; a new id goes to the back. Ended messages and ids in [doneIds] are left out.
+     * place and its shows; a new id goes to the back. Ended messages, ids in [doneIds] and polls whose
+     * question is in [answeredQuestions] ([AnnouncementPoll.questionKey]), under any id, are left out.
      */
-    internal fun enqueue(queued: List<Announcement>, incoming: Announcement, doneIds: List<String>, nowMs: Long): List<Announcement> {
+    internal fun enqueue(
+        queued: List<Announcement>,
+        incoming: Announcement,
+        doneIds: List<String>,
+        nowMs: Long,
+        answeredQuestions: List<String> = emptyList(),
+    ): List<Announcement> {
         val schedule = incoming.schedule ?: return queued
         if (schedule.messageId in doneIds) return queued
+        if (incoming.poll?.questionKey?.let { it in answeredQuestions } == true) return queued
         val waiting = queued.filterNot { isSpent(it, nowMs, session = null) }
         if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return waiting
         val index = waiting.indexOfFirst { it.schedule?.messageId == schedule.messageId }
@@ -138,10 +149,17 @@ object AnnouncementQueue {
         return waiting.toMutableList().also { it[index] = updated }
     }
 
-    /** [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished] removes it. */
+    /**
+     * [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished]
+     * removes it. An answer also drops any other waiting poll that asks the same question.
+     */
     internal fun close(queued: List<Announcement>, messageId: String, outcome: AnnouncementOutcome): List<Announcement> = when (outcome) {
         AnnouncementOutcome.Finished -> queued.filterNot { it.schedule?.messageId == messageId }
-        is AnnouncementOutcome.Answered -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+        is AnnouncementOutcome.Answered -> {
+            val question = queued.firstOrNull { it.schedule?.messageId == messageId }?.poll?.questionKey
+            queued.filterNot { it.schedule?.messageId != messageId && question != null && it.poll?.questionKey == question }
+                .map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+        }
         is AnnouncementOutcome.SetAside -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(asideSession = outcome.session) } }
     }
 
