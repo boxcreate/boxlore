@@ -58,7 +58,7 @@ class AnnouncementPolicyTest {
 
         val card = fallback(payload)
         assertFalse(isReleaseAnnouncement(card))
-        assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card).map { it.kind })
+        assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card) { true }.map { it.kind })
         assertTrue(announcementAllowed(card, play = true, testBuild = false, installedVersion = 28))
         assertFalse(announcementAllowed(fallback(payload + ("test_mode" to "true")), play = false, testBuild = false, installedVersion = 28))
     }
