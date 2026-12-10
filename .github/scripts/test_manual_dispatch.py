@@ -88,6 +88,13 @@ class ManualDispatchTest(unittest.TestCase):
                 expected = "boxlore://library" if (route, kind) == ("library", "both") else route
                 self.assertEqual(data.get("route", ""), expected)
 
+    def test_a_feedback_link_names_a_category_the_server_lists(self):
+        for route, kind in (("feedback?category=playback&prompt=How%20is%20playback%3F", "both"), ("boxlore://feedback?category=general", "push")):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "category"):
+                sender.openable_link(args("--type", kind, "--route", route))
+        self.assertEqual(sender.openable_link(args("--route", "feedback?category=audio&source=q1")).route, "boxlore://feedback?category=audio&source=q1")
+        self.assertEqual(sender.openable_link(args("--type", "push", "--route", "feedback?prompt=Hi")).route, "feedback?prompt=Hi")
+
     def test_release_url_requires_release_alert_before_transport(self):
         transport = Mock()
         with self.assertRaisesRegex(ValueError, "Enable Release alert"):
