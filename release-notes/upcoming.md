@@ -25,6 +25,7 @@ Announcement title:
 ## New
 
 - The player can now close by itself when nothing is left to play, so you no longer have to swipe the miniplayer away. Turn it on in Settings › Playback › Close player at end of queue.
+- boxlore can now send you a quick poll as a message, and you answer it with a single tap.
 
 ## Improved
 
