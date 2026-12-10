@@ -23,7 +23,9 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - Failed `/v2` requests never fall back to v1: they keep the last good answer (`V2DiscoveryLastGood`, not for Lore's new-card check; `RecommendationsLastGood` per country, `fromLastGood`), else mark Home results `failed`, keeping what's shown. Quick-check refusals set `needsCheck`.
 - `/v2` answers cache under separate `v2|` keys.
 - `DiscoveryRouting` shares the ID translation; `BriefingLinks` builds Brief chapters and transcript links.
-- `RolloutSwitches`: feed-first show pages and Home server rows (off, fixed per process); upgrade repair, daily address check (on). Off pauses without marking done.
+- `RolloutSwitches`: feed-first show pages and Home's server section (off, fixed per process); upgrade repair, daily address check (on). Off pauses without marking done.
+- `homeSection(key, allowNetwork)`: Home's time-of-day section from `/v2/home/section` (`homesection/`), stored with its ETag in `noBackupFilesDir` and reused without a request until it expires (from the server's `Date`, capped at 6 h); failures back off, other 4xx are refused for a day, an offset mismatch asks once as `Etc/GMT∓H`. `cachedHomeSection(key)` reads the stored section only. `HomeSectionKey` is zone, UTC offset, region, languages, English-off and app version (refusals only); `HomeSection.drawableRows()` is the row rule Home and Explore share.
+- `content.SectionRowStrings`: the explicit table from the section's row title keys (`mood_<vibe>_title`) to the translated mood strings; no lookup by resource name.
 - `ChapterRepository`, `TranscriptRepository` and their offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; results sit in a bounded `TimedLruCache`, untranslated, so related-episode IDs are translated on every return.
 - `shownotes.ShowNotesParser`: publisher HTML links, handles and description chapters, without fetching pages.
 
@@ -109,7 +111,7 @@ src/main/java/cx/aswin/boxlore/core/catalog/
   Renumbered*.kt, Upgrade*.kt, LegacyRssRepair.kt, RolloutSwitches.kt
   PodcastNotificationRegistrar.kt, PendingNotificationRegistrations.kt, RssNotification*.kt
   SharedAppDependencies.kt, InstallReferrerManager.kt, ChapterRepository.kt, TranscriptRepository.kt, RemoteText.kt, SharedLoads.kt
-  backup/  content/  crosspromo/  logic/  ports/  privacy/  shownotes/  sync/
+  backup/  content/  crosspromo/  homesection/  logic/  ports/  privacy/  shownotes/  sync/
 src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawables
 ```
 
@@ -133,7 +135,7 @@ src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawab
 Never rename these:
 
 - SharedPreferences: `boxlore_discovery_last_good` (keys `v2_recommendations|<personal or home>|<country>`, each with `|fallback`), `boxlore_feed_reports`, `boxlore_notification_reregistrations`, `boxlore_pending_opml_imports` (feed address keys, plus `#misses:`, `#first_miss:` and `#last_miss:` keys), `boxlore_upgrade_repair_report`, `content_catalog_cache`, and `boxlore_player` / `boxlore_referrer_prefs`.
-- `noBackupFilesDir`: `upgrade_repair_notifications`, and the RSS consent and registration journals (URL fingerprints only).
+- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's stored section answer), and the RSS consent and registration journals (URL fingerprints only).
 - `FeedUrlSources` values: `feed_move`, `podcast_lookup`, `cloud_sync`, `feed_report`, `backup_restore`, `registry`, or a `registry:` source.
 - RTDB `tracked_podcasts/<show ID>` holds only `title`, `imageUrl` and optional HTTPS `feedUrl`; RSS rows use per-device keys. FCM topics: `new_ep_<show ID>`; `rss:` becomes `rss_` plus feed fingerprint.
 - Sync metadata version 3 (`IDENTITY_SYNC_METADATA_VERSION`) marks the identity catch-up done.

@@ -174,26 +174,52 @@ new greeting’s results can paint.
 Editorial rows load independently from personalized recommendations. A recommendation
 failure cannot block this section, and a curated failure omits only the affected rows.
 
-### Rows from the content catalog (rollout)
+### The section from boxlore's server (rollout)
 
-Behind the `home_server_rows` switch (default off, fixed for the process), the rows come from the
-content catalog (`GET /content/catalog/v3`, read from its cache and refreshed with its ETag once
-it expires) instead of the bundled moods:
+Behind the `home_server_rows` switch (default off, fixed for the process, so turning it off
+applies at the next app start), the whole time-of-day section, header and rows, comes from
+`GET /v2/home/section` instead of the app's own day split. The server picks the section from its
+schedule for the phone's time zone and sends, in one answer, the header (title key and English
+title, and one of the four marks or a still icon), the rows in order with their shows already
+picked, and when to ask again. Its default schedule mirrors the built-in moods: the same
+collections at the same hours (05:00, 12:00, 17:00, 23:00), so Home, Explore's For you chips and
+Android Auto agree.
 
-- The catalog's Home intents for the current daypart, chosen by the catalog's own daypart windows
-  (the app's dayparts stand in when no window holds the time), in catalog order.
-- Titles and subtitles are the catalog's fallback wording, or the app's own string for the key when
-  it has one; icons map from the catalog's icon key, else the matching bundled row's icon.
-- Each row reads its `providerQueryRef` through the same curated requests, then keeps playable,
-  fresh shows not already shown above, within the intent's minimum and maximum.
-- Episode rails, show rails and compact lists are drawn; any other layout uses the intent's fallback
-  layout, and a row with neither drawable is skipped on its own. Fewer than two rows, or a missing,
-  expired or unsupported catalog, keeps the bundled rows.
-- Analytics are the mood rows' events, with the intent ID as the row ID.
-- The saved catalog is read when Home loads, when the app's daypart changes and when one of the
-  catalog's windows starts or ends, never per playback tick. At Home's first load a missing or
-  expired catalog is fetched without holding the rows up, and applies from its next window change.
-  While catalog rows show, an app daypart change alone doesn't reload them.
+- **One answer, stored.** The answer is kept in `noBackupFilesDir` (`home_section_v1.json`), so it
+  survives process death and never travels in a backup. Until it expires, Home draws it with no
+  request: not at app start, not per playback tick. Expiry is read against the server's clock and
+  added to the phone's receive time, so a phone clock that is off doesn't stretch or shorten it.
+  The stored answer belongs to the phone's time zone, its UTC offset (which moves at a DST change),
+  the region and the languages; any change asks again.
+- **When Home asks.** At a Home load (a new `HomeViewModel`) Home draws the built-in header over
+  skeleton rows and waits up to 3 s; a later answer is stored and drawn at the next Home load or
+  the next change of the app's own time of day, never mid-view. While a server section shows,
+  ON_START after expiry and a timer at expiry (plus up to 30 s) ask again while it keeps drawing;
+  the answer swaps header and rows in one step, a 304 keeps them, a failure draws the built-in
+  section. The app's own daypart change does nothing while a server section shows: the answer's
+  times drive it.
+- **Built-in fallback.** The built-in section, header and rows exactly as before, shows whenever
+  the switch is off, no answer has come yet, the stored answer expired and the request failed or
+  the phone is offline, the server says to use it, or fewer than two rows can be drawn. Failures
+  back off (5 minutes, then 30, longer for a 429's `Retry-After`); other 4xx answers are stored as
+  refusals for a day, until the key changes or the app is updated. An answer whose UTC offset
+  differs from the phone's is asked for once more as `Etc/GMT∓H`, then the built-in section shows.
+- **Rows.** Home draws episode rails, show rails and compact lists (at most four shows); a row with
+  any other layout is left out. It takes the first rows, reserve included, that still have their
+  minimum once hidden shows are gone, so the reserve row steps in for one that came up short.
+  Played state is shown on them as on every row; nothing is filtered out for being played.
+- **Titles and icons.** Titles resolve through explicit tables (`HomeHeaderStrings`,
+  `SectionRowStrings`) to the app's translated strings, else the answer's English title. Icons are
+  the 16 built-in names or an outline the server sends (SVG path data on a 24x24 box, parsed with
+  Compose's path parser; anything else falls back to the name). A header with one of the four
+  marks animates it; with an icon instead, the icon draws still in the mark's place; a mark this
+  build doesn't know takes the closest one.
+- **Analytics.** `time_block_title` stays the header's English title. `section_id` (the server's,
+  or `built_in_<daypart>`) and `section_source` (`server`, or why the built-in section shows) go on
+  the recommendation events and on the time-of-day rows' impressions and taps. The rows report
+  their collection (`vibe_ids`, `rail_intent`) and English title.
+- **What it sends.** The time zone (for example `Europe/Berlin`), the region and the languages,
+  plus the stored answer's ETag. The UTC offset, history and IDs stay on the phone.
 - The switch is read only once the time-of-day picks are on, so listeners who turned them off are
   not counted in the rollout.
 

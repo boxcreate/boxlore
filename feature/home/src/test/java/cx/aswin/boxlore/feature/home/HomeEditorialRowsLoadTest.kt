@@ -1,145 +1,225 @@
 package cx.aswin.boxlore.feature.home
 
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
-import cx.aswin.boxlore.core.catalog.content.ContentIntent
-import cx.aswin.boxlore.core.catalog.content.ContentLayout
+import cx.aswin.boxlore.core.catalog.homesection.HomeSection
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionAnswer
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionHeader
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionIcon
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionKey
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionRow
 import cx.aswin.boxlore.core.model.Podcast
-import cx.aswin.boxlore.core.ranking.RankingObjective
-import cx.aswin.boxlore.core.ranking.RankingSurface
 import cx.aswin.boxlore.core.testing.TestFixtures
-import cx.aswin.boxlore.feature.home.logic.HomeServerRows
+import cx.aswin.boxlore.feature.home.logic.HomeSectionController
+import cx.aswin.boxlore.feature.home.logic.HomeSectionDisplay
+import cx.aswin.boxlore.feature.home.logic.HomeSectionPort
 import cx.aswin.boxlore.feature.home.logic.buildHomeEditorialRows
 import cx.aswin.boxlore.feature.home.logic.editorialRowDefinitionsFor
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Exercises the production collector behind Home's time-of-day rows, with the switch off and on. */
+/**
+ * The production collector behind Home's time-of-day section: header, rows and analytics always
+ * come out as one value; a server section draws its own rows with no curated read; the built-in
+ * section reads the curated collections as before; and the switch is read only once the section is on.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeEditorialRowsLoadTest {
-    private val rows = MutableStateFlow<List<HomeEditorialRow>>(emptyList())
-    private val loading = MutableStateFlow(true)
-    private val skeletons = MutableStateFlow<List<HomeEditorialRow>?>(null)
+    private val state = MutableStateFlow(HomeEditorialSection())
     private val fetches = mutableListOf<List<String>>()
     private val failures = mutableListOf<Exception>()
-    private val switchOff = HomeCatalogSource(switchOn = { false }, cached = { error("catalog read") }, refresh = { error("catalog fetched") })
+    private val morning = HomeSectionRequest("us", listOf("en"), ContentDaypart.MORNING)
 
     @Test
-    fun `with the switch off every time of day loads exactly today's bundled rows`() = runTest {
+    fun `with the switch off every time of day loads exactly the built-in rows, with no file read or request`() = runTest {
         ContentDaypart.entries.forEach { daypart ->
             fetches.clear()
             val podcasts = editorialRowDefinitionsFor(daypart).associate { it.providerId to listOf(show("${it.providerId}-1"), show("${it.providerId}-2")) }
+            val request = HomeSectionRequest("us", listOf("en"), daypart)
+            var controllers = 0
+            val displays = homeSectionDisplays(flowOf(true), switchOn = { false }, controller = { error("no controller").also { controllers++ } }, keys = emptyFlow(), dayparts = emptyFlow())
 
-            // Home's own request path with the switch off: the catalog is never read.
-            val requests = homeEditorialRowRequests(flowOf(HomeSectionRequest("us", listOf("en"), daypart)), flowOf(true), switchOff)
-            collect(requests) { ids -> podcasts.filterKeys(ids::contains) }
+            collect(homeEditorialLoads(flowOf(request), displays)) { ids -> podcasts.filterKeys(ids::contains) }
 
             assertEquals(listOf(editorialRowDefinitionsFor(daypart).map { it.providerId }), fetches, "$daypart requests")
-            assertEquals(buildHomeEditorialRows(daypart, podcasts), rows.value, "$daypart rows")
-            assertNull(skeletons.value, "$daypart skeletons")
-            assertFalse(loading.value)
+            assertEquals(buildHomeEditorialRows(daypart, podcasts), state.value.rows, "$daypart rows")
+            assertNull(state.value.header)
+            assertEquals(HomeSectionAnalytics(null, HomeSectionSource.BUILT_IN_SWITCH_OFF), state.value.analytics)
+            assertFalse(state.value.loading)
+            assertEquals(0, controllers)
         }
     }
 
     @Test
-    fun `with the switch on the catalog's rows load in its order behind their own skeletons`() = runTest {
-        var skeletonsWhileLoading: List<HomeEditorialRow>? = null
-        val request = HomeSectionRequest("us", listOf("en"), ContentDaypart.MORNING, serverIntents = morningIntents)
+    fun `the switch isn't read while the section is off`() = runTest {
+        var reads = 0
+        val displays = homeSectionDisplays(flowOf(false), switchOn = {
+            reads++
+            true
+        }, controller = { error("no controller") }, keys = emptyFlow(), dayparts = emptyFlow())
+        state.value = HomeEditorialSection(rows = buildHomeEditorialRows(ContentDaypart.MORNING, mapOf("morning_news" to listOf(show("a")))))
 
-        collect(flowOf(request)) { ids ->
-            skeletonsWhileLoading = skeletons.value
-            ids.associateWith { id -> List(5) { show("$id-$it") } }
+        collect(homeEditorialLoads(flowOf(morning), displays), on = flowOf(false)) { error("no request") }
+
+        assertEquals(0, reads)
+        assertEquals(HomeEditorialSection(loading = false), state.value)
+        assertTrue(fetches.isEmpty())
+    }
+
+    @Test
+    fun `a server section draws its header and rows in one value with no curated read`() = runTest {
+        collect(homeEditorialLoads(flowOf(morning), flowOf(server(campaign())))) { error("no curated read") }
+
+        val section = state.value
+        assertEquals(HomeSectionLeading.Still(HomeEditorialIcon.SPORTS), section.header?.leading)
+        assertEquals("Cricket Fanatic", section.header?.titleFallback)
+        assertEquals(listOf("cricket_talk", "match_day"), section.rows.map { it.providerId })
+        assertEquals(listOf("cricket", "sports_fan"), section.rows.map { it.vibeId })
+        assertEquals(HomeSectionAnalytics("cricket_fanatic_2027", HomeSectionSource.SERVER), section.analytics)
+        assertFalse(section.loading)
+        assertTrue(fetches.isEmpty())
+    }
+
+    @Test
+    fun `waiting for the first answer shows skeletons under the built-in header and reports nothing yet`() = runTest {
+        collect(homeEditorialLoads(flowOf(morning), flowOf(HomeSectionDisplay.Pending))) { error("no curated read yet") }
+
+        assertEquals(HomeEditorialSection(loading = true), state.value)
+    }
+
+    @Test
+    fun `a server section with fewer than two drawable rows is the built-in section, header and rows together`() = runTest {
+        val thin = campaign().let { it.copy(rows = it.rows.take(1)) }
+        val podcasts = editorialRowDefinitionsFor(ContentDaypart.MORNING).associate { it.providerId to listOf(show("${it.providerId}-1")) }
+
+        collect(homeEditorialLoads(flowOf(morning), flowOf(server(thin)))) { ids -> podcasts.filterKeys(ids::contains) }
+
+        assertNull(state.value.header)
+        assertEquals(buildHomeEditorialRows(ContentDaypart.MORNING, podcasts), state.value.rows)
+        assertEquals(HomeSectionSource.BUILT_IN_TOO_FEW_ROWS, state.value.analytics?.source)
+    }
+
+    @Test
+    fun `switching from a server section to the built-in one never leaves server rows under the built-in header`() = runTest {
+        val displays = MutableStateFlow<HomeSectionDisplay>(server(defaultMorning()))
+        val values = mutableListOf<HomeEditorialSection>()
+        backgroundScope.launch { state.collect { values += it } }
+        val job = backgroundScope.launch {
+            collectHomeEditorialSection(homeEditorialLoads(flowOf(morning), displays), flowOf(true), state, { ids, _ -> recordFetch(ids) { emptyMap() } }, { _, error -> failures += error })
         }
+        runCurrent()
+        assertTrue(state.value.header != null)
 
-        assertEquals(listOf(listOf("morning_news", "business_insider", "tech_culture")), fetches)
-        assertEquals(listOf("quick_update", "commute_ideas", "tech_now"), rows.value.map { it.providerId })
-        assertEquals(listOf("Quick update", "Ideas for the commute", "Tech right now"), rows.value.map { it.title })
-        assertEquals(
-            listOf(HomeEditorialRowLayout.COMPACT_LIST, HomeEditorialRowLayout.COMPACT_LIST, HomeEditorialRowLayout.EPISODE_RAIL),
-            rows.value.map { it.layout },
-        )
-        assertEquals(rows.value.map { it.providerId to it.layout }, skeletonsWhileLoading?.map { it.providerId to it.layout })
-        assertFalse(loading.value)
+        displays.value = HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_ERROR)
+        runCurrent()
+        job.cancel()
+
+        // Server rows carry no app title here (unknown keys); built-in rows always do.
+        assertTrue(values.filter { it.header == null }.all { value -> value.rows.all { it.titleRes != null } }, "server rows under the built-in header")
+        assertNull(state.value.header)
+        assertEquals(HomeSectionSource.BUILT_IN_ERROR, state.value.analytics?.source)
     }
 
     @Test
-    fun `server rows that come out too few hand over to the bundled rows, reading only what is missing`() = runTest {
-        val request = HomeSectionRequest("us", listOf("en"), ContentDaypart.MORNING, serverIntents = morningIntents)
-        // Only the news collection has shows, so one server row fills.
-        val podcasts = mapOf("morning_news" to List(4) { show("news-$it") }, "morning_motivation" to listOf(show("lift")))
+    fun `the app's own daypart change doesn't reload a server section`() = runTest {
+        val requests = MutableStateFlow(morning)
+        val loads = mutableListOf<HomeEditorialLoad>()
+        backgroundScope.launch { homeEditorialLoads(requests, flowOf(server(campaign()))).collect { loads += it } }
+        runCurrent()
+        requests.value = morning.copy(daypart = ContentDaypart.AFTERNOON)
+        runCurrent()
 
-        collect(flowOf(request)) { ids -> podcasts.filterKeys(ids::contains) }
-
-        // A collection whose read brought nothing is read again; the news shows are not.
-        assertEquals(listOf(listOf("morning_news", "business_insider", "tech_culture"), listOf("morning_motivation", "business_insider")), fetches)
-        assertEquals(buildHomeEditorialRows(ContentDaypart.MORNING, podcasts), rows.value)
-        assertEquals(listOf("morning_news", "morning_motivation"), rows.value.map { it.providerId })
+        assertEquals(1, loads.size)
     }
 
     @Test
-    fun `a failed load is reported and stops loading`() = runTest {
-        collect(flowOf(HomeSectionRequest("us", listOf("en"), ContentDaypart.MORNING, morningIntents))) { error("offline") }
+    fun `with the switch on, the controller sees the keys and the app's daypart changes`() = runTest {
+        val port = CountingPort()
+        val controller = HomeSectionController(backgroundScope, port, { testScheduler.currentTime }, jitterMs = { 0L })
+        val key = HomeSectionKey("Europe/Berlin", 60, "de", "de,en", false, "0.0.36")
+        val displays = homeSectionDisplays(flowOf(true), switchOn = { true }, controller = { controller }, keys = flowOf(key), dayparts = flowOf(ContentDaypart.MORNING))
+        val seen = mutableListOf<HomeSectionDisplay>()
+        backgroundScope.launch { displays.collect { seen += it } }
+        runCurrent()
+
+        assertEquals(listOf(key), port.fetched)
+        assertTrue(seen.first() == HomeSectionDisplay.Pending)
+    }
+
+    @Test
+    fun `a failed built-in read is reported and stops loading`() = runTest {
+        collect(homeEditorialLoads(flowOf(morning), flowOf(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_TIMEOUT)))) { error("offline") }
 
         assertEquals(1, failures.size)
-        assertEquals(emptyList<HomeEditorialRow>(), rows.value)
-        assertFalse(loading.value)
+        assertFalse(state.value.loading)
+        assertEquals(HomeSectionSource.BUILT_IN_TIMEOUT, state.value.analytics?.source)
     }
 
-    @Test
-    fun `switching the section off clears the rows and their skeletons without a request`() = runTest {
-        rows.value = buildHomeEditorialRows(ContentDaypart.MORNING, mapOf("morning_news" to listOf(show("a"))))
-        skeletons.value = rows.value
+    private class CountingPort : HomeSectionPort {
+        val fetched = mutableListOf<HomeSectionKey>()
 
-        collect(flowOf(HomeSectionRequest("us", listOf("en"), ContentDaypart.MORNING, morningIntents)), on = flowOf(false)) { error("no request") }
+        override suspend fun local(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer? = null
 
-        assertEquals(emptyList<HomeEditorialRow>(), rows.value)
-        assertNull(skeletons.value)
-        assertEquals(emptyList<List<String>>(), fetches)
+        override suspend fun fetch(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer {
+            fetched += key
+            return kotlinx.coroutines.awaitCancellation()
+        }
     }
 
-    private suspend fun collect(
-        requests: Flow<HomeSectionRequest>,
-        on: Flow<Boolean> = flowOf(true),
-        fetch: suspend (List<String>) -> Map<String, List<Podcast>>,
-    ) {
-        collectHomeEditorialRows(
-            requests = requests,
+    private suspend fun collect(loads: Flow<HomeEditorialLoad>, on: Flow<Boolean> = flowOf(true), fetch: suspend (List<String>) -> Map<String, List<Podcast>>,) {
+        collectHomeEditorialSection(
+            loads = loads,
             on = on,
-            state = HomeEditorialRowsState(rows, loading, skeletons),
-            // The production plan, without the app's string lookup.
-            planFor = { request -> HomeServerRows.plan(request.serverIntents, request.daypart) { null } },
-            fetch = { ids, _ ->
-                fetches += ids
-                fetch(ids)
-            },
+            state = state,
+            fetch = { ids, _ -> recordFetch(ids, fetch) },
             onFailure = { _, error -> failures += error },
-            nowMs = { 0L },
         )
     }
+
+    private suspend fun recordFetch(ids: List<String>, fetch: suspend (List<String>) -> Map<String, List<Podcast>>): Map<String, List<Podcast>> {
+        fetches += ids
+        return fetch(ids)
+    }
+
+    private fun server(section: HomeSection) = HomeSectionDisplay.Server(HomeSectionAnswer.Section(section, Long.MAX_VALUE, Long.MAX_VALUE))
+
+    private fun campaign() = HomeSection(
+        sectionId = "cricket_fanatic_2027",
+        header = HomeSectionHeader("home_section_cricket_fanatic_title", "Cricket Fanatic", null, HomeSectionIcon("sports")),
+        maxRows = 3,
+        rows = listOf(row("cricket_talk", "cricket", "compact_list"), row("match_day", "sports_fan", "episode_rail")),
+    )
+
+    private fun defaultMorning() = HomeSection(
+        sectionId = "default_morning",
+        header = HomeSectionHeader("home_greeting_morning_title", "Good Morning", "morning", null),
+        maxRows = 3,
+        rows = listOf(row("morning_news", "morning_news", "episode_rail", "Server title"), row("morning_motivation", "morning_motivation", "episode_rail")),
+    )
+
+    private fun row(id: String, vibe: String, layout: String, title: String = id) = HomeSectionRow(
+        id = id,
+        vibe = vibe,
+        titleKey = "unknown_$id",
+        titleFallback = title,
+        icon = HomeSectionIcon("sports"),
+        layout = layout,
+        minItems = 3,
+        reserve = false,
+        podcasts = List(4) { show("$id-$it") },
+    )
 
     private fun show(id: String): Podcast = TestFixtures
         .podcast(id = id)
         .copy(latestEpisode = TestFixtures.episode(id = "ep-$id", podcastId = id, audioUrl = "https://example.com/$id.mp3"))
-
-    private val morningIntents =
-        listOf(
-            intent("quick_update", "Quick update", "morning_news", ContentLayout.COMPACT_LIST),
-            intent("commute_ideas", "Ideas for the commute", "business_insider", ContentLayout.COMPACT_LIST),
-            intent("tech_now", "Tech right now", "tech_culture", ContentLayout.EPISODE_RAIL),
-        )
-
-    private fun intent(id: String, title: String, query: String, layout: ContentLayout) = ContentIntent(
-        id = id,
-        objective = RankingObjective.DISCOVERY,
-        eligibleSurfaces = setOf(RankingSurface.HOME),
-        title = title,
-        providerQueryRef = query,
-        layout = layout,
-        minimumItems = 1,
-        maximumItems = 10,
-    )
 }

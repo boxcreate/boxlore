@@ -45,7 +45,9 @@ data class HomeDataWrapper(
     val isRecommendationsFallback: Boolean = true,
     val editorialRows: List<HomeEditorialRow> = emptyList(),
     val isEditorialRowsLoading: Boolean = true,
-    val editorialRowSkeletons: List<HomeEditorialRow>? = null,
+    val sectionHeader: HomeSectionHeaderUi? = null,
+    /** Null while Home waits for the server's first answer. */
+    val sectionAnalytics: HomeSectionAnalytics? = null,
     val pinnedPodcastIds: List<String> = emptyList(),
     /** Every ID of the shows hidden everywhere; Home leaves them out after ranking. */
     val hiddenShowIds: Set<String> = emptySet(),
@@ -99,4 +101,8 @@ internal data class HomeBecauseYouLikeSlice(
 internal data class HomeClockContext(
     val daypart: ContentDaypart,
     val date: java.time.LocalDate,
+    /** The phone's time zone ID; a change (travel) asks for Home's section again. */
+    val zone: String = java.time.ZoneId.systemDefault().id,
+    /** The zone's UTC offset now, in minutes; it moves at a DST change, which asks again too. */
+    val offsetMinutes: Int = 0,
 )

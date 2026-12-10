@@ -6,7 +6,7 @@ package cx.aswin.boxlore.core.catalog
  *
  * Added in P4 (own episode IDs, plan section 11 "P4: App v2 build", Rollback). [PodcastRepository]
  * reads [feedFirst] for the show-page source (P4 PR 16, [PodcastRepository.showPageSource]); the
- * daily address check and the one-time upgrade repair read theirs; Home reads [homeServerRows]. The
+ * daily address check and the one-time upgrade repair read theirs; Home and Explore read [homeServerRows]. The
  * defaults are what a build gets without the app's wiring (tests, previews): the feed-first show
  * page and Home's server rows off, every job on.
  */
@@ -33,9 +33,10 @@ data class RolloutSwitches(
      */
     val addressCheck: () -> Boolean = { true },
     /**
-     * Whether Home's time-of-day rows come from boxlore's content catalog instead of the rows
-     * bundled with the app. Off without the app's wiring; the app's value defaults off without a
-     * PostHog answer and stays fixed for the process, so Home never swaps its rows mid-session.
+     * Whether Home's time-of-day section (header and rows) comes from boxlore's server
+     * ([homeSection]) instead of the section built into the app. Off without the app's wiring; the
+     * app's value defaults off without a PostHog answer and stays fixed for the process, so turning
+     * it off takes effect at the next app start.
      */
     val homeServerRows: () -> Boolean = { false },
 )

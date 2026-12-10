@@ -421,6 +421,8 @@ fun ExploreContent(
                         if (state.currentVibe != null) {
                             exploreTopicResults(
                                 title = state.currentVibe,
+                                vibeId = state.currentVibeId,
+                                iconName = state.currentVibeIcon,
                                 podcasts = gridItems,
                                 loading = state.isLoading,
                                 onBack = onTopicBack,

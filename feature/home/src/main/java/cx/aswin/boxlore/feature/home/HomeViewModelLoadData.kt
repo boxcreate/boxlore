@@ -200,15 +200,16 @@ internal fun HomeViewModel.loadData() {
                             isRecommendationsFallback = becauseYouLike.isRecommendationsFallback,
                         )
                     },
-                    _editorialRows,
-                    combine(_isEditorialRowsLoading, _editorialRowSkeletons, ::Pair),
+                    _editorialSection,
                     combine(userPrefs.homePinnedPodcastIdsStream, userPrefs.hiddenShows.matchIdsStream, ::Pair),
                     showsOrderRefreshGeneration,
-                ) { wrapper, editorialRows, (isEditorialRowsLoading, editorialRowSkeletons), (pinnedIds, hiddenIds), refreshGeneration ->
+                ) { wrapper, section, (pinnedIds, hiddenIds), refreshGeneration ->
+                    // One value, so the section's header, rows and analytics always change together.
                     wrapper.copy(
-                        editorialRows = editorialRows,
-                        isEditorialRowsLoading = isEditorialRowsLoading,
-                        editorialRowSkeletons = editorialRowSkeletons,
+                        editorialRows = section.rows,
+                        isEditorialRowsLoading = section.loading,
+                        sectionHeader = section.header,
+                        sectionAnalytics = section.analytics,
                         pinnedPodcastIds = pinnedIds,
                         hiddenShowIds = hiddenIds,
                         showsOrderRefreshGeneration = refreshGeneration,
@@ -384,7 +385,8 @@ internal fun HomeViewModel.loadData() {
                                 editorialRows = editorialRows,
                                 isEditorialRowsLoading = wrapper.isEditorialRowsLoading,
                                 pinnedPodcastIds = wrapper.pinnedPodcastIds.toSet(),
-                                editorialRowSkeletons = wrapper.editorialRowSkeletons,
+                                sectionHeader = wrapper.sectionHeader,
+                                sectionAnalytics = wrapper.sectionAnalytics,
                             )
                         _uiState.update { previous ->
                             HomeHiddenShowsLogic.discovery(nextState.withCurrentCategoryDiscovery(previous).withSelectedShowFrom(previous), hiddenIds)
@@ -406,7 +408,7 @@ internal fun HomeViewModel.loadData() {
                         discoverPodcastsExcluding(
                             trending = cachedForYouTrending,
                             heroItems = cachedHeroItems,
-                            editorialRows = _editorialRows.value,
+                            editorialRows = _editorialSection.value.rows,
                         ).orEmpty()
 
                     _uiState.update {

@@ -322,7 +322,7 @@ class AppContainer(
      */
     internal val feedFirstSwitch: FeedFirstSwitch by lazy { FeedFirstSwitch.create(appContext) }
 
-    /** The `home_server_rows` rollout flag; one per process so Home's rows never swap mid-session. */
+    /** The `home_server_rows` rollout flag; one per process, so Home's section source changes only at the next app start. */
     internal val homeServerRowsSwitch: ProcessRolloutSwitch by lazy { HomeServerRowsSwitch.create(appContext) }
 
     /** Fail-open kill switch for the one-time upgrade repair; uses the saved answer before PostHog is ready. */

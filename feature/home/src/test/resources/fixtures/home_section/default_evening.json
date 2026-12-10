@@ -1,0 +1,454 @@
+{
+ "schemaVersion": 1,
+ "status": "ok",
+ "sectionId": "default_evening",
+ "scheduleVersion": "fixture1",
+ "validUntil": "2026-12-10T17:30:00Z",
+ "sectionEndsAt": "2026-12-10T17:30:00Z",
+ "utcOffsetMinutes": 330,
+ "header": {
+  "titleKey": "home_greeting_evening_title",
+  "titleFallback": "Evening Unwind",
+  "mark": "evening"
+ },
+ "maxRows": 3,
+ "rows": [
+  {
+   "id": "comedy_gold",
+   "vibe": "comedy_gold",
+   "titleKey": "mood_comedy_gold_title",
+   "titleFallback": "A good laugh",
+   "icon": {
+    "name": "comedy"
+   },
+   "layout": "episode_rail",
+   "minItems": 3,
+   "feeds": [
+    {
+     "id": 902000,
+     "itunesId": null,
+     "title": "Example show 2-0-0",
+     "author": "Example Network",
+     "image": "https://example.com/902000.jpg",
+     "artwork": "https://example.com/902000.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902000,
+      "title": "Episode 902000",
+      "datePublished": 1796900000,
+      "duration": 1200,
+      "enclosureUrl": "https://example.com/902000.mp3",
+      "image": "https://example.com/902000-ep.jpg",
+      "feedImage": "https://example.com/902000.jpg",
+      "feedId": 902000,
+      "feedTitle": "Example show 2-0-0",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902001,
+     "itunesId": null,
+     "title": "Example show 2-0-1",
+     "author": "Example Network",
+     "image": "https://example.com/902001.jpg",
+     "artwork": "https://example.com/902001.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902001,
+      "title": "Episode 902001",
+      "datePublished": 1796896400,
+      "duration": 1260,
+      "enclosureUrl": "https://example.com/902001.mp3",
+      "image": "https://example.com/902001-ep.jpg",
+      "feedImage": "https://example.com/902001.jpg",
+      "feedId": 902001,
+      "feedTitle": "Example show 2-0-1",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902002,
+     "itunesId": null,
+     "title": "Example show 2-0-2",
+     "author": "Example Network",
+     "image": "https://example.com/902002.jpg",
+     "artwork": "https://example.com/902002.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902002,
+      "title": "Episode 902002",
+      "datePublished": 1796892800,
+      "duration": 1320,
+      "enclosureUrl": "https://example.com/902002.mp3",
+      "image": "https://example.com/902002-ep.jpg",
+      "feedImage": "https://example.com/902002.jpg",
+      "feedId": 902002,
+      "feedTitle": "Example show 2-0-2",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902003,
+     "itunesId": null,
+     "title": "Example show 2-0-3",
+     "author": "Example Network",
+     "image": "https://example.com/902003.jpg",
+     "artwork": "https://example.com/902003.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902003,
+      "title": "Episode 902003",
+      "datePublished": 1796889200,
+      "duration": 1380,
+      "enclosureUrl": "https://example.com/902003.mp3",
+      "image": "https://example.com/902003-ep.jpg",
+      "feedImage": "https://example.com/902003.jpg",
+      "feedId": 902003,
+      "feedTitle": "Example show 2-0-3",
+      "description": "An invented episode."
+     }
+    }
+   ]
+  },
+  {
+   "id": "tv_film_buff",
+   "vibe": "tv_film_buff",
+   "titleKey": "mood_tv_film_buff_title",
+   "titleFallback": "On screen",
+   "icon": {
+    "name": "screen"
+   },
+   "layout": "episode_rail",
+   "minItems": 3,
+   "feeds": [
+    {
+     "id": 902010,
+     "itunesId": null,
+     "title": "Example show 2-1-0",
+     "author": "Example Network",
+     "image": "https://example.com/902010.jpg",
+     "artwork": "https://example.com/902010.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902010,
+      "title": "Episode 902010",
+      "datePublished": 1796900000,
+      "duration": 1200,
+      "enclosureUrl": "https://example.com/902010.mp3",
+      "image": "https://example.com/902010-ep.jpg",
+      "feedImage": "https://example.com/902010.jpg",
+      "feedId": 902010,
+      "feedTitle": "Example show 2-1-0",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902011,
+     "itunesId": null,
+     "title": "Example show 2-1-1",
+     "author": "Example Network",
+     "image": "https://example.com/902011.jpg",
+     "artwork": "https://example.com/902011.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902011,
+      "title": "Episode 902011",
+      "datePublished": 1796896400,
+      "duration": 1260,
+      "enclosureUrl": "https://example.com/902011.mp3",
+      "image": "https://example.com/902011-ep.jpg",
+      "feedImage": "https://example.com/902011.jpg",
+      "feedId": 902011,
+      "feedTitle": "Example show 2-1-1",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902012,
+     "itunesId": null,
+     "title": "Example show 2-1-2",
+     "author": "Example Network",
+     "image": "https://example.com/902012.jpg",
+     "artwork": "https://example.com/902012.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902012,
+      "title": "Episode 902012",
+      "datePublished": 1796892800,
+      "duration": 1320,
+      "enclosureUrl": "https://example.com/902012.mp3",
+      "image": "https://example.com/902012-ep.jpg",
+      "feedImage": "https://example.com/902012.jpg",
+      "feedId": 902012,
+      "feedTitle": "Example show 2-1-2",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902013,
+     "itunesId": null,
+     "title": "Example show 2-1-3",
+     "author": "Example Network",
+     "image": "https://example.com/902013.jpg",
+     "artwork": "https://example.com/902013.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902013,
+      "title": "Episode 902013",
+      "datePublished": 1796889200,
+      "duration": 1380,
+      "enclosureUrl": "https://example.com/902013.mp3",
+      "image": "https://example.com/902013-ep.jpg",
+      "feedImage": "https://example.com/902013.jpg",
+      "feedId": 902013,
+      "feedTitle": "Example show 2-1-3",
+      "description": "An invented episode."
+     }
+    }
+   ]
+  },
+  {
+   "id": "sports_fan",
+   "vibe": "sports_fan",
+   "titleKey": "mood_sports_fan_title",
+   "titleFallback": "Game time",
+   "icon": {
+    "name": "sports"
+   },
+   "layout": "episode_rail",
+   "minItems": 3,
+   "feeds": [
+    {
+     "id": 902020,
+     "itunesId": null,
+     "title": "Example show 2-2-0",
+     "author": "Example Network",
+     "image": "https://example.com/902020.jpg",
+     "artwork": "https://example.com/902020.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902020,
+      "title": "Episode 902020",
+      "datePublished": 1796900000,
+      "duration": 1200,
+      "enclosureUrl": "https://example.com/902020.mp3",
+      "image": "https://example.com/902020-ep.jpg",
+      "feedImage": "https://example.com/902020.jpg",
+      "feedId": 902020,
+      "feedTitle": "Example show 2-2-0",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902021,
+     "itunesId": null,
+     "title": "Example show 2-2-1",
+     "author": "Example Network",
+     "image": "https://example.com/902021.jpg",
+     "artwork": "https://example.com/902021.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902021,
+      "title": "Episode 902021",
+      "datePublished": 1796896400,
+      "duration": 1260,
+      "enclosureUrl": "https://example.com/902021.mp3",
+      "image": "https://example.com/902021-ep.jpg",
+      "feedImage": "https://example.com/902021.jpg",
+      "feedId": 902021,
+      "feedTitle": "Example show 2-2-1",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902022,
+     "itunesId": null,
+     "title": "Example show 2-2-2",
+     "author": "Example Network",
+     "image": "https://example.com/902022.jpg",
+     "artwork": "https://example.com/902022.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902022,
+      "title": "Episode 902022",
+      "datePublished": 1796892800,
+      "duration": 1320,
+      "enclosureUrl": "https://example.com/902022.mp3",
+      "image": "https://example.com/902022-ep.jpg",
+      "feedImage": "https://example.com/902022.jpg",
+      "feedId": 902022,
+      "feedTitle": "Example show 2-2-2",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902023,
+     "itunesId": null,
+     "title": "Example show 2-2-3",
+     "author": "Example Network",
+     "image": "https://example.com/902023.jpg",
+     "artwork": "https://example.com/902023.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902023,
+      "title": "Episode 902023",
+      "datePublished": 1796889200,
+      "duration": 1380,
+      "enclosureUrl": "https://example.com/902023.mp3",
+      "image": "https://example.com/902023-ep.jpg",
+      "feedImage": "https://example.com/902023.jpg",
+      "feedId": 902023,
+      "feedTitle": "Example show 2-2-3",
+      "description": "An invented episode."
+     }
+    }
+   ]
+  },
+  {
+   "id": "history_buff",
+   "vibe": "history_buff",
+   "titleKey": "mood_history_buff_title",
+   "titleFallback": "Stories from history",
+   "icon": {
+    "name": "history"
+   },
+   "layout": "episode_rail",
+   "minItems": 3,
+   "feeds": [
+    {
+     "id": 902030,
+     "itunesId": null,
+     "title": "Example show 2-3-0",
+     "author": "Example Network",
+     "image": "https://example.com/902030.jpg",
+     "artwork": "https://example.com/902030.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902030,
+      "title": "Episode 902030",
+      "datePublished": 1796900000,
+      "duration": 1200,
+      "enclosureUrl": "https://example.com/902030.mp3",
+      "image": "https://example.com/902030-ep.jpg",
+      "feedImage": "https://example.com/902030.jpg",
+      "feedId": 902030,
+      "feedTitle": "Example show 2-3-0",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902031,
+     "itunesId": null,
+     "title": "Example show 2-3-1",
+     "author": "Example Network",
+     "image": "https://example.com/902031.jpg",
+     "artwork": "https://example.com/902031.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902031,
+      "title": "Episode 902031",
+      "datePublished": 1796896400,
+      "duration": 1260,
+      "enclosureUrl": "https://example.com/902031.mp3",
+      "image": "https://example.com/902031-ep.jpg",
+      "feedImage": "https://example.com/902031.jpg",
+      "feedId": 902031,
+      "feedTitle": "Example show 2-3-1",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902032,
+     "itunesId": null,
+     "title": "Example show 2-3-2",
+     "author": "Example Network",
+     "image": "https://example.com/902032.jpg",
+     "artwork": "https://example.com/902032.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902032,
+      "title": "Episode 902032",
+      "datePublished": 1796892800,
+      "duration": 1320,
+      "enclosureUrl": "https://example.com/902032.mp3",
+      "image": "https://example.com/902032-ep.jpg",
+      "feedImage": "https://example.com/902032.jpg",
+      "feedId": 902032,
+      "feedTitle": "Example show 2-3-2",
+      "description": "An invented episode."
+     }
+    },
+    {
+     "id": 902033,
+     "itunesId": null,
+     "title": "Example show 2-3-3",
+     "author": "Example Network",
+     "image": "https://example.com/902033.jpg",
+     "artwork": "https://example.com/902033.jpg",
+     "language": "en",
+     "categories": {
+      "1": "Example"
+     },
+     "latestEpisode": {
+      "id": 4800000902033,
+      "title": "Episode 902033",
+      "datePublished": 1796889200,
+      "duration": 1380,
+      "enclosureUrl": "https://example.com/902033.mp3",
+      "image": "https://example.com/902033-ep.jpg",
+      "feedImage": "https://example.com/902033.jpg",
+      "feedId": 902033,
+      "feedTitle": "Example show 2-3-3",
+      "description": "An invented episode."
+     }
+    }
+   ],
+   "reserve": true
+  }
+ ]
+}

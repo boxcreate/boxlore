@@ -32,6 +32,7 @@ import cx.aswin.boxlore.feature.home.logic.HomeFilterSelectionLogic
 import cx.aswin.boxlore.feature.home.logic.HomeForegroundSyncLogic
 import cx.aswin.boxlore.feature.home.logic.HomeMixMode
 import cx.aswin.boxlore.feature.home.logic.HomeMixModeLogic
+import cx.aswin.boxlore.feature.home.logic.HomeSectionController
 import cx.aswin.boxlore.feature.home.logic.HomeYourShowsRanker
 import cx.aswin.boxlore.feature.home.logic.featuredVideoPodcasts
 import kotlinx.coroutines.CancellationException
@@ -141,22 +142,22 @@ class HomeViewModel(
     internal val _becauseYouLikePodcasts = MutableStateFlow<List<Podcast>>(emptyList())
     internal val _isBecauseYouLikeLoading = MutableStateFlow(false)
     internal val _isRecommendationsFallback = MutableStateFlow(true)
-    internal val _editorialRows = MutableStateFlow<List<HomeEditorialRow>>(emptyList())
-    internal val _isEditorialRowsLoading = MutableStateFlow(true)
 
-    /** The server rows' skeletons while they load; stays null for the bundled rows. */
-    internal val _editorialRowSkeletons = MutableStateFlow<List<HomeEditorialRow>?>(null)
+    /** Home's time-of-day section: header, rows and analytics in one value, so they change together. */
+    internal val _editorialSection = MutableStateFlow(HomeEditorialSection())
 
-    internal val contentContextEngine = ContentContextEngine()
+    /**
+     * When Home asks boxlore's server for its time-of-day section (`home_server_rows`). Owned here,
+     * so rotation, resizing and folding never ask again; it does nothing until the section and the
+     * switch are on ([loadEditorialRows]).
+     */
+    internal val homeSection: HomeSectionController by lazy {
+        HomeSectionController(viewModelScope, RepositoryHomeSectionPort(podcastRepository), System::currentTimeMillis)
+    }
+
     internal val clockContextFlow: StateFlow<HomeClockContext> =
         callbackFlow {
-            fun currentClockContext(): HomeClockContext {
-                val now = java.time.ZonedDateTime.now()
-                return HomeClockContext(
-                    daypart = contentContextEngine.currentDaypart(),
-                    date = now.toLocalDate(),
-                )
-            }
+            fun currentClockContext(): HomeClockContext = homeClockContextNow()
             val receiver =
                 object : BroadcastReceiver() {
                     override fun onReceive(
@@ -185,13 +186,7 @@ class HomeViewModel(
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,
-                initialValue =
-                java.time.ZonedDateTime.now().let { now ->
-                    HomeClockContext(
-                        daypart = contentContextEngine.currentDaypart(),
-                        date = now.toLocalDate(),
-                    )
-                },
+                initialValue = homeClockContextNow(),
             )
     internal val userPrefs = userPreferencesRepository
     internal val boxcastPrefs = BoxcastPrefs(application)
@@ -229,6 +224,12 @@ class HomeViewModel(
             showsOrderRefreshGeneration.update { it + 1L }
         }
         unfinishedTidyUp.onHomeStarted()
+        homeSection.onStart()
+    }
+
+    /** Home left the screen (ON_STOP): its section stops timing its next request until Home is back. */
+    fun onHomeStopped() {
+        homeSection.onStop()
     }
 
     /** Home's tidy-up of started episodes left idle: the card, the list and the automatic clean-up. */
@@ -810,4 +811,16 @@ class HomeViewModel(
     override fun onCleared() {
         super.onCleared()
     }
+}
+
+/** The phone's time of day, date, zone and the zone's UTC offset right now, in the zone set now (after any travel). */
+internal fun homeClockContextNow(): HomeClockContext {
+    val clock = java.time.Clock.systemDefaultZone()
+    val now = java.time.ZonedDateTime.now(clock)
+    return HomeClockContext(
+        daypart = ContentContextEngine(clock).currentDaypart(),
+        date = now.toLocalDate(),
+        zone = now.zone.id,
+        offsetMinutes = now.offset.totalSeconds / 60,
+    )
 }

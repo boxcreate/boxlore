@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,16 @@ import cx.aswin.boxlore.core.designsystem.theme.rememberSectionHeaderFontFamily
 enum class HomeChildHeaderTone {
     PRIMARY,
     TERTIARY,
+}
+
+/** What leads a top-level header's title, in one 32dp spot: an animated daypart mark or a still icon. */
+@Immutable
+sealed interface HomeHeaderLeading {
+    /** The animated mark of [daypart]; it plays once fully on screen and Home is started. */
+    data class Mark(val daypart: ContentDaypart) : HomeHeaderLeading
+
+    /** A still [icon], tinted like the mark, with no reveal or ambient motion. */
+    data class Still(val icon: ImageVector) : HomeHeaderLeading
 }
 
 /** Chapter identity belongs to the opening and browse action, never a feed-wide panel. */
@@ -57,10 +69,10 @@ fun HomeTopLevelSectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     chapter: HomeDiscoveryChapter = HomeDiscoveryChapter.PERSONAL,
-    daypart: ContentDaypart? = null,
+    leading: HomeHeaderLeading? = null,
 ) {
     var fullyVisible by remember { mutableStateOf(false) }
-    val visibilityModifier = if (daypart != null) {
+    val visibilityModifier = if (leading is HomeHeaderLeading.Mark) {
         Modifier.onGloballyPositioned { fullyVisible = it.isFullyVisibleInRoot() }
     } else {
         Modifier
@@ -80,7 +92,17 @@ fun HomeTopLevelSectionHeader(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    daypart?.let { HomeDaypartMark(it, fullyVisible) }
+                    when (leading) {
+                        is HomeHeaderLeading.Mark -> HomeDaypartMark(leading.daypart, fullyVisible)
+                        is HomeHeaderLeading.Still ->
+                            Icon(
+                                imageVector = leading.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp).testTag("home_section_icon"),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        null -> Unit
+                    }
                     Text(
                         text = title,
                         modifier = Modifier.weight(1f).semantics { heading() },

@@ -4,6 +4,8 @@ import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsBaseball
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.explore.components.topicIconForName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -205,8 +208,22 @@ class ExploreTopicResultsTest {
         composeRule.onNodeWithContentDescription("Search").assertIsDisplayed()
     }
 
-    private fun openTopic(title: String = "What's happening") {
-        state.value = state.value.copy(currentVibe = title, isSearching = true, searchResults = topicShows)
+    @Test fun `a translated chip title still finds its mood, and a server row's collection shows its icon and no subtitle`() {
+        // German chips carry the translated title; the heading looks the mood up by its ID.
+        openTopic(title = "Was gerade passiert", vibeId = "morning_news")
+        show()
+        composeRule.onNodeWithText("Was gerade passiert").assertIsDisplayed()
+        composeRule.onNodeWithText("The stories shaping today").assertIsDisplayed()
+
+        openTopic(title = "Cricket talk", vibeId = "cricket", iconName = "sports")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cricket talk").assertIsDisplayed()
+        composeRule.onNodeWithText("The stories shaping today").assertDoesNotExist()
+        assertEquals(Icons.Rounded.SportsBaseball, topicIconForName("sports"))
+    }
+
+    private fun openTopic(title: String = "What's happening", vibeId: String? = "morning_news", iconName: String? = null) {
+        state.value = state.value.copy(currentVibe = title, currentVibeId = vibeId, currentVibeIcon = iconName, isSearching = true, searchResults = topicShows)
     }
 
     private fun startBackGesture(edge: Int, progress: Float) {
@@ -247,7 +264,7 @@ class ExploreTopicResultsTest {
                         onTabSelected = { state.value = state.value.copy(selectedTab = it) },
                         onVibeSelected = { id, title ->
                             topicSelections.add(id to title)
-                            openTopic(title)
+                            openTopic(title, vibeId = id)
                         },
                         onClearVibe = {
                             backCalls++

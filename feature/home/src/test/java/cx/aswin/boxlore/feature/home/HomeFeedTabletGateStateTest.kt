@@ -20,6 +20,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.homesection.HomeSection
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionAnswer
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionHeader
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionIcon
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionKey
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionRow
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -34,6 +40,13 @@ import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
+import cx.aswin.boxlore.feature.home.logic.HomeSectionController
+import cx.aswin.boxlore.feature.home.logic.HomeSectionDisplay
+import cx.aswin.boxlore.feature.home.logic.HomeSectionLogic
+import cx.aswin.boxlore.feature.home.logic.HomeSectionPort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -176,15 +189,22 @@ class HomeFeedTabletGateStateTest {
     }
 
     /**
-     * Rows from boxlore's server sit in the same grid as the bundled rows. A compact list keeps the
-     * grid's place, its episodes in reading order and its live row and play actions across the tablet
-     * gates and turning, in both directions.
+     * A server section (a campaign's still icon over a compact list and a rail) is held by Home's
+     * ViewModel ([HomeSectionController]), so crossing the tablet gates in both directions only
+     * redraws it: the header keeps its still icon (no animated mark), the list keeps its place,
+     * episodes in reading order and its live row and play actions, and nothing is read or asked again.
      */
     @Test
-    fun `a server row's list keeps its place and episodes across the tablet gates`() {
-        uiState.value = state().copy(editorialRows = serverRows())
+    fun `a server section keeps its header, rows and place across the tablet gates without asking again`() {
+        val port = StoredSectionPort(campaign())
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val controller = HomeSectionController(scope, port, { 0L }, jitterMs = { 0L })
+        controller.onKey(HomeSectionKey("Asia/Kolkata", 330, "in", "en", false, "0.0.36"))
+        val ui = requireNotNull(HomeSectionLogic.ui((controller.display.value as HomeSectionDisplay.Server).answer.section, HomeOutlineIcons::parse))
+        uiState.value = state().copy(sectionHeader = ui.header, editorialRows = ui.rows, sectionAnalytics = HomeSectionAnalytics(ui.sectionId, HomeSectionSource.SERVER))
+        val reads = port.reads
         render()
-        composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
+        composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_cricket_talk")
         val steps = listOf(
             BoxloreTestWindows.W600_H900,
             BoxloreTestWindows.W599_H900,
@@ -198,10 +218,9 @@ class HomeFeedTabletGateStateTest {
             window.value = layout
             composeRule.waitForIdle()
             val label = "${layout.widthDp}x${layout.heightDp}"
-            assertTrue("$label: the list left the screen", isOnScreen("home_editorial_list_quick_update"))
-            val shown = composeRule.onAllNodesWithTag("home_editorial_list_quick_update", useUnmergedTree = true).fetchSemanticsNodes().size
-            assertEquals("$label: one list", 1, shown)
-            // The list reads in the catalog's order: down one column, or a row at a time in two.
+            assertTrue("$label: the list left the screen", isOnScreen("home_editorial_list_cricket_talk"))
+            assertEquals("$label: one list", 1, composeRule.onAllNodesWithTag("home_editorial_list_cricket_talk", useUnmergedTree = true).fetchSemanticsNodes().size)
+            // The list reads in the server's order: down one column, or a row at a time in two.
             val rows = (0 until 4).map { "home_filtered_episode_daily-$it" }
             val readingOrder = rows.sortedWith(compareBy({ inQuickList(it).positionInRoot.y }, { inQuickList(it).positionInRoot.x }))
             assertEquals("$label: the list's episodes in order", rows, readingOrder)
@@ -212,10 +231,46 @@ class HomeFeedTabletGateStateTest {
             assertEquals("$label: played", listOf("daily-2" to "3"), played)
             opened.clear()
             played.clear()
+            // The header keeps the campaign's still icon, never an animated mark.
+            composeRule.onNodeWithTag(GRID).performScrollToKey("discovery_greeting")
+            assertTrue("$label: the header's icon", exists("home_section_icon"))
+            assertFalse("$label: an animated mark", exists("home_daypart_mark"))
+            assertTrue("$label: the header's title", composeRule.onAllNodesWithText("Cricket Fanatic").fetchSemanticsNodes().isNotEmpty())
+            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_cricket_talk")
+            assertEquals("$label: nothing read or asked again", reads, port.reads)
+        }
+        assertEquals(0, port.fetches)
+        scope.cancel()
+    }
+
+    /** A stored campaign section: reads are counted, and the server is never asked. */
+    private class StoredSectionPort(private val section: HomeSection) : HomeSectionPort {
+        var reads = 0
+        var fetches = 0
+
+        override suspend fun local(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer {
+            reads++
+            return HomeSectionAnswer.Section(section, Long.MAX_VALUE, Long.MAX_VALUE)
+        }
+
+        override suspend fun fetch(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer {
+            fetches++
+            error("asked the server")
         }
     }
 
-    private fun quickListNode(tag: String): SemanticsMatcher = hasTestTag(tag) and hasAnyAncestor(hasTestTag("home_editorial_list_quick_update"))
+    private fun campaign() = HomeSection(
+        sectionId = "cricket_fanatic_2027",
+        header = HomeSectionHeader("home_section_cricket_fanatic_title", "Cricket Fanatic", null, HomeSectionIcon("sports", "M 7.25 3 L 9.5 3 L 9.5 16 L 7.25 16 Z")),
+        maxRows = 3,
+        rows =
+        listOf(
+            HomeSectionRow("cricket_talk", "cricket", "home_section_cricket_talk_title", "Cricket talk", HomeSectionIcon("sports"), "compact_list", 3, false, podcasts.take(4)),
+            HomeSectionRow("match_day", "sports_fan", "mood_sports_fan_title", "Game time", HomeSectionIcon("sports"), "episode_rail", 3, false, podcasts.drop(4)),
+        ),
+    )
+
+    private fun quickListNode(tag: String): SemanticsMatcher = hasTestTag(tag) and hasAnyAncestor(hasTestTag("home_editorial_list_cricket_talk"))
 
     private fun inQuickList(tag: String) = composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().fetchSemanticsNode()
 
@@ -223,30 +278,6 @@ class HomeFeedTabletGateStateTest {
         composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
     }
-
-    /** A server list loads behind a skeleton of the same height, so nothing below it moves. */
-    @Test
-    fun `a server list's skeleton holds the loaded list's height on phones and tablets`() {
-        render()
-        for (layout in listOf(BoxloreTestWindows.W599_H900, BoxloreTestWindows.TABLET, BoxloreTestWindows.W599_H900)) {
-            window.value = layout
-            val label = "${layout.widthDp}x${layout.heightDp}"
-            uiState.value = state().copy(isEditorialRowsLoading = true, editorialRowSkeletons = serverRows().map { it.copy(podcasts = emptyList()) })
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
-            val loading = composeRule.onNodeWithTag("home_editorial_row_quick_update", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
-            uiState.value = state().copy(editorialRows = serverRows())
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_quick_update")
-            val loaded = composeRule.onNodeWithTag("home_editorial_row_quick_update", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
-            assertEquals("$label: the list grew or shrank when it loaded", loading, loaded, 1f)
-        }
-    }
-
-    private fun serverRows() = listOf(
-        HomeEditorialRow("quick_update", "Quick update", "", HomeEditorialIcon.HEADLINES, podcasts.take(4), HomeEditorialRowLayout.COMPACT_LIST),
-        HomeEditorialRow("tech_now", "Tech right now", "", HomeEditorialIcon.TECHNOLOGY, podcasts.drop(4), HomeEditorialRowLayout.EPISODE_RAIL),
-    )
 
     private fun isOnScreen(tag: String): Boolean {
         val grid = composeRule.onNodeWithTag(GRID).fetchSemanticsNode().boundsInRoot

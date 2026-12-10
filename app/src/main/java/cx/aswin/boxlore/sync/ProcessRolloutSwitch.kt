@@ -84,9 +84,9 @@ internal open class ProcessRolloutSwitch(
 }
 
 /**
- * The `home_server_rows` rollout flag: whether Home's time-of-day rows come from boxlore's content
- * catalog (on) or the rows bundled with the app (off). Off without an answer and fixed for the
- * process, so Home never swaps its rows mid-session; see [ProcessRolloutSwitch].
+ * The `home_server_rows` rollout flag: whether Home's time-of-day section comes from boxlore's
+ * server (on) or the section built into the app (off). Off without an answer and fixed for the
+ * process, so setting it off stops server sections at the next app start; see [ProcessRolloutSwitch].
  */
 internal object HomeServerRowsSwitch {
     /** PostHog flag key. */

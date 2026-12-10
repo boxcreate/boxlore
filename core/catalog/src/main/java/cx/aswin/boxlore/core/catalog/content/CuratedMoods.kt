@@ -6,8 +6,8 @@ import cx.aswin.boxlore.core.catalog.R
 /**
  * Canonical curated-mood catalog shared by Home daypart rails, Explore For You chips and Android Auto.
  * [id] is the backend `getCuratedVibe` provider key — do not rename without a server change.
- * [title] and [subtitle] are the English wording, kept for callers that still match or show plain
- * text; listeners see [titleRes] and [subtitleRes].
+ * [title] and [subtitle] are the English wording, which analytics records; listeners see
+ * [titleRes] and [subtitleRes].
  */
 data class CuratedMood(
     val id: String,
@@ -119,7 +119,10 @@ object CuratedMoods {
             ),
         )
 
-    private val byId: Map<String, CuratedMood> = all.associateBy { it.id }
+    private val moodsById: Map<String, CuratedMood> = all.associateBy { it.id }
+
+    /** The mood with [id], or null for any other collection (a server row's own vibe). */
+    fun byId(id: String): CuratedMood? = moodsById[id]
 
     fun forDaypart(daypart: ContentDaypart): List<CuratedMood> = all.filter { it.daypart == daypart }
 
@@ -160,7 +163,7 @@ object CuratedMoods {
         return order.flatMap(::forDaypart)
     }
 
-    fun titleForId(id: String): String? = byId[id]?.title
+    fun titleForId(id: String): String? = moodsById[id]?.title
 
     fun daypartForHour(hourOfDay: Int): ContentDaypart = when (hourOfDay) {
         in 5..11 -> ContentDaypart.MORNING

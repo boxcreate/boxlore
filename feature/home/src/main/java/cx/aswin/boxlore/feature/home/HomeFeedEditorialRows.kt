@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.components.CuratedEpisodeCard
@@ -25,12 +26,12 @@ import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.feature.home.components.DenseEpisodeRow
 import cx.aswin.boxlore.feature.home.components.DenseEpisodeRowActions
 import cx.aswin.boxlore.feature.home.components.DenseEpisodeRowPlayback
-import cx.aswin.boxlore.feature.home.components.DenseEpisodeRowSkeletonRow
 import cx.aswin.boxlore.feature.home.components.EditorialRowSkeleton
 import cx.aswin.boxlore.feature.home.components.HomeChildHeaderTone
 import cx.aswin.boxlore.feature.home.components.HomeChildSectionHeader
 import cx.aswin.boxlore.feature.home.components.HomeDiscoveryRail
 import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
+import cx.aswin.boxlore.feature.home.components.HomeTimeBlock
 import cx.aswin.boxlore.feature.home.components.PodcastCard
 import cx.aswin.boxlore.feature.home.components.YourShowsEpisodeRows
 import cx.aswin.boxlore.feature.home.components.yourShowsListShape
@@ -44,30 +45,25 @@ internal fun LazyStaggeredGridScope.editorialFeedItems(
     callbacks: HomeFeedCallbacks,
 ) {
     if (loadingState.isEditorialRowsLoading && content.editorialRows.list.isEmpty()) {
-        val skeletons =
-            content.editorialRows.skeletons
-                ?: editorialRowDefinitionsFor(feedState.discoveryGreeting.daypart).map { definition ->
-                    HomeEditorialRow(definition.providerId, definition.title, definition.subtitle, definition.icon, emptyList())
-                }
-        skeletons.forEachIndexed { index, row ->
+        // While the server's first answer is awaited, or the built-in rows load: the built-in rows'
+        // skeletons. With the default schedule the server's rows are the same collections.
+        val definitions = editorialRowDefinitionsFor(feedState.discoveryGreeting.daypart)
+        definitions.forEachIndexed { index, definition ->
             item(
                 span = StaggeredGridItemSpan.FullLine,
-                key = "editorial_${row.providerId}",
+                key = "editorial_${definition.providerId}",
                 contentType = "editorial_row",
             ) {
-                if (row.layout == HomeEditorialRowLayout.COMPACT_LIST) {
-                    EditorialListSkeleton(row = row, isLast = index == skeletons.lastIndex)
-                } else {
-                    EditorialRowSkeleton(
-                        title = row.title,
-                        icon = row.icon.toHomeEditorialIcon(),
-                        isLast = index == skeletons.lastIndex,
-                        tone = HomeChildHeaderTone.PRIMARY,
-                    )
-                }
+                EditorialRowSkeleton(
+                    title = stringResource(definition.titleRes),
+                    icon = definition.icon.toHomeEditorialIcon(),
+                    isLast = index == definitions.lastIndex,
+                    tone = HomeChildHeaderTone.PRIMARY,
+                )
             }
         }
     }
+    val timeBlock = feedState.timeBlock
     content.editorialRows.list.forEachIndexed { index, row ->
         item(
             span = StaggeredGridItemSpan.FullLine,
@@ -77,9 +73,9 @@ internal fun LazyStaggeredGridScope.editorialFeedItems(
             val isLast = index == content.editorialRows.list.lastIndex
             // Only a compact list follows playback, so rails still skip when it changes.
             if (row.layout == HomeEditorialRowLayout.COMPACT_LIST) {
-                EditorialListRow(row = row, isLast = isLast, playback = playback, callbacks = callbacks)
+                EditorialListRow(row = row, isLast = isLast, playback = playback, callbacks = callbacks, timeBlock = timeBlock)
             } else {
-                EditorialRow(row = row, isLast = isLast, tone = HomeChildHeaderTone.PRIMARY, callbacks = callbacks)
+                EditorialRow(row = row, isLast = isLast, tone = HomeChildHeaderTone.PRIMARY, callbacks = callbacks, timeBlock = timeBlock)
             }
         }
     }
@@ -91,10 +87,11 @@ private fun EditorialRow(
     isLast: Boolean,
     tone: HomeChildHeaderTone,
     callbacks: HomeFeedCallbacks,
+    timeBlock: HomeTimeBlock,
 ) {
-    TrackEditorialImpression(row)
+    TrackEditorialImpression(row, timeBlock)
     EditorialRowFrame(row = row, tone = tone, isLast = isLast) {
-        if (row.layout == HomeEditorialRowLayout.PODCAST_RAIL) EditorialPodcastRail(row, callbacks) else EditorialEpisodeRail(row, callbacks)
+        if (row.layout == HomeEditorialRowLayout.PODCAST_RAIL) EditorialPodcastRail(row, callbacks, timeBlock) else EditorialEpisodeRail(row, callbacks, timeBlock)
     }
 }
 
@@ -104,20 +101,26 @@ private fun EditorialListRow(
     isLast: Boolean,
     playback: PodcastFeedPlayback,
     callbacks: HomeFeedCallbacks,
+    timeBlock: HomeTimeBlock,
 ) {
-    TrackEditorialImpression(row)
+    TrackEditorialImpression(row, timeBlock)
     EditorialRowFrame(row = row, tone = HomeChildHeaderTone.PRIMARY, isLast = isLast) {
-        EditorialEpisodeList(row, playback, callbacks)
+        EditorialEpisodeList(row, playback, callbacks, timeBlock)
     }
 }
 
-/** The mood rows' impression event, once per row, with the row's ID. */
+/**
+ * The time-of-day rows' impression event, once per row: its English title, its collection
+ * ([HomeEditorialRow.vibeId]) and the section it came from.
+ */
 @Composable
-private fun TrackEditorialImpression(row: HomeEditorialRow) {
+private fun TrackEditorialImpression(row: HomeEditorialRow, timeBlock: HomeTimeBlock) {
     LaunchedEffect(row.providerId) {
         AnalyticsHelper.trackCuratedBlockImpression(
             blockTitle = row.title,
-            vibeIds = listOf(row.providerId),
+            vibeIds = listOf(row.vibeId),
+            sectionId = timeBlock.sectionId,
+            sectionSource = timeBlock.sectionSource,
         )
     }
 }
@@ -139,8 +142,8 @@ private fun EditorialRowFrame(
         verticalArrangement = Arrangement.spacedBy(HomeFeedSpacing.HeaderContentGap),
     ) {
         HomeChildSectionHeader(
-            title = row.title,
-            icon = row.icon.toHomeEditorialIcon(),
+            title = row.titleRes?.let { stringResource(it) } ?: row.title,
+            icon = row.outline ?: row.icon.toHomeEditorialIcon(),
             tone = tone,
         )
         content()
@@ -148,7 +151,7 @@ private fun EditorialRowFrame(
 }
 
 @Composable
-private fun EditorialEpisodeRail(row: HomeEditorialRow, callbacks: HomeFeedCallbacks) {
+private fun EditorialEpisodeRail(row: HomeEditorialRow, callbacks: HomeFeedCallbacks, timeBlock: HomeTimeBlock) {
     HomeDiscoveryRail { cardWidth ->
         itemsIndexed(
             items = row.podcasts,
@@ -160,7 +163,7 @@ private fun EditorialEpisodeRail(row: HomeEditorialRow, callbacks: HomeFeedCallb
             CuratedEpisodeCard(
                 podcast = podcast,
                 episode = episode,
-                onClick = { openEditorialEpisode(row, podcast, episode, position, callbacks) },
+                onClick = { openEditorialEpisode(row, podcast, episode, position, callbacks, timeBlock) },
                 showSubtitle = false,
                 modifier = Modifier.width(cardWidth),
                 presentation = FeedMediaCardPresentation.ExpressivePoster,
@@ -170,7 +173,7 @@ private fun EditorialEpisodeRail(row: HomeEditorialRow, callbacks: HomeFeedCallb
 }
 
 @Composable
-private fun EditorialPodcastRail(row: HomeEditorialRow, callbacks: HomeFeedCallbacks) {
+private fun EditorialPodcastRail(row: HomeEditorialRow, callbacks: HomeFeedCallbacks, timeBlock: HomeTimeBlock) {
     HomeDiscoveryRail { cardWidth ->
         itemsIndexed(
             items = row.podcasts,
@@ -179,7 +182,7 @@ private fun EditorialPodcastRail(row: HomeEditorialRow, callbacks: HomeFeedCallb
             PodcastCard(
                 podcast = podcast,
                 onClick = {
-                    trackEditorialTap(row, podcast, position)
+                    trackEditorialTap(row, podcast, position, timeBlock)
                     callbacks.onPodcastClick(podcast, "home_editorial_${row.providerId}", null, position)
                 },
                 showSubtitle = false,
@@ -193,7 +196,7 @@ private fun EditorialPodcastRail(row: HomeEditorialRow, callbacks: HomeFeedCallb
 
 /** A compact list: one connected list on phones, two columns of rows in wide windows. */
 @Composable
-private fun EditorialEpisodeList(row: HomeEditorialRow, playback: PodcastFeedPlayback, callbacks: HomeFeedCallbacks) {
+private fun EditorialEpisodeList(row: HomeEditorialRow, playback: PodcastFeedPlayback, callbacks: HomeFeedCallbacks, timeBlock: HomeTimeBlock) {
     val episodes = row.podcasts.mapNotNull { podcast -> podcast.latestEpisode?.let { podcast to it } }
     Column(
         modifier = Modifier.fillMaxWidth().testTag("home_editorial_list_${row.providerId}"),
@@ -207,9 +210,9 @@ private fun EditorialEpisodeList(row: HomeEditorialRow, playback: PodcastFeedPla
                 podcast = podcast,
                 actions =
                 DenseEpisodeRowActions(
-                    onClick = { openEditorialEpisode(row, podcast, episode, index, callbacks) },
+                    onClick = { openEditorialEpisode(row, podcast, episode, index, callbacks, timeBlock) },
                     onPlay = {
-                        trackEditorialTap(row, podcast, index)
+                        trackEditorialTap(row, podcast, index, timeBlock)
                         callbacks.onPlayEpisode(episode, podcast, PlaybackEntryPoint.GENERIC)
                     },
                 ),
@@ -227,27 +230,15 @@ private fun EditorialEpisodeList(row: HomeEditorialRow, playback: PodcastFeedPla
     }
 }
 
-/** A compact list's skeleton: its heading and as many rows as the list can show, laid out as when loaded. */
-@Composable
-private fun EditorialListSkeleton(row: HomeEditorialRow, isLast: Boolean) {
-    EditorialRowFrame(row = row, tone = HomeChildHeaderTone.PRIMARY, isLast = isLast) {
-        val rows = row.listRows.coerceAtLeast(1)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            YourShowsEpisodeRows(rows, allowGrid = LocalBoxloreWindowLayout.current.usesTabletLayout) { index, columns ->
-                DenseEpisodeRowSkeletonRow(shape = if (columns > 1) RoundedCornerShape(16.dp) else yourShowsListShape(index, rows))
-            }
-        }
-    }
-}
-
 private fun openEditorialEpisode(
     row: HomeEditorialRow,
     podcast: Podcast,
     episode: Episode,
     position: Int,
     callbacks: HomeFeedCallbacks,
+    timeBlock: HomeTimeBlock,
 ) {
-    trackEditorialTap(row, podcast, position)
+    trackEditorialTap(row, podcast, position, timeBlock)
     callbacks.onEpisodeClick?.invoke(
         episode,
         podcast,
@@ -260,12 +251,14 @@ private fun openEditorialEpisode(
     )
 }
 
-/** The same tap event as the bundled rows, with the row's ID (a server intent's ID) as its collection. */
-private fun trackEditorialTap(row: HomeEditorialRow, podcast: Podcast, position: Int) {
+/** A time-of-day row's tap: the row's collection ([HomeEditorialRow.vibeId]) and the section it came from. */
+private fun trackEditorialTap(row: HomeEditorialRow, podcast: Podcast, position: Int, timeBlock: HomeTimeBlock) {
     AnalyticsHelper.trackCuratedCardTapped(
         podcastId = podcast.id,
         podcastName = podcast.title,
-        vibeId = row.providerId,
+        vibeId = row.vibeId,
         positionIndex = position,
+        sectionId = timeBlock.sectionId,
+        sectionSource = timeBlock.sectionSource,
     )
 }

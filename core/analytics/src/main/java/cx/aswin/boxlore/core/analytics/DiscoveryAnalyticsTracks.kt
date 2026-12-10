@@ -75,7 +75,7 @@ internal object DiscoveryAnalyticsTracks {
         )
     }
 
-    fun trackCuratedBlockImpression(blockTitle: String, vibeIds: List<String>,) {
+    fun trackCuratedBlockImpression(blockTitle: String, vibeIds: List<String>, sectionId: String? = null, sectionSource: String? = null,) {
         AnalyticsEmit.event(
             "home_surface_impression",
             mapOf(
@@ -83,8 +83,17 @@ internal object DiscoveryAnalyticsTracks {
                 "items_count" to vibeIds.size,
                 "block_title" to blockTitle,
                 "vibe_ids" to vibeIds,
-            ),
+            ) + homeSectionProps(sectionId, sectionSource),
         )
+    }
+
+    /**
+     * Home's time-of-day section on its events: `section_id` (the server's section, or
+     * `built_in_<daypart>`) and `section_source` (`server` or why the built-in section shows).
+     */
+    private fun homeSectionProps(sectionId: String?, sectionSource: String?): Map<String, Any> = buildMap {
+        sectionId?.let { put("section_id", it) }
+        sectionSource?.let { put("section_source", it) }
     }
 
     fun trackVideoSpotlightImpression(itemsCount: Int, podcastIds: List<String>,) {
@@ -125,7 +134,13 @@ internal object DiscoveryAnalyticsTracks {
         AnalyticsEmit.event("home_surface_tapped", props)
     }
 
-    fun trackHomeRecommendationsImpression(recommendationsCount: Int, episodeIds: List<String>, timeBlockTitle: String?,) {
+    fun trackHomeRecommendationsImpression(
+        recommendationsCount: Int,
+        episodeIds: List<String>,
+        timeBlockTitle: String?,
+        sectionId: String? = null,
+        sectionSource: String? = null,
+    ) {
         val props =
             mutableMapOf<String, Any>(
                 "surface_component" to "recommendations",
@@ -133,6 +148,7 @@ internal object DiscoveryAnalyticsTracks {
                 "episode_ids" to episodeIds,
             )
         timeBlockTitle?.let { props["rail_intent"] = it }
+        props += homeSectionProps(sectionId, sectionSource)
         AnalyticsEmit.event("home_surface_impression", props)
     }
 
@@ -143,6 +159,8 @@ internal object DiscoveryAnalyticsTracks {
         podcastName: String?,
         positionIndex: Int,
         timeBlockTitle: String?,
+        sectionId: String? = null,
+        sectionSource: String? = null,
     ) {
         val props =
             mutableMapOf<String, Any>(
@@ -155,6 +173,7 @@ internal object DiscoveryAnalyticsTracks {
         episodeTitle?.let { props["episode_title"] = it }
         podcastName?.let { props["podcast_name"] = it }
         timeBlockTitle?.let { props["rail_intent"] = it }
+        props += homeSectionProps(sectionId, sectionSource)
         AnalyticsEmit.event("home_surface_tapped", props)
     }
 
@@ -248,7 +267,14 @@ internal object DiscoveryAnalyticsTracks {
         )
     }
 
-    fun trackCuratedCardTapped(podcastId: String, podcastName: String?, vibeId: String, positionIndex: Int,) {
+    fun trackCuratedCardTapped(
+        podcastId: String,
+        podcastName: String?,
+        vibeId: String,
+        positionIndex: Int,
+        sectionId: String? = null,
+        sectionSource: String? = null,
+    ) {
         val props =
             mutableMapOf<String, Any>(
                 "surface_component" to "curated_card",
@@ -258,6 +284,7 @@ internal object DiscoveryAnalyticsTracks {
                 "position_index" to positionIndex,
             )
         if (podcastName != null) props["podcast_name"] = podcastName
+        props += homeSectionProps(sectionId, sectionSource)
         AnalyticsEmit.event("home_surface_tapped", props)
     }
 

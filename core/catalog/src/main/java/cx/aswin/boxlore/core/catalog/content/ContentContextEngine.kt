@@ -10,8 +10,6 @@ data class ContentCatalogSnapshot(
     val catalogVersion: String,
     val validUntil: Long,
     val intents: List<ContentIntent>,
-    /** The catalog's own daypart windows; an intent names them in [ContentIntent.daypartIds]. */
-    val dayparts: List<ContentDaypartWindow> = emptyList(),
 ) {
     /**
      * A newer [schemaVersion] only adds to schema 1, so it is read as schema 1. A breaking change
@@ -22,29 +20,6 @@ data class ContentCatalogSnapshot(
         validUntil > now &&
         intents.isNotEmpty() &&
         intents.map(ContentIntent::id).distinct().size == intents.size
-
-    /** IDs of the daypart windows holding [minuteOfDay]; empty when no window does. */
-    fun activeDaypartIds(minuteOfDay: Int): Set<String> = dayparts.filter { it.contains(minuteOfDay) }.mapTo(linkedSetOf(), ContentDaypartWindow::id)
-
-    /**
-     * The intents for [surface] at [minuteOfDay], in catalog order. When a catalog window holds the
-     * minute, an intent qualifies by naming one of those windows; otherwise (no windows, or none
-     * holds it) by the app's [fallbackDaypart].
-     */
-    fun intentsAt(surface: RankingSurface, minuteOfDay: Int, fallbackDaypart: ContentDaypart,): List<ContentIntent> {
-        val active = activeDaypartIds(minuteOfDay)
-        return intents.filter { intent ->
-            surface in intent.eligibleSurfaces &&
-                if (active.isEmpty()) fallbackDaypart in intent.eligibleDayparts else intent.daypartIds.any(active::contains)
-        }
-    }
-
-    /** Minutes from [minuteOfDay] until a catalog window starts or ends; null without windows. */
-    fun minutesUntilDaypartChange(minuteOfDay: Int): Int? = dayparts
-        .filterNot(ContentDaypartWindow::isAllDay)
-        .flatMap { listOf(it.startMinute, it.endMinute) }
-        .map { boundary -> Math.floorMod(boundary - minuteOfDay - 1, MINUTES_PER_DAY) + 1 }
-        .minOrNull()
 
     companion object {
         const val SUPPORTED_SCHEMA_VERSION = 1
@@ -73,33 +48,6 @@ data class ContentCatalogSnapshot(
         )
     }
 }
-
-/**
- * One of the catalog's daypart windows in local minutes of the day, from [startMinute] up to but not
- * including [endMinute]. A window whose end comes before its start runs past midnight; one from 0 to
- * 1440 lasts all day.
- */
-data class ContentDaypartWindow(val id: String, val startMinute: Int, val endMinute: Int,) {
-    /** Covers the whole day, so it never starts or ends. */
-    val isAllDay: Boolean
-        get() = startMinute == 0 && endMinute == MINUTES_PER_DAY
-
-    init {
-        require(id.isNotBlank())
-        require(startMinute in 0..MINUTES_PER_DAY)
-        require(endMinute in 0..MINUTES_PER_DAY)
-        require(isAllDay || startMinute % MINUTES_PER_DAY != endMinute % MINUTES_PER_DAY)
-    }
-
-    fun contains(minuteOfDay: Int): Boolean {
-        if (isAllDay) return true
-        val start = startMinute % MINUTES_PER_DAY
-        val end = endMinute % MINUTES_PER_DAY
-        return if (start < end) minuteOfDay in start until end else minuteOfDay >= start || minuteOfDay < end
-    }
-}
-
-private const val MINUTES_PER_DAY = 24 * 60
 
 class ContentContextEngine(private val clock: Clock = Clock.systemDefaultZone(),) {
     fun currentDaypart(): ContentDaypart {
