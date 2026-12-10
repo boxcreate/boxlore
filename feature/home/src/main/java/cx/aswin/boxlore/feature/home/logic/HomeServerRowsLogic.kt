@@ -143,7 +143,7 @@ internal object HomeServerRows {
             val cap = if (definition.layout == HomeEditorialRowLayout.COMPACT_LIST) listCap(row) else row.maximumItems
             if (cap <= 0) return@mapNotNull null
             val picked = pickShows(podcastsByQuery[definition.queryId].orEmpty(), row.freshnessDays, cap, shown, nowMs)
-            val needed = maxOf(row.minimumItems, row.minimumDistinctShows, 1).coerceAtMost(cap)
+            val needed = maxOf(row.minimumItems, row.minimumDistinctShows, 1)
             if (picked.podcasts.size < needed) return@mapNotNull null
             picked.podcasts.forEach(shown::add)
             HomeEditorialRow(

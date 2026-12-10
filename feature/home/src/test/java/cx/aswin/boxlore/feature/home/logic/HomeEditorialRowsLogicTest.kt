@@ -185,6 +185,8 @@ class HomeEditorialRowsLogicTest {
                     serverIntent("rail", "rail_q", ContentLayout.EPISODE_RAIL, minimum = 2, maximum = 3, freshnessDays = 30),
                     serverIntent("short", "short_q", ContentLayout.EPISODE_RAIL, minimum = 3, maximum = 5, distinctShows = 3),
                     serverIntent("list", "list_q", ContentLayout.COMPACT_LIST, minimum = 1, maximum = 12),
+                    // A compact list shows at most four, so a minimum of six can never be met.
+                    serverIntent("big_list", "big_q", ContentLayout.COMPACT_LIST, minimum = 6, maximum = 8, distinctShows = 6),
                 ),
                 daypart = ContentDaypart.MORNING,
             ) { null }
@@ -197,6 +199,7 @@ class HomeEditorialRowsLogicTest {
                     // and leaves its shows for the rows after it.
                     "short_q" to listOf(fresh("a"), fresh("e"), fresh("f")),
                     "list_q" to listOf(fresh("b"), fresh("e"), fresh("f"), fresh("g"), fresh("h"), fresh("i")),
+                    "big_q" to listOf("j", "k", "l", "m", "n", "o").map(fresh),
                 ),
                 nowMs,
             )!!

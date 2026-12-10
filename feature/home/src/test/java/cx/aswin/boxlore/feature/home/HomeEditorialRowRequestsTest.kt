@@ -115,7 +115,25 @@ class HomeEditorialRowRequestsTest {
     }
 
     @Test
-    fun `an app daypart change alone starts no new load while the catalog's intents hold`() = runTest {
+    fun `a window that starts while the catalog is fetched is read as soon as the fetch ends`() = runTest {
+        var saved: ContentCatalogSnapshot? = null
+        val intents =
+            collectIntents(
+                source(switchOn = true, cachedRead = { saved }) {
+                    // Picked at 06:30; the fetch ends at 07:01, after the morning window began.
+                    delay(Duration.ofMinutes(31).toMillis())
+                    saved = catalog
+                    catalog
+                },
+            )
+
+        advanceTimeBy(Duration.ofMinutes(31).toMillis() + 1)
+        runCurrent()
+        assertEquals(listOf(null, listOf("tech_now")), intents)
+    }
+
+    @Test
+    fun `an app daypart change loads again, so rows the catalog falls back to follow the time of day`() = runTest {
         val base = MutableStateFlow(morning)
         val requests = mutableListOf<HomeSectionRequest>()
         backgroundScope.launch { homeEditorialRowRequests(base, flowOf(true), source(switchOn = true, cached = catalog)).collect { requests += it } }
@@ -123,12 +141,13 @@ class HomeEditorialRowRequestsTest {
 
         base.value = morning.copy(daypart = ContentDaypart.AFTERNOON)
         runCurrent()
-        assertEquals(listOf(listOf("quick_update")), requests.map { request -> request.serverIntents?.map(ContentIntent::id) })
+        assertEquals(listOf(ContentDaypart.MORNING, ContentDaypart.AFTERNOON), requests.map(HomeSectionRequest::daypart))
+        assertEquals(listOf(listOf("quick_update"), listOf("quick_update")), requests.map { request -> request.serverIntents?.map(ContentIntent::id) })
 
-        // A region change still reloads, with the same intents.
+        // A region change reloads too, with the same intents.
         base.value = base.value.copy(region = "gb")
         runCurrent()
-        assertEquals(listOf("us", "gb"), requests.map(HomeSectionRequest::region))
+        assertEquals(listOf("us", "us", "gb"), requests.map(HomeSectionRequest::region))
         assertEquals(0, refreshes)
     }
 

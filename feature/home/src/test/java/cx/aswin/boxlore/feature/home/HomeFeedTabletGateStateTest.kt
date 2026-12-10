@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -61,6 +64,8 @@ class HomeFeedTabletGateStateTest {
     private val style = mutableStateOf(HeroCardStyle.COVER)
     private val uiState = mutableStateOf(state())
     private val sections = HomeSectionsUiState.initial()
+    private val opened = mutableListOf<Pair<String, String>>()
+    private val played = mutableListOf<Pair<String, String>>()
 
     @Test
     fun `the Daily Mix rail and its open menu keep their place across the tablet gates`() {
@@ -172,7 +177,8 @@ class HomeFeedTabletGateStateTest {
 
     /**
      * Rows from boxlore's server sit in the same grid as the bundled rows. A compact list keeps the
-     * grid's place and its episodes in order across the tablet gates and turning, in both directions.
+     * grid's place, its episodes in reading order and its live row and play actions across the tablet
+     * gates and turning, in both directions.
      */
     @Test
     fun `a server row's list keeps its place and episodes across the tablet gates`() {
@@ -195,12 +201,27 @@ class HomeFeedTabletGateStateTest {
             assertTrue("$label: the list left the screen", isOnScreen("home_editorial_list_quick_update"))
             val shown = composeRule.onAllNodesWithTag("home_editorial_list_quick_update", useUnmergedTree = true).fetchSemanticsNodes().size
             assertEquals("$label: one list", 1, shown)
-            assertEquals(
-                "$label: the list's episodes",
-                (0 until 4).map { "home_filtered_episode_daily-$it" },
-                (0 until 4).map { "home_filtered_episode_daily-$it" }.filter(::exists),
-            )
+            // The list reads in the catalog's order: down one column, or a row at a time in two.
+            val rows = (0 until 4).map { "home_filtered_episode_daily-$it" }
+            val readingOrder = rows.sortedWith(compareBy({ inQuickList(it).positionInRoot.y }, { inQuickList(it).positionInRoot.x }))
+            assertEquals("$label: the list's episodes in order", rows, readingOrder)
+            // A row and its artwork's play button still reach the current callbacks, once each.
+            tapInQuickList("home_filtered_episode_daily-1")
+            tapInQuickList("home_mix_play_daily-2")
+            assertEquals("$label: opened", listOf("daily-1" to "2"), opened)
+            assertEquals("$label: played", listOf("daily-2" to "3"), played)
+            opened.clear()
+            played.clear()
         }
+    }
+
+    private fun quickListNode(tag: String): SemanticsMatcher = hasTestTag(tag) and hasAnyAncestor(hasTestTag("home_editorial_list_quick_update"))
+
+    private fun inQuickList(tag: String) = composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+
+    private fun tapInQuickList(tag: String) {
+        composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
     }
 
     /** A server list loads behind a skeleton of the same height, so nothing below it moves. */
@@ -323,10 +344,11 @@ class HomeFeedTabletGateStateTest {
     )
 
     private fun feedCallbacks() = HomeFeedCallbacks(
-        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = { _: Episode, _: Podcast, _: String? -> },
+        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> },
+        onEpisodeClick = { episode: Episode, podcast: Podcast, _: String? -> opened += episode.id to podcast.id },
         onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
         onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
-        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
+        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { episode, podcast, _ -> played += episode.id to podcast.id }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
         onDismissBriefingForever = {}, onFeedbackClick = {},
     )

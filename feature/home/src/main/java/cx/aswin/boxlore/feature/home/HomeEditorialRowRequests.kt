@@ -41,13 +41,14 @@ internal fun homeEditorialRowRequests(
 ): Flow<HomeSectionRequest> = on.flatMapLatest { enabled -> if (enabled && source.switchOn()) withServerIntents(base, source) else base }
 
 /**
- * [base] with the catalog's intents. While intents are set, a change of the app's own daypart alone
- * (which only picks the bundled rows a short catalog falls back to) starts no new load.
+ * [base] with the catalog's intents. A change of the app's own daypart still loads again, as the
+ * bundled rows did: when the catalog's rows come out too few, Home shows the bundled rows of that
+ * daypart, so they must follow the time of day.
  */
 private fun withServerIntents(base: Flow<HomeSectionRequest>, source: HomeCatalogSource): Flow<HomeSectionRequest> =
     combine(base, homeServerIntents(base.map { it.daypart }.distinctUntilChanged(), source)) { request, intents ->
         request.copy(serverIntents = intents)
-    }.distinctUntilChanged { old, new -> old == new || (old.serverIntents != null && old.copy(daypart = new.daypart) == new) }
+    }.distinctUntilChanged()
 
 /**
  * The catalog's Home intents for now, null without a current catalog. Each read uses the saved
@@ -69,9 +70,12 @@ internal fun homeServerIntents(dayparts: Flow<ContentDaypart>, source: HomeCatal
                 emit(HomeServerRows.intentsFor(catalog, now.toInstant().toEpochMilli(), now.minuteOfDay(), daypart))
                 if (catalog == null && firstRead) catalog = source.refresh()
                 firstRead = false
-                val later = source.now()
-                val minutes = catalog?.minutesUntilDaypartChange(later.minuteOfDay()) ?: break
-                delay(minutes * MILLIS_PER_MINUTE - (later.second * MILLIS_PER_SECOND + later.nano / NANOS_PER_MILLI))
+                // The next window change after the minute the intents were picked for, so one that
+                // passes while the catalog is fetched is read at once rather than skipped.
+                val minutes = catalog?.minutesUntilDaypartChange(now.minuteOfDay()) ?: break
+                val nextChangeMs = now.toInstant().toEpochMilli() -
+                    (now.second * MILLIS_PER_SECOND + now.nano / NANOS_PER_MILLI) + minutes * MILLIS_PER_MINUTE
+                delay((nextChangeMs - source.now().toInstant().toEpochMilli()).coerceAtLeast(0L))
             }
         },
     )
