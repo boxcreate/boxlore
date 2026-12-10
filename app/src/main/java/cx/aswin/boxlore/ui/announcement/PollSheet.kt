@@ -49,9 +49,10 @@ internal const val POLL_THANKS_TAG = "poll_thanks"
  * `survey shown`. One tap on an answer thanks the listener at once and marks the poll answered;
  * `survey sent` (a new submission id, the answer as the question's response) goes only once that is
  * saved, so a poll that comes back after a failed save or a lost process is never counted twice. It
- * then never shows again, and the thank-you stays until Done or a swipe closes it. Not now, a swipe,
- * Back or a tap outside before an answer sends `survey dismissed` and sets it aside for the rest of
- * the session, so it comes back only while it has shows left. A close that can't be saved goes to
+ * then never shows again, and the thank-you stays until Done, the close icon, Back or a swipe closes
+ * it. Not now, the close icon, a swipe or Back before an answer sends `survey dismissed` and sets it
+ * aside for the rest of the session, so it comes back only while it has shows left; a tap outside
+ * leaves it open. A close that can't be saved goes to
  * [onUnsavedEnding], which keeps the poll off screen for the session. Whether it was answered or
  * closed is saved with the screen, so a window change or a recreated screen keeps the thank-you,
  * never shows a closed poll again and never sends anything twice. An answer is never tied to the

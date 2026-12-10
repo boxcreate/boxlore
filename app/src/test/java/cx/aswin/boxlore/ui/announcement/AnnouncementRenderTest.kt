@@ -118,6 +118,9 @@ class AnnouncementRenderTest {
     private val shown = mutableStateOf<Announcement?>(null)
     private var composed = false
 
+    /** True for a caller that takes a moment to take a closed message away, as the stored queue does. */
+    private var callerKeeps = false
+
     /** Shows [announcement] the way the app root does: dismissing it takes it away. */
     private fun render(announcement: Announcement) {
         if (!composed) {
@@ -128,7 +131,7 @@ class AnnouncementRenderTest {
                         shown.value?.let { value ->
                             InAppAnnouncementDialog(value, onDismiss = {
                                 dismissed++
-                                shown.value = null
+                                if (!callerKeeps) shown.value = null
                             }, onAction = { routes += it })
                         }
                     }
@@ -145,33 +148,66 @@ class AnnouncementRenderTest {
 
     private fun centred() = compose.onAllNodesWithTag("expanded_sheet_panel").fetchSemanticsNodes().isNotEmpty()
 
-    @Test fun `on a tablet the sheet is one bounded centred panel, and an outside tap dismisses once`() {
+    /** A tap on the dimmed window outside the message, which never closes it. */
+    private fun tapOutside() {
+        compose.onNode(isDialog()).performTouchInput { click(Offset(16f, 16f)) }
+        compose.waitForIdle()
+    }
+
+    /**
+     * The close icon shows whatever the scroll, on the header's top end corner while the header is
+     * in view ([scrolled] false), and closes the message once.
+     */
+    private fun closeWithIcon(scrolled: Boolean = false) {
+        val close = compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).assertIsDisplayed().getUnclippedBoundsInRoot()
+        if (!scrolled) {
+            val header = compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot()
+            assertTrue("Close icon on the header's top end", close.left > (header.left + header.right) / 2 && close.top >= header.top && close.bottom <= header.bottom)
+        }
+        val before = dismissed
+        val eventsBefore = dismissEvents()
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(before + 1, dismissed)
+        assertEquals(eventsBefore + 1, dismissEvents())
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
+    }
+
+    @Test fun `on a tablet the sheet is one bounded centred panel that a tap outside leaves open, and its close icon closes once`() {
         render(alert())
         val host = compose.onNodeWithTag("expanded_sheet_panel").getUnclippedBoundsInRoot()
         val card = compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).getUnclippedBoundsInRoot()
         assertTrue("Panel width ${host.width}", host.width <= ANNOUNCEMENT_SHEET_MAX_WIDTH)
         assertTrue("The content sits inside the panel", card.left >= host.left && card.right <= host.right && card.top >= host.top)
 
-        compose.onNode(isDialog()).performTouchInput { click(Offset(16f, 16f)) }
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-        assertEquals(1, dismissEvents())
-        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
+        tapOutside()
+        assertEquals(0, dismissed)
+        assertEquals(0, dismissEvents())
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
+        closeWithIcon()
     }
 
-    @Test fun `on a phone it is a bottom sheet with one way to close, its button or Back`() {
+    @Test fun `on a phone it is a bottom sheet that closes with its button, its close icon or Back, never a tap outside`() {
         window.value = BoxloreTestWindows.PHONE
         render(alert())
         assertFalse(centred())
         compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
         compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertExists()
-        // The default category reads in sentence case; no separate close icon.
+        // The default category reads in sentence case.
         compose.onNodeWithText("Announcement").assertIsDisplayed()
-        assertTrue(compose.onAllNodesWithTag("announcement_close").fetchSemanticsNodes().isEmpty())
+        tapOutside()
+        assertEquals(0, dismissed)
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
         compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
         assertEquals(1, dismissed)
         assertEquals(1, dismissEvents())
+
+        // The close icon hides it at once and counts once, even before the caller takes it away.
+        callerKeeps = true
+        render(alert())
+        closeWithIcon()
+        callerKeeps = false
 
         dismissed = 0
         events.clear()
@@ -216,12 +252,11 @@ class AnnouncementRenderTest {
         }
         assertEquals(0, dismissed)
         assertEquals(0, dismissEvents())
-        // After every handoff, the sheet on screen now still closes once through its own Back.
-        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-        assertEquals(1, dismissEvents())
-        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
+        // After every handoff, the sheet on screen still ignores a tap outside and closes once through its close icon.
+        tapOutside()
+        assertEquals(0, dismissed)
+        compose.onNodeWithText("Absatz 1:", substring = true).assertIsNotDisplayed()
+        closeWithIcon(scrolled = true)
     }
 
     @Test fun `a question has Echo in its header and its label, and a tip draws its list as steps`() {
@@ -278,6 +313,9 @@ class AnnouncementRenderTest {
         compose.waitForIdle()
         assertEquals(1, dismissed)
         assertEquals(1, dismissEvents())
+
+        render(tip().copy(presentation = "fullscreen"))
+        closeWithIcon()
     }
 
     @Test
@@ -303,12 +341,10 @@ class AnnouncementRenderTest {
         }
         assertEquals(0, dismissed)
         assertEquals(0, dismissEvents())
-        // The tablet panel it ended in closes once through its current button.
-        compose.onNodeWithText("Got it").performClick()
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-        assertEquals(1, dismissEvents())
-        compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertDoesNotExist()
+        // The tablet panel it ended in ignores a tap outside and closes once through its close icon.
+        tapOutside()
+        assertEquals(0, dismissed)
+        closeWithIcon(scrolled = true)
     }
 
     @Test fun `a picture fills the header, and one that fails to load gives way to the type's shapes`() {

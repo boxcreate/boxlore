@@ -9,7 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,9 +48,15 @@ fun InAppAnnouncementDialog(
     val hasImage = !announcement.imageUrl.isNullOrBlank()
     // Whether the alert shows a button that does something, from the buttons it actually draws.
     val hasAction = actions.isNotEmpty()
+    // Closing hides the message at once and counts once, however many close taps land before the
+    // caller takes it away.
+    var closed by remember(announcement) { mutableStateOf(false) }
     val dismiss = {
-        AnalyticsHelper.trackInAppAnnouncementDismissed(announcement.category, hasImage, hasAction, ref)
-        onDismiss()
+        if (!closed) {
+            closed = true
+            AnalyticsHelper.trackInAppAnnouncementDismissed(announcement.category, hasImage, hasAction, ref)
+            onDismiss()
+        }
     }
     val act: (String) -> Unit = { route ->
         val kind = actions.firstOrNull { it.route == route }?.kind ?: AnnouncementActionKind.CUSTOM
@@ -60,6 +69,7 @@ fun InAppAnnouncementDialog(
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
     val bodyScroll = rememberScrollState()
     // A sheet, or the whole screen for `fullscreen` ones ([AnnouncementHost]).
+    if (closed) return
     MaterialTheme(colorScheme = colors) {
         AnnouncementHost(announcement, fullscreen, actions, bodyScroll, dismiss, act)
     }

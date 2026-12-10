@@ -2,6 +2,7 @@ package cx.aswin.boxlore.ui.announcement
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,12 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -38,9 +41,11 @@ import cx.aswin.boxlore.ui.NativeDialogSystemBars
  * Draws an announcement: a bottom sheet on phones (a bounded centred panel on wide tablets and
  * half-open foldables, through the shared sheet host), or the whole screen for `fullscreen` ones.
  * Both use the same parts: a coloured header with the type's shape or Echo, a label on its edge,
- * centred words, steps, and full-width buttons. Swiping the sheet away, Back, a tap outside and the
- * dismiss button all go through [dismiss]; [bodyScroll] is the caller's, so the words keep their
- * place when the window changes size. A picture that fails to load gives way to the type's art for
+ * centred words, steps, and full-width buttons. Every presentation keeps a close icon in its top
+ * end corner as well as the type's own close button. Swiping the sheet away, Back, the close icon and
+ * the close button all go through [dismiss]; a tap outside never closes a message, so a stray tap
+ * doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
+ * changes size. A picture that fails to load gives way to the type's art for
  * as long as the message shows, whatever the window does.
  */
 @Composable
@@ -102,7 +107,8 @@ private fun AnnouncementSheetHost(
 
 /**
  * The message sheet every in-app message shares: the header and [words] scroll above the [buttons],
- * which stay in reach. Swiping it away, Back and a tap outside go through [dismiss].
+ * which stay in reach, and a close icon stays in the top end corner. Swiping it away, Back and the
+ * close icon go through [dismiss]; a tap outside leaves it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,13 +128,22 @@ internal fun AnnouncementSheetFrame(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = sheetColor,
         dragHandle = { AnnouncementDragHandle() },
+        // Back and a swipe down still close it; a tap on the dimmed screen doesn't.
+        properties = ModalBottomSheetProperties(shouldDismissOnClickOutside = false),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp).testTag(ANNOUNCEMENT_PANEL_TAG)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
-                AnnouncementHeader(parts, metrics, ringColor = sheetColor)
-                words()
+        Box(Modifier.fillMaxWidth().testTag(ANNOUNCEMENT_PANEL_TAG)) {
+            Column(Modifier.fillMaxWidth().padding(start = SHEET_EDGE, end = SHEET_EDGE, bottom = 28.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
+                    AnnouncementHeader(parts, metrics, ringColor = sheetColor)
+                    words()
+                }
+                buttons(Modifier.padding(top = 20.dp))
             }
-            buttons(Modifier.padding(top = 20.dp))
+            AnnouncementCloseButton(
+                dismiss,
+                sheetColor,
+                Modifier.align(Alignment.TopEnd).padding(top = ANNOUNCEMENT_CLOSE_INSET, end = SHEET_EDGE + ANNOUNCEMENT_CLOSE_INSET),
+            )
         }
     }
 }
@@ -146,7 +161,8 @@ private fun AnnouncementFullScreenHost(
     val inTabletPanel = LocalBoxloreWindowLayout.current.usesTabletLayout
     BoxloreDialog(
         onDismissRequest = dismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        // On tablets it is a panel over the dimmed app; a tap there leaves it open.
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         maxWidth = 640.dp,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
     ) {
@@ -170,11 +186,22 @@ private fun AnnouncementFullScreenHost(
                         .padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = 16.dp, bottom = 28.dp),
                 )
             }
+            // Below the status bar on a phone, like the header's art.
+            AnnouncementCloseButton(
+                dismiss,
+                surface,
+                Modifier.align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(top = metrics.topInset + ANNOUNCEMENT_CLOSE_INSET, end = ANNOUNCEMENT_CLOSE_INSET),
+            )
         }
     }
 }
 
 private val FULL_SCREEN_EDGE = 24.dp
+
+/** The sheet's side margin around the header, words and buttons. */
+private val SHEET_EDGE = 16.dp
 
 /** The sheet's width cap: the bounded panel on tablets, and the sheet on medium windows. */
 internal val ANNOUNCEMENT_SHEET_MAX_WIDTH = 560.dp
