@@ -284,7 +284,8 @@ class InAppMessageQueueTest {
         compose.onNodeWithText("Thanks, that helps").assertExists()
         assertEquals(listOf("poll-1", "next"), queue.value!!.map { it.schedule!!.messageId })
 
-        compose.onNodeWithText("Done").performClick()
+        // The close icon ends it as Done does.
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
         compose.waitForIdle()
         assertShowing("next", hidden = "poll-1")
         assertEquals(listOf("next"), queue.value!!.map { it.schedule!!.messageId })
@@ -294,7 +295,7 @@ class InAppMessageQueueTest {
     }
 
     @Test
-    fun `Not now or a tap outside sets a poll aside for the session, and it returns only while it has shows left`() {
+    fun `the close icon or Not now sets a poll aside for the session, a tap outside leaves it open, and it returns only while it has shows left`() {
         queue.value = listOf(poll("poll-1", at = 1, maxShows = 2))
         window.value = BoxloreTestWindows.TABLET
         compose.setContent { Host() }
@@ -303,14 +304,22 @@ class InAppMessageQueueTest {
         assertTrue(compose.onNodeWithTag("expanded_sheet_panel").getUnclippedBoundsInRoot().width <= ANNOUNCEMENT_SHEET_MAX_WIDTH)
         compose.onNode(isDialog()).performTouchInput { click(Offset(16f, 16f)) }
         compose.waitForIdle()
-        compose.onNodeWithText("Search").assertDoesNotExist()
+        compose.onNodeWithText("Search").assertExists()
+        assertEquals(0, survey("dismissed", "poll-1"))
+        // Still open as the window turns into a phone's, where its close icon sets it aside once.
+        compose.walkWindows(window, BoxloreTestWindows.PHONE) {
+            compose.onNodeWithText("Search").assertExists()
+            compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Search").assertDoesNotExist()
+        }
         assertEquals(1, survey("dismissed", "poll-1"))
 
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
         compose.onNodeWithText("Search").assertDoesNotExist()
 
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
-        compose.walkWindows(window, BoxloreTestWindows.PHONE) {
+        compose.walkWindows(window, BoxloreTestWindows.TABLET) {
             compose.onNodeWithText("Search").assertExists()
             compose.onNodeWithText("Not now").performClick()
             compose.waitForIdle()
