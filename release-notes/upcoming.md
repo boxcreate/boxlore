@@ -30,6 +30,7 @@ Announcement title:
 
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
 - On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
+- Announcements and notifications can now also open the player, Echo, a search or more Settings pages.
 
 ## Fixed
 
@@ -37,4 +38,4 @@ Announcement title:
 - On show pages, an episode's picture sits level with its title and description when both run to two lines.
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
-- Buttons on boxlore's announcements now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows. Announcements and notifications can now also open the player, Echo, a search or more Settings pages.
+- Buttons on boxlore's announcements now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows.
