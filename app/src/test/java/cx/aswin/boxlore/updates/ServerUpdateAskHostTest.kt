@@ -13,8 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
@@ -150,6 +156,11 @@ class ServerUpdateAskHostTest {
         compose.waitForIdle()
     }
 
+    /** The required page's scroll, read from its scrollable column. */
+    private fun pageScroll(): ScrollAxisRange =
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(text(R.string.update_ask_required_title))))
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+
     private fun pressBack() {
         compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -169,6 +180,22 @@ class ServerUpdateAskHostTest {
         val checker = UpdateChecker(UpdateSource { UpdateLookup(UpdateOffer(36, "0.0.36", updateManifest(36))) }, MemoryUpdateStore(), 35, 34)
         runBlocking { checker.check() }
         return AppUpdates(checker, false, installer, scope)
+    }
+
+    @Test
+    fun `the required page keeps its scroll through every window change`() {
+        // A screen too short for the whole page, so it scrolls; the layout gates then move around it.
+        RuntimeEnvironment.setQualifiers("w900dp-h300dp")
+        screen.value = UpdateAskScreen.Required
+        render()
+        compose.onNodeWithText(text(R.string.update_ask_continue)).performScrollTo()
+        val at = pageScroll().value()
+        assertTrue("the page scrolled", at > 0f)
+        // A window whose page is shorter can pull it up, but no window change sends it back to the top.
+        transitions.forEach { next ->
+            move(next)
+            assertTrue("$next keeps the page scrolled", pageScroll().value() > 0f)
+        }
     }
 
     @Test

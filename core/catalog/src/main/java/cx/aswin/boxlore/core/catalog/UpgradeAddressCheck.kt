@@ -53,7 +53,8 @@ sealed interface AddressCheckAnswer {
                     response.isSuccessful && body != null -> Answered(body)
                     response.isSuccessful -> Rejected
                     response.code() == TOO_MANY_REQUESTS || response.code() >= SERVER_ERRORS -> Unavailable
-                    response.code() == UPGRADE_REQUIRED -> Unavailable
+                    // Only the update ask waits; any other 426 is a refusal like the rest.
+                    response.code() == UPGRADE_REQUIRED -> if (ApiErrorCodes.of(response) == ApiErrorCodes.APP_UPDATE_REQUIRED) Unavailable else Rejected
                     ApiErrorCodes.awaitsSession(response) -> Unavailable
                     else -> Rejected
                 }

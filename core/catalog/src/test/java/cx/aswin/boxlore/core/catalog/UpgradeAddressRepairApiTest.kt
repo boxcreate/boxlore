@@ -122,16 +122,19 @@ class UpgradeAddressRepairApiTest {
     }
 
     @Test
-    fun `a refused request and an unreadable answer each count a try`() = runTest {
+    fun `a refused request, an unreadable answer and a 426 that isn't an update ask each count a try`() = runTest {
         seed("920666", OLD)
         responses += json("""{"error":"invalid_ids","max":500}""", code = 400)
         responses += json("<html>")
+        responses += json("""{"error":"session_expired"}""", code = 426)
         val repair = repair()
 
         assertEquals(UpgradeRepairRun.RETRY, repair.run())
         assertEquals(1, repairs.getShow("920666")!!.attempts)
         assertEquals(UpgradeRepairRun.RETRY, repair.run())
         assertEquals(2, repairs.getShow("920666")!!.attempts)
+        assertEquals(UpgradeRepairRun.RETRY, repair.run())
+        assertEquals(3, repairs.getShow("920666")!!.attempts)
         assertEquals("address_refused", repairs.getShow("920666")!!.lastError)
     }
 
