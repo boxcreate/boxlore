@@ -3,6 +3,8 @@ package cx.aswin.boxlore.updates
 import android.app.Activity
 import android.app.Application
 import android.app.Dialog
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.window.Dialog as ComposeDialog
 import cx.aswin.boxlore.R
+import cx.aswin.boxlore.connectivity.AndroidConnectivityObserver
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -42,8 +45,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /**
  * The update page and prompt keep one window and one owner while the window crosses the tablet
@@ -354,6 +359,51 @@ class ServerUpdateAskHostTest {
         compose.onNodeWithContentDescription(text(R.string.updates_close)).performClick()
         compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertIsDisplayed()
         assertEquals("shown once, however often the updater covered it", listOf("required" to "shown", "required" to "update"), events)
+    }
+
+    /**
+     * Offline, as the app's shared connection watch ([AndroidConnectivityObserver]) hears it: airplane
+     * mode takes the last network while Android still names it as it tells the app. The page goes and
+     * stays gone through window changes; when a network returns it comes back as the same showing, and
+     * after a window change its buttons still work.
+     */
+    @Test
+    fun `the required page goes while offline through window changes, and comes back with working buttons`() {
+        val manager = compose.activity.getSystemService(ConnectivityManager::class.java)
+        val network = manager.activeNetwork!!
+        val internet = ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+        shadowOf(manager).setNetworkCapabilities(network, internet)
+        val registered = shadowOf(manager).networkCallbacks.toSet()
+        val connection = AndroidConnectivityObserver(compose.activity).also { it.start() }
+        val callback = (shadowOf(manager).networkCallbacks - registered).single()
+        val events = mutableListOf<Pair<String, String>>()
+        val asks = ServerUpdateAsks(MutableStateFlow(AppUpdateAsk.Required), connection.isOnlineFlow, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { kind, action -> events += kind to action })
+        val appUpdates = appUpdates()
+        compose.setContent {
+            BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                    AppUpdatesHost(appUpdates, compose.activity) { ServerUpdateAskHost(asks, appUpdates, promptAllowed = true, session = SESSION) }
+                }
+            }
+        }
+        compose.runOnIdle { callback.onAvailable(network) }
+        compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertIsDisplayed()
+
+        compose.runOnIdle { callback.onLost(network) }
+        listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.FOLD_BOOK, BoxloreTestWindows.W599_H900, BoxloreTestWindows.PHONE_LAND).forEach { next ->
+            move(next)
+            compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertDoesNotExist()
+        }
+
+        compose.runOnIdle { callback.onAvailable(network) }
+        compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertIsDisplayed()
+        move(BoxloreTestWindows.TABLET)
+        move(BoxloreTestWindows.PHONE)
+        compose.onNodeWithText(text(R.string.update_ask_continue)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertDoesNotExist()
+        assertEquals("one showing, however often the connection dropped", listOf("required" to "shown", "required" to "continue"), events)
+        connection.stop()
     }
 
     /**

@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Single process-scoped connectivity observer (INTERNET capability).
- * Shared by NavHost offline UX.
+ * Single process-scoped observer of the default network's INTERNET capability.
+ * Shared by NavHost offline UX, the update page, sync and API sessions.
  */
 class AndroidConnectivityObserver(context: Context,) : ConnectivityStatusPort {
     private val appContext = context.applicationContext
@@ -24,14 +24,24 @@ class AndroidConnectivityObserver(context: Context,) : ConnectivityStatusPort {
     @Volatile
     private var started = false
 
+    // The default network the callback last named.
+    @Volatile
+    private var defaultNetwork: Network? = null
+
     private val callback =
         object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                defaultNetwork = network
                 onlineState.value = true
             }
 
+            // A default-network callback hears onLost only once no network is left (a network that
+            // takes over arrives as onAvailable). Android can still name the lost network as active
+            // while this runs, so it is never read back here; a loss of an earlier network changes nothing.
             override fun onLost(network: Network) {
-                onlineState.value = readIsOnline()
+                if (defaultNetwork != null && network != defaultNetwork) return
+                defaultNetwork = null
+                onlineState.value = false
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities,) {
@@ -45,6 +55,7 @@ class AndroidConnectivityObserver(context: Context,) : ConnectivityStatusPort {
     fun start() {
         if (started) return
         started = true
+        defaultNetwork = null
         onlineState.value = readIsOnline()
         try {
             connectivityManager?.registerDefaultNetworkCallback(callback)
