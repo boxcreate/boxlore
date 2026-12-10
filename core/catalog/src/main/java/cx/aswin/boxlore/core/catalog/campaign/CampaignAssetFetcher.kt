@@ -38,9 +38,12 @@ fun interface CampaignAssetSource {
  */
 class CampaignAssetFetcher(
     private val store: CampaignAssetStore,
-    private val client: OkHttpClient = defaultClient(),
+    clientFactory: () -> OkHttpClient = ::defaultClient,
     private val allowedHosts: Set<String> = CampaignUrlRules.ASSET_HOSTS,
 ) : CampaignAssetSource {
+    /** Built on first download, never on the main thread at startup. */
+    private val client: OkHttpClient by lazy(clientFactory)
+
     override suspend fun fetch(asset: CampaignAsset, campaignId: String): CampaignFetchResult {
         store.fileFor(asset)?.let { return CampaignFetchResult.Stored(it) }
         var url = asset.url

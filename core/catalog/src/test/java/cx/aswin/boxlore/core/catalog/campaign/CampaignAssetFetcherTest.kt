@@ -42,7 +42,7 @@ class CampaignAssetFetcherTest {
                     val target = request.url.newBuilder().scheme("http").host(local.host).port(local.port).build()
                     chain.proceed(request.newBuilder().url(target).header("X-Host", request.url.host).build())
                 }.build()
-        return CampaignAssetFetcher(store, client)
+        return CampaignAssetFetcher(store, { client })
     }
 
     private fun answer(body: ByteArray = still.bytes, type: String = still.contentType) =
