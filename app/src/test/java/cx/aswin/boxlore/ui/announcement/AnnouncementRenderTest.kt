@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -240,7 +242,7 @@ class AnnouncementRenderTest {
         compose.onNodeWithText("Absatz 40:", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Absatz 1:", substring = true).assertIsNotDisplayed()
         // The 600dp width gate both ways keeps the phone sheet; the 480dp height gate at an expanded
-        // width, 840dp, a book fold and a tablet turning move it into the centred panel and back.
+        // width, 840dp, a book fold, a tabletop fold and a tablet turning move it into the centred panel and back.
         val steps = listOf(
             BoxloreTestWindows.W600_H900 to false,
             BoxloreTestWindows.W599_H900 to false,
@@ -251,6 +253,7 @@ class AnnouncementRenderTest {
             BoxloreTestWindows.W841 to true,
             BoxloreTestWindows.W839 to false,
             BoxloreTestWindows.FOLD_BOOK to true,
+            BoxloreTestWindows.FOLD_TABLETOP to true,
             BoxloreTestWindows.W839 to false,
             BoxloreTestWindows.TABLET_PORTRAIT to false,
             BoxloreTestWindows.TABLET to true,
@@ -272,6 +275,81 @@ class AnnouncementRenderTest {
         assertEquals(0, dismissed)
         compose.onNodeWithText("Absatz 1:", substring = true).assertIsNotDisplayed()
         closeWithIcon(scrolled = true)
+    }
+
+    /** A short message with a button, like the cards that showed only their art and buttons in short panels. */
+    private fun shortCard() = alert().copy(
+        title = "Choose what boxlore keeps",
+        body = "You can change what boxlore remembers.",
+        route = "feedback",
+        actionLabel = "Open Feedback",
+        showActionInApp = true,
+    )
+
+    /** [text] shows whole without scrolling: none of it is cut off. */
+    private fun assertShownWhole(text: String) {
+        val node = compose.onNodeWithText(text).fetchSemanticsNode()
+        assertEquals("$text shown whole", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    @Test
+    fun `in a half-open fold's short panel the title and words show first, through posture and host changes`() {
+        val card = shortCard()
+        window.value = BoxloreTestWindows.FOLD_TABLETOP
+        render(card)
+        // Half open, the panel has only the lower half: the header art gives way and the label sits
+        // in the row with the close icon. Flat, or on a phone, the art comes back.
+        compose.walkWindows(
+            window,
+            BoxloreTestWindows.FOLD_TABLETOP,
+            BoxloreTestWindows.FOLD_FLAT,
+            BoxloreTestWindows.FOLD_TABLETOP,
+            BoxloreTestWindows.PHONE,
+            BoxloreTestWindows.FOLD_TABLETOP,
+        ) { next ->
+            compose.mainClock.advanceTimeBy(1_500)
+            compose.waitForIdle()
+            assertShownWhole(card.title)
+            assertShownWhole(card.body)
+            compose.onNodeWithTag(ANNOUNCEMENT_LABEL_TAG).assertIsDisplayed()
+            compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).assertIsDisplayed()
+            val art = compose.onAllNodesWithTag(ANNOUNCEMENT_HEADER_TAG).fetchSemanticsNodes().isNotEmpty()
+            assertEquals("Header art at ${next.widthDp}x${next.heightDp}", next.tabletopFold == null, art)
+        }
+        // The panel it ended in still opens the button's link, and closes once through its close icon.
+        compose.onNodeWithText("Open Feedback").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("feedback"), routes)
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        assertEquals(1, dismissEvents())
+    }
+
+    @Test
+    @Config(qualifiers = "w915dp-h360dp-mdpi")
+    fun `on a landscape phone the title and words show above buttons that stay in reach`() {
+        // The status and navigation bars leave the sheet about 360dp of the phone's 412dp.
+        val card = shortCard()
+        window.value = BoxloreTestWindows.PHONE_LAND
+        render(card)
+        listOf(card.title, card.body, "Open Feedback", "Not now").forEach(::assertShownWhole)
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun `a long button label wraps onto centred lines`() {
+        window.value = BoxloreTestWindows.PHONE
+        val label = "Open your whole Library with every show, every episode and every playlist you saved on any of your devices"
+        render(tip().copy(actionLabel = label))
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.single()
+        assertTrue("Wraps onto ${layout.lineCount} lines", layout.lineCount > 1)
+        (0 until layout.lineCount).forEach { line ->
+            assertEquals("Line $line centred", layout.getLineLeft(line), layout.size.width - layout.getLineRight(line), 6f)
+        }
     }
 
     @Test fun `a question has Echo in its header and its label, and a tip draws its list as steps`() {
@@ -479,15 +557,19 @@ class AnnouncementRenderTest {
         assertEquals(listOf("3" to "Third", "4" to "Fourth"), (sections[3] as AnnouncementBodySection.Steps).steps.map { it.number to it.text })
     }
 
-    @Test fun `the header shrinks on short windows and grows for Echo, and a picture keeps its 16 by 9 in any window`() {
+    @Test fun `the header fits the room above the buttons and grows for Echo, and a picture keeps its 16 by 9 in any window`() {
         val url = "https://example.org/a.png"
-        assertEquals(140.dp, announcementSheetHeader(AnnouncementKind.TIP, 915f).height)
-        assertEquals(196.dp, announcementSheetHeader(AnnouncementKind.QUESTION, 915f).height)
+        val words = 112.dp
+        assertEquals(AnnouncementSheetFit(AnnouncementHeaderMetrics(140.dp), buttonsPinned = true), announcementSheetFit(AnnouncementKind.TIP, 600.dp, words))
+        assertEquals(196.dp, announcementSheetFit(AnnouncementKind.QUESTION, 600.dp, words).header?.height)
         assertEquals("Only https pictures count", null, AnnouncementParts.of(alert().copy(imageUrl = "http://example.org/a.png")).imageUrl)
         assertEquals("A picture that failed to load no longer counts", null, AnnouncementParts.of(alert().copy(imageUrl = url), imageFailed = true).imageUrl)
-        // Either side of the 480dp height gate.
-        assertEquals(1f, announcementSheetHeader(AnnouncementKind.QUESTION, ANNOUNCEMENT_SHORT_WINDOW_DP).scale)
-        assertEquals(0.8f, announcementSheetHeader(AnnouncementKind.QUESTION, ANNOUNCEMENT_SHORT_WINDOW_DP - 1).scale)
+        // Less room shrinks the art so the words keep theirs, then drops it for the label row, then lets the buttons scroll after the words.
+        val smaller = announcementSheetFit(AnnouncementKind.TIP, 230.dp, words)
+        assertTrue("Smaller art: $smaller", smaller.buttonsPinned && smaller.header!!.height < 140.dp && smaller.header.height + words <= 230.dp)
+        assertEquals(AnnouncementSheetFit(header = null, buttonsPinned = true), announcementSheetFit(AnnouncementKind.TIP, 180.dp, words))
+        assertEquals(AnnouncementSheetFit(header = null, buttonsPinned = false), announcementSheetFit(AnnouncementKind.TIP, 120.dp, words))
+        assertEquals("No bound, full art", 140.dp, announcementSheetFit(AnnouncementKind.TIP, Dp.Infinity, words).header?.height)
         // A banner takes the whole width at 16:9 while that fits, else a narrower 16:9; a cover keeps the width.
         assertEquals(DpSize(352.dp, 198.dp), announcementPictureSize(cover = false, width = 352.dp, windowHeight = 915.dp))
         assertEquals(DpSize(288.dp, 162.dp), announcementPictureSize(cover = false, width = 528.dp, windowHeight = 405.dp))

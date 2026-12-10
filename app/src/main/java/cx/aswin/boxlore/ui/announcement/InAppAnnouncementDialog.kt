@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.R
@@ -87,6 +88,7 @@ fun InAppAnnouncementDialog(
 
 internal const val ANNOUNCEMENT_PANEL_TAG = "announcement_panel"
 
+/** One of a message's action buttons; a label too long for one line wraps onto centred lines. */
 @Composable
 internal fun AnnouncementActionButton(item: AnnouncementAction, modifier: Modifier, onAction: (String) -> Unit) {
     val play = !BuildConfig.BOXLORE_DIRECT_UPDATES || LocalContext.current.isInstalledFromPlayStore()
@@ -96,9 +98,9 @@ internal fun AnnouncementActionButton(item: AnnouncementAction, modifier: Modifi
         AnnouncementActionKind.CUSTOM -> item.label ?: stringResource(R.string.announcement_open)
     }
     if (item.kind == AnnouncementActionKind.GITHUB) {
-        FilledTonalButton(onClick = { onAction(item.route) }, modifier = modifier.heightIn(min = 48.dp)) { Text(label) }
+        FilledTonalButton(onClick = { onAction(item.route) }, modifier = modifier.heightIn(min = 48.dp)) { Text(label, textAlign = TextAlign.Center) }
     } else {
-        Button(onClick = { onAction(item.route) }, modifier = modifier.heightIn(min = 48.dp)) { Text(label) }
+        Button(onClick = { onAction(item.route) }, modifier = modifier.heightIn(min = 48.dp)) { Text(label, textAlign = TextAlign.Center) }
     }
 }
 
