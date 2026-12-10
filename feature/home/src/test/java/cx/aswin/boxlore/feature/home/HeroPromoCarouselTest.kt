@@ -1,0 +1,283 @@
+package cx.aswin.boxlore.feature.home
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.home.components.HeroCarousel
+import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
+import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
+import cx.aswin.boxlore.feature.home.components.PromoTags
+import cx.aswin.boxlore.feature.home.components.homeHeroStyle
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The campaign slide in Home's hero: its page for each position, hero item positions that never
+ * count it, the listener's card kept as the slide comes and goes and across phone, tablet, fold and
+ * split windows, and a hero that shows with the slide alone.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1400dp-h1400dp-mdpi")
+class HeroPromoCarouselTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val items = listOf(item(HeroType.RESUME, 0)) + (1..4).map { item(HeroType.SPOTLIGHT, it) }
+    private val window = mutableStateOf(BoxloreTestWindows.PHONE)
+    private val style = mutableStateOf(HeroCardStyle.COVER)
+    private val promo = mutableStateOf<HeroPromo?>(promo(CampaignHeroPosition.FIRST))
+    private val sections = HomeSectionsUiState.initial()
+    private val played = mutableListOf<Int>()
+    private val details = mutableListOf<Int>()
+    private var opened = 0
+
+    @Test fun `first puts the slide before the Resume card in the compact peek and the tablet row`() {
+        render()
+        assertEquals("compact peek", listOf(PROMO, "Show 0"), shownInOrder().take(2))
+        window.value = BoxloreTestWindows.TABLET
+        composeRule.waitForIdle()
+        assertEquals("tablet row", listOf(PROMO, "Show 0", "Show 1"), shownInOrder().take(3))
+    }
+
+    @Test fun `after_resume puts the slide right after the Resume card in the tablet row and the compact peek`() {
+        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        window.value = BoxloreTestWindows.TABLET
+        render()
+        assertEquals("tablet row", listOf("Show 0", PROMO, "Show 1"), shownInOrder().take(3))
+        window.value = BoxloreTestWindows.PHONE
+        composeRule.waitForIdle()
+        assertEquals("compact peek", listOf("Show 0", PROMO), shownInOrder().take(2))
+    }
+
+    @Test fun `Marquee shows the slide on its page and Cover's slide on tablets`() {
+        style.value = HeroCardStyle.MARQUEE
+        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        render()
+        assertTrue("Marquee starts on the Resume card", exists("home_hero_marquee"))
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals(1, sections.heroIndex.intValue)
+        assertTrue("the slide is the second page", exists(PromoTags.card(HeroCardStyle.MARQUEE)))
+        window.value = BoxloreTestWindows.TABLET
+        composeRule.waitForIdle()
+        assertTrue("tablets show Cover's slide in Marquee's place", exists(PromoTags.card(HeroCardStyle.COVER)))
+        assertEquals("the slide stays the listener's card", 1, sections.heroIndex.intValue)
+    }
+
+    @Test fun `play, details and swipes report hero item positions, never counting the slide`() {
+        window.value = BoxloreTestWindows.TABLET
+        sections.heroIndex.intValue = 1
+        render()
+        tapOn("home_hero_play", card = "home_hero_cover", show = "Show 0")
+        tapOn("home_hero_details", card = "home_hero_cover", show = "Show 0")
+        assertEquals("the first show plays at carousel position 0", listOf(0), played)
+        assertEquals("its details open at position 0", listOf(0), details)
+
+        style.value = HeroCardStyle.MARQUEE
+        window.value = BoxloreTestWindows.PHONE
+        composeRule.waitForIdle()
+        assertEquals("Marquee opens on the same show", 1, sections.heroIndex.intValue)
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals("Marquee's second show", 2, sections.heroIndex.intValue)
+        tapOn("home_hero_play", card = "home_hero_marquee", show = "Show 1")
+        assertEquals("Marquee plays it at position 1", listOf(0, 1), played)
+    }
+
+    @Test fun `the listener keeps their card as the slide comes and goes at a boundary`() {
+        window.value = BoxloreTestWindows.TABLET
+        sections.heroIndex.intValue = 2
+        render()
+        assertEquals("the slide first, then Show 0, then the listener's Show 1", "Show 1", shownInOrder().first())
+        promo.value = null
+        composeRule.waitForIdle()
+        assertEquals("withdrawn: one page back", 1, sections.heroIndex.intValue)
+        assertEquals("the same show leads the row", "Show 1", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.FIRST)
+        composeRule.waitForIdle()
+        assertEquals("a new campaign: one page on", 2, sections.heroIndex.intValue)
+        assertEquals("the same show leads the row", "Show 1", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        composeRule.waitForIdle()
+        assertEquals("the slide moved behind Resume: the same show", "Show 1", shownInOrder().first())
+    }
+
+    @Test fun `the slide and the listener's card survive phone, tablet, fold and split windows and back`() {
+        style.value = HeroCardStyle.MARQUEE
+        render()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertEquals("two swipes from the slide", 2, sections.heroIndex.intValue)
+        val steps = listOf(
+            BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE, BoxloreTestWindows.PIXEL_FOLD, BoxloreTestWindows.FOLD_BOOK,
+            BoxloreTestWindows.GATE_600x480, BoxloreTestWindows.GATE_599x479, BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.SPLIT_HALF, BoxloreTestWindows.PHONE,
+        )
+        for (layout in steps) {
+            window.value = layout
+            composeRule.waitForIdle()
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            assertEquals("$label: the listener's card", 2, sections.heroIndex.intValue)
+            val shown = shownInOrder()
+            if (layout.usesTabletLayout) {
+                assertTrue("$label: Show 1 isn't on show ($shown)", "Show 1" in shown)
+            } else {
+                assertEquals("$label: Marquee's card", "Show 1", shown.first())
+            }
+        }
+        // Back to the slide, and it still opens the page.
+        sections.heroIndex.intValue = 0
+        style.value = HeroCardStyle.COVER
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PromoTags.card(HeroCardStyle.COVER)).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, opened)
+    }
+
+    @Test fun `Home shows the hero with the slide alone, its skeleton while loading, and none without it`() {
+        val state = mutableStateOf(homeState(isLoading = true))
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalBoxloreWindowLayout provides window.value,
+                LocalHomeSectionsUiState provides sections,
+                LocalHeroCardStyle provides HeroCardStyle.COVER,
+                LocalHeroPromo provides promo.value,
+            ) {
+                BoxLoreTheme(dynamicColor = false) {
+                    Box(Modifier.size(412.dp, 915.dp)) {
+                        HomeScreen(uiState = state.value, playback = HomePlaybackUi(null, null, false), sheets = HomeSheetUi(), callbacks = HomeScreenCallbacks(feed = feedCallbacks()))
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue("the slide's skeleton while Home loads", exists(PromoTags.skeleton(HeroCardStyle.COVER)))
+        state.value = homeState(isLoading = false)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.waitForIdle()
+        assertTrue("a hero of the slide alone", exists(PromoTags.card(HeroCardStyle.COVER)))
+        promo.value = null
+        composeRule.waitForIdle()
+        assertFalse("no campaign, no hero items: no hero", exists("home_hero_row"))
+    }
+
+    private fun render() {
+        composeRule.setContent {
+            val layout: BoxloreWindowLayout = window.value
+            CompositionLocalProvider(
+                LocalBoxloreWindowLayout provides layout,
+                LocalHomeSectionsUiState provides sections,
+                LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
+                LocalMarqueeAutoAdvance provides false,
+            ) {
+                BoxLoreTheme(dynamicColor = false) {
+                    Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
+                        HeroCarousel(
+                            heroItems = StableHeroList(items),
+                            onPlayClick = { _, bundle -> played += bundle!!.getInt("ep_carousel_position") },
+                            onDetailsClick = {},
+                            onArrowClick = { _, position -> details += position },
+                            onToggleSubscription = {},
+                            onTogglePlayback = {},
+                            promo = promo.value,
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    /**
+     * The cards on screen, start to end: the slide or the show each one is for, read from the card's
+     * merged words or, while it peeks, its name. Cards the carousel keeps unplaced have no size.
+     */
+    private fun shownInOrder(): List<String> {
+        val tags = HeroCardStyle.entries.map(PromoTags::card) + listOf("home_hero_cover", "home_hero_marquee")
+        return tags.flatMap { tag -> composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes() }
+            .filter { it.size.width > 0 && it.boundsInRoot.left >= -1f && it.boundsInRoot.left < window.value.widthDp }
+            .sortedBy { it.boundsInRoot.left }
+            .map { node ->
+                val words = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                words.firstOrNull { it == PROMO || SHOW.matches(it) } ?: "?"
+            }
+    }
+
+    /** Taps [tag] inside the [card] that shows [show]. */
+    private fun tapOn(tag: String, card: String, show: String) {
+        composeRule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag(card) and hasAnyDescendant(hasText(show))), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun promo(position: CampaignHeroPosition) = HeroPromo(
+        HeroPromoUi("digest-${position.wire}", File("hero.webp"), 0.5f, 0.5f, 0x1E6B3A, "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position),
+        onOpen = { opened++ },
+    )
+
+    private fun item(type: HeroType, index: Int) = SmartHeroItem(
+        type,
+        TestFixtures.podcast(id = "$index", title = "Show $index", imageUrl = "")
+            .copy(latestEpisode = TestFixtures.episode(id = "e$index", title = "Show $index", podcastId = "$index")),
+        "Label",
+        description = "Show $index",
+    )
+
+    private fun homeState(isLoading: Boolean) = HomeUiState(
+        heroItems = emptyList(),
+        discoverPodcasts = emptyList(),
+        isLoading = isLoading,
+        isRecommendationsLoading = false,
+        isEditorialRowsLoading = false,
+    )
+
+    private fun feedCallbacks() = HomeFeedCallbacks(
+        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = { _: Episode, _: Podcast, _: String? -> },
+        onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
+        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
+        onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
+        onDismissBriefingForever = {}, onFeedbackClick = {},
+    )
+
+    private companion object {
+        const val PROMO = "Podcasts for cricket season"
+        val SHOW = Regex("Show \\d")
+    }
+}

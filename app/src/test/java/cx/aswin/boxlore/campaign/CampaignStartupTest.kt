@@ -6,12 +6,15 @@ import androidx.lifecycle.LifecycleRegistry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
+import cx.aswin.boxlore.feature.home.HeroPromoUi
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -103,6 +106,26 @@ class CampaignStartupTest {
         startup.onActivityCreated(restoredState = false)
         runCurrent()
         assertEquals("ipl-2027", repository.activeCampaign.value?.key?.id)
+    }
+
+    @Test
+    fun homeGetsTheActiveCampaignsHeroSlideAndCountsItShownOnce() = runTest {
+        gate.complete(Unit)
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        startup.onFlagsLoaded(flag = true, payload = payload)
+        runCurrent()
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+
+        val slide = HeroPromoUi.from(repository.activeCampaign.value)
+        assertEquals("Podcasts for cricket season", slide?.title)
+        assertEquals("See the picks", slide?.cta)
+        assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
+
+        val shown = mutableListOf<String>()
+        repeat(2) { reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry -> shown += "$id|$rev|$entry" } }
+        assertEquals(listOf("ipl-2027|1|hero"), shown)
     }
 
     @Test
