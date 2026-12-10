@@ -107,7 +107,8 @@ internal object CampaignLifecycle {
             nowMs < record.spec.endsAtMs &&
             (record.spec.minVersionCode ?: 0) <= versionCode &&
             record.missingUntilMs <= nowMs &&
-            record.art != null && record.art != CampaignArtCheck.BROKEN &&
+            record.art != null &&
+            record.art != CampaignArtCheck.BROKEN &&
             record.probe?.passed == true
 
     /** `missing` holds [digest]'s entries for [MISSING_HOLD_MS]; `ended` withdraws that digest. */

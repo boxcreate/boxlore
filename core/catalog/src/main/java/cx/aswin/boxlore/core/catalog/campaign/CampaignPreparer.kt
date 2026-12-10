@@ -37,23 +37,35 @@ internal class CampaignPreparer(
             if (!CampaignLifecycle.attemptsLeft(record, day)) return null
             record = CampaignLifecycle.countAttempt(record, day)
             state = CampaignLifecycle.replace(state, record).also(save)
-            for (asset in missing) {
-                when (val result = source.fetch(asset, record.spec.id)) {
-                    is CampaignFetchResult.Stored -> Unit
-                    is CampaignFetchResult.Failed -> return RETRY_MS.takeIf { CampaignLifecycle.attemptsLeft(record, day) }
-                    is CampaignFetchResult.Rejected -> return reject(state, record, result.reason)
-                }
+            when (val failure = download(missing, record.spec.id)) {
+                null -> Unit
+                is CampaignFetchResult.Rejected -> return reject(state, record, failure.reason)
+                else -> return RETRY_MS.takeIf { CampaignLifecycle.attemptsLeft(record, day) }
             }
         }
+        return arm(state, record, decoder)
+    }
+
+    /** Fetches [missing] one at a time; the first failure, or null when all are stored. */
+    private suspend fun download(missing: List<CampaignAsset>, campaignId: String): CampaignFetchResult? {
+        for (asset in missing) {
+            val result = source.fetch(asset, campaignId)
+            if (result !is CampaignFetchResult.Stored) return result
+        }
+        return null
+    }
+
+    /** Runs the art check and the web view probe; arms [record] when both pass. */
+    private suspend fun arm(start: CampaignState, record: CampaignRecord, decoder: CampaignArtDecoder): Long? {
         val art = decoder.validate(record.spec, storedFiles(record.spec))
-        if (art == CampaignArtCheck.BROKEN) return reject(state, record, CampaignRejectReason.ART_LIMITS)
+        if (art == CampaignArtCheck.BROKEN) return reject(start, record, CampaignRejectReason.ART_LIMITS)
         val known = record.probe
         val probe = if (known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion()) known else webViewProbe.probe()
-        state =
+        val state =
             if (probe.passed) {
-                CampaignLifecycle.arm(state, record.key, art, probe)
+                CampaignLifecycle.arm(start, record.key, art, probe)
             } else {
-                CampaignLifecycle.replace(state, record.copy(art = art, probe = probe))
+                CampaignLifecycle.replace(start, record.copy(art = art, probe = probe))
             }
         save(state)
         return null

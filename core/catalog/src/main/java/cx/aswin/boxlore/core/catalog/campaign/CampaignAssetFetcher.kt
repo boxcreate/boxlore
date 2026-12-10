@@ -113,19 +113,19 @@ class CampaignAssetFetcher(
         }
     }
 
-    /** Copies at most [cap] + 1 bytes, so an over-long body is detected without reading it all. */
+    /** Copies the body until it ends or passes [cap]; returns the bytes read (over [cap] means too long). */
     private fun copyCapped(input: java.io.InputStream, target: File, digest: MessageDigest, cap: Long): Long {
         var total = 0L
         val buffer = ByteArray(BUFFER_BYTES)
         target.outputStream().use { output ->
-            while (total <= cap) {
-                val read = input.read(buffer)
-                if (read < 0) break
+            var read = input.read(buffer)
+            while (read >= 0 && total + read <= cap) {
                 total += read
-                if (total > cap) break
                 digest.update(buffer, 0, read)
                 output.write(buffer, 0, read)
+                read = input.read(buffer)
             }
+            if (read >= 0) total += read
         }
         return total
     }

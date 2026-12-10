@@ -60,7 +60,10 @@ class CampaignSpecParserTest {
 
     @Test
     fun alternatesUseTheFirstSpecThisBuildCanUse() {
-        val future = spec().apply { put("schema", 2.0); put("id", "future-shape") }
+        val future = spec().apply {
+            put("schema", 2.0)
+            put("id", "future-shape")
+        }
         val newerBuild = spec(rev = 3).apply { put("minVersionCode", 99.0) }
 
         val chosen = valid(mapOf("alternates" to listOf(future, newerBuild, spec())))
@@ -135,7 +138,12 @@ class CampaignSpecParserTest {
 
     @Test
     fun onlyTheListedEntriesAreReadAndASpecWithNoKnownEntryIsNotForThisBuild() {
-        val heroOnly = valid(spec().apply { put("entries", listOf("hero")); section("logo").clear() }).spec
+        val heroOnly = valid(
+            spec().apply {
+            put("entries", listOf("hero"))
+            section("logo").clear()
+        }
+        ).spec
 
         assertNull(heroOnly.logo)
         assertEquals(CampaignFlagRead.NotForThisBuild, read(spec().apply { put("entries", listOf("banner")) }))
@@ -285,7 +293,12 @@ class CampaignSpecParserTest {
 
     @Test
     fun unknownKeysAreIgnoredButCountTowardTheDigest() {
-        val withExtra = valid(spec().apply { put("theme", "green"); section("page")["subtitle"] = "Later" })
+        val withExtra = valid(
+            spec().apply {
+            put("theme", "green")
+            section("page")["subtitle"] = "Later"
+        }
+        )
 
         assertEquals(valid().spec, withExtra.spec)
         assertNotEquals(valid().digest, withExtra.digest)
