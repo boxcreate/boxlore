@@ -148,7 +148,10 @@ internal fun TabletAppShell(
     LaunchedEffect(window.usesTabletLayout, presentation?.expanded) {
         if (!window.usesTabletLayout && presentation?.expanded == false) navigation.immersive = false
     }
-    SideEffect { navigation.updateShellState(geometry, window, navigationVisible && playerAllowed) }
+    SideEffect {
+        navigation.playerPresentation = presentation
+        navigation.updateShellState(geometry, window, navigationVisible && playerAllowed)
+    }
     CompositionLocalProvider(
         LocalTabletDetailNavigation provides navigation,
         cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreNavigationRailVisible provides geometry.railVisible,

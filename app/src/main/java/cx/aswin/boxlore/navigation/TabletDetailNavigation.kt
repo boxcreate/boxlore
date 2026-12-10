@@ -14,11 +14,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.os.BundleCompat
+import androidx.navigation.NavController
 import androidx.navigation.NavDeepLinkRequest
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
+import cx.aswin.boxlore.feature.player.v2.PlayerPresentationController
 
 internal const val TabletContextRoot = "tablet_context_root"
 
@@ -53,6 +56,9 @@ internal class TabletDetailNavigation(
      */
     var detailCoversPrimaryWhenShown by mutableStateOf(false)
 
+    /** The full player's open state, which the shell hands over once composed; links close the player through it. */
+    var playerPresentation: PlayerPresentationController? = null
+
     fun navigate(source: NavHostController, route: String, options: NavOptionsBuilder.() -> Unit = {}) {
         if (isArtworkDetailRoute(route) && (splitAllowed || source === detail)) {
             immersive = false
@@ -68,19 +74,36 @@ internal class TabletDetailNavigation(
     }
 
     /**
-     * Opens a link's screen in front of the player. A link neither graph knows changes nothing here, so a
-     * caller's fallback decides what closes.
+     * Opens a link's screen in front of the player, over the screen showing, which Back returns to. A link
+     * neither graph knows changes nothing here, so a caller's fallback decides what closes.
      */
     fun handleDeepLink(intent: Intent): Boolean {
         val request = intent.data?.let { deepLinkRequest(intent, it) }
         if (splitAllowed && request != null && openDetailLink(request)) {
-            immersive = false
+            closeFullPlayer()
             return true
         }
-        if (request != null && primary.currentBackStackEntry != null && !primary.graph.hasDeepLink(request)) return false
-        immersive = false
+        val graphSet = primary.currentBackStackEntry != null
+        if (request != null && graphSet && !primary.graph.hasDeepLink(request)) return false
+        closeFullPlayer()
         if (hasDetail) closeDetails()
-        return primary.handleDeepLink(intent)
+        // NavController.handleDeepLink would replace the whole back stack, so Back would leave boxlore.
+        if (request == null || !graphSet) return primary.handleDeepLink(intent)
+        // On a cold start Navigation has already opened the launch Intent's screen itself.
+        if (!showsLink(request)) primary.navigate(request)
+        return true
+    }
+
+    /** Closes the full player, a phone's open sheet or a tablet's full screen, so a linked screen shows. */
+    fun closeFullPlayer() {
+        immersive = false
+        playerPresentation?.expanded = false
+    }
+
+    /** Whether the primary pane already shows the screen that [request]'s link opened. */
+    private fun showsLink(request: NavDeepLinkRequest): Boolean {
+        val arguments = primary.currentBackStackEntry?.arguments ?: return false
+        return BundleCompat.getParcelable(arguments, NavController.KEY_DEEP_LINK_INTENT, Intent::class.java)?.data == request.uri
     }
 
     /**
