@@ -59,6 +59,11 @@ class InAppMessageQueueTest {
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private var restoreAnalytics: () -> Unit = {}
     private var now = 1_000L
+    private val linksReady = mutableStateOf(true)
+
+    /** Whether a button's link opens; the routes its taps asked for. */
+    private var opens = true
+    private val opened = mutableListOf<String>()
 
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
@@ -135,7 +140,12 @@ class InAppMessageQueueTest {
                         messageStore,
                         isSuppressed = { false },
                         onUnsavedEnding = { unsavedEndings = unsavedEndings + AnnouncementQueue.key(it) },
-                        onOpen = { _, _ -> },
+                        onAction = { _, route ->
+                            opened += route
+                            opens
+                        },
+                        canOpen = { it == "feedback" },
+                        linksReady = linksReady.value,
                     )
                 }
             }
@@ -240,6 +250,37 @@ class InAppMessageQueueTest {
     }
 
     @Test
+    fun `a card waits for its links before it counts a view, and stays up when its button opened nothing`() {
+        linksReady.value = false
+        val ask = message("ask", at = 1).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
+        queue.value = listOf(ask, message("next", at = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        assertEquals(0, queue.value!!.first().schedule!!.shows)
+        assertEquals(0, viewed("ask"))
+
+        // Once links resolve it is seen with its button, and that is the view counted.
+        compose.runOnIdle { linksReady.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithText("Open Feedback").assertExists()
+        assertEquals(1, queue.value!!.first().schedule!!.shows)
+        assertEquals(1, viewed("ask"))
+
+        opens = false
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        assertShowing("ask", hidden = "next")
+
+        opens = true
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        assertShowing("next", hidden = "ask")
+        assertEquals(listOf("feedback", "feedback"), opened)
+        assertEquals(1, viewed("ask"))
+    }
+
+    @Test
     @Config(fontScale = 2f)
     fun `an answered poll keeps its thank-you across every gate both ways and a recreated screen, and never returns`() {
         val restoration = StateRestorationTester(compose)
@@ -341,7 +382,8 @@ class InAppMessageQueueTest {
 
             override suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome): Unit = throw IOException("disk full")
         }
-        queue.value = listOf(message("first", at = 1), poll("poll-1", at = 2), message("next", at = 3))
+        val next = message("next", at = 3).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
+        queue.value = listOf(message("first", at = 1), poll("poll-1", at = 2), next)
         compose.setContent { Host(failing) }
         compose.waitForIdle()
         compose.walkWindows(window, BoxloreTestWindows.TABLET) { compose.waitForIdle() }
@@ -360,6 +402,12 @@ class InAppMessageQueueTest {
         compose.waitForIdle()
         compose.walkWindows(window, BoxloreTestWindows.PHONE) { assertShowing("next", hidden = "first") }
         compose.onNodeWithText("Thanks, that helps").assertDoesNotExist()
+
+        // A button that opened its link ends the card too, though the ending couldn't be saved.
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message next").assertDoesNotExist()
+        assertEquals(listOf("feedback"), opened)
     }
 
     @Test

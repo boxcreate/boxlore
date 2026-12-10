@@ -73,6 +73,47 @@ class FcmPayloadParserTest {
     }
 
     @Test
+    fun route_knownTypesAndMissingTypeBehaveAsBefore() {
+        assertEquals(FcmRoute.NewEpisode, FcmPayloadParser.route(mapOf("type" to "new_episode", "fallback_type" to "both"), FALLBACKS))
+        assertEquals(FcmRoute.SupportReply, FcmPayloadParser.route(mapOf("type" to "support_reply"), FALLBACKS))
+        for (type in listOf("push", "in-app", "both")) {
+            val payload = mapOf("type" to type, "title" to "News", "release_alert" to "true")
+            assertEquals(FcmRoute.Announcement(FcmPayloadParser.parse(payload, FALLBACKS)), FcmPayloadParser.route(payload, FALLBACKS), type)
+        }
+        assertEquals(FcmRoute.Announcement(FcmPayloadParser.parse(emptyMap(), FALLBACKS)), FcmPayloadParser.route(emptyMap(), FALLBACKS))
+    }
+
+    // Regression: a message type this build doesn't know was dropped, even when it said how to show it instead.
+    @Test
+    fun route_unknownTypeWithFallbackBecomesAnOrdinaryAnnouncement() {
+        val payload = mapOf(
+            "type" to "listening_poll",
+            "fallback_type" to "both",
+            "title" to "Quick question",
+            "body" to "What should boxlore add next?",
+            "route" to "feedback",
+            "release_alert" to "true",
+            "category" to "NEW RELEASE",
+        )
+
+        val route = FcmPayloadParser.route(payload, FALLBACKS) as FcmRoute.Announcement
+
+        assertEquals("both", route.notification.type)
+        assertEquals(false, route.notification.releaseAlert)
+        assertEquals("Quick question", route.notification.title)
+        assertEquals("feedback", route.notification.route)
+    }
+
+    @Test
+    fun route_unknownTypeWithoutAUsableFallbackIsIgnored() {
+        val text = mapOf("type" to "listening_poll", "title" to "Quick question", "body" to "Tell us")
+        assertEquals(FcmRoute.Ignore("listening_poll"), FcmPayloadParser.route(text, FALLBACKS))
+        assertEquals(FcmRoute.Ignore("listening_poll"), FcmPayloadParser.route(text + ("fallback_type" to "sms"), FALLBACKS))
+        assertEquals(FcmRoute.Ignore("listening_poll"), FcmPayloadParser.route(text + mapOf("fallback_type" to "push", "body" to " "), FALLBACKS))
+        assertEquals(FcmRoute.Ignore("listening_poll"), FcmPayloadParser.route(mapOf("type" to "listening_poll", "fallback_type" to "push", "body" to "Tell us"), FALLBACKS))
+    }
+
+    @Test
     fun podcastAndEpisodeIds_preferSnakeCaseThenCamelCase() {
         assertEquals(
             "p-snake",

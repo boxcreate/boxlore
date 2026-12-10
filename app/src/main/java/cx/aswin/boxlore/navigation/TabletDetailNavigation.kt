@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.navigation
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -45,6 +46,13 @@ internal class TabletDetailNavigation(
     /** True when the visible detail occupies the primary pane's bounds instead of sitting beside it. */
     var detailCoversPrimary by mutableStateOf(false)
 
+    /**
+     * True when an open detail, shown or hidden for now (behind Account, say), covers the primary pane
+     * whenever it shows: this window has no pane beside browsing. Links read it, so a screen they open
+     * is never covered when a hidden detail comes back.
+     */
+    var detailCoversPrimaryWhenShown by mutableStateOf(false)
+
     fun navigate(source: NavHostController, route: String, options: NavOptionsBuilder.() -> Unit = {}) {
         if (isArtworkDetailRoute(route) && (splitAllowed || source === detail)) {
             immersive = false
@@ -59,9 +67,18 @@ internal class TabletDetailNavigation(
         }
     }
 
+    /**
+     * Opens a link's screen in front of the player. A link neither graph knows changes nothing here, so a
+     * caller's fallback decides what closes.
+     */
     fun handleDeepLink(intent: Intent): Boolean {
+        val request = intent.data?.let { deepLinkRequest(intent, it) }
+        if (splitAllowed && request != null && openDetailLink(request)) {
+            immersive = false
+            return true
+        }
+        if (request != null && primary.currentBackStackEntry != null && !primary.graph.hasDeepLink(request)) return false
         immersive = false
-        if (splitAllowed && openDetailLink(intent)) return true
         if (hasDetail) closeDetails()
         return primary.handleDeepLink(intent)
     }
@@ -70,17 +87,18 @@ internal class TabletDetailNavigation(
      * NavController.handleDeepLink replaces the whole graph, which would drop the context root and leave
      * Back and closeDetails() nothing to return to. The linked screen replaces any open details instead.
      */
-    private fun openDetailLink(intent: Intent): Boolean {
-        val uri = intent.data ?: return false
-        val request = NavDeepLinkRequest.Builder.fromUri(uri).apply {
-            intent.action?.let(::setAction)
-            intent.type?.let(::setMimeType)
-        }.build()
+    private fun openDetailLink(request: NavDeepLinkRequest): Boolean {
         // Until the detail host has set its graph, links open in the primary pane.
         if (detail.currentBackStackEntry == null || !detail.graph.hasDeepLink(request)) return false
         detail.navigate(request, navOptions { popUpTo(TabletContextRoot) })
         return true
     }
+
+    private fun deepLinkRequest(intent: Intent, uri: Uri): NavDeepLinkRequest =
+        NavDeepLinkRequest.Builder.fromUri(uri).apply {
+            intent.action?.let(::setAction)
+            intent.type?.let(::setMimeType)
+        }.build()
 
     fun closeDetails() {
         detail.popBackStack(TabletContextRoot, inclusive = false)

@@ -17,7 +17,6 @@ import cx.aswin.boxlore.core.prefs.AnnouncementOutcome
 import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
-import cx.aswin.boxlore.fcm.shouldDismissAnnouncementForAction
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -125,11 +124,16 @@ internal fun rememberUpAnnouncement(
 }
 
 /**
- * Shows [announcement]'s card for [session]: its first view in the session is counted, and
- * dismissing it, or a button that ends it ([shouldDismissAnnouncementForAction]), finishes it. A
- * message the release rules no longer allow ([isSuppressed]) is finished without showing. A poll
- * draws its own sheet ([PollMessageHost]). An ending that can't be saved goes to [onUnsavedEnding].
+ * Shows [announcement]'s card for [session]: its first view in the session is counted once the card
+ * is up with its buttons ([linksReady]), and dismissing it, or a button [onAction] says ends it,
+ * finishes it. [onAction] opens a button's link and returns true when the card should then close
+ * ([openAnnouncementAction]), so a button that opened nothing leaves the card up. [canOpen] and
+ * [canOpenKey] pick the buttons as in [InAppAnnouncementDialog]. A message the release rules no
+ * longer allow ([isSuppressed]) is finished without showing. A poll draws its own sheet
+ * ([PollMessageHost]); its answers are its buttons, so it needs no links. An ending that can't be
+ * saved goes to [onUnsavedEnding].
  */
+@Suppress("LongParameterList", "kotlin:S107") // The message, its session and store, an unsaved ending, plus the dialog's link checks.
 @Composable
 internal fun InAppMessageHost(
     announcement: Announcement,
@@ -137,7 +141,10 @@ internal fun InAppMessageHost(
     store: InAppMessageStore,
     isSuppressed: (Announcement) -> Boolean,
     onUnsavedEnding: (Announcement) -> Unit,
-    onOpen: (announcement: Announcement, route: String) -> Unit,
+    onAction: (announcement: Announcement, route: String) -> Boolean,
+    canOpen: (route: String) -> Boolean,
+    canOpenKey: Any? = null,
+    linksReady: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val suppressed = remember(announcement) { isSuppressed(announcement) }
@@ -153,9 +160,11 @@ internal fun InAppMessageHost(
         announcement = announcement,
         onDismiss = { scope.launch { store.end(announcement, putAway = onUnsavedEnding) } },
         onAction = { route ->
-            if (shouldDismissAnnouncementForAction(announcement, route)) scope.launch { store.end(announcement, putAway = onUnsavedEnding) }
-            onOpen(announcement, route)
+            if (onAction(announcement, route)) scope.launch { store.end(announcement, putAway = onUnsavedEnding) }
         },
+        canOpen = canOpen,
+        canOpenKey = canOpenKey,
+        linksReady = linksReady,
         recordView = { announcementWrite(true) { store.recordView(announcement, session) } },
     )
 }

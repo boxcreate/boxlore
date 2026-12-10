@@ -12,8 +12,21 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
 object NetworkModule {
-    private val json = Json { ignoreUnknownKeys = true }
     private val contentType = "application/json".toMediaType()
+
+    /**
+     * Every service's JSON. Responses ignore unknown fields and read a null in a field with a
+     * default as that default; [StrictJson] routes (cloud sync) and request bodies use the strict
+     * form, which fails on such a null. Internal for tests.
+     */
+    internal val jsonConverterFactory = StreamingJsonConverterFactory.create(
+        contentType,
+        json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        },
+        strictJson = Json { ignoreUnknownKeys = true },
+    )
 
     /**
      * App version (BuildConfig.VERSION_NAME), set by the app module at startup.
@@ -30,16 +43,25 @@ object NetworkModule {
     var appChannel: String? = null
 
     /**
+     * Device form, build and feature level, set by the phone, TV or watch app at startup (the phone
+     * may refine its form once an Activity has measured the display). Sent as [ClientIdentity.HEADER].
+     */
+    @Volatile
+    var clientIdentity: ClientIdentity? = null
+
+    /**
      * This install's API session, set by the app module at startup. Requests carry
      * X-Boxlore-Session from it and never the bundled app key (see [ApiSessionInterceptor]).
      */
     @Volatile
     var sessionManager: ApiSessionManager? = null
 
-    private val clientHeadersInterceptor = okhttp3.Interceptor { chain ->
+    /** Adds `X-App-Version`, `X-App-Channel` and [ClientIdentity.HEADER] from the values set at startup; internal for tests. */
+    internal val clientHeadersInterceptor = okhttp3.Interceptor { chain ->
         val builder = chain.request().newBuilder()
         appVersion?.let { builder.header("X-App-Version", it) }
         appChannel?.let { builder.header("X-App-Channel", it) }
+        clientIdentity?.let { builder.header(ClientIdentity.HEADER, it.headerValue()) }
         chain.proceed(builder.build())
     }
 
@@ -187,6 +209,6 @@ object NetworkModule {
     private fun retrofit(baseUrl: String, client: OkHttpClient): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)
-        .addConverterFactory(StreamingJsonConverterFactory.create(contentType, json))
+        .addConverterFactory(jsonConverterFactory)
         .build()
 }

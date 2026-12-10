@@ -5,13 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A notification tap opens the player once: not again when the activity is recreated with the same launch intent. */
+/** A notification tap or a player link opens the player once: not again when the activity is recreated. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
 class PlayerOpenIntentTest {
@@ -36,6 +37,19 @@ class PlayerOpenIntentTest {
         assertFalse(newIntent.hasExtra(EXTRA))
 
         assertNull(takePlayerOpenRequest(Intent(), restored = false, now = 4_000L))
+    }
+
+    @Test
+    fun `a player link makes one request, which a saved-state round trip does not replay`() {
+        val request = nextPlayerOpenRequest(previous = 0L, now = 5_000L)
+        assertEquals(request, pendingPlayerOpenRequest(request, handled = 0L))
+        // The player acted on it; the activity is then recreated with the request it saved.
+        val restored = Bundle().apply { putPlayerOpenRequest(request) }.savedPlayerOpenRequest()
+        assertEquals(0L, pendingPlayerOpenRequest(restored, handled = request))
+        // A second link in the same millisecond is a new request, not the one already handled.
+        val again = nextPlayerOpenRequest(previous = request, now = 5_000L)
+        assertNotEquals(request, again)
+        assertEquals(again, pendingPlayerOpenRequest(again, handled = request))
     }
 
     private fun tap() = Intent().putExtra(EXTRA, true)

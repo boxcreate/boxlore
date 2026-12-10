@@ -127,6 +127,9 @@ class BoxLoreApplication :
     internal var apiSessions: cx.aswin.boxlore.session.ApiSessionSetup? = null
         private set
 
+    /** This process's `X-App-Client`; [MainActivity] reports the display it measured. */
+    internal val clientIdentity by lazy { cx.aswin.boxlore.session.ApiSessionSetup.clientIdentity(this) }
+
     /** Shared orchestrator for NPS and Play review proactive prompts. */
     lateinit var engagementPromptCoordinator: EngagementPromptCoordinator
         private set
@@ -173,7 +176,7 @@ class BoxLoreApplication :
         super.onCreate()
         cx.aswin.boxlore.language.AppLanguageController(this).adoptStoredChoice()
         // Before anything can make an API request: start the shared session exchange behind the splash.
-        apiSessions = cx.aswin.boxlore.session.ApiSessionSetup.install(this, applicationScope)
+        apiSessions = cx.aswin.boxlore.session.ApiSessionSetup.install(this, applicationScope, clientIdentity)
         cx.aswin.boxlore.ui.CoilImageLoaderSetup.install(this)
 
         // Load the manifest-backed boxlore receiver before playback or Cast UI

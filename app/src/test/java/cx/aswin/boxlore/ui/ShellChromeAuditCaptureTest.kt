@@ -203,25 +203,25 @@ class ShellChromeAuditCaptureTest(configuration: PhoneGoldenConfiguration) {
     /** The announcement card with a long German title and body. */
     @Test fun announcementCard() = render("announcement-card", include = !isRailOnlySize, dialog = true) {
         Home()
-        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     @Test fun announcementFullscreen() = render("announcement-fullscreen", include = !isRailOnlySize, dialog = true) {
-        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     /** A question: Echo stands in the header with its feet on the label. */
     @Test fun announcementQuestion() = render("announcement-question", include = !isRailOnlySize, dialog = true) {
         Home()
         CompositionLocalProvider(LocalEchoMotion provides false) {
-            InAppAnnouncementDialog(questionAnnouncement(), onDismiss = {}, onAction = {})
+            InAppAnnouncementDialog(questionAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
         }
     }
 
     /** The Android Auto tip: its list lines as numbered steps, and its guide button. */
     @Test fun announcementTip() = render("announcement-tip", include = !isRailOnlySize, dialog = true) {
         Home()
-        InAppAnnouncementDialog(tipAnnouncement(), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(tipAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     /** The connection check with Cloudflare's box still blank, as it is while the page loads. */

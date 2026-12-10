@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -190,12 +192,52 @@ class FeedbackConversationsAdaptiveTest {
         assertTrue("the list column is at most 720dp wide (${skeleton.width})", skeleton.width <= 720f)
     }
 
+    @Test
+    fun `a link's topic opens the form over the list and keeps it, its type, prompt and text through the split gate and recreation`() {
+        render(topic = FeedbackTopic("bug", PROMPT, "news.42"))
+        fixture.compose.onNodeWithText("Share your thoughts").assertExists()
+        fixture.compose.onNodeWithTag(FEEDBACK_LIST_TAG).assertDoesNotExist()
+        fixture.compose.onNodeWithTag(FEEDBACK_MESSAGE_TAG).performTextInput("Skips back on resume")
+        fixture.compose.waitForIdle()
+
+        fun formKept(size: BoxloreWindowLayout) {
+            fixture.compose.onNodeWithTag(FEEDBACK_PROMPT_TAG).assertExists()
+            fixture.compose.onNodeWithText(PROMPT).assertExists()
+            fixture.compose.onNodeWithText("Skips back on resume").assertExists()
+            fixture.compose.onNode(hasText("Bug report") and isSelected()).assertExists()
+            // Side by side, the list sits beside the form instead of replacing it.
+            fixture.compose.onNodeWithTag(FEEDBACK_LIST_TAG).apply { if (feedbackUsesSplit(size.widthDp, size)) assertExists() else assertDoesNotExist() }
+        }
+        for (size in listOf(BoxloreWindowLayout(839f, 600f), BoxloreWindowLayout(840f, 600f), BoxloreWindowLayout(839f, 600f), TABLET, PHONE)) {
+            fixture.compose.runOnIdle { window.value = size }
+            fixture.compose.runOnUiThread { Snapshot.sendApplyNotifications() }
+            fixture.compose.waitForIdle()
+            formKept(size)
+        }
+        fixture.compose.runOnIdle { window.value = TABLET }
+        restoration.emulateSavedInstanceStateRestore()
+        fixture.compose.waitForIdle()
+        formKept(TABLET)
+
+        // On a phone, Back walks from the form to the list, then leaves.
+        fixture.compose.runOnIdle { window.value = PHONE }
+        fixture.compose.waitForIdle()
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        fixture.compose.waitForIdle()
+        fixture.compose.onNodeWithTag(FEEDBACK_LIST_TAG).assertExists()
+        assertEquals(0, backs.size)
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        fixture.compose.waitForIdle()
+        assertEquals(1, backs.size)
+    }
+
     private fun render(
         threads: List<SupportThreadDto>? = null,
         hasConversations: Boolean = true,
         firstUnread: Boolean = false,
         openThreadId: String? = null,
         hang: Boolean = false,
+        topic: FeedbackTopic? = null,
     ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences(BoxcastPrefs.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
@@ -215,7 +257,7 @@ class FeedbackConversationsAdaptiveTest {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides size, LocalBoxlorePaneWidth provides size.widthDp, LocalEchoMotion provides false) {
                 Box(Modifier.width(size.widthDp.dp).height(size.heightDp.dp)) {
                     BoxLoreTheme(dynamicColor = false) {
-                        FeedbackScreen(repository, prefs, onBack = { backs += Unit }, bottomContentPadding = 96.dp, openThreadId = openThreadId)
+                        FeedbackScreen(repository, prefs, onBack = { backs += Unit }, bottomContentPadding = 96.dp, openThreadId = openThreadId, topic = topic)
                     }
                 }
             }
@@ -226,6 +268,7 @@ class FeedbackConversationsAdaptiveTest {
     companion object {
         private val PHONE = BoxloreWindowLayout(412f, 900f)
         private val TABLET = BoxloreWindowLayout(1_280f, 800f)
+        private const val PROMPT = "What broke?"
 
         /** Across the split gate both ways, a portrait tablet, a short window and a fold. */
         private val TRANSITIONS = listOf(

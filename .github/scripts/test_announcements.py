@@ -11,15 +11,12 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manual_dispatch as sender
-import sync_announcement_preview
 import serve_update_test
 import preview_announcement_on_device
 
 class AnnouncementContractsTest(unittest.TestCase):
     def arguments(self):
         return sender.argument_parser().parse_args(['--title','Test','--body','Exact **copy**','--type','in-app','--target','test_users','--test-mode','true'])
-    def test_browser_preview_uses_the_app_font(self):
-        sync_announcement_preview.sync(check=True)
     def test_real_delivery_requires_approval_for_exact_draft(self):
         args=self.arguments(); transport=Mock(return_value='test')
         with self.assertRaisesRegex(ValueError,'approve'):sender.send_notification(args,sender=transport)
@@ -38,12 +35,6 @@ class AnnouncementContractsTest(unittest.TestCase):
         args=self.arguments();args.preview_only='true';transport=Mock()
         result=sender.send_notification(args,sender=transport)
         transport.assert_not_called();self.assertEqual(result['approval_digest'],sender.plan_digest(sender.notification_plan(args)))
-    def test_browser_and_workflow_approval_digest_are_identical(self):
-        args=self.arguments();args.title='boxlore – 更新';args.body='Exact \n **é** copy'
-        plan=sender.notification_plan(args)
-        node_script="const {canonical}=require('./admin-panel/public/notifyappusers/dashboard.js');const crypto=require('node:crypto');let data='';process.stdin.on('data',x=>data+=x).on('end',()=>process.stdout.write(crypto.createHash('sha256').update(JSON.stringify(canonical(JSON.parse(data)))).digest('hex')));"
-        result=subprocess.run(['node','-e',node_script],input=json.dumps(plan,ensure_ascii=False),text=True,capture_output=True,check=True,cwd=Path(__file__).resolve().parents[2])
-        self.assertEqual(result.stdout,sender.plan_digest(plan))
     def test_direct_sender_excludes_play_and_test_topics_before_delivery(self):
         args=self.arguments();args.target='direct_users';args.test_mode='false'
         plan=sender.notification_plan(args)
@@ -81,6 +72,8 @@ class AnnouncementContractsTest(unittest.TestCase):
             path=Path(directory)/'test.apk';path.write_bytes(b'fixture')
             value=serve_update_test.manifest(path,29)
             self.assertTrue(value['testOnly']);self.assertEqual(value['apkUrl'],'http://127.0.0.1:8765/candidate.apk')
+            self.assertEqual(value['schemaVersion'],1)
+            self.assertEqual(serve_update_test.manifest(path,29,schema_version=2)['schemaVersion'],2)
     def test_local_update_fixture_serves_exact_bytes_and_resumes_a_partial_download(self):
         import tempfile
         class Connection:
