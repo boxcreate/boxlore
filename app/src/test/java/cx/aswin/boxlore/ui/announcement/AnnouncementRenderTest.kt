@@ -215,6 +215,12 @@ class AnnouncementRenderTest {
         }
         assertEquals(0, dismissed)
         assertEquals(0, dismissEvents())
+        // After every handoff, the sheet on screen now still closes once through its own Back.
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        assertEquals(1, dismissEvents())
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
     }
 
     @Test fun `a question has Echo in its header and its label, and a tip draws its list as steps`() {
@@ -296,6 +302,12 @@ class AnnouncementRenderTest {
         }
         assertEquals(0, dismissed)
         assertEquals(0, dismissEvents())
+        // The tablet panel it ended in closes once through its current button.
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        assertEquals(1, dismissEvents())
+        compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).assertDoesNotExist()
     }
 
     @Test fun `a picture fills the header, and one that fails to load gives way to the type's shapes`() {

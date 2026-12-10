@@ -339,6 +339,7 @@ class ShellChromeAuditCaptureTest(configuration: PhoneGoldenConfiguration) {
             route = AndroidAutoTip.GUIDE_URL,
             actionLabel = getString(R.string.android_auto_tip_action),
             showActionInApp = true,
+            presentation = "fullscreen",
         )
     }
 
