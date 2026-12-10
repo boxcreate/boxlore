@@ -148,6 +148,28 @@ class SettingsBackNavigationTest {
     }
 
     @Test
+    fun linksOpenEveryAppearancePageByNameAndBackFromOneLeavesSettings() {
+        val pages = mapOf(
+            "custom_theme" to ProfileSettingsDestination.CustomTheme,
+            "home" to ProfileSettingsDestination.AppearanceHome,
+            "show_pages" to ProfileSettingsDestination.AppearanceShowPages,
+            "player_style" to ProfileSettingsDestination.AppearancePlayer,
+            "navigation" to ProfileSettingsDestination.AppearanceNavigation,
+            "text" to ProfileSettingsDestination.AppearanceText,
+            "widgets" to ProfileSettingsDestination.AppearanceWidgets,
+            "language" to ProfileSettingsDestination.AppearanceLanguage,
+        )
+        pages.forEach { (name, page) ->
+            assertEquals(name, page, name.toSettingsDestination())
+            assertEquals(name, page, " ${name.uppercase()} ".toSettingsDestination())
+            assertEquals(name, SettingsBackAction.NavigateBack, resolveSettingsBackAction(false, null, name, currentDestination = page))
+        }
+        listOf(null, "", "hub", "player", "widget", "custom-theme").forEach { name ->
+            assertEquals("$name", ProfileSettingsDestination.Hub, name.toSettingsDestination())
+        }
+    }
+
+    @Test
     fun recommendationsReturnsToLibraryOrToAppearanceHomeWhenOpenedFromThere() {
         assertEquals(
             SettingsBackAction.NavigateTo(ProfileSettingsDestination.Library),

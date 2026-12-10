@@ -174,6 +174,64 @@ new greeting’s results can paint.
 Editorial rows load independently from personalized recommendations. A recommendation
 failure cannot block this section, and a curated failure omits only the affected rows.
 
+### The section from boxlore's server (rollout)
+
+Behind the `home_server_rows` switch (default off, fixed for the process, so turning it off
+applies at the next app start), the whole time-of-day section, header and rows, comes from
+`GET /v2/home/section` instead of the app's own day split. The server picks the section from its
+schedule for the phone's time zone and sends, in one answer, the header (title key and English
+title, and one of the four marks or a still icon), the rows in order with their shows already
+picked, and when to ask again. Its default schedule mirrors the built-in moods: the same
+collections at the same hours (05:00, 12:00, 17:00, 23:00), so Home, Explore's For you chips and
+Android Auto agree.
+
+- **One answer, stored.** The answer is kept in `noBackupFilesDir` (`home_section_v1.json`), so it
+  survives process death and never travels in a backup. Until it expires, Home draws it with no
+  request: not at app start, not per playback tick. Expiry is read against the server's clock and
+  added to the phone's receive time, so a phone clock that is off doesn't stretch or shorten it.
+  The stored answer belongs to the phone's time zone, its UTC offset (which moves at a DST change),
+  the region and the languages; any change asks again.
+- **When Home asks.** At a Home load (a new `HomeViewModel`) Home draws the built-in header over
+  skeleton rows and waits up to 3 s; a later answer is stored and drawn at the next Home load, or
+  at the next change of the app's own time of day while it still holds, never mid-view or at
+  ON_START alone. While a server section shows, ON_START after expiry and a timer at expiry (plus
+  up to 30 s) ask again while it keeps drawing; the answer swaps header and rows in one step, a 304
+  keeps them, a failure draws the built-in section. The app's own daypart change does nothing while
+  a server section shows: the answer's times drive it.
+- **Back from the built-in section.** While the built-in section shows, Home asks again when what it
+  holds runs out. While Home is on screen, a timer fires at the server's `use_built_in` expiry, the
+  end of a backoff or refusal, or a stored answer's expiry; the built-in section stays until the
+  answer, then header and rows change together. At the app's own daypart change a stored answer
+  that still holds draws, and with none Home asks as at a Home load (the built-in rows reload then
+  anyway). With the default schedule an answer ends at these same edges, so a phone that fell back
+  takes the server's section again by the next one.
+- **Built-in fallback.** The built-in section, header and rows exactly as before, shows whenever
+  the switch is off, no answer has come yet, the stored answer expired and the request failed or
+  the phone is offline, the server says to use it, or fewer than two rows can be drawn. Failures
+  back off (5 minutes, then 30, longer for a 429's `Retry-After`), and so does a 401 about the
+  session itself (expired, revoked, or a renewal that failed for now); other 4xx answers are stored
+  as refusals for a day, until the key changes or the app is updated. An answer or 304 whose UTC
+  offset differs from the phone's is asked for once more as `Etc/GMT∓H`, then the built-in section
+  shows.
+- **Rows.** Home draws episode rails, show rails and compact lists (at most four shows); a row with
+  any other layout is left out. It takes the first rows, reserve included, that still have their
+  minimum once hidden shows are gone, so the reserve row steps in for one that came up short.
+  Played state is shown on them as on every row; nothing is filtered out for being played.
+- **Titles and icons.** Titles resolve through explicit tables (`HomeHeaderStrings`,
+  `SectionRowStrings`) to the app's translated strings, else the answer's English title. Icons are
+  the 16 built-in names or an outline the server sends (SVG path data on a 24x24 box, parsed with
+  Compose's path parser; anything else falls back to the name). A header with one of the four
+  marks animates it; with an icon instead, the icon draws still in the mark's place; a mark this
+  build doesn't know takes the closest one.
+- **Analytics.** `time_block_title` stays the header's English title. `section_id` (the server's,
+  or `built_in_<daypart>`) and `section_source` (`server`, or why the built-in section shows) go on
+  the recommendation events and on the time-of-day rows' impressions and taps. The rows report
+  their collection (`vibe_ids`, `rail_intent`) and English title.
+- **What it sends.** The time zone (for example `Europe/Berlin`), the region and the languages,
+  plus the stored answer's ETag. The UTC offset, history and IDs stay on the phone.
+- The switch is read only once the time-of-day picks are on, so listeners who turned them off are
+  not counted in the rollout.
+
 ### What leaves the device
 
 The curated requests send the selected provider ID and country. They do **not** send listening

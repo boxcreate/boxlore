@@ -1,8 +1,9 @@
 package cx.aswin.boxlore.navigation
 
 /**
- * Allowlist for FCM / push `target_route` extras that are not full http(s) / app-scheme URIs.
- * Rejects anything outside known in-app destinations.
+ * Allowlist for links that push taps, outside apps and in-app announcement buttons may open:
+ * plain in-app routes, plus http(s) and app-scheme URIs. Rejects anything outside known destinations.
+ * Debug is never reachable from a link; it opens only from inside the app.
  */
 object PushTargetRouteAllowlist {
     private val exactRoutes = setOf(
@@ -15,8 +16,10 @@ object PushTargetRouteAllowlist {
         "learn/history",
         "smart_downloads_settings",
         "auto_download_settings",
-        "debug",
         "onboarding",
+        "echo",
+        "player",
+        "briefing",
         "library/liked",
         "library/history",
         "library/downloads",
@@ -30,7 +33,8 @@ object PushTargetRouteAllowlist {
         "episode/",
         "settings?",
         "explore?",
-        "briefing",
+        "briefing?",
+        "player?",
         "library/",
         "feedback?",
     )
@@ -48,6 +52,17 @@ object PushTargetRouteAllowlist {
     }
 
     /**
+     * Whether [route] names a screen boxlore has: an exact route, with or without a query, or a show or an
+     * episode with its ID. Broader than this, [isAllowed] lets an unknown page through for a screen to refuse.
+     */
+    fun namesScreen(route: String): Boolean {
+        val path = route.trim().substringBefore('?')
+        return path in exactRoutes || screenPrefixes.any { path.startsWith(it) && path.length > it.length }
+    }
+
+    private val screenPrefixes = listOf("podcast/", "episode/")
+
+    /**
      * Returns a navigable route string, or null if not allowed.
      * App-scheme URIs are returned unchanged for [androidx.navigation.NavController.handleDeepLink].
      */
@@ -58,5 +73,14 @@ object PushTargetRouteAllowlist {
     }
 }
 
-/** Push targets that replace an open tablet detail instead of opening beneath it: Feedback (a reply notification). */
-fun pushClosesDetails(route: String): Boolean = route == "feedback" || route.startsWith("feedback?")
+/**
+ * Whether a linked [route] closes an open tablet detail before it opens. Feedback (a reply notification)
+ * always replaces the detail; any other screen except a show or episode closes it only when the detail
+ * covers the primary pane whenever it shows (even while hidden for now), so the linked screen is never
+ * left beneath it. In a split the detail stays beside the linked screen.
+ */
+fun routeClosesDetails(route: String, detailCoversPrimary: Boolean): Boolean = when {
+    route == "feedback" || route.startsWith("feedback?") -> true
+    isArtworkDetailRoute(route) -> false
+    else -> detailCoversPrimary
+}

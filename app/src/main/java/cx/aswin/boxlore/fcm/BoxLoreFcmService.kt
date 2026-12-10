@@ -16,6 +16,7 @@ import cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.fcm.shouldSuppressAnnouncement
 import cx.aswin.boxlore.navigation.PushTargetRouteAllowlist
+import cx.aswin.boxlore.navigation.isOpenableLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -172,7 +173,8 @@ class BoxLoreFcmService : FirebaseMessagingService() {
             notificationBuilder.setSound(config.soundUri)
         }
 
-        val route = target
+        // Like a card's, the button shows only for a link boxlore can open; tapping the notification still opens boxlore.
+        val route = target?.takeIf(::isOpenableLink)
         if (notification.showActionInPush && !route.isNullOrBlank()) {
             val actionPendingIntent = announcementPendingIntent(actionRequestCode, notification, route)
             if (actionPendingIntent != null) {

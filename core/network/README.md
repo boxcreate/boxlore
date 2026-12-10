@@ -11,7 +11,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 ### Services and clients
 
 - `BoxLoreApi`: the v1 service (typeahead, shows by address, episodes and old episode links, onboarding, content catalog, `/sync`, cloud sync push, pull and delete, feedback). `GET episodes/match` serves only the comparison list for a Podcast Index show's feed-only extras.
-- `BoxLoreApiV2`: the `/v2` service for boxlore's own episode IDs (shows and feed addresses, episodes, registration, search, discovery, briefings). Paths are relative and carry no app key; discovery routes answer in the v1 shapes.
+- `BoxLoreApiV2`: the `/v2` service for boxlore's own episode IDs (shows and feed addresses, episodes, registration, search, discovery, Home's section, briefings). Paths are relative and carry no app key; discovery routes answer in the v1 shapes, and `getHomeSection` answers `HomeSectionResponse` (its rows carry v1 feeds; a 304 is not a successful response).
 - `WatchAccountApi`: signing boxlore on a watch in to the account through a signed-in phone, signing a TV in with a code a signed-in phone approves, and their own cloud sync push and pull.
 - `SupportApi`: the support conversation routes used by [`:core:support`](../support/README.md); nothing it returns enters the HTTP cache.
 - `NetworkModule.createCachedClient(context)`: the one shared OkHttp client with the HTTP cache. Build every service on it (`createBoxLoreApi`, `createBoxLoreApiV2`, `createWatchAccountApi`, `createSupportApi`); two caches must never share a directory, so there is no context-based shortcut.

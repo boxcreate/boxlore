@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.posthog.PostHog
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.playback.PlaybackRepository
+import cx.aswin.boxlore.navigation.putPendingLaunchLink
 import cx.aswin.boxlore.ui.BoxLoreAppRoot
 import cx.aswin.boxlore.updates.PlayAppUpdateHelper
 import kotlinx.coroutines.launch
@@ -76,12 +77,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** The display's short side in dp, whatever this window's size: the phone-or-tablet measure (see [cx.aswin.boxlore.session.ClientFormFactor]). */
-    private fun displayShortSideDp(): Float {
-        val display = windowManager.maximumWindowMetrics.bounds
-        return minOf(display.width(), display.height()) / resources.displayMetrics.density
-    }
-
     private fun acknowledgeTabletAlphaNotice() {
         tabletAlphaPrefs.acknowledgeTabletAlphaNotice()
         tabletAlphaNoticePending = false
@@ -96,13 +91,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        handlePlayerIntent(intent)
-        handleAuthIntent(intent)
-        intentState.value = intent
-        if (intent.data != null || !intent.getStringExtra("target_route").isNullOrBlank()) {
-            warmStartIntent.value = intent
+        val link = cx.aswin.boxlore.navigation.takeLaunchIntent(intent) {
+            setIntent(it)
+            handlePlayerIntent(it)
+            handleAuthIntent(it)
         }
+        intentState.value = intent
+        if (link != null) warmStartIntent.value = link
     }
 
     private fun handleAuthIntent(intent: android.content.Intent?) {
@@ -135,6 +130,11 @@ class MainActivity : ComponentActivity() {
             consumedAuthLink = linkString
             lastConsumedAuthLink = linkString
         }
+    }
+
+    /** Opens the full player once, as a notification's open-player flag does, and saves that request. */
+    internal fun requestPlayerOpen() {
+        expandPlayerTrigger = nextPlayerOpenRequest(expandPlayerTrigger, System.currentTimeMillis())
     }
 
     private fun handlePlayerIntent(intent: android.content.Intent, restored: Boolean = false) {
@@ -192,6 +192,8 @@ class MainActivity : ComponentActivity() {
         outState.putString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK, pendingCrossDeviceAuthLink)
         outState.putBoolean(KEY_TABLET_ALPHA_NOTICE_PENDING, tabletAlphaNoticePending)
         outState.putPlayerOpenRequest(expandPlayerTrigger)
+        // A link still waiting for the router, behind the tablet notice say, opens after recreation.
+        outState.putPendingLaunchLink(warmStartIntent.value)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -204,14 +206,17 @@ class MainActivity : ComponentActivity() {
         consumedAuthLink = savedInstanceState?.getString(KEY_CONSUMED_AUTH_LINK) ?: consumedAuthLink
         pendingCrossDeviceAuthLink = savedInstanceState?.getString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK)
         expandPlayerTrigger = savedInstanceState.savedPlayerOpenRequest()
-        handlePlayerIntent(intent, restored = savedInstanceState != null)
-        handleAuthIntent(intent)
+        // Before the primary NavController reads the launch Intent on its own. A recreated activity, after
+        // process death say, gets its original launch Intent again, and its link already opened unless it
+        // was still waiting for the router.
+        val link = cx.aswin.boxlore.navigation.launchLinkOnCreate(intent, savedInstanceState) {
+            handlePlayerIntent(it, restored = savedInstanceState != null)
+            handleAuthIntent(it)
+        }
         intentState.value = intent
 
         // Cold-start deep links / push routes must use the same handleDeepLink path as warm starts.
-        if (intent?.data != null || !intent?.getStringExtra("target_route").isNullOrBlank()) {
-            warmStartIntent.value = intent
-        }
+        if (link != null) warmStartIntent.value = link
 
         try {
             enableEdgeToEdge()
@@ -306,6 +311,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** The display's short side in dp, whatever this window's size: the phone-or-tablet measure (see [cx.aswin.boxlore.session.ClientFormFactor]). */
+private fun android.app.Activity.displayShortSideDp(): Float {
+    val display = windowManager.maximumWindowMetrics.bounds
+    return minOf(display.width(), display.height()) / resources.displayMetrics.density
+}
+
 /** Keeps the splash up for [SplashHoldPolicy.MIN_VISIBLE_MILLIS] on a cold launch, then fades it out. */
 private fun androidx.core.splashscreen.SplashScreen.holdBriefly(coldStart: Boolean) {
     val createdAt = android.os.SystemClock.uptimeMillis()
@@ -346,5 +357,14 @@ internal fun Bundle.putPlayerOpenRequest(request: Long) = putLong(KEY_PLAYER_OPE
 
 /** The open-player request [putPlayerOpenRequest] saved, or 0 for none. */
 internal fun Bundle?.savedPlayerOpenRequest(): Long = this?.getLong(KEY_PLAYER_OPEN_REQUEST, 0L) ?: 0L
+
+/**
+ * A new open-player request after [previous]: the time [now], or just after [previous] when two come in
+ * the same millisecond, so a second request never matches one the player already handled.
+ */
+internal fun nextPlayerOpenRequest(previous: Long, now: Long): Long = maxOf(now, previous + 1)
+
+/** The open-player request a player should act on: [request] until it is [handled], then 0 for none. */
+internal fun pendingPlayerOpenRequest(request: Long, handled: Long): Long = request.takeIf { it != handled } ?: 0L
 
 private const val KEY_PLAYER_OPEN_REQUEST = "cx.aswin.boxlore.player_open_request"

@@ -153,6 +153,17 @@ class PodcastRepository(
             context.applicationContext.getSharedPreferences(RecommendationsLastGood.FILE, android.content.Context.MODE_PRIVATE)
         }
 
+    /** Home's section answers ([homeSection]) and the file under `noBackupFilesDir` they are kept in. */
+    internal val homeSectionClient: cx.aswin.boxlore.core.catalog.homesection.HomeSectionClient by lazy {
+        cx.aswin.boxlore.core.catalog.homesection.HomeSectionClient(
+            store =
+            cx.aswin.boxlore.core.catalog.homesection.HomeSectionStore(
+                java.io.File(context.applicationContext.noBackupFilesDir, cx.aswin.boxlore.core.catalog.homesection.HomeSectionStore.FILE_NAME),
+            ),
+            call = { tz, country, languages, etag -> apiV2.getHomeSection(tz, country, languages, etag).execute() },
+        )
+    }
+
     internal val contentCatalogPreferences =
         context.applicationContext.getSharedPreferences(
             "content_catalog_cache",
