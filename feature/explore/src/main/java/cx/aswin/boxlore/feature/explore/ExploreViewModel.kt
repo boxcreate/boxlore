@@ -1,10 +1,15 @@
 package cx.aswin.boxlore.feature.explore
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.viewModelScope
 import cx.aswin.boxlore.core.catalog.PodcastRepository
 import cx.aswin.boxlore.core.catalog.SubscriptionRepository
+import cx.aswin.boxlore.core.catalog.cachedHomeSection
+import cx.aswin.boxlore.core.catalog.homesection.HomeSection
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionKey
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.network.NetworkModule
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.getHistoryForRecommendations
 import cx.aswin.boxlore.core.prefs.BoxcastPrefs
@@ -21,6 +26,7 @@ import cx.aswin.boxlore.feature.explore.logic.ExploreForYouRefreshKey
 import cx.aswin.boxlore.feature.explore.logic.ExploreForYouRefresher
 import cx.aswin.boxlore.feature.explore.logic.ExploreHiddenShowsLogic
 import cx.aswin.boxlore.feature.explore.logic.ExploreLoadFailures
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import cx.aswin.boxlore.feature.explore.logic.ExploreQuickCheck
 import cx.aswin.boxlore.feature.explore.logic.ExploreSharedRecommendationsLogic
 import cx.aswin.boxlore.feature.explore.logic.ExploreTopChartPaging
@@ -61,8 +67,16 @@ sealed interface ExploreUiState {
         val searchQuery: String = "",
         val isSearching: Boolean = false,
         val isLoading: Boolean = false, // For showing skeleton in grid area only
+        /** The open mood collection's English title (what analytics records); also whether one is open. */
         val currentVibe: String? = null,
-        val suggestedVibes: List<Pair<String, String>> = emptyList(),
+        /** The open collection's ID, which its heading looks the mood up by. */
+        val currentVibeId: String? = null,
+        /** The open collection's icon name, for a server row that isn't a curated mood. */
+        val currentVibeIcon: String? = null,
+        /** The open collection's title in the app's language, resolved on screen; null shows [currentVibe]. */
+        @StringRes val currentVibeTitleRes: Int? = null,
+        /** For you's mood chips; their titles resolve on screen, so they follow the app language. */
+        val suggestedVibes: List<ExploreMoodChip> = emptyList(),
         val isLoadingMore: Boolean = false,
         val hasMore: Boolean = true,
         val selectedTab: Int = 1, // 0 for Trending, 1 for For You (default)
@@ -109,13 +123,17 @@ private data class ExploreLoadingSlice(
 
 private data class ExploreRecsSlice(
     val currentVibe: String?,
-    val suggestedVibes: List<Pair<String, String>>,
+    val suggestedVibes: List<ExploreMoodChip>,
     val selectedTab: Int,
     val recommendations: List<Episode>,
     val isRecommendationsLoading: Boolean,
     val isRecommendationsFallback: Boolean,
     val hasForYou: Boolean = true,
+    val currentTopic: ExploreTopicMeta? = null,
 )
+
+/** The open collection's ID, its translated title and, for a server row, its icon name. */
+private data class ExploreTopicMeta(val vibeId: String, val iconName: String?, @StringRes val titleRes: Int?)
 
 /** For you picks from one refresh; not [fresh] when they are the last good picks kept from earlier. */
 private class ForYouPicks(val episodes: List<Episode>, val isFallback: Boolean, val fresh: Boolean)
@@ -224,7 +242,8 @@ class ExploreViewModel(
 
     // Vibe Prompt State
     private val _currentVibe = MutableStateFlow<String?>(null)
-    private val _suggestedVibes = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    private val _currentTopic = MutableStateFlow<ExploreTopicMeta?>(null)
+    private val _suggestedVibes = MutableStateFlow<List<ExploreMoodChip>>(emptyList())
 
     // Search Job to cancel previous searches
     private var searchJob: Job? = null
@@ -314,6 +333,8 @@ class ExploreViewModel(
                         hasForYou = hasForYou,
                         selectedTab = if (hasForYou) slice.selectedTab else ExploreDefaultTab.INDEX_TOP,
                     )
+                }.combine(_currentTopic) { slice, topic ->
+                    slice.copy(currentTopic = topic)
                 },
                 combine(
                     combine(
@@ -354,6 +375,9 @@ class ExploreViewModel(
                     isSearching = isSearching,
                     isLoading = loading.isLoading,
                     currentVibe = recs.currentVibe,
+                    currentVibeId = recs.currentTopic?.vibeId,
+                    currentVibeIcon = recs.currentTopic?.iconName,
+                    currentVibeTitleRes = recs.currentTopic?.titleRes,
                     suggestedVibes = recs.suggestedVibes,
                     isLoadingMore = loading.isLoadingMore,
                     hasMore = loading.hasMore,
@@ -443,13 +467,44 @@ class ExploreViewModel(
         }
     }
 
-    private fun getSortedVibesForTimeOfDay(): List<Pair<String, String>> {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return ExploreBrowseLogic.vibesForHour(hour)
+    private fun currentHour(): Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+
+    /**
+     * For you's mood chips: the curated moods at once, then, while Home's time-of-day section and
+     * `home_server_rows` are on, the rows of Home's stored section first ([ExploreBrowseLogic.moodChips]).
+     * The stored section is read without the network; the switch is read only once the section is on.
+     */
+    private fun loadAllVibes() {
+        publishChips(ExploreBrowseLogic.moodChips(currentHour()))
+        viewModelScope.launch {
+            combine(
+                userPrefs.regionStream,
+                userPrefs.contentLanguagesStream,
+                userPrefs.discoverySectionsStream.map { it.curatedRows }.distinctUntilChanged(),
+            ) { region, languages, curatedRows -> Triple(region, languages, curatedRows) }
+                .distinctUntilChanged()
+                .collectLatest { (region, languages, curatedRows) ->
+                    val section = if (curatedRows && podcastRepository.rolloutSwitches.homeServerRows()) storedHomeSection(region, languages) else null
+                    publishChips(ExploreBrowseLogic.moodChips(currentHour(), section))
+                }
+        }
     }
 
-    private fun loadAllVibes() {
-        _suggestedVibes.value = getSortedVibesForTimeOfDay()
+    private suspend fun storedHomeSection(region: String, languages: List<String>): HomeSection? = try {
+        podcastRepository.cachedHomeSection(HomeSectionKey.current(region, languages, NetworkModule.appVersion.orEmpty()))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("ExploreViewModel", "Couldn't read Home's stored section", e)
+        null
+    }
+
+    /**
+     * Shows [chips]. Their titles stay string resources until the screen draws them, so they follow
+     * an app-language change even when this ViewModel outlives the activity.
+     */
+    private fun publishChips(chips: List<ExploreMoodChip>) {
+        _suggestedVibes.value = chips
     }
 
     @OptIn(FlowPreview::class)
@@ -489,6 +544,7 @@ class ExploreViewModel(
     fun onSearchQueryChanged(query: String) {
         if (query.isNotEmpty() && _currentVibe.value != null) {
             _currentVibe.value = null // Stop showing vibe results if they start typing
+            _currentTopic.value = null
             _searchResults.value = emptyList()
         }
         _searchQuery.value = query
@@ -539,7 +595,10 @@ class ExploreViewModel(
         _quickCheck.update { it.answered(ExploreCheckedRead.COLLECTION, needsCheck = false) }
         _searchQuery.value = ""
         _localSubstringResults.value = emptyList()
-        _currentVibe.value = vibeName
+        // The chip's English title for analytics; the heading resolves its translated one on screen.
+        val chip = _suggestedVibes.value.firstOrNull { it.vibeId == vibeId }
+        _currentVibe.value = chip?.titleFallback ?: vibeName
+        _currentTopic.value = ExploreTopicMeta(vibeId, chip?.iconName, chip?.titleRes)
         _isLoading.value = true
         _searchResults.value = emptyList()
         _alsoFoundResults.value = emptyList()
@@ -581,6 +640,7 @@ class ExploreViewModel(
 
     fun clearVibe() {
         _currentVibe.value = null
+        _currentTopic.value = null
         currentVibeId = null
         _failures.update { it.copy(topic = false) }
         if (_searchQuery.value.isEmpty()) {

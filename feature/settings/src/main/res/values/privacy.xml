@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Privacy page explanation stays English for now (maintainer decision): translatable="false". Do not reword without approval. Its controls stay English too until their translations are approved; only the page title is translated. -->
+    <!-- Privacy page explanation stays English for now (maintainer decision): translatable="false". Do not reword without approval. Its controls stay English too until their translations are approved; only the page title and the full-policy link are translated. -->
     <!-- Privacy page title -->
     <string name="settings_privacy_title">Privacy</string>
+    <!-- Link at the end of the Privacy page; opens the full privacy policy on boxlore's website -->
+    <string name="settings_privacy_full_policy">Read the full privacy policy</string>
     <string name="settings_privacy_sketch_title" translatable="false">What this can look like — and what it isn’t</string>
     <string name="settings_privacy_sketch_body" translatable="false">Analytics can suggest a rough sketch (rough place, device, podcast taste) — never a precise profile, and never age or gender. Analytics never includes your name or email. An account is optional and only backs up and syncs your library; it’s never linked to your analytics.</string>
     <string name="settings_privacy_sketch_typed" translatable="false">The only personal details that show up are ones you type into search or AI chat. Please don’t.</string>

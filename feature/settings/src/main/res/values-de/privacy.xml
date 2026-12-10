@@ -3,6 +3,8 @@
     <!-- Privacy page explanation stays English for now (maintainer decision): translatable="false". Do not reword without approval. Controls on the page are translatable. -->
     <!-- Privacy page title -->
     <string name="settings_privacy_title">Datenschutz</string>
+    <!-- Link at the end of the Privacy page; opens the full privacy policy on boxlore's website -->
+    <string name="settings_privacy_full_policy">Vollständige Datenschutzerklärung lesen</string>
     <!-- Card title and action on the Privacy page -->
     <!-- Button that resets recommendations -->
     <!-- Button, keep short -->

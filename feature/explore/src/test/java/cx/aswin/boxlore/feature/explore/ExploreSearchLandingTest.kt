@@ -51,6 +51,7 @@ import cx.aswin.boxlore.feature.explore.components.ExploreFloatingHeader
 import cx.aswin.boxlore.feature.explore.components.SearchTabSelector
 import cx.aswin.boxlore.feature.explore.components.conceptExampleIcon
 import cx.aswin.boxlore.feature.explore.logic.ConceptSearchIdleLogic
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -71,7 +72,7 @@ class ExploreSearchLandingTest {
     private val state = mutableStateOf(
         ExploreUiState.Success(
         selectedTab = 1,
-        suggestedVibes = listOf("morning_news" to "What's happening", "afternoon_learn" to "Something to learn"),
+        suggestedVibes = listOf(ExploreMoodChip("morning_news", null, "What's happening"), ExploreMoodChip("afternoon_learn", null, "Something to learn")),
     )
     )
     private val topics = mutableListOf<Pair<String, String>>()

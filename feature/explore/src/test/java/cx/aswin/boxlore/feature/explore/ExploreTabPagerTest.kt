@@ -25,6 +25,7 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +46,7 @@ class ExploreTabPagerTest {
             selectedTab = 1,
             trending = List(30) { Podcast("show_$it", "Top show $it", "Host $it", "") },
             recommendations = List(30) { Episode("episode_$it", "Recommendation $it", "", "", podcastTitle = "Show") },
-            suggestedVibes = listOf("morning_news" to "What's happening"),
+            suggestedVibes = listOf(ExploreMoodChip("morning_news", null, "What's happening")),
         ),
     )
 
@@ -147,7 +148,7 @@ class ExploreTabPagerTest {
         val fontScale = mutableFloatStateOf(1f)
         state.value = state.value.copy(
             // A long mood that wraps at large text, and a German one.
-            suggestedVibes = listOf("learn" to "Learn something new", "feel_good" to "Etwas Neues über die Welt erfahren", "morning_news" to "What's happening"),
+            suggestedVibes = listOf(ExploreMoodChip("learn", null, "Learn something new"), ExploreMoodChip("feel_good", null, "Etwas Neues über die Welt erfahren"), ExploreMoodChip("morning_news", null, "What's happening")),
         )
         show { content ->
             val density = LocalDensity.current
