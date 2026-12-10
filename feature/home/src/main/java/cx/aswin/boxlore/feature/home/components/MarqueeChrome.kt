@@ -230,6 +230,9 @@ internal fun Modifier.marqueeTouches(onPress: () -> Unit, onRelease: () -> Unit)
 internal const val MarqueeStripStepMillis = 5_000L
 private const val MarqueeCardMillis = 6_000L
 
+/** The campaign slide stays as long as a Spotlight card. */
+internal const val MarqueePromoMillis = MarqueeCardMillis
+
 /** Room under Play for the page dots: 14dp above them, the dots, 12dp below. */
 internal val MarqueeDotsReserve = 32.dp
 internal val MarqueeDotsBottom = 12.dp

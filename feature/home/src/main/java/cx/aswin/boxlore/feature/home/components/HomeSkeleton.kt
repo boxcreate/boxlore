@@ -81,16 +81,18 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
  * Mirrors the real hero carousel ([ResponsiveHeroCarousel]): on phones and wider compact windows one
  * large card and the narrow peek beside it, at the carousel's own widths (see [heroSkeletonGeometry]);
  * on tablets and sideways phones a row of cards. The large card follows the chosen hero style
- * ([HeroSkeletonCard]), so content settles in place instead of replacing a different shape.
+ * ([HeroSkeletonCard]), so content settles in place instead of replacing a different shape. With a
+ * campaign slide at page [promoAt], that card is the slide's own skeleton ([PromoHeroSkeletonCard]).
  * Plain layouts only: nothing here subcomposes on a cold start.
  */
 @Composable
-fun HeroSkeleton(modifier: Modifier = Modifier) {
+fun HeroSkeleton(modifier: Modifier = Modifier, promoAt: Int? = null) {
     val style = HeroCardStyle.sanitize(LocalHeroCardStyle.current)
+    val card: @Composable (Int) -> Unit = { page -> if (page == promoAt) PromoHeroSkeletonCard(style) else HeroSkeletonCard(style) }
     val window = LocalBoxloreWindowLayout.current
     if (style == HeroCardStyle.MARQUEE && !window.usesTabletLayout) {
         // One card across the whole width, as tall as Marquee's hero.
-        Box(modifier.fillMaxWidth().height(marqueeHeroHeight()).testTag("home_hero_skeleton")) { HeroSkeletonCard(style) }
+        Box(modifier.fillMaxWidth().height(marqueeHeroHeight()).testTag("home_hero_skeleton")) { card(0) }
         return
     }
     if (heroRowMode(window) == HeroRowMode.Row) {
@@ -98,7 +100,7 @@ fun HeroSkeleton(modifier: Modifier = Modifier) {
         // uncontained carousel draws each card one gap wider than [heroTabletItemWidth] asks. Home already
         // swaps Marquee for Cover on tablets (see homeHeroStyle).
         Layout(
-            content = { repeat(HeroSkeletonRowCards) { HeroSkeletonCard(style) } },
+            content = { repeat(HeroSkeletonRowCards) { card(it) } },
             modifier = modifier.fillMaxWidth().height(homeHeroHeight()).clipToBounds().testTag("home_hero_skeleton"),
         ) { measurables, constraints ->
             val available = (constraints.maxWidth / density).dp - UncontainedEndPadding
@@ -115,8 +117,8 @@ fun HeroSkeleton(modifier: Modifier = Modifier) {
     }
     Layout(
         content = {
-            HeroSkeletonCard(style)
-            HeroSkeletonPeek(style)
+            card(0)
+            HeroSkeletonPeek(style, promo = promoAt == 1)
         },
         modifier = modifier.fillMaxWidth().height(homeHeroHeight()).testTag("home_hero_skeleton"),
     ) { measurables, constraints ->

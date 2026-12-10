@@ -50,11 +50,14 @@ internal fun HeroSkeletonCard(style: String) {
     }
 }
 
-/** The next card's sliver: artwork for Cover, Duotone and Tide, whose art fills its middle; solid otherwise. */
+/**
+ * The next card's sliver: artwork for Cover, Duotone and Tide, whose art fills its middle, and for
+ * the campaign slide's art when it is the next card ([promo]); solid otherwise.
+ */
 @Composable
-internal fun HeroSkeletonPeek(style: String) {
+internal fun HeroSkeletonPeek(style: String, promo: Boolean = false) {
     val tones = heroSkeletonTones()
-    val artwork = style == HeroCardStyle.COVER || style == HeroCardStyle.DUOTONE || style == HeroCardStyle.TIDE
+    val artwork = promo || style == HeroCardStyle.COVER || style == HeroCardStyle.DUOTONE || style == HeroCardStyle.TIDE
     Box(
         Modifier.clip(HomeHeroStyle.CardShape).background(tones.surface)
             .then(if (artwork) Modifier.m3Shimmer(tones.base, tones.highlight) else Modifier),
@@ -64,7 +67,7 @@ internal fun HeroSkeletonPeek(style: String) {
 internal data class HeroSkeletonTones(val surface: Color, val base: Color, val highlight: Color, val onArtwork: Color, val onArtworkHighlight: Color)
 
 @Composable
-private fun heroSkeletonTones(): HeroSkeletonTones {
+internal fun heroSkeletonTones(): HeroSkeletonTones {
     val ink = MaterialTheme.colorScheme.onSurface
     return HeroSkeletonTones(
         surface = MaterialTheme.colorScheme.surfaceContainer,
@@ -124,7 +127,7 @@ private fun BlockHeroSkeletonCard(tones: HeroSkeletonTones) {
 }
 
 /** The Block card's actions with their padding and the gap above them: what is left of the card is its body. */
-private val BlockActionsReserve = 72.dp
+internal val BlockActionsReserve = 72.dp
 
 /**
  * Cover: the artwork's place fills the card above a solid shade, which holds the context line, a
@@ -274,7 +277,7 @@ private fun SkeletonActions(base: Color, highlight: Color, modifier: Modifier = 
 }
 
 @Composable
-private fun SkeletonLine(fraction: Float, height: Dp, base: Color, highlight: Color, modifier: Modifier = Modifier) {
+internal fun SkeletonLine(fraction: Float, height: Dp, base: Color, highlight: Color, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(fraction).height(height).m3Shimmer(base, highlight, SkeletonLineShape))
 }
 

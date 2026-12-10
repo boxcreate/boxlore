@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.designsystem.theme.loadArtworkPalette
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
+import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
@@ -158,10 +160,12 @@ internal data class MarqueeNext(val index: Int, val imageUrl: String?, val label
  * floating top bar) down to where Your shows' rounded sheet begins. Swiping moves between cards, as
  * do the up-next covers beside Play; collections pick their episode from a strip of covers. The hero
  * also moves on by itself ([marqueeDwellMillis]), holding while a finger is on it, counting again from
- * when it lifts, and resting while it is mostly scrolled away or Home is off screen.
+ * when it lifts, and resting while it is mostly scrolled away or Home is off screen. The campaign
+ * slide ([promo]) takes its page in [pages] and stays as long as a Spotlight card; [onPageShown],
+ * [playAction] and [collectionPlayback] get hero item positions, never counting the slide.
  */
 @Composable
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 internal fun MarqueeHero(
     heroItems: StableHeroList,
     playing: HeroPlayingState,
@@ -171,17 +175,18 @@ internal fun MarqueeHero(
     onArrowClick: (SmartHeroItem, Int) -> Unit,
     onPageShown: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    pages: HeroPages = HeroPages(heroItems.list.size, null),
+    promo: HeroPromo? = null,
 ) {
     val items = heroItems.list
-    // The card the listener is on, shared with the tablet carousel so folding or unfolding keeps it.
-    val heroIndex = LocalHomeSectionsUiState.current?.heroIndex
-    val pager = rememberPagerState(initialPage = (heroIndex?.intValue ?: 0).coerceIn(0, (items.size - 1).coerceAtLeast(0))) { items.size }
-    if (heroIndex != null) {
-        LaunchedEffect(pager, heroIndex) { snapshotFlow { pager.settledPage }.collect { heroIndex.intValue = it } }
-    }
+    key(pages.promoAt) {
+    val pager = rememberMarqueePagerState(pages)
     val scope = rememberCoroutineScope()
     val currentOnPageShown by rememberUpdatedState(onPageShown)
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { currentOnPageShown(it) } }
+    val currentPages by rememberUpdatedState(pages)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page -> if (!currentPages.isPromo(page)) currentOnPageShown(currentPages.itemIndex(page)) }
+    }
     val scroll = LocalHeroScrollOffset.current
     val heroHeight = marqueeHeroHeight()
     MarqueeWarmColours(items)
@@ -190,15 +195,15 @@ internal fun MarqueeHero(
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     val halfHeight = with(LocalDensity.current) { heroHeight.toPx() } / 2f
     val onScreen by remember(scroll, halfHeight) { derivedStateOf { scroll() < halfHeight } }
-    val settled = pager.settledPage.coerceIn(0, items.lastIndex)
-    val rotate = marqueeShouldRotate(items.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), holding || dragged, onScreen)
-    val dwell = marqueeDwellMillis(items[settled])
+    val settled = pager.settledPage.coerceIn(0, pages.size - 1)
+    val rotate = marqueeShouldRotate(pages.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), holding || dragged, onScreen)
+    val dwell = marqueePageDwellMillis(items, pages, settled)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(rotate, touches, settled, dwell, lifecycle) {
         if (!rotate) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(dwell)
-            pager.animateScrollToPage((settled + 1) % items.size)
+            pager.animateScrollToPage((settled + 1) % pages.size)
         }
     }
     Box(
@@ -210,7 +215,15 @@ internal fun MarqueeHero(
     ) {
         // The whole hero scrolls with Home; only the words fade as they slide under the top bar.
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-            val item = items[page]
+            val upNext = marqueeUpNext(items, pages, page)
+            val goTo: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
+            if (promo != null && pages.isPromo(page)) {
+                ReportPromoShown(promo)
+                MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                return@HorizontalPager
+            }
+            val index = pages.itemIndex(page)
+            val item = items[index]
             if (item.type == HeroType.RESUME_GRID || item.type == HeroType.NEW_EPISODES_GRID) {
                 val resume = item.type == HeroType.RESUME_GRID
                 MarqueeCollectionCard(
@@ -219,7 +232,7 @@ internal fun MarqueeHero(
                     mode = if (resume) HeroGridMode.Resume else HeroGridMode.NewEpisodes,
                     active = pager.settledPage == page,
                     onCellClick = onDetailsClick,
-                    onPlaybackClick = collectionPlayback(item, page),
+                    onPlaybackClick = collectionPlayback(item, index),
                     currentPlayingPodcastId = playing.podcastId,
                     currentPlayingEpisodeId = playing.episodeId,
                     isPlaying = playing.isPlaying,
@@ -227,25 +240,37 @@ internal fun MarqueeHero(
             } else {
                 MarqueeHeroCard(
                     item = item,
-                    onClick = playAction(item, page),
-                    onArrowClick = { onArrowClick(item, page) },
+                    onClick = playAction(item, index),
+                    onArrowClick = { onArrowClick(item, index) },
                     currentPlayingPodcastId = playing.podcastId,
                     currentPlayingEpisodeId = playing.episodeId,
                     isPlaying = playing.isPlaying,
-                    upNext = marqueeUpNext(items, page),
-                    onUpNext = { scope.launch { pager.animateScrollToPage(it) } },
+                    upNext = upNext,
+                    onUpNext = goTo,
                     active = pager.settledPage == page,
                 )
             }
         }
         MarqueePageDots(
-            items.size,
+            pages.size,
             pager.currentPage,
             Modifier.align(Alignment.BottomCenter).marqueeFadesUnderBar().padding(bottom = MarqueeSheetOverlap + MarqueeDotsBottom),
         )
         // Your shows' sheet begins over the hero's foot, so the hero reads as Home's backdrop.
         MarqueeSheetEdge(Modifier.align(Alignment.BottomCenter))
     }
+    }
+}
+
+/** The pager, starting on the card the listener is on, shared with the tablet carousel so folding or unfolding keeps it. */
+@Composable
+private fun rememberMarqueePagerState(pages: HeroPages): androidx.compose.foundation.pager.PagerState {
+    val heroIndex = LocalHomeSectionsUiState.current?.heroIndex
+    val pager = rememberPagerState(initialPage = (heroIndex?.intValue ?: 0).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) { pages.size }
+    if (heroIndex != null) {
+        LaunchedEffect(pager, heroIndex) { snapshotFlow { pager.settledPage }.collect { heroIndex.intValue = it } }
+    }
+    return pager
 }
 
 /**
@@ -266,13 +291,15 @@ private fun MarqueeWarmColours(items: List<SmartHeroItem>) {
     }
 }
 
-/** The next three cards after [page], wrapping round, each by its cover and what it is. */
+/**
+ * The next three hero items after [page], wrapping round, each by its cover and what it is, and
+ * each going to its own page. The campaign slide is never one of them: its art is not a show's cover.
+ */
 @Composable
-private fun marqueeUpNext(items: List<SmartHeroItem>, page: Int): List<MarqueeNext> {
-    if (items.size < 2) return emptyList()
-    return (1..minOf(MarqueeUpNextCount, items.size - 1)).map { step ->
-        val index = (page + step) % items.size
-        val item = items[index]
+private fun marqueeUpNext(items: List<SmartHeroItem>, pages: HeroPages, page: Int): List<MarqueeNext> {
+    val next = pages.nextItemPages(page, MarqueeUpNextCount)
+    return next.map { index ->
+        val item = items[pages.itemIndex(index)]
         val name = when (item.type) {
             HeroType.RESUME_GRID -> stringResource(R.string.home_hero_resume_collection)
             HeroType.NEW_EPISODES_GRID -> stringResource(R.string.home_hero_new_collection)
@@ -358,7 +385,7 @@ internal fun MarqueeReportTone(content: Color) {
 
 /** As many up-next covers as fit beside Play (up to three), each overlapping the one before it. */
 @Composable
-private fun MarqueeUpNextCovers(items: List<MarqueeNext>, ring: Color, onSelect: (Int) -> Unit, modifier: Modifier) {
+internal fun MarqueeUpNextCovers(items: List<MarqueeNext>, ring: Color, onSelect: (Int) -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
         val room = maxWidth - MarqueeUpNextLead
         val fit = if (room < MarqueeUpNextSize) 0 else ((room - MarqueeUpNextSize) / MarqueeUpNextStep).toInt() + 1

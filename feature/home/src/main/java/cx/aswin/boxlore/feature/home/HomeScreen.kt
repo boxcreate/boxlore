@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -184,6 +186,9 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
+    campaign: ActiveCampaign? = null,
+    onOpenCampaign: (CampaignEntry) -> Unit = {},
+    onCampaignShown: (CampaignEntry) -> Unit = {},
     navController: NavController? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -360,6 +365,7 @@ fun HomeRoute(
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
+    val heroPromo = rememberHeroPromo(campaign, onOpenCampaign, onCampaignShown)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -367,6 +373,7 @@ fun HomeRoute(
         LocalHeroCoverShade provides heroCoverShade,
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
+        LocalHeroPromo provides heroPromo,
     ) {
         HomeScreen(
             uiState = uiState,
@@ -406,6 +413,19 @@ private fun homeScrollFraction(
         return 1f
     }
     return (gridState.firstVisibleItemScrollOffset / collapseThresholdPx).coerceIn(0f, 1f)
+}
+
+/**
+ * The hero slide of the campaign shown since the last presentation boundary, opening its page and
+ * reporting its showing for the hero entry; null without a campaign hero.
+ */
+@Composable
+private fun rememberHeroPromo(campaign: ActiveCampaign?, onOpen: (CampaignEntry) -> Unit, onShown: (CampaignEntry) -> Unit): HeroPromo? {
+    val open by rememberUpdatedState(onOpen)
+    val shown by rememberUpdatedState(onShown)
+    return remember(campaign) {
+        HeroPromoUi.from(campaign)?.let { ui -> HeroPromo(ui, onOpen = { open(CampaignEntry.HERO) }, onShown = { shown(CampaignEntry.HERO) }) }
+    }
 }
 
 /** The listener's Home section switches; null while they load, which hides the greeting. */
