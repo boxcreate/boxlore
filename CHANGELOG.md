@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Playback setting `close_player_at_queue_end`, off by default and kept in library backups. `PlaybackIntroOutroController` and `ContextQueueContinuationCoordinator` report a run-out queue through `PlaybackLifecycleSignals.queueRanOut`, and `QueueEndPlayerCloser` clears the session with `PlaybackRepository.clearSession()` when the setting is on. ([#1333](https://github.com/boxcreate/boxlore/pull/1333)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- `PrivacySettingsPage` ends with a "Read the full privacy policy" link to https://boxlore.in/privacy/. ([#1350](https://github.com/boxcreate/boxlore/pull/1350)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - `X-App-Client` header (`ClientIdentity`: `form`, `build`, `caps`) on every request through `NetworkModule`'s clients and session exchanges. Phone/tablet come from `ClientFormFactor`, which the tablet notice also uses, and the form is saved in `boxlore_prefs` as `client_form`. TV and watch send `form=tv`/`form=watch` with the shared release number (`BOXLORE_RELEASE_CODE`). Caps start at 1 for each app. ([#1338](https://github.com/boxcreate/boxlore/pull/1338)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Changed
 - Android TV: Search also asks `v2/search/semantic` and lists up to 12 episodes under the shows (`TvCatalog.searchEpisodes`). ([#1330](https://github.com/boxcreate/boxlore/pull/1330)) <!-- impact:user-impact-low --> <!-- copy:locked -->
