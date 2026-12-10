@@ -72,11 +72,11 @@
 - Feed fix switches (`FeedFixSwitches`) fail open: a fix runs unless its switch is on.
 - Job pause switches (`SavedKillSwitch`) follow the live answer and save it; until then the saved answer decides (none: the job runs).
 - The feed-first switch (`FeedFirstSwitch`) fails closed (saved answer, else off) and is fixed for the process. `RolloutFlagMemory` saves answers whenever flags load; all reach `:core:catalog` through `AppContainer.rolloutSwitches`.
-- `campaign/CampaignStartup` gives `AppContainer.campaigns` each exposure-free `campaign` flag read and the presentation boundaries (`MainActivity.onCreate`, a long time away); downloads wait for `StartupWorkGate`.
+- `campaign/CampaignStartup` feeds `AppContainer.campaigns` exposure-free flag reads and presentation boundaries (`MainActivity.onCreate`, long absences); downloads wait for `StartupWorkGate`. Home checks art and shows the logo (`AppHomeCampaigns`).
 - `UpgradeRepairWorker.scheduleIfNeeded` runs every launch (headless too) and enqueues the feed address repair only while work is left, and again after a restore.
 - `PodcastNotificationRegistrationWorker` registers a Podcast Index show's notifications again after its saved address changes.
 - `LegacyRssRepairLaunchGate` enables the legacy RSS repair only for upgraded installs of allow-listed versions; anything else, fresh installs included, fails closed.
-- `AutoDownloadLifecycle` scans cached release claims only while the process is in the foreground; background discovery keeps its own consent.
+- `AutoDownloadLifecycle` scans cached release claims only in the foreground; background discovery keeps its own consent.
 - `AutoBackupWorker` writes JSON backups to the picked folder, pruning older `boxlore_auto_backup_*` files; folder loss isn't retried.
 
 ## Internal structure

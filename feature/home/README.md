@@ -13,6 +13,13 @@ Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes,
 - `HeroStylePreview`: any hero style scaled into given bounds, for the Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
+- `HomeCampaigns` and `LottieCampaignArtDecoder`: the campaign port and art check `:app` wires.
+
+## Campaign logo
+
+- While a campaign with a logo is shown, `CampaignLogo` replaces the wordmark without growing the bar; it plays its Lottie loops then rests on the still (still only with motion off), and a tap opens the page.
+- `HomeCampaignLogoPresenter` decodes the art while caches restore and changes the logo only when Home starts; late art, a failed decode or being offline keeps the wordmark.
+- `HomeCampaignLogo` (on the ViewModel) keeps played and tooltip state across window changes; the tap hint shows at most twice per digest, never after a tap.
 
 ## Your shows
 
@@ -105,6 +112,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
   NpsSurvey*.kt, ReviewPromptRecorder.kt
   UnfinishedTidyUp.kt, HomeUnfinishedTidyUp.kt
   TabletHomeLeadingSections.kt
+  campaign/                     # campaign logo, its port and art check
   Debug*.kt, AdaptiveLearnerDebugSection.kt
   components/                   # hero styles, Your shows, discovery, Brief card, sheets
   logic/                        # pure helpers, e.g. HomeYourShowsRanker, HomeShowsOrderLogic,
@@ -115,8 +123,8 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Dependencies
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
-- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
-- Feature modules never depend on other features, and never call PostHog directly; analytics go through `:core:analytics`.
+- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaign logo), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
+- Features never depend on other features or call PostHog; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
 ## Threading / lifecycle
@@ -129,26 +137,13 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Persistence & identity
 
 - This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `home_pinned_podcast_ids` (pins), `home_mix_mode` (Daily / Offline) and `home_hero_card_style` (hero style).
-- Episode IDs, `rss:` IDs, ranking rows, download entries and media IDs are owned by core modules.
+- Episode, `rss:`, ranking, download and media IDs belong to core modules.
 - Stable Compose test tags: `home_settings_button` (used by Maestro), `nps_survey_sheet`, `nps_survey_answer`, `nps_score_0`…`nps_score_10`.
 - Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
 ## Testing notes
 
-Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI.
-
-| Area | Tests |
-| :--- | :--- |
-| Ranking budget and order | `HomeRankingBudgetTest`, `HomeShowsOrderLogicTest`, `HomeUiAssemblyLogicTest` |
-| Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
-| Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
-| Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest` |
-| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest` |
-| Discovery and sections | `HomeDiscoverySectionsFeedTest`, `HomeDiscoveryFeedSpacingTest`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
-| Brief | `HomeViewModelBriefingTest`, `HomeBriefingRefreshTest`, `DailyBriefingCardTest` |
-| NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
-| Startup and loading | `HomeCacheRestoreGateTest`, `HomeRevealStageTest`, `HomeLoadingRevealTest` |
-| Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHomeLeadingSectionsTest`, `TabletHomeRefinementTest` |
+Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI. Suites are named for what they cover (`HomeRankingBudgetTest`, `HomeFeedTabletGateStateTest`, `HomeCampaignLogoTest`).
 
 ```bash
 ./gradlew :feature:home:testDebugUnitTest
@@ -156,7 +151,7 @@ Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:tes
 
 ## CI relevance
 
-- `unit-tests.yml` runs Home JVM tests in the features shard and includes the module in merged coverage verification.
+- `unit-tests.yml` runs these tests in the features shard and merged coverage.
 - `scripts/ci/check-feature-no-boxlore-database.sh` guards direct database use in Home ViewModels and assemblers.
 
 ## See also
