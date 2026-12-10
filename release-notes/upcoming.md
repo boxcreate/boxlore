@@ -37,3 +37,4 @@ Announcement title:
 - On show pages, an episode's picture sits level with its title and description when both run to two lines.
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
+- On Home, the time-of-day rows now show their names in your app language instead of English, and so do the mood chips in Explore's For you.
