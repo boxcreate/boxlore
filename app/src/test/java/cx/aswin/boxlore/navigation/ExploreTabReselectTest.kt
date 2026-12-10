@@ -92,10 +92,17 @@ class ExploreTabReselectTest {
     @Test fun `a link's search opens Explore with the decoded query and stays the reselect target`() {
         assertEquals(ExploreTabRoutePattern, bottomNavTabRoutePattern("explore"))
         render()
-        composeRule.runOnUiThread { navController.navigate("explore?query=history%20of%20rome") }
-        composeRule.waitForIdle()
+        link("explore?query=history%20of%20rome")
         assertEquals(ExploreTabRoutePattern, navController.currentDestination?.route)
         assertEquals("history of rome", navController.currentBackStackEntry?.arguments?.getString("query"))
+        // A second search link on Explore replaces that page with a fresh one, which types its own search.
+        composeRule.runOnUiThread { navController.currentBackStackEntry?.savedStateHandle?.set(ExploreLinkQueryAppliedKey, true) }
+        link("explore?query=rome")
+        assertEquals(listOf("home", ExploreTabRoutePattern), stackRoutes())
+        assertEquals("rome", navController.currentBackStackEntry?.arguments?.getString("query"))
+        assertNull(navController.currentBackStackEntry?.savedStateHandle?.get<Boolean>(ExploreLinkQueryAppliedKey))
+        tapTab("home")
+        assertEquals(listOf("home"), stackRoutes())
     }
 
     @Test fun `a link's search is typed in once per Explore page, never again after recreation`() {
