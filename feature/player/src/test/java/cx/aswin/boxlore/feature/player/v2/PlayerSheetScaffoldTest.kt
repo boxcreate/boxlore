@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.player.v2
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,6 +12,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,7 @@ import cx.aswin.boxlore.core.playback.PlayerState
 import cx.aswin.boxlore.core.prefs.FullPlayerStyle
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.player.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -46,6 +49,10 @@ class PlayerSheetScaffoldTest {
     private val store = PlayerPresentationStore()
     private val windowHeight = mutableStateOf(PORTRAIT)
     private val shown = mutableStateOf(true)
+
+    // A page under the player with its own Back, as Settings and Echo have; it opens after the sheet is composed.
+    private val pageOpen = mutableStateOf(false)
+    private var pageBacks = 0
 
     // Mirrors the app shell: a notification's request reaches the sheet until the sheet reports it handled.
     private val openRequest = mutableLongStateOf(0L)
@@ -109,6 +116,58 @@ class PlayerSheetScaffoldTest {
         assertEquals(listOf(1_000L), handled)
     }
 
+    @Test
+    fun `Back closes the open player before a page opened under it, across rotations`() {
+        render()
+        compose.runOnIdle { pageOpen.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithText(episode.title).performClick()
+        compose.waitForIdle()
+        assertTrue(fullPlayerShown())
+        rotate(expanded = true)
+        // The player's own layers still close before the player.
+        compose.runOnIdle { store.ui.showInlineTranscript = true }
+        compose.waitForIdle()
+        back()
+        assertFalse(store.ui.showInlineTranscript)
+        assertTrue(fullPlayerShown())
+        back()
+        assertFalse(fullPlayerShown())
+        assertEquals("The page under the player stays", 0, pageBacks)
+        back()
+        assertEquals(1, pageBacks)
+    }
+
+    @Test
+    fun `the host closing the full player collapses the sheet, as a link opening a page does`() {
+        render()
+        compose.onNodeWithText(episode.title).performClick()
+        compose.waitForIdle()
+        rotate(expanded = true)
+        compose.runOnIdle {
+            store.expanded = false
+            pageOpen.value = true
+        }
+        compose.waitForIdle()
+        assertFalse(fullPlayerShown())
+        rotate(expanded = false)
+        assertFalse(fullPlayerShown())
+        back()
+        assertEquals("Back leaves the page the link opened", 1, pageBacks)
+        // The mini player opens it again.
+        compose.onNodeWithText(episode.title).performClick()
+        compose.waitForIdle()
+        assertTrue(fullPlayerShown() && store.expanded)
+    }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** Whether the full player shows: its collapse button is on screen only while it does. */
+    private fun fullPlayerShown() = compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.player_collapse)).fetchSemanticsNodes().isNotEmpty()
+
     private fun rotate(expanded: Boolean) {
         listOf(LANDSCAPE, PORTRAIT, LANDSCAPE, PORTRAIT).forEach { height ->
             compose.runOnIdle { windowHeight.value = height }
@@ -135,6 +194,12 @@ class PlayerSheetScaffoldTest {
             CompositionLocalProvider(LocalPlayerPresentationStore provides store) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.fillMaxSize()) {
+                        if (pageOpen.value) {
+                            BackHandler {
+                                pageBacks++
+                                pageOpen.value = false
+                            }
+                        }
                         if (shown.value) {
                             val height = windowHeight.value
                             PlayerSheetScaffold(
