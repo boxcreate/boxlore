@@ -58,7 +58,7 @@ src/main/java/cx/aswin/boxlore/core/prefs/
   EngagementPreferences.kt           # tips, review prompt, engagement timing
   EngagementPromptConstants.kt
   NpsSurveySchedule.kt, NpsSurveyStore.kt
-  AnnouncementPreferences.kt         # message slot and queue (`announcement_queue`, `announcement_done_ids`, `announcement_notified_ids`, `announcement_answered_questions`)
+  AnnouncementPreferences.kt         # message slot and queue (`announcement_aside_session`, `announcement_queue`, `announcement_done_ids`, `announcement_notified_ids`, `announcement_answered_questions`)
   AnnouncementQueue.kt, AnnouncementQueueJson.kt
   AutoDownloadBackgroundSettings.kt
   AutoBackupStore.kt
