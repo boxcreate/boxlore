@@ -95,7 +95,7 @@ class UnfinishedEpisodeStoreTest {
         assertEquals(before.lastPlayedAt + 1, marked.lastPlayedAt)
         assertEquals(null, marked.finishedAt)
         assertFalse("half" in history.resumeSessions.first().map { it.episodeId })
-        assertTrue("half" in history.completedEpisodeIds.first())
+        assertTrue("half" in completedIdsNow())
         assertFalse("half" in history.getHistoryForRecommendations(15).map { it.episodeId })
         assertEquals(listOf("other"), store.idleUnfinished(NOW, emptyList()).map { it.episodeId })
 
@@ -106,7 +106,7 @@ class UnfinishedEpisodeStoreTest {
         assertEquals(before.progressMs, restored.progressMs)
         assertEquals(before.lastPlayedAt + 2, restored.lastPlayedAt)
         assertTrue("half" in history.resumeSessions.first().map { it.episodeId })
-        assertFalse("half" in history.completedEpisodeIds.first())
+        assertFalse("half" in completedIdsNow())
         assertEquals(listOf("half", "other"), store.idleUnfinished(NOW, emptyList()).map { it.episodeId })
     }
 
@@ -219,6 +219,13 @@ class UnfinishedEpisodeStoreTest {
     }
 
     private fun historyStore() = EpisodeAliasFixtures.historyStore(context, database, TestScope(testDispatcher))
+
+    /**
+     * The completed IDs as a new reader sees them, from a new store each time. One store shares a
+     * single read between its readers, and the value of an earlier read can still be held (its stop
+     * runs on another thread) when the next reader starts, so it would show the state before a write.
+     */
+    private suspend fun completedIdsNow(): Set<String> = historyStore().completedEpisodeIds.first()
 
     private fun started(id: String, daysAgo: Long, progress: Long = 600_000L): ListeningHistoryEntity =
         EpisodeAliasFixtures.history(id, progress = progress, playedAt = NOW - daysAgo * DAY, dirty = false).copy(firstPlayedAt = NOW - daysAgo * DAY)
