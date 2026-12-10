@@ -1,0 +1,130 @@
+package cx.aswin.boxlore.core.catalog.campaign
+
+/**
+ * One campaign as the `campaign` flag's payload describes it (schema 1), after [CampaignSpecParser]
+ * accepted every rule. Unknown keys are ignored and unknown enum values take their documented
+ * fallback, so a newer payload still works in this build.
+ */
+data class CampaignSpec(
+    /** The storage and analytics key, `^[a-z0-9][a-z0-9-]{2,39}$`. */
+    val id: String,
+    /** A number for people and charts; the digest, not this, decides whether content changed. */
+    val rev: Int,
+    /** The lowest `versionCode` that may use this spec; null for every build. */
+    val minVersionCode: Int?,
+    val startsAtMs: Long,
+    val endsAtMs: Long,
+    /** The known places this campaign appears; unknown entry names are dropped. */
+    val entries: Set<CampaignEntry>,
+    val logo: CampaignLogo?,
+    val hero: CampaignHero?,
+    val page: CampaignPage,
+) {
+    /** Every file this spec needs on the phone, each once. */
+    val assets: List<CampaignAsset>
+        get() =
+            buildList {
+                logo?.let { logo ->
+                    addAll(logo.light.files)
+                    logo.dark?.let { addAll(it.files) }
+                }
+                hero?.let { add(it.artwork) }
+            }.distinctBy { it.sha256 }
+}
+
+/** Where a campaign appears. [wire] is the payload's name for it. */
+enum class CampaignEntry(val wire: String) {
+    LOGO("logo"),
+    HERO("hero"),
+    ;
+
+    companion object {
+        fun fromWire(value: String): CampaignEntry? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/** One downloaded file: its address, content hash (lowercase hex) and exact size. */
+data class CampaignAsset(
+    val url: String,
+    val sha256: String,
+    val bytes: Int,
+    val kind: CampaignAssetKind,
+)
+
+/** What a file may be; the server's content type must be one of [contentTypes]. */
+enum class CampaignAssetKind(val contentTypes: Set<String>) {
+    IMAGE(setOf("image/webp", "image/png")),
+    LOTTIE(setOf("application/json")),
+}
+
+/** A still image and an optional Lottie animation of the same mark. */
+data class CampaignLogoArt(val still: CampaignAsset, val lottie: CampaignAsset?) {
+    val files: List<CampaignAsset> get() = listOfNotNull(still, lottie)
+}
+
+data class CampaignLogo(
+    val light: CampaignLogoArt,
+    /** Required when [tint] is [CampaignLogoTint.NONE]: the art drawn in a dark theme. */
+    val dark: CampaignLogoArt?,
+    val tint: CampaignLogoTint,
+    /** Width over height, 2.0 to 8.0. */
+    val aspectRatio: Double,
+    /** How many times the animation plays, 1 to 3. */
+    val loops: Int,
+    /** The logo button's screen-reader name. */
+    val label: CampaignText,
+    /** The tooltip text and the accessibility action label. */
+    val tapHint: CampaignText,
+)
+
+/**
+ * How the logo is coloured. `theme` takes the wordmark's colour; `none` keeps the art's own colours
+ * and needs dark art. An unknown value becomes [THEME] and the parser drops the animation, so the
+ * still is drawn with the theme tint.
+ */
+enum class CampaignLogoTint(val wire: String) {
+    THEME("theme"),
+    NONE("none"),
+}
+
+data class CampaignHero(
+    val artwork: CampaignAsset,
+    /** The point of the artwork every crop keeps in view, 0 to 1 each way. */
+    val focus: CampaignFocus,
+    /** An optional colour seed, as `0xRRGGBB`. */
+    val seed: Int?,
+    val label: CampaignText,
+    val title: CampaignText,
+    val body: CampaignText?,
+    val cta: CampaignText,
+    val position: CampaignHeroPosition,
+)
+
+data class CampaignFocus(val x: Double, val y: Double) {
+    companion object {
+        val CENTER = CampaignFocus(0.5, 0.5)
+    }
+}
+
+/** Where the promo card sits in the hero; an unknown value means [FIRST]. */
+enum class CampaignHeroPosition(val wire: String) {
+    FIRST("first"),
+    AFTER_RESUME("after_resume"),
+}
+
+data class CampaignPage(
+    /** `https://boxlore.in/c/<id>/`. */
+    val url: String,
+    /** What the payload asked for; this build opens every value full screen ([opensAs]). */
+    val presentation: CampaignPresentation,
+    val title: CampaignText,
+) {
+    /** This build opens every page full screen. */
+    val opensAs: CampaignPresentation get() = CampaignPresentation.FULLSCREEN
+}
+
+/** How the page opens; an unknown value means [FULLSCREEN]. */
+enum class CampaignPresentation(val wire: String) {
+    FULLSCREEN("fullscreen"),
+    SHEET("sheet"),
+}

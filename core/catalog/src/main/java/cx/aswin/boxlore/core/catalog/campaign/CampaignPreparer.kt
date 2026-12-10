@@ -1,0 +1,83 @@
+package cx.aswin.boxlore.core.catalog.campaign
+
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+
+/**
+ * Gets a pending spec ready for [CampaignRepository.runPendingWork]: waits out this install's
+ * download delay, fetches missing files one at a time (at most
+ * [CampaignLifecycle.MAX_ATTEMPTS_PER_DAY] attempts a UTC day), runs the art check and the web view
+ * probe, then arms it. A file or art that breaks a rule rejects the spec and reports it once. Each
+ * step's state goes through [save] before the next one starts, so process death keeps it.
+ */
+@Suppress("LongParameterList") // The repository hands over each of its seams.
+internal class CampaignPreparer(
+    private val files: CampaignAssetStore,
+    private val source: CampaignAssetSource,
+    private val webViewProbe: CampaignWebViewProbe,
+    private val events: CampaignEvents,
+    private val random: Random,
+    private val clock: () -> Long,
+    private val save: (CampaignState) -> Unit,
+) {
+    /** Returns how long to wait before trying again in this process, or null when done or waiting for a later day. */
+    suspend fun prepare(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder, nowMs: Long, skipDelay: Boolean): Long? {
+        var state = start
+        var record = pending
+        val missing = record.spec.assets.filterNot(files::has)
+        if (missing.isNotEmpty()) {
+            val delayMs = state.downloadDelayMs ?: random.nextLong(CampaignLifecycle.MAX_DOWNLOAD_DELAY_MS + 1)
+            if (state.downloadDelayMs == null) state = state.copy(downloadDelayMs = delayMs).also(save)
+            val readyAt = record.learnedAtMs + delayMs
+            if (!skipDelay && nowMs < readyAt) return readyAt - nowMs
+            val day = Instant.ofEpochMilli(nowMs).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+            if (!CampaignLifecycle.attemptsLeft(record, day)) return null
+            record = CampaignLifecycle.countAttempt(record, day)
+            state = CampaignLifecycle.replace(state, record).also(save)
+            for (asset in missing) {
+                when (val result = source.fetch(asset, record.spec.id)) {
+                    is CampaignFetchResult.Stored -> Unit
+                    is CampaignFetchResult.Failed -> return RETRY_MS.takeIf { CampaignLifecycle.attemptsLeft(record, day) }
+                    is CampaignFetchResult.Rejected -> return reject(state, record, result.reason)
+                }
+            }
+        }
+        val art = decoder.validate(record.spec, storedFiles(record.spec))
+        if (art == CampaignArtCheck.BROKEN) return reject(state, record, CampaignRejectReason.ART_LIMITS)
+        val known = record.probe
+        val probe = if (known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion()) known else webViewProbe.probe()
+        state =
+            if (probe.passed) {
+                CampaignLifecycle.arm(state, record.key, art, probe)
+            } else {
+                CampaignLifecycle.replace(state, record.copy(art = art, probe = probe))
+            }
+        save(state)
+        return null
+    }
+
+    /** The armed spec re-probed when the web view package changed since its probe; null when nothing changed. */
+    fun reprobeArmed(state: CampaignState): CampaignState? {
+        val armed = state.armed ?: return null
+        if (armed.probe?.webViewVersion == webViewProbe.currentVersion()) return null
+        return CampaignLifecycle.replace(state, armed.copy(probe = webViewProbe.probe())).also(save)
+    }
+
+    private fun reject(state: CampaignState, record: CampaignRecord, reason: CampaignRejectReason): Long? {
+        val change = CampaignLifecycle.reject(state, record.key.digest, reason, clock(), record.key)
+        save(change.state)
+        change.report?.let { events.rejected(record.key.id, record.key.rev, it.reason) }
+        return null
+    }
+
+    private fun storedFiles(spec: CampaignSpec): Map<String, File> =
+        spec.assets.mapNotNull { asset -> files.fileFor(asset)?.let { asset.sha256 to it } }.toMap()
+
+    companion object {
+        /** The wait before trying a failed download again in the same process. */
+        val RETRY_MS: Long = TimeUnit.MINUTES.toMillis(15)
+    }
+}
