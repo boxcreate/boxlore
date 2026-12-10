@@ -1,0 +1,153 @@
+package cx.aswin.boxlore.campaign
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import cx.aswin.boxlore.BuildConfig
+import java.io.InputStream
+
+/**
+ * Builds the real campaign page: a locked-down web view ([CampaignWebViewSettings]) inside a
+ * [CampaignActivationContainer], the bridge as a web message listener that only
+ * `https://boxlore.in` can post to (never `addJavascriptInterface`), and the bundled shell
+ * (`assets/campaign/shell.js`) registered as a document-start script for that origin, again before
+ * every load with the current environment. It needs [WebViewFeature.WEB_MESSAGE_LISTENER] and
+ * [WebViewFeature.DOCUMENT_START_SCRIPT]; without them it throws and the page shows its error state.
+ */
+@SuppressLint("RequiresFeature") // create() checks both features before anything uses them.
+internal object CampaignWebViewPage : CampaignPageFactory {
+    private const val SHELL_ASSET = "campaign/shell.js"
+
+    override fun create(context: Context, listener: CampaignPageListener): CampaignPage {
+        check(CampaignWebViewSettings.supports(WebViewFeature.WEB_MESSAGE_LISTENER)) { "web message listener" }
+        check(CampaignWebViewSettings.supports(WebViewFeature.DOCUMENT_START_SCRIPT)) { "document start script" }
+        val wrapper = MutableContextWrapper(context)
+        val webView = WebView(wrapper)
+        CampaignWebViewSettings.apply(webView, context)
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        val fonts = CampaignFontResponder { openAppFont(context.applicationContext) }
+        webView.webViewClient = CampaignWebViewClient(listener, fonts)
+        webView.webChromeClient = CampaignChromeClient
+        WebViewCompat.addWebMessageListener(webView, CampaignBridgeProtocol.BRIDGE_NAME, setOf(CampaignBridgeProtocol.ORIGIN)) { _, message, origin, isMainFrame, reply ->
+            listener.onMessage(message.data, origin.toString(), isMainFrame) { reply.postMessage(it) }
+        }
+        val container = CampaignActivationContainer(wrapper, listener::onActivation)
+        container.addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val shell = context.applicationContext.assets.open(SHELL_ASSET).bufferedReader().use { it.readText() }
+        return WebViewCampaignPage(container, webView, wrapper, shell)
+    }
+
+    private class CampaignWebViewClient(private val listener: CampaignPageListener, private val fonts: CampaignFontResponder) : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            listener.shouldCancelNavigation(request.url.toString(), request.isForMainFrame)
+
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            fonts.respond(request.method, request.url.toString())
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = listener.onMainFrameStarted()
+
+        override fun onPageFinished(view: WebView, url: String?) = listener.onMainFrameFinished()
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) listener.onMainFrameFailed(failureFor(error.errorCode, view.settings.cacheMode))
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+            if (request.isForMainFrame) listener.onMainFrameFailed(CampaignFailure.HTTP_ERROR)
+        }
+
+        /** The renderer crashed or was killed: the page shows its error state and the app keeps running. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            listener.onMainFrameFailed(CampaignFailure.RENDERER_GONE)
+            return true
+        }
+    }
+
+    /** No dialogs, permissions, location, file pickers or new windows. */
+    private object CampaignChromeClient : WebChromeClient() {
+        override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean = true.also { result.cancel() }
+
+        override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean = true.also { result.cancel() }
+
+        override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean =
+            true.also { result.cancel() }
+
+        override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback) = callback.invoke(origin, false, false)
+    }
+}
+
+/** boxlore's Google Sans Flex, as stored in the APK; a font resource is a plain file, read like a raw one. */
+@SuppressLint("ResourceType")
+private fun openAppFont(context: Context): InputStream =
+    context.resources.openRawResource(cx.aswin.boxlore.core.designsystem.R.font.google_sans_flex_variable)
+
+/** The document-start script: the environment as a JSON literal, then the shell that reads it. */
+internal fun shellScript(environment: String, shell: String): String = "window.__boxloreCampaignEnvironment=$environment;\n$shell"
+
+/** A cache-only load that misses is offline; so are lookups and connections that fail. */
+internal fun failureFor(errorCode: Int, cacheMode: Int): CampaignFailure =
+    when {
+        cacheMode == WebSettings.LOAD_CACHE_ONLY -> CampaignFailure.OFFLINE
+        errorCode == WebViewClient.ERROR_TIMEOUT -> CampaignFailure.TIMEOUT
+        errorCode == WebViewClient.ERROR_HOST_LOOKUP || errorCode == WebViewClient.ERROR_CONNECT -> CampaignFailure.OFFLINE
+        else -> CampaignFailure.HTTP_ERROR
+    }
+
+/** The real page: [webView] inside its activation [view], moved between Activities through [wrapper]. */
+@SuppressLint("RequiresFeature") // Built only by CampaignWebViewPage.create(), after its feature checks.
+internal class WebViewCampaignPage(
+    override val view: View,
+    private val webView: WebView,
+    private val wrapper: MutableContextWrapper,
+    private val shell: String,
+) : CampaignPage {
+    private var script: ScriptHandler? = null
+
+    override fun load(url: String, environment: String, cacheOnly: Boolean) {
+        script?.remove()
+        script = WebViewCompat.addDocumentStartJavaScript(webView, shellScript(environment, shell), setOf(CampaignBridgeProtocol.ORIGIN))
+        webView.settings.cacheMode = if (cacheOnly) WebSettings.LOAD_CACHE_ONLY else WebSettings.LOAD_DEFAULT
+        webView.stopLoading()
+        // No extra headers: the page never gets a session, a token or an id.
+        webView.loadUrl(url)
+    }
+
+    override fun currentUrl(): String? = webView.url
+
+    override fun allowImages() {
+        webView.settings.blockNetworkImage = false
+    }
+
+    override fun rebind(context: Context) {
+        wrapper.baseContext = context
+        webView.settings.textZoom = CampaignWebViewSettings.textZoomFor(context)
+    }
+
+    override fun destroy() {
+        script?.remove()
+        script = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        webView.stopLoading()
+        webView.destroy()
+    }
+}

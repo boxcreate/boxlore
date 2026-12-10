@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="campaign_page_close">Fermer</string>
+    <string name="campaign_page_try_again">Réessayer</string>
+    <string name="campaign_page_loading">Chargement</string>
+    <string name="campaign_page_offline_title">Vous êtes hors connexion</string>
+    <string name="campaign_page_offline_body">Connectez-vous à Internet pour ouvrir cette page.</string>
+    <string name="campaign_page_error_title">Impossible d’ouvrir cette page</string>
+    <string name="campaign_page_error_body">Réessayez dans un instant.</string>
+    <string name="campaign_page_ended_title">Cette page n’est plus disponible</string>
+    <string name="campaign_page_unavailable_title">Cette page n’est pas disponible</string>
+</resources>

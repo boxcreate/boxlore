@@ -71,6 +71,7 @@ internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx
             route.startsWith("debug") ||
             route.startsWith("podcast") ||
             route.startsWith("episode") ||
+            route.startsWith(CAMPAIGN_ROUTE_PREFIX) ||
             route.startsWith("briefing") -> resolveBottomNavTabFromBackStack(backStack)
         else -> "home"
     }
@@ -245,6 +246,8 @@ internal fun getRouteIndex(route: String?): Int {
     if (route.startsWith("explore")) return 1
     if (route == "library" || route.startsWith(NavRoutes.LIBRARY_SUBSCRIPTIONS)) return 2
     if (route.startsWith("learn")) return 3
+    // Above every tab and below the screens a campaign page opens, so both directions slide as details.
+    if (route.startsWith(CAMPAIGN_ROUTE_PREFIX)) return 9
     if (route.startsWith("podcast/")) return 10
     if (route.startsWith("episode/")) return 11
     if (route.startsWith("briefing")) return 11
@@ -253,10 +256,16 @@ internal fun getRouteIndex(route: String?): Int {
 }
 
 internal fun isTabToTab(fromRoute: String?, toRoute: String?): Boolean {
+    if (fromRoute.isCampaignRoute() || toRoute.isCampaignRoute()) return false
     val fromIndex = getRouteIndex(fromRoute)
     val toIndex = getRouteIndex(toRoute)
     return fromIndex < 10 && toIndex < 10
 }
+
+/** The campaign page route (`campaign/…`): a full-screen detail, never a tab. */
+internal const val CAMPAIGN_ROUTE_PREFIX = "campaign/"
+
+private fun String?.isCampaignRoute(): Boolean = this?.startsWith(CAMPAIGN_ROUTE_PREFIX) == true
 
 internal fun navEnterTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.EnterTransition {
     val fromIndex = getRouteIndex(fromRoute)
@@ -575,6 +584,7 @@ internal suspend fun resolveLocalOrFallbackPodcast(
     )
 }
 
+@Suppress("LongParameterList") // The link's arguments, the page's state and the players it starts.
 internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository,
     queueManager: cx.aswin.boxlore.core.playback.QueueManager,
@@ -584,6 +594,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     t: Long?,
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
+    entryPointContext: android.os.Bundle? = null,
 ) {
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
@@ -600,7 +611,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
             podcastTitle = success.podcastTitle,
             fallbackImageUrl = success.episode.podcastImageUrl ?: "",
         )
-        queueManager.playEpisode(success.episode, podcast)
+        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointContext)
     }
     plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
 }

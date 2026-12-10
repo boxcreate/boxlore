@@ -1,0 +1,265 @@
+package cx.aswin.boxlore.campaign
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPageSignal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+
+/** What the campaign route shows over (or instead of) the page. */
+internal enum class CampaignPageStatus {
+    /** The native placeholder, until the page says hello and ready. */
+    LOADING,
+
+    /** The page itself. */
+    READY,
+
+    /** Offline with no cached copy: Try again and Close. */
+    OFFLINE,
+
+    /** It couldn't load, or never said hello: Try again and Close. */
+    ERROR,
+
+    /** The page says the campaign ended: Close. */
+    ENDED,
+
+    /** No page at this address: Close. */
+    UNAVAILABLE,
+}
+
+/** Where page actions go: the campaign route while it is resumed. */
+internal interface CampaignHost {
+    fun perform(effect: CampaignEffect)
+}
+
+/** What a session reports outside itself: the page-side signal and failures (logged once per open). */
+internal interface CampaignSessionEvents {
+    fun pageSignal(campaign: ActiveCampaign, signal: CampaignPageSignal)
+
+    fun pageFailed(campaign: ActiveCampaign, failure: CampaignFailure)
+}
+
+/**
+ * One campaign page for one visit: the page view, its bridge and what the route shows. It outlives
+ * the route's composition (the route's ViewModel owns it, or [CampaignPreloader] until a route takes
+ * it), so leaving for a show and coming back, resizing, folding or recreating the Activity keeps the
+ * same page and its scroll position. Everything runs on the main thread.
+ *
+ * - The page is created on the first [attach] (the route calls it once its entry is resumed, after
+ *   the enter transition) or by a preload, and loaded once ([start]); [retry] loads it again.
+ * - Online loads give up after [LOAD_TIMEOUT_MS]; a page that finished loading but sent no matching
+ *   `hello` and `ready` within [HANDSHAKE_TIMEOUT_MS] shows the error state. It is never revealed anyway.
+ * - Page actions reach the [CampaignHost] bound while the route is resumed; without one they are dropped.
+ */
+internal class CampaignPageSession(
+    val campaign: ActiveCampaign,
+    private val factory: CampaignPageFactory,
+    private val scope: CoroutineScope,
+    private val events: CampaignSessionEvents,
+    clock: () -> Long = System::currentTimeMillis,
+) {
+    private val status = MutableStateFlow(CampaignPageStatus.LOADING)
+    private val generation = MutableStateFlow(0)
+    private var environment = JsonObject(emptyMap())
+    private val bridge = CampaignBridge(campaign.key.id, clock) { environment }
+    private var page: CampaignPage? = null
+    private var host: CampaignHost? = null
+    private var sendEvent: ((String) -> Unit)? = null
+    private var timeout: Job? = null
+    private var failureLogged = false
+
+    /** Opened in a route (a preload isn't); failures are logged only from then, once per open. */
+    private var opened = false
+    private var pendingFailure: CampaignFailure? = null
+    private var released = false
+
+    /** How many times the page was loaded in this visit. */
+    private var loads = 0
+
+    val state: StateFlow<CampaignPageStatus> = status.asStateFlow()
+
+    /** Whether the page view exists (preloaded, or opened earlier in this visit). */
+    val hasPage: Boolean get() = page != null
+
+    /** Goes up when a crashed page is replaced by a new view, so the host attaches the new one. */
+    val pageGeneration: StateFlow<Int> = generation.asStateFlow()
+
+    /** The page view, created on first use and moved to [context]; null when the web view can't be built. */
+    fun attach(context: Context, visible: Boolean = true): View? {
+        if (released) return null
+        if (visible) opened = true
+        val current = page ?: create(context) ?: return null
+        current.rebind(context)
+        if (visible) {
+            current.allowImages()
+            pendingFailure?.let(::logFailure)
+        }
+        (current.view.parent as? ViewGroup)?.removeView(current.view)
+        return current.view
+    }
+
+    /** Loads the page once per visit; later calls do nothing. */
+    fun start(online: Boolean) {
+        if (loads == 0) load(online)
+    }
+
+    /** Try again from the offline or error state; a page whose renderer crashed is built again in [context]. */
+    fun retry(context: Context, online: Boolean) {
+        if (released) return
+        if (page == null) {
+            create(context) ?: return
+            generation.value++
+        }
+        load(online)
+    }
+
+    /** The current environment; pushed to a page that has said hello. */
+    fun updateEnvironment(next: JsonObject) {
+        if (next == environment) return
+        environment = next
+        sendEvent?.invoke(CampaignBridgeProtocol.event("environment", next))
+    }
+
+    fun bindHost(next: CampaignHost?) {
+        host = next
+    }
+
+    /** Destroys the page; the session is done. */
+    fun release() {
+        released = true
+        timeout?.cancel()
+        host = null
+        sendEvent = null
+        page?.destroy()
+        page = null
+    }
+
+    private fun create(context: Context): CampaignPage? {
+        val created = runCatching { factory.create(context, listener) }.getOrNull()
+        if (created == null) fail(CampaignFailure.WEBVIEW_UNAVAILABLE)
+        page = created
+        return created
+    }
+
+    private fun load(online: Boolean) {
+        val current = page ?: return
+        loads++
+        status.value = CampaignPageStatus.LOADING
+        bridge.onMainFrameNavigation()
+        sendEvent = null
+        current.load(campaign.pageUrl, environment.toString(), cacheOnly = !online)
+        // A cache-only load answers at once; only a network load needs the time limit.
+        schedule(if (online) LOAD_TIMEOUT_MS else null, CampaignFailure.TIMEOUT)
+    }
+
+    private fun schedule(afterMs: Long?, failure: CampaignFailure) {
+        timeout?.cancel()
+        timeout = afterMs?.let { delayMs ->
+            scope.launch {
+                delay(delayMs)
+                if (status.value == CampaignPageStatus.LOADING) fail(failure)
+            }
+        }
+    }
+
+    private fun fail(failure: CampaignFailure) {
+        timeout?.cancel()
+        status.value =
+            when (failure) {
+                CampaignFailure.OFFLINE -> CampaignPageStatus.OFFLINE
+                CampaignFailure.ENDED -> CampaignPageStatus.ENDED
+                CampaignFailure.MISSING -> CampaignPageStatus.UNAVAILABLE
+                else -> CampaignPageStatus.ERROR
+            }
+        if (opened) logFailure(failure) else pendingFailure = failure
+    }
+
+    private fun logFailure(failure: CampaignFailure) {
+        pendingFailure = null
+        if (failureLogged) return
+        failureLogged = true
+        events.pageFailed(campaign, failure)
+    }
+
+    private fun handle(effect: CampaignEffect) {
+        when (effect) {
+            is CampaignEffect.Hello -> hello(effect.kind)
+            CampaignEffect.Ready -> {
+                timeout?.cancel()
+                if (status.value == CampaignPageStatus.LOADING) status.value = CampaignPageStatus.READY
+            }
+            else -> host?.perform(effect)
+        }
+    }
+
+    private fun hello(kind: CampaignPageKind) {
+        when (kind) {
+            CampaignPageKind.PAGE -> Unit
+            CampaignPageKind.ENDED -> {
+                events.pageSignal(campaign, CampaignPageSignal.ENDED)
+                fail(CampaignFailure.ENDED)
+            }
+            CampaignPageKind.MISSING -> {
+                events.pageSignal(campaign, CampaignPageSignal.MISSING)
+                fail(CampaignFailure.MISSING)
+            }
+        }
+    }
+
+    private val listener =
+        object : CampaignPageListener {
+            override fun onMessage(data: String?, sourceOrigin: String, isMainFrame: Boolean, reply: (String) -> Unit) {
+                val inbound = CampaignInbound(data, sourceOrigin, isMainFrame, page?.currentUrl(), hostResumed = host != null)
+                val result = bridge.receive(inbound)
+                if (result.effect is CampaignEffect.Hello) sendEvent = reply
+                result.reply?.let(reply)
+                result.effect?.let(::handle)
+            }
+
+            override fun shouldCancelNavigation(url: String, isMainFrame: Boolean): Boolean =
+                when (val decision = CampaignNavigationPolicy.decide(url, campaign.key.id, isMainFrame)) {
+                    CampaignNavigation.Allow -> false
+                    CampaignNavigation.Block -> true
+                    is CampaignNavigation.Gated -> {
+                        val target = host
+                        if (target != null && bridge.allowGatedNavigation()) target.perform(decision.effect)
+                        true
+                    }
+                }
+
+            override fun onMainFrameStarted() {
+                bridge.onMainFrameNavigation()
+                sendEvent = null
+            }
+
+            override fun onMainFrameFinished() {
+                // Still waiting for hello and ready: the page gets a short while longer, then the error state.
+                if (status.value == CampaignPageStatus.LOADING) schedule(HANDSHAKE_TIMEOUT_MS, CampaignFailure.NO_HANDSHAKE)
+            }
+
+            override fun onMainFrameFailed(failure: CampaignFailure) {
+                // A web view whose renderer is gone can't be used again; Try again builds a new one.
+                if (failure == CampaignFailure.RENDERER_GONE) {
+                    sendEvent = null
+                    page?.destroy()
+                    page = null
+                }
+                fail(failure)
+            }
+
+            override fun onActivation() = bridge.onActivation()
+        }
+
+    companion object {
+        const val LOAD_TIMEOUT_MS = 15_000L
+        const val HANDSHAKE_TIMEOUT_MS = 10_000L
+    }
+}
