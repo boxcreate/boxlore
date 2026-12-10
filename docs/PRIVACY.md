@@ -85,6 +85,10 @@ Here is the data collected by our application and API services, and exactly how 
 * **What is sent:** Your answer to a quick poll in the app and the poll it belongs to, plus whether a poll was shown or closed without an answer. It's tied to your anonymous analytics ID.
 * **Why:** So we can ask listeners a quick question, like what to build next.
 
+### 12. Messages for Some Listeners
+* **What is sent:** Nothing new. Some messages are only for some listeners, picked by their anonymous analytics ID. Your phone checks whether a message is meant for it, and a message it shows is reported like any other.
+* **Why:** So a message reaches the people it's about.
+
 ---
 
 ## What Stays Strictly Local
