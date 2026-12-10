@@ -29,7 +29,10 @@ data class AnnouncementSchedule(
  * A one-tap poll (FCM type `poll`): [surveyId] and [questionId] name the PostHog API survey and its
  * question, and [choices] are its answers in order. The message's title is the question.
  */
-data class AnnouncementPoll(val surveyId: String, val questionId: String, val choices: List<String>)
+data class AnnouncementPoll(val surveyId: String, val questionId: String, val choices: List<String>) {
+    /** Names the question this poll asks, whatever message carries it, so an answered one is never asked again. */
+    val questionKey: String get() = "$surveyId/$questionId"
+}
 
 /** How the listener left a message with an id ([AnnouncementQueue]). */
 sealed interface AnnouncementOutcome {
@@ -41,6 +44,18 @@ sealed interface AnnouncementOutcome {
 
     /** A poll closed unanswered in [session]: that counted as one of its shows, and it may come back later. */
     data class SetAside(val session: String) : AnnouncementOutcome
+}
+
+/** What this phone has done with a message id's notification ([AnnouncementQueue]). */
+enum class AnnouncementPushState {
+    /** Nothing yet: its notification may go up. */
+    NEW,
+
+    /** Its notification went up once; a resend only replaces it while it still shows. */
+    NOTIFIED,
+
+    /** The listener finished its card, or it was shown out: a resend posts nothing. */
+    DONE,
 }
 
 /**
@@ -75,13 +90,20 @@ object AnnouncementQueue {
 
     /**
      * The message whose card is up: [pinnedKey]'s while it is still eligible, so the card on screen
-     * stays put while the window changes; otherwise the first eligible message in arrival order. A
-     * pinned poll that was just answered stays up for its thank-you.
+     * stays put while the window changes; otherwise the first eligible message that [goesFirst] (one
+     * that matters right now), else the first eligible one in arrival order. A pinned poll that was
+     * just answered stays up for its thank-you.
      */
-    fun next(queue: List<Announcement>, pinnedKey: String?, nowMs: Long, session: String): Announcement? {
+    fun next(
+        queue: List<Announcement>,
+        pinnedKey: String?,
+        nowMs: Long,
+        session: String,
+        goesFirst: (Announcement) -> Boolean = { false },
+    ): Announcement? {
         queue.firstOrNull { it.schedule?.answered == true && key(it) == pinnedKey }?.let { return it }
         val eligible = queue.filter { isEligible(it, nowMs, session) }
-        return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull()
+        return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull(goesFirst) ?: eligible.firstOrNull()
     }
 
     /**
@@ -98,11 +120,19 @@ object AnnouncementQueue {
 
     /**
      * [queued] (messages with an id) after [incoming] arrives: an update to a waiting id keeps its
-     * place and its shows; a new id goes to the back. Ended messages and ids in [doneIds] are left out.
+     * place and its shows; a new id goes to the back. Ended messages, ids in [doneIds] and polls whose
+     * question is in [answeredQuestions] ([AnnouncementPoll.questionKey]), under any id, are left out.
      */
-    internal fun enqueue(queued: List<Announcement>, incoming: Announcement, doneIds: List<String>, nowMs: Long): List<Announcement> {
+    internal fun enqueue(
+        queued: List<Announcement>,
+        incoming: Announcement,
+        doneIds: List<String>,
+        nowMs: Long,
+        answeredQuestions: List<String> = emptyList(),
+    ): List<Announcement> {
         val schedule = incoming.schedule ?: return queued
         if (schedule.messageId in doneIds) return queued
+        if (incoming.poll?.questionKey?.let { it in answeredQuestions } == true) return queued
         val waiting = queued.filterNot { isSpent(it, nowMs, session = null) }
         if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return waiting
         val index = waiting.indexOfFirst { it.schedule?.messageId == schedule.messageId }
@@ -119,16 +149,30 @@ object AnnouncementQueue {
         return waiting.toMutableList().also { it[index] = updated }
     }
 
-    /** [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished] removes it. */
+    /**
+     * [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished]
+     * removes it. An answer also drops any other waiting poll that asks the same question.
+     */
     internal fun close(queued: List<Announcement>, messageId: String, outcome: AnnouncementOutcome): List<Announcement> = when (outcome) {
         AnnouncementOutcome.Finished -> queued.filterNot { it.schedule?.messageId == messageId }
-        is AnnouncementOutcome.Answered -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+        is AnnouncementOutcome.Answered -> {
+            val question = queued.firstOrNull { it.schedule?.messageId == messageId }?.poll?.questionKey
+            queued.filterNot { it.schedule?.messageId != messageId && question != null && it.poll?.questionKey == question }
+                .map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+        }
         is AnnouncementOutcome.SetAside -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(asideSession = outcome.session) } }
     }
 
     private fun Announcement.withSchedule(messageId: String, change: (AnnouncementSchedule) -> AnnouncementSchedule): Announcement {
         val schedule = schedule?.takeIf { it.messageId == messageId } ?: return this
         return copy(schedule = change(schedule))
+    }
+
+    /** A message id's [AnnouncementPushState]: done wins over notified. */
+    internal fun pushState(messageId: String, doneIds: List<String>, notifiedIds: List<String>): AnnouncementPushState = when (messageId) {
+        in doneIds -> AnnouncementPushState.DONE
+        in notifiedIds -> AnnouncementPushState.NOTIFIED
+        else -> AnnouncementPushState.NEW
     }
 
     /** [ids] with [added] at the end, without repeats, keeping the latest [MAX_DONE_IDS]. */

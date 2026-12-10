@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -51,11 +49,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
-import coil.compose.AsyncImage
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.echo.EchoCharacter
 import cx.aswin.boxlore.core.designsystem.echo.EchoFloorLine
@@ -101,24 +97,9 @@ internal fun AnnouncementHeader(parts: AnnouncementParts, metrics: AnnouncementH
     }
 }
 
-/** A picture when the message has one that loads, else Echo for a question, else the type's shapes. */
+/** Echo for a question, else the type's shapes. */
 @Composable
 private fun BoxScope.HeaderArt(parts: AnnouncementParts, metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors) {
-    val url = parts.imageUrl
-    if (url != null) {
-        val cover = parts.announcement.imageStyle == "cover"
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = if (cover) ContentScale.Fit else ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-                .padding(if (cover) 16.dp else 0.dp)
-                .padding(top = if (cover) metrics.topInset else 0.dp)
-                .testTag(ANNOUNCEMENT_IMAGE_TAG),
-            onError = { parts.onImageError() },
-        )
-        return
-    }
     val faint = if (LocalEffectiveDarkTheme.current) 0.14f else 0.12f
     Box(Modifier.matchParentSize().padding(top = metrics.topInset)) {
         if (parts.kind == AnnouncementKind.QUESTION) {
@@ -174,35 +155,22 @@ private fun BoxScope.Decoration(polygon: RoundedPolygon, size: Dp, color: Color,
     )
 }
 
-/** The type's label: one line in a solid pill of the role colour, ringed in the surface behind it. */
+/** The type's label on the header's edge, ringed in the surface behind it. */
 @Composable
 private fun AnnouncementLabel(text: String, kind: AnnouncementKind, colors: AnnouncementColors, ringColor: Color) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.background(ringColor, CircleShape).padding(4.dp)
-                .heightIn(min = 32.dp).background(colors.accent, CircleShape).padding(start = 11.dp, end = 14.dp)
-                .testTag(ANNOUNCEMENT_LABEL_TAG),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(announcementIcon(kind), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
-            Text(
-                text,
-                Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = GoogleSansWeight.semiBold,
-                color = colors.onAccent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        AnnouncementLabelPill(text, kind, colors, Modifier.background(ringColor, CircleShape).padding(4.dp))
     }
 }
 
-/** The title and body on one centre line; long bodies read start-aligned, list lines go in steps. */
+/**
+ * The title and body on one centre line; long bodies read start-aligned, list lines go in steps. They
+ * sit closer to a header whose label hangs below its edge; a picture's label is in the row above it.
+ */
 @Composable
 internal fun AnnouncementWords(parts: AnnouncementParts, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = if (parts.label != null) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val labelBelowHeader = parts.label != null && parts.imageUrl == null
+    Column(modifier.fillMaxWidth().padding(top = if (labelBelowHeader) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             parts.announcement.title,
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics { heading() },
@@ -276,25 +244,29 @@ private fun Modifier.square(): Modifier = layout { measurable, constraints ->
 /**
  * Full-width buttons, the main one first. With nothing to do, one button closes the message;
  * otherwise the actions come first and a text button closes it, in the type's words
- * ([announcementDismissLabel]). Release cards keep their update and GitHub buttons.
+ * ([announcementDismissLabel]): Got it ends it, Not now sets it aside for a later session
+ * ([AnnouncementClosing]). Release cards keep their update and GitHub buttons.
  */
 @Composable
-internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<AnnouncementAction>, dismiss: () -> Unit, act: (String) -> Unit, modifier: Modifier = Modifier) {
-    val dismissLabel = stringResource(announcementDismissLabel(kind, hasActions = actions.isNotEmpty()))
+internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<AnnouncementAction>, closing: AnnouncementClosing, act: (String) -> Unit, modifier: Modifier = Modifier) {
+    val label = announcementDismissLabel(kind, hasActions = actions.isNotEmpty())
+    val close = if (label == R.string.announcement_dismiss) closing.later else closing.done
+    val dismissLabel = stringResource(label)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (actions.isEmpty()) {
-            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
+            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
         } else {
             actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
-            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
+            TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
         }
     }
 }
 
 /**
- * The close icon every message keeps in its top end corner, over the header ([ANNOUNCEMENT_CLOSE_INSET]
- * in from its corner) in every presentation and whatever the scroll. It sits on a solid circle of the
- * surface behind the message ([containerColor]) so it reads over any header colour or picture.
+ * The close icon every message keeps in its top end corner whatever the scroll: over the header art
+ * ([ANNOUNCEMENT_CLOSE_INSET] in from its corner), or in the row above a picture so it never covers
+ * it. It sits on a solid circle of the surface behind the message ([containerColor]) so it reads over
+ * any header colour.
  */
 @Composable
 internal fun AnnouncementCloseButton(onClick: () -> Unit, containerColor: Color, modifier: Modifier = Modifier) {

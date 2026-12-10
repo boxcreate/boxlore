@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.firebase.messaging.RemoteMessage
+import cx.aswin.boxlore.core.prefs.AnnouncementPushState
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.LISTED_ID
 import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.OTHER_ID
@@ -94,6 +95,7 @@ class TargetedMessageDeliveryTest {
         val listed = FakeDependencies(id = LISTED_ID)
         assertEquals(ListenableWorker.Result.success(), worker(payload(shownAs = "in-app"), listed).doWork())
         val (parsed, receivedAt) = listed.delivered.single()
+        assertEquals("It hands on the ordinary message", null, listed.data.single()["audience_hashes"])
         assertEquals("in-app", parsed.type)
         assertEquals("winter-tip", parsed.messageId)
         assertEquals("A tip for you", parsed.title)
@@ -128,11 +130,12 @@ class TargetedMessageDeliveryTest {
         // Without ends_at it stays for 30 days from now, so the check doesn't depend on today's date.
         val open = payload(shownAs = "both") - "ends_at"
 
-        deliver.deliver(parse(open + mapOf("release_alert" to "true", "release_version_code" to "1")), now)
+        val release = open + mapOf("release_alert" to "true", "release_version_code" to "1")
+        deliver.deliver(parse(release), ordinary(release), now)
         assertTrue("An old release: not queued", prefs.announcementQueueStream.first().isEmpty())
         assertNull("An old release: not posted", posted())
 
-        deliver.deliver(parse(open), now)
+        deliver.deliver(parse(open), ordinary(open), now)
         assertEquals(listOf("winter-tip"), prefs.announcementQueueStream.first().map { it.schedule?.messageId })
         assertNotNull(posted())
     }
@@ -143,6 +146,14 @@ class TargetedMessageDeliveryTest {
         service.distinctId = { id }
         queued.clear()
         service.queueInApp = { queued += it }
+        // Each delivery is this message's first on the phone.
+        service.pushMemory = {
+            object : MessagePushMemory {
+                override suspend fun state(messageId: String) = AnnouncementPushState.NEW
+
+                override suspend fun notified(messageId: String) = Unit
+            }
+        }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancelAll()
         service.onMessageReceived(RemoteMessage.Builder("boxlore@test").setData(data).build())
@@ -151,12 +162,12 @@ class TargetedMessageDeliveryTest {
 
     private fun posted(): android.app.Notification? {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val slot = NewEpisodeFcmLogic.ANNOUNCEMENT_NOTIFICATION_ID_BASE + NewEpisodeFcmLogic.announcementSlot("winter-tip")
-        return shadowOf(manager).getNotification(slot)
+        return shadowOf(manager).getNotification(announcementTag("winter-tip"), NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID)
     }
 
-    private fun parse(data: Map<String, String>): ParsedFcmNotification =
-        FcmPayloadParser.parse(TargetedMessages.ordinary(data, TargetedMessages.audience(data)!!), PushTextFallbacks.from(context))
+    private fun ordinary(data: Map<String, String>) = TargetedMessages.ordinary(data, TargetedMessages.audience(data)!!)
+
+    private fun parse(data: Map<String, String>): ParsedFcmNotification = FcmPayloadParser.parse(ordinary(data), PushTextFallbacks.from(context))
 
     private fun waiting(): List<WorkInfo> = WorkManager.getInstance(context).getWorkInfosForUniqueWork(TargetedMessageWorker.workName("winter-tip")).get()
 
@@ -175,6 +186,7 @@ class TargetedMessageDeliveryTest {
 
     private class FakeDependencies(private val id: String?) : TargetedMessageWorker.Dependencies {
         val delivered = mutableListOf<Pair<ParsedFcmNotification, Long>>()
+        val data = mutableListOf<Map<String, String>>()
         var idReads = 0
 
         override suspend fun distinctId(): String? {
@@ -182,8 +194,9 @@ class TargetedMessageDeliveryTest {
             return id
         }
 
-        override suspend fun deliver(parsed: ParsedFcmNotification, receivedAtMs: Long) {
+        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long) {
             delivered += parsed to receivedAtMs
+            this.data += data
         }
     }
 }

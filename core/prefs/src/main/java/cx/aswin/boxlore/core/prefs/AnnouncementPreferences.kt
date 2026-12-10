@@ -13,6 +13,7 @@ import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Internal storage helper for in-app messages ([AnnouncementQueue]); the repository remains the public entry point. */
@@ -47,6 +48,12 @@ internal class AnnouncementPreferences(
 
         /** Ids dismissed, acted on or shown out, so a resent copy stays away. */
         val DONE_IDS = stringPreferencesKey("announcement_done_ids")
+
+        /** Questions this phone answered in a poll ([AnnouncementPoll.questionKey]), so a poll sent again under a new id never asks again. */
+        val ANSWERED_QUESTIONS = stringPreferencesKey("announcement_answered_questions")
+
+        /** Ids whose notification went up, so a resend never posts a second one. */
+        val NOTIFIED_IDS = stringPreferencesKey("announcement_notified_ids")
     }
 
     private val preferences: Flow<Preferences> = dataStore.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
@@ -69,7 +76,8 @@ internal class AnnouncementPreferences(
                 writeSlot(pref, announcement)
                 pref.remove(AnnouncementKeys.SLOT_SHOWN_SESSION)
             } else {
-                writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs))
+                val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
+                writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs, answered))
             }
             dropOldestPastLimit(pref)
         }
@@ -100,7 +108,9 @@ internal class AnnouncementPreferences(
     /**
      * The listener left [announcement] as [outcome]. Dismissed or acted on, it leaves the queue; an
      * answered poll stays for its thank-you; either way its id is remembered, so a resent copy stays
-     * away. A poll set aside stays queued for a later session. The slot's message is only ever finished.
+     * away. An answered poll's question is remembered too, so the same question sent under another id
+     * never asks again. A poll set aside stays queued for a later session. The slot's message is only
+     * ever finished.
      */
     suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) {
         dataStore.edit { pref ->
@@ -110,7 +120,26 @@ internal class AnnouncementPreferences(
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
+                val question = announcement.poll?.questionKey
+                if (outcome is AnnouncementOutcome.Answered && question != null) {
+                    val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
+                    pref[AnnouncementKeys.ANSWERED_QUESTIONS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question)))
+                }
             }
+        }
+    }
+
+    /** What this phone has done with [messageId]'s notification ([AnnouncementQueue.pushState]). */
+    suspend fun pushState(messageId: String): AnnouncementPushState {
+        val pref = preferences.first()
+        return AnnouncementQueue.pushState(messageId, readDone(pref), AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.NOTIFIED_IDS]))
+    }
+
+    /** [messageId]'s notification went up. */
+    suspend fun rememberNotified(messageId: String) {
+        dataStore.edit { pref ->
+            val notified = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.NOTIFIED_IDS])
+            pref[AnnouncementKeys.NOTIFIED_IDS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(notified, listOf(messageId)))
         }
     }
 

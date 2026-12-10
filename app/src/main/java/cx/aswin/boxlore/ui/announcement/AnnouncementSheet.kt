@@ -42,9 +42,11 @@ import cx.aswin.boxlore.ui.NativeDialogSystemBars
  * half-open foldables, through the shared sheet host), or the whole screen for `fullscreen` ones.
  * Both use the same parts: a coloured header with the type's shape or Echo, a label on its edge,
  * centred words, steps, and full-width buttons. Every presentation keeps a close icon in its top
- * end corner as well as the type's own close button. Swiping the sheet away, Back, the close icon and
- * the close button all go through [dismiss]; a tap outside never closes a message, so a stray tap
- * doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
+ * end corner as well as the type's own close button. A message with a picture shows the picture
+ * whole instead of the header art ([AnnouncementPicture]), with its label and close icon in a row
+ * above it, so nothing covers the picture whatever the scroll. The close icon and Got it end the
+ * message ([dismiss]); Not now, swiping the sheet away and Back set it aside for later ([setAside]);
+ * a tap outside never closes a message, so a stray tap doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
  * changes size. A picture that fails to load gives way to the type's art for
  * as long as the message shows, whatever the window does.
  */
@@ -56,16 +58,20 @@ internal fun AnnouncementHost(
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
+    setAside: () -> Unit,
     act: (String) -> Unit,
 ) {
     var imageFailed by remember(announcement) { mutableStateOf(false) }
     val parts = remember(announcement, imageFailed) { AnnouncementParts.of(announcement, imageFailed) { imageFailed = true } }
     if (fullscreen) {
-        AnnouncementFullScreenHost(parts, actions, bodyScroll, dismiss, act)
+        AnnouncementFullScreenHost(parts, actions, bodyScroll, AnnouncementClosing(dismiss, setAside), act)
     } else {
-        AnnouncementSheetHost(parts, actions, bodyScroll, dismiss, act)
+        AnnouncementSheetHost(parts, actions, bodyScroll, AnnouncementClosing(dismiss, setAside), act)
     }
 }
+
+/** The two ways past a message: [done] ends it (the close icon, Got it); [later] sets it aside (Not now, Back, a swipe). */
+internal data class AnnouncementClosing(val done: () -> Unit, val later: () -> Unit)
 
 /** What the sheet draws for one announcement, worked out once. */
 internal data class AnnouncementParts(
@@ -97,18 +103,18 @@ private fun AnnouncementSheetHost(
     parts: AnnouncementParts,
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
-    dismiss: () -> Unit,
+    closing: AnnouncementClosing,
     act: (String) -> Unit,
 ) {
-    AnnouncementSheetFrame(parts, bodyScroll, dismiss, words = { AnnouncementWords(parts) }) { modifier ->
-        AnnouncementButtons(parts.kind, actions, dismiss, act, modifier)
+    AnnouncementSheetFrame(parts, bodyScroll, closing.done, setAside = closing.later, words = { AnnouncementWords(parts) }) { modifier ->
+        AnnouncementButtons(parts.kind, actions, closing, act, modifier)
     }
 }
 
 /**
  * The message sheet every in-app message shares: the header and [words] scroll above the [buttons],
- * which stay in reach, and a close icon stays in the top end corner. Swiping it away, Back and the
- * close icon go through [dismiss]; a tap outside leaves it open.
+ * which stay in reach, and a close icon stays in the top end corner. The close icon goes through
+ * [dismiss], swiping it away and Back through [setAside]; a tap outside leaves it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,13 +122,16 @@ internal fun AnnouncementSheetFrame(
     parts: AnnouncementParts,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
+    setAside: () -> Unit = dismiss,
     words: @Composable () -> Unit,
     buttons: @Composable (Modifier) -> Unit,
 ) {
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val metrics = announcementSheetHeader(parts.kind, parts.imageUrl, parts.announcement.imageStyle, LocalBoxloreWindowLayout.current.heightDp)
+    val windowHeightDp = LocalBoxloreWindowLayout.current.heightDp
+    val metrics = announcementSheetHeader(parts.kind, windowHeightDp)
+    val picture = parts.imageUrl != null
     BoxloreModalBottomSheet(
-        onDismissRequest = dismiss,
+        onDismissRequest = setAside,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetMaxWidth = ANNOUNCEMENT_SHEET_MAX_WIDTH,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
@@ -133,17 +142,21 @@ internal fun AnnouncementSheetFrame(
     ) {
         Box(Modifier.fillMaxWidth().testTag(ANNOUNCEMENT_PANEL_TAG)) {
             Column(Modifier.fillMaxWidth().padding(start = SHEET_EDGE, end = SHEET_EDGE, bottom = 28.dp)) {
+                if (picture) AnnouncementPictureBar(parts, dismiss, sheetColor)
+                // The buttons stay in reach; the header and words scroll above them when they run long.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
-                    AnnouncementHeader(parts, metrics, ringColor = sheetColor)
+                    if (picture) AnnouncementPicture(parts, windowHeightDp.dp) else AnnouncementHeader(parts, metrics, ringColor = sheetColor)
                     words()
                 }
                 buttons(Modifier.padding(top = 20.dp))
             }
-            AnnouncementCloseButton(
-                dismiss,
-                sheetColor,
-                Modifier.align(Alignment.TopEnd).padding(top = ANNOUNCEMENT_CLOSE_INSET, end = SHEET_EDGE + ANNOUNCEMENT_CLOSE_INSET),
-            )
+            if (!picture) {
+                AnnouncementCloseButton(
+                    dismiss,
+                    sheetColor,
+                    Modifier.align(Alignment.TopEnd).padding(top = ANNOUNCEMENT_CLOSE_INSET, end = SHEET_EDGE + ANNOUNCEMENT_CLOSE_INSET),
+                )
+            }
         }
     }
 }
@@ -153,14 +166,16 @@ private fun AnnouncementFullScreenHost(
     parts: AnnouncementParts,
     actions: List<AnnouncementAction>,
     bodyScroll: ScrollState,
-    dismiss: () -> Unit,
+    closing: AnnouncementClosing,
     act: (String) -> Unit,
 ) {
+    val dismiss = closing.done
     val surface = MaterialTheme.colorScheme.surface
     // On tablets the dialog's panel already sits below the system bars.
     val inTabletPanel = LocalBoxloreWindowLayout.current.usesTabletLayout
     BoxloreDialog(
-        onDismissRequest = dismiss,
+        // Back sets it aside, as Not now does.
+        onDismissRequest = closing.later,
         // On tablets it is a panel over the dimmed app; a tap there leaves it open.
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         maxWidth = 640.dp,
@@ -171,29 +186,42 @@ private fun AnnouncementFullScreenHost(
             // On phones the header runs up under the status bar; its art and everything else stay clear of the bars.
             val statusBar = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
             val metrics = announcementFullScreenHeader(parts.kind, maxHeight, statusBar, inTabletPanel)
+            val windowHeight = maxHeight
+            val picture = parts.imageUrl != null
+            val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             // The words, steps and buttons share one 24dp edge.
             Column(Modifier.fillMaxSize()) {
+                // A picture starts below the status bar, under its own row with the label and close icon.
+                if (picture) {
+                    AnnouncementPictureBar(parts, dismiss, surface, sides.padding(top = metrics.topInset + 8.dp, start = FULL_SCREEN_EDGE, end = ANNOUNCEMENT_CLOSE_INSET))
+                }
                 Column(Modifier.weight(1f).verticalScroll(bodyScroll)) {
-                    AnnouncementHeader(parts, metrics, ringColor = surface)
-                    AnnouncementWords(parts, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal = FULL_SCREEN_EDGE))
+                    if (picture) {
+                        AnnouncementPicture(parts, windowHeight, sides.padding(horizontal = FULL_SCREEN_EDGE))
+                    } else {
+                        AnnouncementHeader(parts, metrics, ringColor = surface)
+                    }
+                    AnnouncementWords(parts, sides.padding(horizontal = FULL_SCREEN_EDGE))
                 }
                 AnnouncementButtons(
                     parts.kind,
                     actions,
-                    dismiss,
+                    closing,
                     act,
                     Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                         .padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = 16.dp, bottom = 28.dp),
                 )
             }
             // Below the status bar on a phone, like the header's art.
-            AnnouncementCloseButton(
-                dismiss,
-                surface,
-                Modifier.align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(top = metrics.topInset + ANNOUNCEMENT_CLOSE_INSET, end = ANNOUNCEMENT_CLOSE_INSET),
-            )
+            if (!picture) {
+                AnnouncementCloseButton(
+                    dismiss,
+                    surface,
+                    Modifier.align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(top = metrics.topInset + ANNOUNCEMENT_CLOSE_INSET, end = ANNOUNCEMENT_CLOSE_INSET),
+                )
+            }
         }
     }
 }
@@ -218,16 +246,12 @@ internal data class AnnouncementHeaderMetrics(
 )
 
 /**
- * The sheet's header: taller for Echo or a picture ([imageUrl], null once it fails to load), 80% on
- * short windows (landscape phones, split-screen halves) so the words still show above the buttons.
+ * The sheet's header art: taller for Echo, 80% on short windows (landscape phones, split-screen
+ * halves) so the words still show above the buttons. A picture is sized on its own ([announcementPictureSize]).
  */
-internal fun announcementSheetHeader(kind: AnnouncementKind, imageUrl: String?, imageStyle: String?, windowHeightDp: Float): AnnouncementHeaderMetrics {
+internal fun announcementSheetHeader(kind: AnnouncementKind, windowHeightDp: Float): AnnouncementHeaderMetrics {
     val scale = if (windowHeightDp < ANNOUNCEMENT_SHORT_WINDOW_DP) 0.8f else 1f
-    val base = when {
-        imageUrl != null -> if (imageStyle == "cover") 220.dp else 180.dp
-        kind == AnnouncementKind.QUESTION -> 196.dp
-        else -> 140.dp
-    }
+    val base = if (kind == AnnouncementKind.QUESTION) 196.dp else 140.dp
     return AnnouncementHeaderMetrics(height = base * scale, scale = scale)
 }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_channel_announcements">Annonces</string>
+    <string name="app_channel_announcements">Messages de boxlore</string>
     <string name="app_channel_announcements_description">Actus et mises à jour de boxlore</string>
     <string name="app_channel_new_episode_alerts">Alertes de nouveaux épisodes</string>
     <string name="app_channel_new_episodes">Nouveaux épisodes</string>

@@ -457,7 +457,20 @@ fun BoxLoreAppRoot(
     val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
     val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
     var unsavedEndings by cx.aswin.boxlore.ui.announcement.rememberUnsavedEndings(announcementSession)
-    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(announcementQueue, announcementSession, unsavedEndings)
+    // Home's survey and review prompt and the message sheet take turns: neither opens over the other.
+    val promptSheets = remember { cx.aswin.boxlore.core.designsystem.components.PromptSheetGate() }
+    // The updater covers the screen, so the next message waits while it is open.
+    val updaterOpen by application.container.appUpdates.visible.collectAsState()
+    // A message's button that opened something leaves it on screen: the next message waits for the next session.
+    var messageActedInSession by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(
+        queue = announcementQueue,
+        session = announcementSession,
+        unsavedEndings = unsavedEndings,
+        held = updaterOpen || promptSheets.promptUp || messageActedInSession == announcementSession,
+        // The Android Auto tip matters while the phone is in the car, so it goes ahead of other messages.
+        goesFirst = cx.aswin.boxlore.ui.announcement.AndroidAutoTip::isAlert,
+    )
     LaunchedEffect(announcementSession) {
         cx.aswin.boxlore.ui.announcement.announcementWrite(Unit) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
     }
@@ -571,6 +584,10 @@ fun BoxLoreAppRoot(
     ) {
         cx.aswin.boxlore.updates.AppUpdatesHost(application.container.appUpdates, activity) {
         val feedbackReplyWaiting by application.container.supportRepository.replyWaiting.collectAsState()
+        CompositionLocalProvider(
+            cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate provides promptSheets,
+            cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp provides (onboardingCompleted && activeAnnouncement != null),
+        ) {
         CompositionLocalProvider(cx.aswin.boxlore.core.designsystem.components.LocalFeedbackReplyWaiting provides feedbackReplyWaiting, LocalBoxloreWindowLayout provides windowLayout, cx.aswin.boxlore.core.designsystem.components.LocalArtworkRecoveryGeneration provides artworkRecoveryGeneration, LocalNavigationStyle provides navigationStyle, cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors provides artworkNavigation) {
             // The API session's Turnstile check runs here (sign-in and step-ups), on any screen; invisible unless Turnstile asks for a tap.
             application.apiSessions?.let { sessions ->
@@ -595,6 +612,7 @@ fun BoxLoreAppRoot(
                     canOpenKey = (currentEpisode != null && playerShown) to (currentRoute == cx.aswin.boxlore.navigation.ECHO_ROUTE),
                     // Links resolve once the primary graph is set; the card waits until then.
                     linksReady = navBackStackEntry != null,
+                    onActionEnded = { messageActedInSession = announcementSession },
                 )
             }
 
@@ -966,6 +984,7 @@ fun BoxLoreAppRoot(
                     onChooseAnotherFile = { opmlImportState = OpmlImportState.ShowSelector },
                 ),
             )
+        }
         }
         }
     }

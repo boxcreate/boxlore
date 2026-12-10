@@ -25,6 +25,11 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         CoroutineScope(Dispatchers.IO).launch { prefs.setAnnouncement(announcement) }
     }
 
+    /** What this phone remembers about message ids' notifications ([MessagePushes]). */
+    internal var pushMemory: () -> MessagePushMemory = { userPreferences().messagePushMemory() }
+
+    internal var nowMs: () -> Long = System::currentTimeMillis
+
     // Firebase Messaging still delivers rotation callbacks here; TokenWatcher migration is follow-up.
     @Suppress("DEPRECATION")
     @Deprecated("Overrides deprecated FirebaseMessagingService.onNewToken")
@@ -46,25 +51,30 @@ class BoxLoreFcmService : FirebaseMessagingService() {
             notificationType = type,
             podcastId = FcmPayloadParser.podcastId(data),
             episodeId = FcmPayloadParser.episodeId(data),
+            messageId = FcmPayloadParser.messageId(data),
         )
         when (val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))) {
             FcmRoute.NewEpisode -> handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
             FcmRoute.SupportReply -> handleSupportReply(data)
             is FcmRoute.Poll -> route.poll?.let(::handlePoll)
             is FcmRoute.Targeted -> route.audience?.let { handleTargeted(data, it) }
-            is FcmRoute.Announcement -> handleAnnouncement(route.notification, type)
+            is FcmRoute.Announcement -> handleAnnouncement(route.notification, type, data)
             is FcmRoute.Ignore -> android.util.Log.w("BoxLoreFcmService", "Ignored message type ${route.type}")
         }
     }
 
-    /** Fallbacks pass the same checks as every announcement, and their routes the same allowlist. */
-    private fun handleAnnouncement(parsed: ParsedFcmNotification, type: String) {
+    /**
+     * Fallbacks pass the same checks as every announcement, and their routes the same allowlist. The
+     * in-app copy joins the queue; the notification follows the message's dates and what this phone
+     * already did with its id ([MessagePushes]), and [data] waits for its start when it starts later.
+     */
+    private fun handleAnnouncement(parsed: ParsedFcmNotification, type: String, data: Map<String, String>) {
         if (applicationContext.shouldSuppressAnnouncement(parsed.toAnnouncement())) return
 
         if (parsed.showsInApp) queueInApp(parsed.toAnnouncement())
 
         if (parsed.showsAsPush) {
-            handlePushAnnouncement(parsed, type)
+            handlePushAnnouncement(parsed, type, data)
         }
     }
 
@@ -86,7 +96,7 @@ class BoxLoreFcmService : FirebaseMessagingService() {
                 WorkManager.getInstance(applicationContext).cancelUniqueWork(TargetedMessageWorker.workName(audience.messageId))
             }
         }
-        if (decision == TargetedMessages.Decision.SHOW) handleAnnouncement(parsed, audience.shownAs)
+        if (decision == TargetedMessages.Decision.SHOW) handleAnnouncement(parsed, audience.shownAs, TargetedMessages.ordinary(data, audience))
     }
 
     private fun commitWork(operation: () -> Operation?) {
@@ -97,9 +107,12 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         }
     }
 
-    private fun handlePushAnnouncement(parsed: ParsedFcmNotification, type: String) {
+    private fun handlePushAnnouncement(parsed: ParsedFcmNotification, type: String, data: Map<String, String>) {
         try {
-            showPushNotification(parsed.copy(type = type))
+            // FCM's callback lifetime is short: a notification that waits is committed before returning.
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                MessagePushes.deliver(applicationContext, parsed.copy(type = type), data, pushMemory(), nowMs())
+            }
         } catch (e: Exception) {
             android.util.Log.e("BoxLoreFcmService", "Failed to show push notification", e)
         }

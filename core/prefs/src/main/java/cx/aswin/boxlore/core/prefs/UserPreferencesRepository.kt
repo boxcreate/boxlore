@@ -613,6 +613,11 @@ class UserPreferencesRepository(context: Context,) {
 
     suspend fun pruneAnnouncements(nowMs: Long, session: String) = announcements.prune(nowMs, session)
 
+    /** What this phone has done with message [messageId]'s notification: none yet, posted, or its card finished. */
+    suspend fun announcementPushState(messageId: String): AnnouncementPushState = announcements.pushState(messageId)
+
+    suspend fun rememberAnnouncementNotified(messageId: String) = announcements.rememberNotified(messageId)
+
     val reviewHasReviewed: Flow<Boolean> = reviews.reviewHasReviewed
 
     suspend fun markReviewed() = reviews.markReviewed()

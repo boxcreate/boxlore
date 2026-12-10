@@ -48,6 +48,7 @@
 - `dispatchAppAction` opens pushes, launch links and announcement buttons as URI-only Intents after `sanitizeLaunchIntent` drops Navigation's extras: routes navigate, `player` opens the player, boxlore's `echo` links start Echo, others use Navigation, the updater or browser.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
 - Announcements are Compose sheets with a Markdown subset (HTML stays text); `poll` pushes stay in-app. Only release alerts get channel and version filters.
+- An announcement notification with a `message_id` is tagged with it and its taps carry it (`MessagePushes`): it waits for `starts_at` in `MessageNotificationWorker`, never posts after `ends_at` or once its card is finished, and a resend only replaces it, quietly, while it still shows. The next message card waits while the updater or a Home prompt is up (`PromptSheetGate`), and after a card's button opened something, until the next session.
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (a `TIP` announcement if opened while driving, else a notification when a drive starts mid-playback), never after Android Auto opened boxlore's lists; its record (`boxlore_android_auto_tip`) isn't backed up.
 - `SupportPushTopicSync` keeps support topics in step with each conversation refresh. A reply push opens `feedback?thread=<id>`, closing an open tablet detail first.
 - `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
@@ -124,10 +125,11 @@ src/debug/        App Check debug provider, ADB-only notification preview receiv
 Shared contracts (application ID, IDs, deep-link schemes, core-owned preference files, worker bridges, the share, re-registration and repair work names) are in [identity and storage](../ARCHITECTURE.md#identity-and-storage) and [upgrade failsafes](../ARCHITECTURE.md#upgrade-failsafes). App-owned names that must not change:
 
 - Manifest components: `.BoxLoreApplication`, `.MainActivity`, `.fcm.BoxLoreFcmService`, `.wearlink.WearLinkListenerService` and the `BoxLoreCastOptionsProvider` metadata.
-- Worker classes: `CloudSyncWorker`, `UpgradeRepairWorker`, `PodcastNotificationRegistrationWorker`, `EpisodeShareRegistrationWorker`, `NewEpisodeDeliveryWorker`, `TargetedMessageWorker`, `RssNotificationSyncWorker`, `AutoBackupWorker`.
-- Unique work: `boxlore_cloud_sync_periodic`, `boxlore_cloud_sync_flush`, `boxlore_auto_backup_periodic`, `boxlore_auto_backup_now`, `rss-notification-registration-sync`, `new-episode-delivery-<hash>`, `targeted-message-<id>`.
+- Worker classes: `CloudSyncWorker`, `UpgradeRepairWorker`, `PodcastNotificationRegistrationWorker`, `EpisodeShareRegistrationWorker`, `NewEpisodeDeliveryWorker`, `TargetedMessageWorker`, `MessageNotificationWorker`, `RssNotificationSyncWorker`, `AutoBackupWorker`.
+- Unique work: `boxlore_cloud_sync_periodic`, `boxlore_cloud_sync_flush`, `boxlore_auto_backup_periodic`, `boxlore_auto_backup_now`, `rss-notification-registration-sync`, `new-episode-delivery-<hash>`, `targeted-message-<id>`, `message-notification-<id>`.
 - Notification channels: `boxlore_announcements_v2`, `boxlore_new_episodes_v1`, `boxlore_silent_v1`, `boxlore_feedback_replies_v1`.
 - SharedPreferences: `boxlore_support`, `boxlore_direct_updates`, `boxlore_play_updates`, `boxlore_update_session` and their `boxlore_test_*` counterparts.
+- FCM topics: the audiences `all_users`, `prod_users`, `play_users`, `direct_users`, `debug_users` and `test_users`, and `client_caps_1`, which every build that opens each message link form joins beside its audience.
 - `noBackupFilesDir` files: `feed_first_flag`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
 - Routes: `ACCOUNT_PAGE_ROUTE` (`settings?page=account`), `tablet_context_root`, and every route in `PushTargetRouteAllowlist`.
 - Backup and device transfer include Room, SharedPreferences and `files/datastore/`, excluding WorkManager's database, the API session, the NPS store, update state, background download consent and `auto_backup` (`res/xml/data_extraction_rules.xml`).

@@ -2,6 +2,7 @@ package cx.aswin.boxlore.ui.announcement
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /** The queue's card as the app root hosts it, across live window changes and a recreated screen. */
 @RunWith(RobolectricTestRunner::class)
@@ -64,6 +66,12 @@ class InAppMessageQueueTest {
     /** Whether a button's link opens; the routes its taps asked for. */
     private var opens = true
     private val opened = mutableListOf<String>()
+
+    /** Something else on screen the next card waits for: the updater, or one of Home's prompts. */
+    private val held = mutableStateOf(false)
+
+    /** The session a card's button opened something in, as the app root keeps it. */
+    private val actedIn = mutableStateOf<String?>(null)
 
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
@@ -98,8 +106,8 @@ class InAppMessageQueueTest {
         }
     }
 
-    private fun message(id: String, at: Long, startsAt: Long? = null) =
-        Announcement("Message $id", "Body", null, null, null, false, at, "ANNOUNCEMENT", schedule = AnnouncementSchedule(id, startsAtMs = startsAt))
+    private fun message(id: String, at: Long, startsAt: Long? = null, maxShows: Int = 1) =
+        Announcement("Message $id", "Body", null, null, null, false, at, "ANNOUNCEMENT", schedule = AnnouncementSchedule(id, startsAtMs = startsAt, maxShows = maxShows))
 
     private fun poll(id: String, at: Long, maxShows: Int = 1) = message(id, at).copy(
         title = "How do you find new shows?",
@@ -133,7 +141,15 @@ class InAppMessageQueueTest {
                         queue.value = list.filterNot { AnnouncementQueue.isSpent(it, now, session) }
                     }
                 }
-                rememberUpAnnouncement(queue.value, session, unsavedEndings) { now }?.let { up ->
+                // Held and put first as the app root does.
+                val up = rememberUpAnnouncement(
+                    queue.value,
+                    session,
+                    unsavedEndings,
+                    held = held.value || actedIn.value == session,
+                    goesFirst = AndroidAutoTip::isAlert,
+                ) { now }
+                up?.let {
                     InAppMessageHost(
                         up,
                         session,
@@ -146,6 +162,7 @@ class InAppMessageQueueTest {
                         },
                         canOpen = { it == "feedback" },
                         linksReady = linksReady.value,
+                        onActionEnded = { actedIn.value = session },
                     )
                 }
             }
@@ -272,12 +289,91 @@ class InAppMessageQueueTest {
         compose.waitForIdle()
         assertShowing("ask", hidden = "next")
 
+        // A button that opened Feedback ends the card, and the next one waits instead of covering Feedback.
         opens = true
         compose.onNodeWithText("Open Feedback").performClick()
         compose.waitForIdle()
-        assertShowing("next", hidden = "ask")
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        compose.onNodeWithText("Message next").assertDoesNotExist()
         assertEquals(listOf("feedback", "feedback"), opened)
         assertEquals(1, viewed("ask"))
+        assertEquals(0, viewed("next"))
+
+        // A short break is the same session; the next session brings it up.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message next").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        assertShowing("next", hidden = "ask")
+        assertEquals(1, viewed("next"))
+    }
+
+    @Test
+    fun `while the updater or a Home prompt is up the next card waits, and the card already up stays`() {
+        queue.value = listOf(message("first", at = 1), message("second", at = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        assertShowing("first", hidden = "second")
+
+        // A hold never takes down the card on screen, whatever the window does meanwhile.
+        compose.runOnIdle { held.value = true }
+        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) {
+            compose.waitForIdle()
+            assertShowing("first", hidden = "second")
+        }
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message second").assertDoesNotExist()
+        assertEquals(0, viewed("second"))
+
+        compose.runOnIdle { held.value = false }
+        compose.waitForIdle()
+        assertShowing("second", hidden = "first")
+        assertEquals(1, viewed("second"))
+    }
+
+    @Test
+    fun `a card left open into a new session counts there too, and goes once its sessions are used`() {
+        queue.value = listOf(message("twice", at = 1, maxShows = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        assertEquals(1, viewed("twice"))
+
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message twice").assertExists()
+        assertEquals(2, viewed("twice"))
+        assertEquals(2, queue.value!!.single().schedule!!.shows)
+
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message twice").assertDoesNotExist()
+        assertEquals(2, viewed("twice"))
+
+        // A poll left open counts its show in the new session too.
+        compose.runOnIdle { queue.value = listOf(poll("poll-1", at = 2, maxShows = 2)) }
+        compose.waitForIdle()
+        assertEquals(1, survey("shown", "poll-1"))
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Search").assertExists()
+        assertEquals(2, survey("shown", "poll-1"))
+    }
+
+    @Test
+    fun `the Android Auto tip goes ahead of messages that were already waiting`() {
+        val tip = Announcement(
+            "Put boxlore on your car screen",
+            "Body",
+            AndroidAutoTip.GUIDE_URL,
+            null,
+            "Open the guide",
+            true,
+            5L,
+            AndroidAutoTip.CATEGORY,
+            presentation = "fullscreen",
+        )
+        queue.value = listOf(message("older", at = 1), tip)
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Put boxlore on your car screen").assertExists()
+        compose.onNodeWithText("Message older").assertDoesNotExist()
     }
 
     @Test
@@ -373,6 +469,38 @@ class InAppMessageQueueTest {
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Search").assertDoesNotExist()
         assertEquals("Both shows are used", 2, survey("shown", "poll-1"))
+    }
+
+    @Test
+    fun `Not now or Back sets a message aside like a poll, while its close icon ends it for good`() {
+        val ask = message("ask", at = 1, maxShows = 3).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
+        queue.value = listOf(ask)
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+
+        // It stays away for the rest of the session and comes back in the next one.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertExists()
+        assertEquals(2, viewed("ask"))
+
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertExists()
+        assertEquals(3, viewed("ask"))
+
+        // The close icon means done: it never comes back, whatever shows it had left.
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
     }
 
     @Test

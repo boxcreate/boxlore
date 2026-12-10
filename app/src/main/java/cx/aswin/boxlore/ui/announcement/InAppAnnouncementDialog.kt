@@ -32,9 +32,12 @@ import cx.aswin.boxlore.util.isInstalledFromPlayStore
  * [canOpenKey], the state [canOpen] reads, changes. The card waits for [linksReady], so it is first seen,
  * and counted as viewed, with the buttons it keeps.
  * [recordView] counts the view and says whether it is the first in this session; only then is
- * `viewed` sent, so a window change or a recreated screen never sends it twice.
+ * `viewed` sent, so a window change or a recreated screen never sends it twice. A new [viewSession]
+ * with the card still up counts it again, once, so the card counts in every session it is seen in.
+ * The close icon and Got it go through [onDismiss]; Not now, Back and a swipe through [onSetAside].
  */
 @Composable
+@Suppress("LongParameterList", "kotlin:S107") // The message, its callbacks and link checks, and how its view counts.
 fun InAppAnnouncementDialog(
     announcement: Announcement,
     onDismiss: () -> Unit,
@@ -43,6 +46,8 @@ fun InAppAnnouncementDialog(
     canOpenKey: Any? = null,
     linksReady: Boolean = true,
     recordView: suspend () -> Boolean = { true },
+    viewSession: Any? = null,
+    onSetAside: () -> Unit = onDismiss,
 ) {
     if (!linksReady) return
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
@@ -58,11 +63,12 @@ fun InAppAnnouncementDialog(
     // Closing hides the message at once and counts once, however many close taps land before the
     // caller takes it away.
     var closed by remember(announcement) { mutableStateOf(false) }
-    val dismiss = {
+    // Not now, Back or a swipe set it aside; the close icon and Got it end it. Both count as dismissed.
+    val close = { then: () -> Unit ->
         if (!closed) {
             closed = true
             AnalyticsHelper.trackInAppAnnouncementDismissed(announcement.category, hasImage, hasAction, ref)
-            onDismiss()
+            then()
         }
     }
     val act: (String) -> Unit = { route ->
@@ -70,7 +76,7 @@ fun InAppAnnouncementDialog(
         AnalyticsHelper.trackInAppAnnouncementAction(announcement.category, hasImage, kind.name.lowercase(), ref)
         onAction(route)
     }
-    LaunchedEffect(AnnouncementQueue.key(announcement)) {
+    LaunchedEffect(AnnouncementQueue.key(announcement), viewSession) {
         if (recordView()) AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
@@ -78,7 +84,7 @@ fun InAppAnnouncementDialog(
     // A sheet, or the whole screen for `fullscreen` ones ([AnnouncementHost]).
     if (closed) return
     MaterialTheme(colorScheme = colors) {
-        AnnouncementHost(announcement, fullscreen, actions, bodyScroll, dismiss, act)
+        AnnouncementHost(announcement, fullscreen, actions, bodyScroll, { close(onDismiss) }, { close(onSetAside) }, act)
     }
 }
 

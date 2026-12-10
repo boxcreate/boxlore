@@ -12,12 +12,27 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import cx.aswin.boxlore.navigation.PushTargetRouteAllowlist
+import cx.aswin.boxlore.navigation.isOpenableLink
+
+/** The notification tag and tap identifier of message [messageId]. */
+internal fun announcementTag(messageId: String): String = "message:$messageId"
 
 /**
- * Posts an announcement's system notification, from the FCM service or from a delivery-list
- * message that waited for this phone's id ([TargetedMessageWorker]).
+ * Posts an announcement's system notification, from the FCM service, from a message that waited
+ * for its start ([MessageNotificationWorker]) or from a delivery-list message that waited for this
+ * phone's id ([TargetedMessageWorker]). A message with a `message_id` has its own notification,
+ * tagged with its id ([announcementTag]), so two messages never replace each other,
+ * a resend replaces its own without alerting again, and its taps carry the id. One without an id keeps
+ * the four shared slots older builds used.
  */
 internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
+    /** Whether message [messageId]'s notification still shows. */
+    fun isShowing(messageId: String): Boolean {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val tag = announcementTag(messageId)
+        return notificationManager.activeNotifications.any { it.tag == tag && it.id == NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID }
+    }
+
     fun show(notification: ParsedFcmNotification) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val config = getPushChannelConfig(notification.sound)
@@ -39,12 +54,12 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             }
         notificationManager.createNotificationChannel(channel)
 
-        // A message sent again with the same `message_id` replaces its notification instead of adding one.
-        val announcementKey = notification.messageId ?: notification.podcastId ?: notification.route ?: notification.title
-        val slot = NewEpisodeFcmLogic.announcementSlot(announcementKey)
-        val notificationId = NewEpisodeFcmLogic.ANNOUNCEMENT_NOTIFICATION_ID_BASE + slot
-        val contentRequestCode = NewEpisodeFcmLogic.ANNOUNCEMENT_REQUEST_CODE_BASE + slot
-        val actionRequestCode = NewEpisodeFcmLogic.ANNOUNCEMENT_ACTION_REQUEST_CODE_BASE + slot
+        val tag = notification.messageId?.let(::announcementTag)
+        val slot = NewEpisodeFcmLogic.announcementSlot(notification.podcastId ?: notification.route ?: notification.title)
+        val notificationId = if (tag != null) NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID else NewEpisodeFcmLogic.ANNOUNCEMENT_NOTIFICATION_ID_BASE + slot
+        val contentRequestCode = if (tag != null) NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_REQUEST_CODE else NewEpisodeFcmLogic.ANNOUNCEMENT_REQUEST_CODE_BASE + slot
+        val actionRequestCode =
+            if (tag != null) NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_ACTION_REQUEST_CODE else NewEpisodeFcmLogic.ANNOUNCEMENT_ACTION_REQUEST_CODE_BASE + slot
         val target = PushTargetRouteAllowlist.sanitize(pushAnnouncementTarget(notification))
 
         val pendingIntent = announcementPendingIntent(contentRequestCode, notification, target)
@@ -57,6 +72,8 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
                 .setContentTitle(notification.title)
                 .setContentText(notification.body)
                 .setAutoCancel(true)
+                // A resend that replaces a message's notification still showing doesn't sound again.
+                .setOnlyAlertOnce(tag != null)
 
         if (pendingIntent != null) {
             notificationBuilder.setContentIntent(pendingIntent)
@@ -66,7 +83,8 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             notificationBuilder.setSound(config.soundUri)
         }
 
-        val route = target
+        // Like a card's, the button shows only for a link boxlore can open; tapping the notification still opens boxlore.
+        val route = target?.takeIf(::isOpenableLink)
         if (notification.showActionInPush && !route.isNullOrBlank()) {
             val actionPendingIntent = announcementPendingIntent(actionRequestCode, notification, route)
             if (actionPendingIntent != null) {
@@ -79,14 +97,16 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
         }
 
         loadPushImage(notificationBuilder, notification.imageUrl)
-        notificationManager.notify(notificationId, notificationBuilder.build())
+        notificationManager.notify(tag, notificationId, notificationBuilder.build())
     }
 
     private fun announcementPendingIntent(requestCode: Int, notification: ParsedFcmNotification, target: String?): PendingIntent? = try {
         PendingIntent.getActivity(
             this,
             requestCode,
-            createPushIntent(target, notification.type, notification.podcastId, notification.episodeId),
+            // Taps on two messages' notifications share request codes, so the message's tag keeps each its own.
+            createPushIntent(target, notification.type, notification.podcastId, notification.episodeId, notification.messageId)
+                .apply { notification.messageId?.let { identifier = announcementTag(it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     } catch (e: SecurityException) {
@@ -125,6 +145,7 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
         notificationType: String = "push",
         podcastId: String? = null,
         episodeId: String? = null,
+        messageId: String? = null,
     ): Intent =
         NewEpisodeFcmLogic.createNormalizedPushIntent(
             context = this,
@@ -132,6 +153,7 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             notificationType = notificationType,
             podcastId = podcastId,
             episodeId = episodeId,
+            messageId = messageId,
         )
 
     private fun loadPushImage(builder: NotificationCompat.Builder, imageUrl: String?,) {

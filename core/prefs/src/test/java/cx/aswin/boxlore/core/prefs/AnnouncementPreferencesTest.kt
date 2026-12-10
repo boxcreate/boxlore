@@ -278,6 +278,19 @@ class AnnouncementPreferencesTest {
         repository.setAnnouncement(poll, nowMs = 7L)
         assertEquals("An answered poll never comes back", listOf("Message other"), queuedTitles())
 
+        // The same question sent again under a new id is never asked again; a new question in that survey is.
+        val resent = poll.copy(title = "Asked again", timestamp = 8L, schedule = AnnouncementSchedule("poll-2"))
+        repository.setAnnouncement(resent, nowMs = 8L)
+        assertEquals(listOf("Message other"), queuedTitles())
+        val nextQuestion = resent.copy(title = "Next question", timestamp = 9L, poll = poll.poll!!.copy(questionId = "question-2"), schedule = AnnouncementSchedule("poll-3"))
+        repository.setAnnouncement(nextQuestion, nowMs = 9L)
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+        // Two copies of one question waiting under two ids: answering one takes the other away.
+        val twin = nextQuestion.copy(title = "Twin", timestamp = 10L, schedule = AnnouncementSchedule("poll-4"))
+        repository.setAnnouncement(twin, nowMs = 10L)
+        repository.finishAnnouncement(nextQuestion, AnnouncementOutcome.Answered("s3"))
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+
         // A stored poll missing its ids or answers is skipped; any other message still needs its words.
         val queueKey = stringPreferencesKey("announcement_queue")
         context.userPreferencesDataStore.edit {
@@ -297,5 +310,26 @@ class AnnouncementPreferencesTest {
         assertEquals("The card on screen stays up", "later", AnnouncementQueue.next(queue, "id:later", 150L, "s")!!.schedule!!.messageId)
         assertEquals("later", AnnouncementQueue.next(queue, "id:early", 200L, "s")!!.schedule!!.messageId)
         assertTrue(AnnouncementQueue.isEligible(message(null, at = 3L), Long.MAX_VALUE, "any"))
+
+        // A message the caller puts first comes ahead of older ones, but never swaps the card on screen.
+        val urgent = message(null, at = 4L, title = "Urgent")
+        val waiting = listOf(early, later, urgent)
+        assertEquals("Urgent", AnnouncementQueue.next(waiting, null, 150L, "s") { it.title == "Urgent" }!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, null, 150L, "s")!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, "id:early", 150L, "s") { it.title == "Urgent" }!!.title)
+    }
+
+    @Test
+    fun aMessageIdIsNotifiedOnceAndAFinishedOneNeverAgain() = runTest {
+        assertEquals(AnnouncementPushState.NEW, repository.announcementPushState("spring"))
+        repository.rememberAnnouncementNotified("spring")
+        repository.rememberAnnouncementNotified("spring")
+        assertEquals(AnnouncementPushState.NOTIFIED, repository.announcementPushState("spring"))
+        assertEquals("Other ids are untouched", AnnouncementPushState.NEW, repository.announcementPushState("summer"))
+
+        val spring = message("spring", at = 10L)
+        repository.setAnnouncement(spring, nowMs = 10L)
+        repository.finishAnnouncement(spring)
+        assertEquals("A finished card wins", AnnouncementPushState.DONE, repository.announcementPushState("spring"))
     }
 }

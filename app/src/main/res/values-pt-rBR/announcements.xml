@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcement_open">Abrir</string>
-    <string name="announcement_close">Fechar comunicado</string>
+    <string name="announcement_close">Fechar mensagem</string>
     <string name="announcement_dismiss">Agora não</string>
     <string name="announcement_got_it">Entendi</string>
     <string name="announcement_download">Baixar atualização</string>

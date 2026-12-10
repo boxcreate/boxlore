@@ -27,8 +27,11 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
         /** This phone's PostHog id, waiting briefly for PostHog to set up; null while unknown. */
         suspend fun distinctId(): String?
 
-        /** Shows [parsed] as an ordinary message that arrived at [receivedAtMs], unless the release rules hold it back. */
-        suspend fun deliver(parsed: ParsedFcmNotification, receivedAtMs: Long)
+        /**
+         * Shows [parsed], read from the ordinary message [data], as a message that arrived at [receivedAtMs],
+         * unless the release rules hold it back.
+         */
+        suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long)
     }
 
     internal var dependencies: Dependencies = AppDependencies(context)
@@ -39,12 +42,13 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
         val data = inputData.keyValueMap.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
         val audience = TargetedMessages.audience(data) ?: return Result.success()
         val receivedAtMs = inputData.getLong(KEY_RECEIVED_AT, nowMs())
-        val parsed = FcmPayloadParser.parse(TargetedMessages.ordinary(data, audience), PushTextFallbacks.from(applicationContext))
+        val ordinary = TargetedMessages.ordinary(data, audience)
+        val parsed = FcmPayloadParser.parse(ordinary, PushTextFallbacks.from(applicationContext))
         val endsAtMs = messageSchedule(audience.messageId, parsed.startsAtMs, parsed.endsAtMs, parsed.maxShows, receivedAtMs).endsAtMs
         if (endsAtMs != null && nowMs() >= endsAtMs) return Result.success()
         return when (TargetedMessages.decide(audience, dependencies.distinctId())) {
             TargetedMessages.Decision.SHOW -> {
-                dependencies.deliver(parsed, receivedAtMs)
+                dependencies.deliver(parsed, ordinary, receivedAtMs)
                 Result.success()
             }
             TargetedMessages.Decision.SKIP -> Result.success()
@@ -61,12 +65,13 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
     ) : Dependencies {
         override suspend fun distinctId(): String? = DistinctIdMemory.await(ID_WAIT_MS)
 
-        override suspend fun deliver(parsed: ParsedFcmNotification, receivedAtMs: Long) {
+        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long) {
             val announcement = parsed.toAnnouncement(receivedAtMs)
             if (context.shouldSuppressAnnouncement(announcement)) return
             if (parsed.showsInApp) userPreferences().setAnnouncement(announcement)
             if (parsed.showsAsPush) {
-                runCatching { AnnouncementNotifications(context).show(parsed) }
+                // Its notification keeps to its dates and posts once per id, as the FCM service's does.
+                runCatching { MessagePushes.deliver(context, parsed, data, userPreferences().messagePushMemory(), System.currentTimeMillis()) }
                     .onFailure { android.util.Log.e("TargetedMessageWorker", "Failed to show push notification", it) }
             }
         }
