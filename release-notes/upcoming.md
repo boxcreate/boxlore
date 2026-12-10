@@ -38,3 +38,4 @@ Announcement title:
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
 - When Google Play can't install a boxlore update right now, App updates now says so and offers to open Google Play, instead of saying the update needs a newer Android version.
+- When your connection drops, for example in airplane mode, boxlore now always notices: Downloads shows that you're offline, and what you changed while offline syncs as soon as you're back online.
