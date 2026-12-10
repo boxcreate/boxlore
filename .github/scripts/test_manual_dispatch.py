@@ -235,11 +235,23 @@ class ManualDispatchTest(unittest.TestCase):
                 check=True, capture_output=True,
             )
             self.assertEqual(json.loads(output.read_text())["data"]["route"], "boxlore://settings?page=account")
-        # Notifications open plain screens on every version; links with a scheme stay as written.
-        for route, kind in (("library", "both"), ("library", "push"), ("boxlore://library", "in-app"), ("https://boxlore.in/", "both"), ("", "both")):
+        # A colon later in a plain screen (a Feedback source or prompt) is not a scheme. Notifications open
+        # plain screens on every version; links with a scheme stay as written.
+        source = "feedback?category=feature&source=wear:dec"
+        prompt = "feedback?category=bug&prompt=Quick question: what broke?"
+        for route, kind, expected in (
+            ("library", "both", "boxlore://library"),
+            (source, "both", "boxlore://" + source),
+            (prompt, "in-app", "boxlore://" + prompt),
+            ("podcast/123:4", "both", "boxlore://podcast/123:4"),
+            ("library", "push", "library"),
+            ("boxlore://library", "in-app", "boxlore://library"),
+            ("boxcast://episode/1", "both", "boxcast://episode/1"),
+            ("https://boxlore.in/", "both", "https://boxlore.in/"),
+            ("", "both", ""),
+        ):
             with self.subTest(route=route, kind=kind):
                 data = sender.notification_plan(sender.openable_link(args("--type", kind, "--route", route)))["data"]
-                expected = "boxlore://library" if (route, kind) == ("library", "both") else route
                 self.assertEqual(data.get("route", ""), expected)
 
     def test_a_feedback_link_names_a_category_the_server_lists(self):
