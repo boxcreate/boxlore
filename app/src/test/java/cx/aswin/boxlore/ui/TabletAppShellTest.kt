@@ -207,6 +207,13 @@ class TabletAppShellTest {
         fixture.compose.runOnUiThread { assertTrue(navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, link))) }
         advance()
         assertEquals(listOf("home", "episode/{id}"), primaryRoutes())
+        // Back to Home, which Navigation also gave the launch Intent, the same link opens its screen again.
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        advance()
+        assertEquals(listOf("home"), primaryRoutes())
+        fixture.compose.runOnUiThread { assertTrue(navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, link))) }
+        advance()
+        assertEquals(listOf("home", "episode/{id}"), primaryRoutes())
         // A page inside Library opens on the Library tab on a split tablet too, and Back walks that tab
         // after a resize across the tablet gates.
         fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
