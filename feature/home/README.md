@@ -21,7 +21,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update covers at once without scoring.
 - The mix heading defaults to **Daily Mix**. It becomes a Daily / Offline dropdown only with at least two subscriptions and one unfinished downloaded episode; the choice persists.
 - Offline lists unfinished downloads newest first, capped, and links to Library Downloads. The header play button queues the selected mix with `PlaybackEntryPoint.HOME_MIXTAPE`.
-- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
+- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest episodes show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
 - The selected show's episode list has one writer, the selected-show collector (`observeSelectedPodcast` in `HomeViewModelSelected.kt`). Base Home updates carry the list over (`withSelectedShowFrom`) instead of replacing it.
 - The selected list reloads in place when its feed refreshes (`HomeForegroundSyncLogic`).
 - Serial next-up and catch-up read listening under every ID of a show and episode (`Podcast.listenerShowIds`, `HomeSerialLogic.idInList`, `HomeCatchUpLogic.underEveryId`); see [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md).
@@ -60,7 +60,7 @@ Shared rules:
 
 - Below Your shows: **Because you like**, **Picked for you**, time-of-day picks under a daypart greeting, and **Explore shows** with genre chips.
 - The Brief, Picked for you, Because you like and time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`); the rest always stay.
-- Each switchable section loads through `collectDiscoverySection`, keyed on its region, languages or daypart; off clears it with no request. With `home_server_rows` on, one server answer gives the time-of-day header and rows when drawable, else the built-in section shows (`HomeSectionController` decides when to ask, `HomeSectionLogic` what to draw; [details](../../docs/recommendation-system.md)).
+- Non-Brief switchable sections load through `collectDiscoverySection`, keyed on their region, languages or daypart; off clears it with no request. With `home_server_rows` on, one server answer gives the time-of-day header and rows when drawable, else the built-in section shows (`HomeSectionController` decides when to ask, `HomeSectionLogic` what to draw; [details](../../docs/recommendation-system.md)).
 - Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps shown picks and saves nothing (`applyHomeRecommendations`).
 - The Because you like seed rotates across morning, afternoon and night slots (`BecauseYouLikeRotationLogic`); a show picked in `ChangeRecommendationPodcastSheet` stays until reset.
 
