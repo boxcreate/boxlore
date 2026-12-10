@@ -34,7 +34,7 @@ Owns first-run onboarding: the Welcome screen, Echo (the AI-guided conversation 
 - Echo calls `onboarding/next-turn`, `onboarding/probe-deck` and `onboarding/synthesize`; the topic and seed paths call `onboarding/curriculum`, `onboarding/genre-synth` and `onboarding/similar-shows` (routes in `:core:network`).
 - Next-turn requests send the features `finish_hint` (`GuidedOnboardingLogic.FINISH_HINT_FEATURE`) and `show_probe` (`EchoDeckLogic.FEATURE`) with `country` and `languages`. Next-turn, show deck and synthesize requests also send `appLanguage`, the translation the screens show (from `echoLanguageTag`), so Echo writes in it; English sends none.
 - Suggestion requests send `recommendationFormat = "discovery_v2"`; lanes keep server order. `discoveryLocaleForRegion` keeps `country` and `languages` canonical together.
-- A failed turn whose API error code is in `ApiErrorCodes.AI_UNAVAILABLE` hands over to the topic pickers (`EchoRequestPolicy.picksTopicsAfter`), since Try again cannot succeed. Other failures offer Try again.
+- `GuidedOnboardingLogic.accept` reads a guided turn with a newer `version` or an unknown `intent` as version 1, and shows an unknown `kind` that carries a question (at most four choices) as a plain question that never starts the build; any other turn it can't read fails. A failed turn whose API error code is in `ApiErrorCodes.AI_UNAVAILABLE` hands over to the topic pickers (`EchoRequestPolicy.picksTopicsAfter`), since Try again cannot succeed. Other failures offer Try again.
 - Synthesis and genre builds fall back to charts on failure, so no path blocks the listener.
 
 ## Internal structure

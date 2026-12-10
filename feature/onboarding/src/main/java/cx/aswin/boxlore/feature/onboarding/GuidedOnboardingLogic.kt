@@ -11,38 +11,46 @@ internal object GuidedOnboardingLogic {
     /** The API's cap on listener answers; the last one goes straight to building. */
     const val MAX_ANSWERS = 7
 
-    fun validate(turn: GuidedOnboardingTurn) {
-        require(turn.version == 1)
+    /**
+     * The turn to show for [turn], or an exception when it can't be shown safely (a failed turn).
+     * A newer API only adds to version 1: a newer `version` is read as version 1, and an `intent`
+     * this build doesn't know keeps its kind. A `kind` this build doesn't know becomes a plain
+     * question when it carries a usable question (at most [QUESTION_CHOICES] valid choices, or
+     * none) and never a finish. Each of these fallbacks goes to [onFallback] once.
+     */
+    fun accept(turn: GuidedOnboardingTurn, onFallback: (String) -> Unit = {}): GuidedOnboardingTurn {
+        require(turn.version >= 1)
         val response = turn.response
         require(response == null || (response.isNotBlank() && response.codePointCount(0, response.length) <= 120))
         require(turn.choices.all { it.isNotBlank() && it.codePointCount(0, it.length) <= 80 })
         require(turn.choices.map { it.trim().lowercase() }.distinct().size == turn.choices.size)
+        if (turn.version > 1) onFallback("version ${turn.version} read as version 1")
+        val intents = KNOWN_INTENTS[turn.kind]
+        if (intents == null) {
+            requireQuestion(turn)
+            require(turn.choices.size <= QUESTION_CHOICES)
+            onFallback("kind ${turn.kind} shown as a plain question")
+            return turn.copy(kind = QUESTION, actions = emptyList())
+        }
         when (turn.kind) {
-            "question" -> {
+            QUESTION -> {
                 requireQuestion(turn)
-                require(turn.choices.size == 4 && turn.actions.isEmpty())
-                require(turn.intent in setOf("preferences", "named_show", "guardrail_refusal", "fallback"))
+                require(turn.choices.size == QUESTION_CHOICES && turn.actions.isEmpty())
             }
-            "ready" -> {
-                require(turn.question == null && turn.choices.isEmpty() && turn.actions.isEmpty())
-                require(turn.intent in setOf("enough_context", "explicit_finish", "max_turns"))
-            }
-            "recovery" -> {
+            READY -> require(turn.question == null && turn.choices.isEmpty() && turn.actions.isEmpty())
+            RECOVERY -> {
                 requireQuestion(turn)
                 require(turn.choices.isEmpty() && turn.actions.isNotEmpty())
                 require(turn.actions.map { it.id }.distinct().size == turn.actions.size)
                 require(turn.actions.all { it.id in setOf("build_feed", "continue_preferences") })
-                require(turn.intent in setOf("repeated_answer", "frustration"))
             }
-            else -> error("Unsupported guided onboarding state")
         }
+        if (turn.intent !in intents) onFallback("intent ${turn.intent} kept as ${turn.kind}")
+        return turn
     }
 
     fun isReady(response: OnboardingNextTurnResponse): Boolean =
-        response.guided?.let {
-            validate(it)
-            it.kind == "ready"
-        } ?: response.options.isEmpty()
+        response.guided?.let { accept(it).kind == READY } ?: response.options.isEmpty()
 
     fun suggestedAnswers(state: OnboardingUiState): List<String> = state.aiGuidedTurn?.choices ?: state.aiOptions
 
@@ -69,4 +77,18 @@ internal object GuidedOnboardingLogic {
         val question = requireNotNull(turn.question)
         require(question.isNotBlank() && question.codePointCount(0, question.length) <= 180)
     }
+
+    private const val QUESTION = "question"
+    private const val READY = "ready"
+    private const val RECOVERY = "recovery"
+
+    /** A question turn's choices; a plain question from an unknown kind shows at most this many. */
+    private const val QUESTION_CHOICES = 4
+
+    /** The intents this build was written for, by kind; any other kind is unknown. */
+    private val KNOWN_INTENTS = mapOf(
+        QUESTION to setOf("preferences", "named_show", "guardrail_refusal", "fallback"),
+        READY to setOf("enough_context", "explicit_finish", "max_turns"),
+        RECOVERY to setOf("repeated_answer", "frustration"),
+    )
 }

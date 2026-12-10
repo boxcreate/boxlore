@@ -31,8 +31,36 @@ class GuidedOnboardingLogicTest {
         assertFalse(GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Question", guided = question)))
         val ready = GuidedOnboardingTurn(1, "ready", question = null, intent = "explicit_finish")
         assertTrue(GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Ready", guided = ready)))
-        for (invalid in listOf(question.copy(choices = emptyList()), question.copy(choices = listOf("a", "a", "b", "c")), question.copy(question = ""), question.copy(version = 2), question.copy(response = "a".repeat(121)), question.copy(kind = "ready"))) {
+        // A newer version keeps version 1's meaning when its version 1 fields are valid.
+        assertTrue(GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Ready", guided = ready.copy(version = 2))))
+        assertFalse(GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Question", guided = question.copy(version = 2))))
+        for (invalid in listOf(question.copy(choices = emptyList()), question.copy(choices = listOf("a", "a", "b", "c")), question.copy(question = ""), question.copy(version = 0), question.copy(version = 2, choices = listOf("a", "b")), question.copy(response = "a".repeat(121)), question.copy(kind = "ready"))) {
             assertThrows(IllegalArgumentException::class.java) { GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Invalid", guided = invalid)) }
+        }
+    }
+
+    @Test fun `turns from a newer API show plainly and never start the build`() {
+        val fallbacks = mutableListOf<String>()
+        assertEquals(question.copy(intent = "mood"), GuidedOnboardingLogic.accept(question.copy(intent = "mood"), fallbacks::add))
+        assertEquals(1, fallbacks.size)
+        assertEquals(question, GuidedOnboardingLogic.accept(question, fallbacks::add))
+        assertEquals(1, fallbacks.size)
+
+        val poll = question.copy(kind = "poll", choices = listOf("Yes", "No"), actions = listOf(GuidedOnboardingAction("vote")), intent = "poll")
+        val shown = GuidedOnboardingLogic.accept(poll, fallbacks::add)
+        assertEquals(2, fallbacks.size)
+        assertEquals(poll.copy(kind = "question", actions = emptyList()), shown)
+        assertFalse(GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Poll", guided = poll)))
+        assertFalse(GuidedOnboardingLogic.shouldBuildBeforeSending(OnboardingUiState(aiOptions = shown.choices, aiGuidedTurn = shown)))
+        assertEquals(listOf("Yes", "No"), GuidedOnboardingLogic.suggestedAnswers(OnboardingUiState(aiGuidedTurn = shown)))
+        val written = GuidedOnboardingLogic.accept(poll.copy(choices = emptyList()))
+        assertFalse(GuidedOnboardingLogic.shouldBuildBeforeSending(OnboardingUiState(aiOptions = written.choices, aiGuidedTurn = written)))
+
+        // Without a usable question an unknown kind is a failed turn, as before.
+        val summary = GuidedOnboardingTurn(2, "summary", "All set.", question = null, intent = "summary")
+        val unusable = listOf(summary, poll.copy(question = " "), poll.copy(choices = listOf("a", "b", "c", "d", "e")), poll.copy(choices = listOf("Yes", "yes")), poll.copy(choices = listOf("a".repeat(81))), poll.copy(response = ""))
+        for (invalid in unusable) {
+            assertThrows(IllegalArgumentException::class.java) { GuidedOnboardingLogic.isReady(OnboardingNextTurnResponse("Unknown", guided = invalid)) }
         }
     }
 
@@ -43,7 +71,7 @@ class GuidedOnboardingLogicTest {
         assertFalse(GuidedOnboardingLogic.shouldBuildBeforeSending(OnboardingUiState(aiOptions = emptyList(), aiGuidedTurn = recovery)))
         assertFalse(GuidedOnboardingLogic.shouldBuildBeforeSending(OnboardingUiState(aiOptions = emptyList(), aiGuidedTurn = question)))
         assertTrue(GuidedOnboardingLogic.shouldBuildBeforeSending(OnboardingUiState(aiOptions = emptyList())))
-        assertThrows(IllegalArgumentException::class.java) { GuidedOnboardingLogic.validate(recovery.copy(actions = listOf(GuidedOnboardingAction("unknown")))) }
+        assertThrows(IllegalArgumentException::class.java) { GuidedOnboardingLogic.accept(recovery.copy(actions = listOf(GuidedOnboardingAction("unknown")))) }
     }
 
     @Test fun `only the active answer mode can enable continuation`() {
@@ -55,6 +83,6 @@ class GuidedOnboardingLogicTest {
 
     @Test fun `guided labels replace legacy answers without splitting the message`() {
         assertEquals(question.choices, GuidedOnboardingLogic.suggestedAnswers(OnboardingUiState(aiGuidedTurn = question)))
-        GuidedOnboardingLogic.validate(question.copy(response = null, question = "どんな雰囲気が好きですか？"))
+        GuidedOnboardingLogic.accept(question.copy(response = null, question = "どんな雰囲気が好きですか？"))
     }
 }
