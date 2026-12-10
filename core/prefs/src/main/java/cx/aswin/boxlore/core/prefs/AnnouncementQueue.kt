@@ -17,6 +17,18 @@ data class AnnouncementSchedule(
     val lastShownSession: String? = null,
 )
 
+/** What this phone has done with a message id's notification ([AnnouncementQueue]). */
+enum class AnnouncementPushState {
+    /** Nothing yet: its notification may go up. */
+    NEW,
+
+    /** Its notification went up once; a resend only replaces it while it still shows. */
+    NOTIFIED,
+
+    /** The listener finished its card, or it was shown out: a resend posts nothing. */
+    DONE,
+}
+
 /**
  * The rules of the in-app message queue. A message without an id ([Announcement.schedule] null) is
  * the single slot older builds use: it waits until the listener dismisses it or acts on it, as it
@@ -45,11 +57,18 @@ object AnnouncementQueue {
 
     /**
      * The message whose card is up: [pinnedKey]'s while it is still eligible, so the card on screen
-     * stays put while the window changes; otherwise the first eligible message in arrival order.
+     * stays put while the window changes; otherwise the first eligible message that [goesFirst] (one
+     * that matters right now), else the first eligible one in arrival order.
      */
-    fun next(queue: List<Announcement>, pinnedKey: String?, nowMs: Long, session: String): Announcement? {
+    fun next(
+        queue: List<Announcement>,
+        pinnedKey: String?,
+        nowMs: Long,
+        session: String,
+        goesFirst: (Announcement) -> Boolean = { false },
+    ): Announcement? {
         val eligible = queue.filter { isEligible(it, nowMs, session) }
-        return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull()
+        return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull(goesFirst) ?: eligible.firstOrNull()
     }
 
     /** Whether a message with an id can be cleaned up: ended, or out of shows in an earlier session. */
@@ -76,6 +95,13 @@ object AnnouncementQueue {
             schedule = schedule.copy(shows = current.schedule?.shows ?: 0, lastShownSession = current.schedule?.lastShownSession),
         )
         return waiting.toMutableList().also { it[index] = updated }
+    }
+
+    /** A message id's [AnnouncementPushState]: done wins over notified. */
+    internal fun pushState(messageId: String, doneIds: List<String>, notifiedIds: List<String>): AnnouncementPushState = when (messageId) {
+        in doneIds -> AnnouncementPushState.DONE
+        in notifiedIds -> AnnouncementPushState.NOTIFIED
+        else -> AnnouncementPushState.NEW
     }
 
     /** [ids] with [added] at the end, without repeats, keeping the latest [MAX_DONE_IDS]. */

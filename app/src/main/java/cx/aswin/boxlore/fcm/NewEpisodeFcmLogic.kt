@@ -39,10 +39,22 @@ internal object NewEpisodeFcmLogic {
     /** Where a tap on the summary goes: the New Episodes tab of Your shows, the same link the widget opens. */
     const val NEW_EPISODES_ROUTE = "boxlore://library/subscriptions?tab=1"
 
+    /** Announcements without a `message_id` share this many notifications, as older builds did. */
     const val MAX_ANNOUNCEMENT_SLOTS = 4
     const val ANNOUNCEMENT_NOTIFICATION_ID_BASE = 20_000
     const val ANNOUNCEMENT_REQUEST_CODE_BASE = 20_000
     const val ANNOUNCEMENT_ACTION_REQUEST_CODE_BASE = 20_100
+
+    /**
+     * A message with a `message_id` posts under this id with its own tag ([announcementTag]), clear of
+     * the shared slots; its taps use these request codes, told apart by the tag as their identifier.
+     */
+    const val ANNOUNCEMENT_TAGGED_NOTIFICATION_ID = 20_050
+    const val ANNOUNCEMENT_TAGGED_REQUEST_CODE = 20_050
+    const val ANNOUNCEMENT_TAGGED_ACTION_REQUEST_CODE = 20_150
+
+    /** The notification tag and tap identifier of message [messageId]. */
+    fun announcementTag(messageId: String): String = "message:$messageId"
 
     /**
      * The hashed slot (0..15) older builds posted a show's untagged notification in, at
@@ -126,6 +138,7 @@ internal object NewEpisodeFcmLogic {
         notificationType: String = "push",
         podcastId: String? = null,
         episodeId: String? = null,
+        messageId: String? = null,
     ): Intent {
         val intent =
             Intent(Intent.ACTION_VIEW).apply {
@@ -139,6 +152,9 @@ internal object NewEpisodeFcmLogic {
                 }
                 if (!episodeId.isNullOrBlank()) {
                     putExtra("episode_id", episodeId)
+                }
+                if (!messageId.isNullOrBlank()) {
+                    putExtra("message_id", messageId)
                 }
             }
         val safeRoute = PushTargetRouteAllowlist.sanitize(targetRoute)

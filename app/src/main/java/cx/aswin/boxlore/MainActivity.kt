@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
                 targetRoute =
                 intent.getStringExtra("target_route")
                     ?: intent.data?.toString(),
+                messageId = intent.getStringExtra("message_id"),
             )
         }
     }
