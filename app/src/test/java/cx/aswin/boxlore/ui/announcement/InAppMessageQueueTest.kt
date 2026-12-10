@@ -21,7 +21,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -471,11 +470,13 @@ class InAppMessageQueueTest {
         compose.onNodeWithText("Search").assertDoesNotExist()
 
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
-        // Half open, its panel has only the lower half: the question still shows first, and Not now sets it aside.
+        // Half open, its panel has only the lower half: the question still shows first, and Not now, in reach without a scroll, sets it aside.
         compose.walkWindows(window, BoxloreTestWindows.FOLD_TABLETOP) {
-            val question = compose.onNodeWithText("How do you find new shows?").fetchSemanticsNode()
-            assertEquals("The question shows whole", question.size.height.toFloat(), question.boundsInRoot.height, 1f)
-            compose.onNodeWithText("Not now").performScrollTo().performClick()
+            listOf("How do you find new shows?", "Not now").forEach { text ->
+                val node = compose.onNodeWithText(text).fetchSemanticsNode()
+                assertEquals("$text shows whole", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+            }
+            compose.onNodeWithText("Not now").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Search").assertDoesNotExist()
         }
