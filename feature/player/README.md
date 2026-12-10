@@ -15,7 +15,7 @@ Used by `:app`:
 - `PlayerSheetActions`: episode and show navigation, `onSheetInteractionChanged` (full player visible, sheet dragging or fullscreen video, so the shell can pause browsing-driven morphs) `onOpenRequest` (lets the host open the player elsewhere instead of expanding the sheet) and `onExpandRequestHandled` (the sheet has acted on an outside open request, so the host clears it and a recomposed sheet never replays it).
 - `v2.FullPlayerV2` with `FullPlayerDependencies`, `FullPlayerDisplay` and `FullPlayerActions`: the full player, also hosted directly by the tablet shell as a pane or docked player.
 - `v2.MiniPlayerV2` with `MiniPlayerContent`, `MiniPlayerColors` and `MiniPlayerActions`: the collapsed bar.
-- `RetainedPlayerPresentation(tabletLayout)` and `playerPresentationController()`: an app-owned scope that keeps supporting tabs, transient controls and expanded state while the same episode moves between pane, docked and sheet presentations.
+- `RetainedPlayerPresentation(tabletLayout)` and `playerPresentationController()`: an app-owned scope that keeps supporting tabs, transient controls and expanded state while the same episode moves between pane, docked and sheet presentations. Setting `expanded` to false closes an open sheet.
 - `PlayerFullscreenOverlay` and `LocalPlayerFullscreenRequest`: let the tablet shell own full-window video and transcript overlays.
 - `rememberPlayerColors` / `PlayerColors`: the artwork-derived player scheme and mini-bar colours.
 - `QueueSheetContent`, `QueueSheetActions`, `ChaptersSheetContent`, `TranscriptView`, `FullscreenTranscriptScreen`, `PlayerControls`, `SeekDurationIcon` and `formatTime`: shared sub-surfaces and helpers.
