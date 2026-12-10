@@ -62,8 +62,8 @@ object PushTargetRouteAllowlist {
 /**
  * Whether a linked [route] closes an open tablet detail before it opens. Feedback (a reply notification)
  * always replaces the detail; any other screen except a show or episode closes it only when the detail
- * covers the primary pane, so the linked screen is never left hidden beneath it. In a split the detail
- * stays beside the linked screen.
+ * covers the primary pane whenever it shows (even while hidden for now), so the linked screen is never
+ * left beneath it. In a split the detail stays beside the linked screen.
  */
 fun routeClosesDetails(route: String, detailCoversPrimary: Boolean): Boolean = when {
     route == "feedback" || route.startsWith("feedback?") -> true

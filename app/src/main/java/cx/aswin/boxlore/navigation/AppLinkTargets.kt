@@ -66,7 +66,7 @@ internal fun tabletLinkTargets(
     canNavigate = { navigation().primary.hasRoute(it) },
     navigate = { route ->
         val tablet = navigation()
-        if (routeClosesDetails(route, tablet.detailCoversPrimary)) tablet.closeDetails()
+        if (routeClosesDetails(route, tablet.detailCoversPrimaryWhenShown)) tablet.closeDetails()
         tablet.immersive = false
         tablet.navigate(tablet.primary, route)
     },

@@ -46,6 +46,13 @@ internal class TabletDetailNavigation(
     /** True when the visible detail occupies the primary pane's bounds instead of sitting beside it. */
     var detailCoversPrimary by mutableStateOf(false)
 
+    /**
+     * True when an open detail, shown or hidden for now (behind Account, say), covers the primary pane
+     * whenever it shows: this window has no pane beside browsing. Links read it, so a screen they open
+     * is never covered when a hidden detail comes back.
+     */
+    var detailCoversPrimaryWhenShown by mutableStateOf(false)
+
     fun navigate(source: NavHostController, route: String, options: NavOptionsBuilder.() -> Unit = {}) {
         if (isArtworkDetailRoute(route) && (splitAllowed || source === detail)) {
             immersive = false

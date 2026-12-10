@@ -461,6 +461,20 @@ class TabletAppShellTest {
             }
         }
         assertEquals(windows.size, external.size)
+        // A show hidden for now (a page without the player is up) closes where it would cover the
+        // linked screen once it shows again, and stays where it would come back beside it.
+        listOf(BoxloreTestWindows.W600_H900 to false, BoxloreTestWindows.TABLET to true).forEach { (size, split) ->
+            openShowAt(size)
+            fixture.compose.runOnIdle { allowed.value = false }
+            advance()
+            assertTrue("hidden at $size", navigation.hasDetail && !navigation.detailCoversPrimary)
+            fixture.compose.runOnUiThread { assertTrue(openAppLink("settings?page=privacy", LinkOrigin.Trusted, links)) }
+            advance()
+            fixture.compose.runOnIdle { allowed.value = true }
+            advance()
+            assertEquals("shown again at $size", split, navigation.hasDetail)
+            assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
+        }
         // A reply notification's Feedback replaces the show even beside it.
         listOf("feedback", "boxlore://feedback").forEach { link ->
             openShowAt(BoxloreTestWindows.TABLET)
@@ -503,6 +517,11 @@ class TabletAppShellTest {
                 BoxloreWindowLayout(840f, 600f),
                 BoxloreWindowLayout(839f, 600f),
                 BoxloreTestWindows.TABLET,
+                // A foldable flat, then half open as a book and as a tabletop, and flat again.
+                BoxloreTestWindows.FOLD_FLAT,
+                BoxloreTestWindows.FOLD_BOOK,
+                BoxloreTestWindows.FOLD_TABLETOP,
+                BoxloreTestWindows.FOLD_FLAT,
             )
             windows.forEachIndexed { index, size ->
                 fixture.compose.runOnIdle { window.value = size }
@@ -513,6 +532,20 @@ class TabletAppShellTest {
                 assertEquals("after $size", index + 1, external.size)
                 assertTrue("after $size", card.value != null && navigation.hasDetail)
             }
+            // Half open as a book, a Settings button opens its page and the card goes; the show stays
+            // only where it sits beside the page.
+            fixture.compose.runOnIdle { window.value = BoxloreTestWindows.FOLD_BOOK }
+            advance()
+            val beside = !navigation.detailCoversPrimaryWhenShown
+            fixture.compose.runOnIdle { card.value = news.copy(route = "settings?page=privacy", showActionInApp = true, actionLabel = "Open Settings", timestamp = 3) }
+            advance()
+            fixture.compose.onNodeWithText("Open Settings").performClick()
+            advance()
+            assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
+            assertTrue(card.value == null)
+            assertEquals(beside, navigation.hasDetail)
+            // Half open as a tabletop with a show open, Feedback replaces the show.
+            openShowAt(BoxloreTestWindows.FOLD_TABLETOP)
             fixture.compose.runOnIdle { card.value = news.copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback", timestamp = 2) }
             advance()
             fixture.compose.onNodeWithText("Open Feedback").performClick()
