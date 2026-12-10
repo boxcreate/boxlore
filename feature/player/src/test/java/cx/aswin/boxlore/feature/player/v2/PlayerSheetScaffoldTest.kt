@@ -155,9 +155,39 @@ class PlayerSheetScaffoldTest {
         back()
         assertEquals("Back leaves the page the link opened", 1, pageBacks)
         // The mini player opens it again.
+        reopenFromMiniPlayer()
+        // Back cutting a close short closes the player, and the host's next close still applies.
+        cutShortHostClose { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertFalse(fullPlayerShown() || store.expanded)
+        reopenFromMiniPlayer()
+        compose.runOnIdle { store.expanded = false }
+        compose.waitForIdle()
+        assertFalse("A later link still closes the player", fullPlayerShown())
+        // An open request cutting a close short keeps the player open, and the host's next close still applies.
+        reopenFromMiniPlayer()
+        cutShortHostClose { openRequest.longValue = 3_000L }
+        assertTrue(fullPlayerShown() && store.expanded)
+        compose.runOnIdle { store.expanded = false }
+        compose.waitForIdle()
+        assertFalse(fullPlayerShown())
+    }
+
+    private fun reopenFromMiniPlayer() {
         compose.onNodeWithText(episode.title).performClick()
         compose.waitForIdle()
         assertTrue(fullPlayerShown() && store.expanded)
+    }
+
+    /** The host closes the player, as a link does, and [takeOver] acts while the sheet is still closing. */
+    private fun cutShortHostClose(takeOver: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { store.expanded = false }
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(EXPANSION_UNDER_WAY_MS)
+        assertTrue("The sheet is still closing", fullPlayerShown())
+        compose.runOnUiThread(takeOver)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     private fun back() {
