@@ -120,6 +120,7 @@ internal fun PollMessageHost(
             parts,
             scroll,
             dismiss = close,
+            allWordsInView = true,
             words = { if (answered) PollThanks() else PollQuestion(parts, poll.choices, answer) },
         ) { modifier, _ ->
             if (answered) {

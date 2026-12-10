@@ -123,22 +123,25 @@ private fun AnnouncementSheetHost(
  * buttons fit the panel's own room ([announcementFit]): in a short panel [buttons] is asked for one
  * compact row, which only counts as shorter when [buttonRow] says it has one. The close icon goes
  * through [dismiss], swiping it away and Back through [setAside]; a tap outside leaves it open.
+ * With [allWordsInView], all of [words] counts when the header is sized, not just their start.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongParameterList") // The sheet's parts, scroll, two ways to close, two fit hints and two slots.
 internal fun AnnouncementSheetFrame(
     parts: AnnouncementParts,
     bodyScroll: ScrollState,
     dismiss: () -> Unit,
     setAside: () -> Unit = dismiss,
     buttonRow: Boolean = false,
+    allWordsInView: Boolean = false,
     words: @Composable () -> Unit,
     buttons: @Composable (modifier: Modifier, compact: Boolean) -> Unit,
 ) {
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
     val windowHeight = LocalBoxloreWindowLayout.current.heightDp.dp
     val picture = parts.imageUrl != null
-    val wordsRoom = announcementWordsRoom()
+    val wordsRoom = if (allWordsInView) Dp.Infinity else announcementWordsRoom()
     val measures = remember { AnnouncementMeasures() }
     BoxloreModalBottomSheet(
         onDismissRequest = setAside,

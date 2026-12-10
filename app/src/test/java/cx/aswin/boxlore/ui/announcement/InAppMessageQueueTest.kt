@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.width
 import androidx.lifecycle.Lifecycle
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.AnnouncementOutcome
@@ -126,6 +127,25 @@ class InAppMessageQueueTest {
         schedule = AnnouncementSchedule(id, maxShows = maxShows),
         poll = AnnouncementPoll("survey-1", "question-1", listOf("Search", LONG_ANSWER)),
     )
+
+    @Test
+    @Config(qualifiers = "w914dp-h610dp-mdpi")
+    fun `in a short window a poll's header gives way so every answer shows without scrolling`() {
+        window.value = BoxloreWindowLayout(914f, 610f)
+        queue.value = listOf(
+            poll("poll-1", at = 1).copy(
+                title = "Where do you listen most?",
+                body = "One tap, and it helps us decide what to build next.",
+                poll = AnnouncementPoll("survey-1", "question-1", listOf("On a walk or run", "In the car", "At home")),
+            ),
+        )
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        listOf("Where do you listen most?", "On a walk or run", "In the car", "At home", "Not now").forEach { text ->
+            val node = compose.onNodeWithText(text).fetchSemanticsNode()
+            assertEquals("$text shows whole without scrolling", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+        }
+    }
 
     /** How the answer's own text was laid out in its button. */
     private fun answerLayout(text: String): TextLayoutResult {
