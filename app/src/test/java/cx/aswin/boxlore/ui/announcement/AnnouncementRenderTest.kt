@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -335,6 +337,19 @@ class AnnouncementRenderTest {
         compose.onNodeWithText("Not now").performClick()
         compose.waitForIdle()
         assertEquals(1, dismissed)
+    }
+
+    @Test fun `a long button label wraps onto centred lines`() {
+        window.value = BoxloreTestWindows.PHONE
+        val label = "Open your whole Library with every show, every episode and every playlist you saved on any of your devices"
+        render(tip().copy(actionLabel = label))
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.single()
+        assertTrue("Wraps onto ${layout.lineCount} lines", layout.lineCount > 1)
+        (0 until layout.lineCount).forEach { line ->
+            assertEquals("Line $line centred", layout.getLineLeft(line), layout.size.width - layout.getLineRight(line), 6f)
+        }
     }
 
     @Test fun `a question has Echo in its header and its label, and a tip draws its list as steps`() {
