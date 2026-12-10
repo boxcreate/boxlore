@@ -32,16 +32,17 @@ import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 /**
  * A message's picture in place of the header art, drawn whole and never cropped: a banner at its own
  * 16:9 ([announcementPictureSize]), a `cover` fitted inside a panel of the type's colour, which also
- * shows while the picture loads. Nothing is drawn over it; its label and close icon sit above it in
- * [AnnouncementPictureBar]. A picture that fails to load gives way to the header art.
+ * shows while the picture loads, no taller than [maxHeight] ([announcementPictureRoom]). Nothing is
+ * drawn over it; its label and close icon sit above it in [AnnouncementPictureBar]. A picture that
+ * fails to load gives way to the header art.
  */
 @Composable
-internal fun AnnouncementPicture(parts: AnnouncementParts, windowHeight: Dp, modifier: Modifier = Modifier) {
+internal fun AnnouncementPicture(parts: AnnouncementParts, maxHeight: Dp, modifier: Modifier = Modifier) {
     val url = parts.imageUrl ?: return
     val cover = parts.announcement.imageStyle == "cover"
     val colors = announcementRoleColors(MaterialTheme.colorScheme, parts.kind.role)
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val size = announcementPictureSize(cover, maxWidth, windowHeight)
+        val size = announcementPictureSize(cover, maxWidth, maxHeight)
         Box(Modifier.size(size).clip(RoundedCornerShape(24.dp)).background(colors.container).testTag(ANNOUNCEMENT_HEADER_TAG)) {
             AsyncImage(
                 model = url,
@@ -92,16 +93,18 @@ internal fun AnnouncementLabelPill(text: String, kind: AnnouncementKind, colors:
 /** A picture is at most this share of the window's height, so the title still shows below it. */
 internal const val ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE = 0.4f
 
+/** The shortest a picture is drawn, however little room its panel has. */
+internal val ANNOUNCEMENT_PICTURE_MIN_HEIGHT = 72.dp
+
 /** The height of the panel a `cover` picture sits in, at most. */
 internal val ANNOUNCEMENT_COVER_PANEL_HEIGHT = 220.dp
 
 /**
  * How big a picture is drawn in [width]: a banner at 16:9, the whole width while that keeps it within
- * [ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE] of [windowHeight], else narrower at the same 16:9. A
- * [cover] keeps the whole width for its panel, as tall as [ANNOUNCEMENT_COVER_PANEL_HEIGHT] allows.
+ * [maxHeight], else narrower at the same 16:9. A [cover] keeps the whole width for its panel, as
+ * tall as [ANNOUNCEMENT_COVER_PANEL_HEIGHT] and [maxHeight] allow.
  */
-internal fun announcementPictureSize(cover: Boolean, width: Dp, windowHeight: Dp): DpSize {
-    val maxHeight = windowHeight * ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE
+internal fun announcementPictureSize(cover: Boolean, width: Dp, maxHeight: Dp): DpSize {
     if (cover) return DpSize(width, minOf(ANNOUNCEMENT_COVER_PANEL_HEIGHT, maxHeight))
     val height = width * 9f / 16f
     return if (height <= maxHeight) DpSize(width, height) else DpSize(maxHeight * 16f / 9f, maxHeight)
