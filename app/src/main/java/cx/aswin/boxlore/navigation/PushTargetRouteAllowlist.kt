@@ -49,6 +49,17 @@ object PushTargetRouteAllowlist {
     }
 
     /**
+     * Whether [route] names a screen boxlore has: an exact route, with or without a query, or a show or an
+     * episode with its ID. Broader than this, [isAllowed] lets an unknown page through for a screen to refuse.
+     */
+    fun namesScreen(route: String): Boolean {
+        val path = route.trim().substringBefore('?')
+        return path in exactRoutes || screenPrefixes.any { path.startsWith(it) && path.length > it.length }
+    }
+
+    private val screenPrefixes = listOf("podcast/", "episode/")
+
+    /**
      * Returns a navigable route string, or null if not allowed.
      * App-scheme URIs are returned unchanged for [androidx.navigation.NavController.handleDeepLink].
      */
