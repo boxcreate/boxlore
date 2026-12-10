@@ -6,6 +6,7 @@ import android.content.Intent
 import cx.aswin.boxlore.BoxLoreApplication
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.fcm.FcmPayloadParser
+import cx.aswin.boxlore.fcm.PushTextFallbacks
 import cx.aswin.boxlore.fcm.toAnnouncement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +19,7 @@ class AnnouncementTestReceiver : BroadcastReceiver() {
         if (!BuildConfig.BOXLORE_ISOLATED_TESTS || intent.action != "cx.aswin.boxlore.TEST_ANNOUNCEMENT") return
         val json = runCatching { JSONObject(intent.getStringExtra("payload") ?: return) }.getOrNull() ?: return
         val data = json.keys().asSequence().associateWith { json.optString(it) } + mapOf("test_mode" to "true", "release_version_code" to "0")
-        val parsed = FcmPayloadParser.parse(data)
+        val parsed = FcmPayloadParser.parse(data, PushTextFallbacks.from(context))
         if (parsed.title.isBlank() || parsed.body.isBlank()) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
