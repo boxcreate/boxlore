@@ -105,14 +105,26 @@ def plan_digest(plan):
     return hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+# The categories the support server lists. Feedback opened with any other shows and sends Feature idea.
+FEEDBACK_CATEGORIES = ("feature", "bug", "audio", "other")
+
+
 def openable_link(args):
     """The arguments with a card's plain app screen in its boxlore:// form (library -> boxlore://library).
 
     boxlore 0.0.35 and older open a card's link only in that form: a plain screen closes the card and
-    opens nothing. Notifications open both forms on every version. It runs before the plan, which the
-    console shares rule for rule, so a preview and its send turn the same input into the same link.
+    opens nothing. Notifications open both forms on every version. A Feedback link must name one of
+    FEEDBACK_CATEGORIES, if any. It runs before the plan, which the console shares rule for rule, so a
+    preview and its send turn the same input into the same link.
     """
+    from urllib.parse import parse_qs
+
     route = getattr(args, "route", "").strip()
+    screen = route.split("://", 1)[1] if route.startswith(("boxlore://", "boxcast://")) else route
+    if screen.startswith("feedback?"):
+        categories = parse_qs(urlparse(screen).query).get("category", [])
+        if any(category.strip() not in FEEDBACK_CATEGORIES for category in categories):
+            raise ValueError("A Feedback link's category must be one of " + ", ".join(FEEDBACK_CATEGORIES))
     if not route or LINK_SCHEME.match(route) or args.type not in ("in-app", "both"):
         return args
     return argparse.Namespace(**{**vars(args), "route": "boxlore://" + route})
