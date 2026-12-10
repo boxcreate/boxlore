@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -101,24 +102,44 @@ internal fun AnnouncementHeader(parts: AnnouncementParts, metrics: AnnouncementH
     }
 }
 
-/** A picture when the message has one that loads, else Echo for a question, else the type's shapes. */
+/**
+ * A message's picture in place of the header art, drawn whole and never cropped: a banner at its own
+ * 16:9 ([announcementPictureSize]), a `cover` fitted inside a panel of the type's colour, which also
+ * shows while the picture loads. Nothing is drawn over it; its label and close icon sit above it in
+ * [AnnouncementPictureBar]. A picture that fails to load gives way to the header art.
+ */
+@Composable
+internal fun AnnouncementPicture(parts: AnnouncementParts, windowHeight: Dp, modifier: Modifier = Modifier) {
+    val url = parts.imageUrl ?: return
+    val cover = parts.announcement.imageStyle == "cover"
+    val colors = announcementRoleColors(MaterialTheme.colorScheme, parts.kind.role)
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val size = announcementPictureSize(cover, maxWidth, windowHeight)
+        Box(Modifier.size(size).clip(RoundedCornerShape(24.dp)).background(colors.container).testTag(ANNOUNCEMENT_HEADER_TAG)) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(if (cover) 16.dp else 0.dp).testTag(ANNOUNCEMENT_IMAGE_TAG),
+                onError = { parts.onImageError() },
+            )
+        }
+    }
+}
+
+/** The row above a picture: the type's label at the start and the close icon at the end, clear of the picture. */
+@Composable
+internal fun AnnouncementPictureBar(parts: AnnouncementParts, dismiss: () -> Unit, containerColor: Color, modifier: Modifier = Modifier) {
+    val colors = announcementRoleColors(MaterialTheme.colorScheme, parts.kind.role)
+    Box(modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp)) {
+        parts.label?.let { AnnouncementLabelPill(it, parts.kind, colors, Modifier.align(Alignment.CenterStart).padding(end = 56.dp)) }
+        AnnouncementCloseButton(dismiss, containerColor, Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+/** Echo for a question, else the type's shapes. */
 @Composable
 private fun BoxScope.HeaderArt(parts: AnnouncementParts, metrics: AnnouncementHeaderMetrics, colors: AnnouncementColors) {
-    val url = parts.imageUrl
-    if (url != null) {
-        val cover = parts.announcement.imageStyle == "cover"
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = if (cover) ContentScale.Fit else ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-                .padding(if (cover) 16.dp else 0.dp)
-                .padding(top = if (cover) metrics.topInset else 0.dp)
-                .testTag(ANNOUNCEMENT_IMAGE_TAG),
-            onError = { parts.onImageError() },
-        )
-        return
-    }
     val faint = if (LocalEffectiveDarkTheme.current) 0.14f else 0.12f
     Box(Modifier.matchParentSize().padding(top = metrics.topInset)) {
         if (parts.kind == AnnouncementKind.QUESTION) {
@@ -174,35 +195,44 @@ private fun BoxScope.Decoration(polygon: RoundedPolygon, size: Dp, color: Color,
     )
 }
 
-/** The type's label: one line in a solid pill of the role colour, ringed in the surface behind it. */
+/** The type's label on the header's edge, ringed in the surface behind it. */
 @Composable
 private fun AnnouncementLabel(text: String, kind: AnnouncementKind, colors: AnnouncementColors, ringColor: Color) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.background(ringColor, CircleShape).padding(4.dp)
-                .heightIn(min = 32.dp).background(colors.accent, CircleShape).padding(start = 11.dp, end = 14.dp)
-                .testTag(ANNOUNCEMENT_LABEL_TAG),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(announcementIcon(kind), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
-            Text(
-                text,
-                Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = GoogleSansWeight.semiBold,
-                color = colors.onAccent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        AnnouncementLabelPill(text, kind, colors, Modifier.background(ringColor, CircleShape).padding(4.dp))
     }
 }
 
-/** The title and body on one centre line; long bodies read start-aligned, list lines go in steps. */
+/** The type's label: one line in a solid pill of the role colour. */
+@Composable
+private fun AnnouncementLabelPill(text: String, kind: AnnouncementKind, colors: AnnouncementColors, modifier: Modifier = Modifier) {
+    Row(
+        modifier.heightIn(min = 32.dp).background(colors.accent, CircleShape).padding(start = 11.dp, end = 14.dp)
+            .testTag(ANNOUNCEMENT_LABEL_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(announcementIcon(kind), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
+        Text(
+            text,
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = GoogleSansWeight.semiBold,
+            color = colors.onAccent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * The title and body on one centre line; long bodies read start-aligned, list lines go in steps. They
+ * sit closer to a header whose label hangs below its edge; a picture's label is in the row above it.
+ */
 @Composable
 internal fun AnnouncementWords(parts: AnnouncementParts, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = if (parts.label != null) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val labelBelowHeader = parts.label != null && parts.imageUrl == null
+    Column(modifier.fillMaxWidth().padding(top = if (labelBelowHeader) 14.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             parts.announcement.title,
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics { heading() },
@@ -292,9 +322,10 @@ internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<Announcem
 }
 
 /**
- * The close icon every message keeps in its top end corner, over the header ([ANNOUNCEMENT_CLOSE_INSET]
- * in from its corner) in every presentation and whatever the scroll. It sits on a solid circle of the
- * surface behind the message ([containerColor]) so it reads over any header colour or picture.
+ * The close icon every message keeps in its top end corner whatever the scroll: over the header art
+ * ([ANNOUNCEMENT_CLOSE_INSET] in from its corner), or in the row above a picture so it never covers
+ * it. It sits on a solid circle of the surface behind the message ([containerColor]) so it reads over
+ * any header colour.
  */
 @Composable
 internal fun AnnouncementCloseButton(onClick: () -> Unit, containerColor: Color, modifier: Modifier = Modifier) {
