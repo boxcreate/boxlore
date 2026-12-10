@@ -107,9 +107,14 @@ internal class TabletDetailNavigation(
         playerPresentation?.expanded = false
     }
 
-    /** Whether the primary pane already shows the screen that [request]'s link opened. */
+    /**
+     * Whether the primary pane already shows the screen that [request]'s link opened. Navigation also hands a
+     * cold start's link to the start destination, so the screen showing must be one the link opens.
+     */
     private fun showsLink(request: NavDeepLinkRequest): Boolean {
-        val arguments = primary.currentBackStackEntry?.arguments ?: return false
+        val entry = primary.currentBackStackEntry ?: return false
+        if (!entry.destination.hasDeepLink(request)) return false
+        val arguments = entry.arguments ?: return false
         return BundleCompat.getParcelable(arguments, NavController.KEY_DEEP_LINK_INTENT, Intent::class.java)?.data == request.uri
     }
 

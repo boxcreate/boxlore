@@ -134,7 +134,8 @@ internal fun canOpenAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTa
  */
 internal fun isOpenableLink(raw: String?): Boolean = when (val action = parseAppAction(raw, LinkOrigin.Trusted)) {
     null -> false
-    is AppAction.Link -> action.uri.isWebLink() || action.fallbackRoute != null
+    is AppAction.Link -> action.uri.isWebLink() || action.fallbackRoute?.let(PushTargetRouteAllowlist::namesScreen) == true
+    is AppAction.Navigate -> PushTargetRouteAllowlist.namesScreen(action.route)
     else -> true
 }
 

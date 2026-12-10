@@ -349,6 +349,21 @@ class PushActionRouterTest {
         }
     }
 
+    @Test fun `a link waiting for the router survives recreation, and an opened one never repeats`() {
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/1"))
+        val fresh = Intent(link)
+        assertTrue(launchLinkOnCreate(fresh, saved = null) {} === fresh)
+        assertNull(launchLinkOnCreate(Intent(link), saved = android.os.Bundle()) {})
+        val saved = android.os.Bundle().apply { putPendingLaunchLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=privacy")) }
+        assertEquals("settings?page=privacy", launchLinkOnCreate(Intent(link), saved) {}?.getStringExtra(TARGET_ROUTE_EXTRA))
+    }
+
+    @Test fun `a notification button names only a screen boxlore has`() {
+        val screens = listOf("boxlore://podcast/1", "episode/2", "boxlore://library/subscriptions?tab=1", "settings?page=privacy")
+        (screens + listOf("https://example.org/news", "boxlore://updates")).forEach { assertTrue(it, isOpenableLink(it)) }
+        listOf("boxlore://library/nope", "library/nope", "boxlore://podcast/", "feedbackx", null).forEach { assertFalse("$it", isOpenableLink(it)) }
+    }
+
     @Test fun `unmatched verified App Links cannot reopen boxlore through the external fallback`() {
         render()
         val uri = Uri.parse("https://aswin.cx/boxlore/share?type=unknown")
