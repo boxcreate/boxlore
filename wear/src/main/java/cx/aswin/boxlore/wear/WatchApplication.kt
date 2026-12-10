@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.wear
 
 import android.app.Application
+import cx.aswin.boxlore.core.wearlink.WearLinkCodec
 import cx.aswin.boxlore.wear.cloud.NoWatchAccount
 import cx.aswin.boxlore.wear.cloud.WatchAccount
 import cx.aswin.boxlore.wear.data.WatchLibrary
@@ -29,6 +30,7 @@ class WatchApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        WearLinkCodec.onDecodeFailure = { type -> android.util.Log.w("WatchLink", "Unreadable $type from the phone") }
         container = WatchContainerFactory.create(this)
     }
 }

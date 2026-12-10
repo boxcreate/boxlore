@@ -11,16 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Playback setting `close_player_at_queue_end`, off by default and kept in library backups. `PlaybackIntroOutroController` and `ContextQueueContinuationCoordinator` report a run-out queue through `PlaybackLifecycleSignals.queueRanOut`, and `QueueEndPlayerCloser` clears the session with `PlaybackRepository.clearSession()` when the setting is on. ([#1333](https://github.com/boxcreate/boxlore/pull/1333)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- `X-App-Client` header (`ClientIdentity`: `form`, `build`, `caps`) on every request through `NetworkModule`'s clients and session exchanges. Phone/tablet come from `ClientFormFactor`, which the tablet notice also uses, and the form is saved in `boxlore_prefs` as `client_form`. TV and watch send `form=tv`/`form=watch` with the shared release number (`BOXLORE_RELEASE_CODE`). Caps start at 1 for each app. ([#1338](https://github.com/boxcreate/boxlore/pull/1338)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Changed
 - Android TV: Search also asks `v2/search/semantic` and lists up to 12 episodes under the shows (`TvCatalog.searchEpisodes`). ([#1330](https://github.com/boxcreate/boxlore/pull/1330)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Removed the never-used `v2-discovery-off` kill switch and the v1 discovery code, API methods and tests behind it; discovery calls only the `/v2` routes. ([#1331](https://github.com/boxcreate/boxlore/pull/1331)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 - Show search and the OPML title search use `/v2/search` (`apple=1`, queries cut to 200 characters) instead of v1 `/search`. ([#1331](https://github.com/boxcreate/boxlore/pull/1331)) <!-- impact:no-user-impact --> <!-- copy:locked -->
+- Removed the retired announcement composer, its preview sync script, Node contract test and CI step; announcements are sent with the `send-notification.yml` workflow's preview and approval digest. ([#1336](https://github.com/boxcreate/boxlore/pull/1336)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
 - `IdleSessionHandoff` no longer hands a completed episode from cloud sync to an empty miniplayer. ([#1333](https://github.com/boxcreate/boxlore/pull/1333)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Android TV: Home's top card keeps its cover square (`NowPlayingCardRules.coverSide`), Your shows and the rail's now-playing cover use rounded squares instead of circles, and the seek bar leaves out parts too short to read as a bar (`SeekTrackRules`). ([#1330](https://github.com/boxcreate/boxlore/pull/1330)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Show page episode cards centre their picture against a taller title and description in the phone layout, and the loading skeleton matches (`EpisodeListItem`, `EpisodeCardSkeleton`). ([#1332](https://github.com/boxcreate/boxlore/pull/1332)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - The Daily's spotlight pads its content inside the pressed and selected area and selects with the episode cards' fill and accent ring (`DailySpotlight`). ([#1332](https://github.com/boxcreate/boxlore/pull/1332)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - `CoverHeroGridCard`: tile shades are drawn while the card peeks, and `heroPeekFade` now covers only `CoverTileCopy`'s words. ([#1334](https://github.com/boxcreate/boxlore/pull/1334)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Unknown or newer server data (update manifests, push types, catalog schemas and layouts) is skipped or narrowed instead of failing; cloud sync still decodes strictly. ([#1337](https://github.com/boxcreate/boxlore/pull/1337)) <!-- impact:no-user-impact --> <!-- copy:locked -->
+- Flaky `UnfinishedEpisodeStoreTest` and `SmartDownloadSyncNowTest` runs in CI. ([#1346](https://github.com/boxcreate/boxlore/pull/1346)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ## [v0.0.35] - 2026-12-04
 
 ### Changed

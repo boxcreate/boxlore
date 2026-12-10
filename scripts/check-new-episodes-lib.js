@@ -154,17 +154,17 @@ async function resolveTrackedRelease({ podcastId, podcastData, existing, fetchRs
 /**
  * Puts the episode's served ID in a push (own-episode-IDs plan P2): a Podcast Index ID can change
  * or belong to a renumbered episode, the served ID never does. Without one (an episode only the feed
- * lists that no one has been served yet, or the lookup failed) the push opens the show instead, so
- * a push never carries an ID that could point at the wrong episode.
+ * lists that no one has been served yet, or the lookup failed) the push carries no episode ID and the
+ * phone opens the show, so a push never carries an ID that could point at the wrong episode. Pushes
+ * carry no tap route: every app build makes it from `podcastId` and `episodeId`.
  */
 function applyServedId(data, podcastId, servedId) {
     const out = { ...data };
+    delete out.route;
     if (servedId != null && /^[1-9][0-9]{0,15}$/.test(String(servedId))) {
         out.episodeId = String(servedId);
-        out.route = `boxlore://episode/${servedId}?autoplay=false`;
     } else {
         delete out.episodeId;
-        out.route = `boxlore://podcast/${canonicalPodcastId(podcastId)}`;
     }
     return out;
 }
@@ -599,9 +599,6 @@ function buildRssFcmData({
     };
     if (matched && piEpisode && piEpisode.id) {
         data.episodeId = String(piEpisode.id);
-        data.route = `boxlore://episode/${piEpisode.id}?autoplay=false`;
-    } else {
-        data.route = `boxlore://podcast/${podcastId}`;
     }
     return omitEmpty(data);
 }
@@ -617,7 +614,6 @@ function buildPiFcmData({ podcastId, piEpisode, feedUrl }) {
         image: String(piEpisode.image || piEpisode.feedImage || ''),
         // R6: the working address rides along, as it does in RSS pushes.
         feedUrl: feedUrl || '',
-        route: `boxlore://episode/${episodeId}?autoplay=false`,
     });
 }
 
