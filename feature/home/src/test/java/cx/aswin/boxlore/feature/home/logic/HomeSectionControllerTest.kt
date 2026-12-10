@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test
  * When Home asks for its section and what it draws meanwhile, with a fake store and server on a
  * virtual clock: a stored answer draws with no request, an answer within 3 s draws on this load,
  * a late one waits for the next load or daypart change, revalidation swaps in one step, failures
- * back off, refusals hold, and travel asks again.
+ * back off, refusals hold, travel asks again, and a phone showing the built-in section takes the
+ * server's section again when what it held runs out.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeSectionControllerTest {
@@ -115,26 +116,26 @@ class HomeSectionControllerTest {
     }
 
     @Test
-    fun `a late answer waits for the next daypart change, never ON_START, or the next Home load`() = runTest {
+    fun `a late answer draws at the next Home load, never mid-view or at ON_START, and the daypart edge asks for the next section`() = runTest {
         val port = FakePort { testScheduler.currentTime }
         val home = Harness(this, port)
         home.controller.onKey(key)
+        home.controller.onStart()
         advanceTimeBy(3_001)
         assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_TIMEOUT), home.display)
 
         advanceTimeBy(1_000)
-        val late = port.section("default_evening")
+        // As with the default schedule, the answer holds until its section ends, at the app's own daypart edge.
+        val edge = testScheduler.currentTime + 4 * HOUR
+        val late = port.section("default_morning", validForMs = 4 * HOUR, endsInMs = 4 * HOUR)
         port.answer(late)
         runCurrent()
         assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_TIMEOUT), home.display, "not mid-view")
+        home.controller.onStop()
         home.controller.onStart()
         runCurrent()
         assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_TIMEOUT), home.display, "not at ON_START alone")
         assertEquals(1, port.calls.size)
-
-        home.controller.onDaypartChanged()
-        runCurrent()
-        assertEquals(HomeSectionDisplay.Server(late), home.display)
 
         // The next Home load (a new ViewModel, as after process death) draws it with no request.
         val next = Harness(this, port)
@@ -142,6 +143,66 @@ class HomeSectionControllerTest {
         runCurrent()
         assertEquals(HomeSectionDisplay.Server(late), next.display)
         assertEquals(1, port.calls.size)
+
+        // At the edge the answer has run out: the daypart change (and the timer, at the same moment)
+        // ask once for the next section, which draws as at a Home load.
+        advanceTimeBy(edge - testScheduler.currentTime)
+        home.controller.onDaypartChanged()
+        runCurrent()
+        assertEquals(2, port.calls.size)
+        assertEquals(HomeSectionDisplay.Pending, home.display)
+        val afternoon = port.section("default_afternoon")
+        port.answer(afternoon)
+        runCurrent()
+        assertEquals(HomeSectionDisplay.Server(afternoon), home.display)
+    }
+
+    @Test
+    fun `while the built-in section shows, a timer asks again when the server's word runs out and draws the section in one step`() = runTest {
+        val port = FakePort { testScheduler.currentTime }
+        // The Worker-side stop was on: built-in for an hour.
+        port.stored = HomeSectionAnswer.UseBuiltIn("switched_off", testScheduler.currentTime + HOUR)
+        port.storedFor = key
+        val home = Harness(this, port)
+        home.controller.onKey(key)
+        home.controller.onStart()
+        runCurrent()
+        assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_USE_BUILT_IN), home.display)
+
+        advanceTimeBy(HOUR - 1)
+        assertEquals(0, port.calls.size)
+        advanceTimeBy(2)
+        assertEquals(1, port.calls.size)
+        assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_USE_BUILT_IN), home.display, "built-in until the answer")
+        val evening = port.section("default_evening")
+        port.answer(evening)
+        runCurrent()
+        assertEquals(listOf(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_USE_BUILT_IN), HomeSectionDisplay.Server(evening)), home.seen.dropWhile { it == HomeSectionDisplay.Pending })
+    }
+
+    @Test
+    fun `a daypart change draws an answer already on its way, and one still held`() = runTest {
+        val port = FakePort { testScheduler.currentTime }
+        port.stored = HomeSectionAnswer.Unavailable(HomeSectionAnswer.ERROR, testScheduler.currentTime + 5 * MINUTE)
+        port.storedFor = key
+        val home = Harness(this, port)
+        home.controller.onKey(key)
+        runCurrent()
+        assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_BACKOFF), home.display)
+
+        // ON_START after the backoff only stores what comes back...
+        advanceTimeBy(5 * MINUTE)
+        home.controller.onStart()
+        runCurrent()
+        assertEquals(1, port.calls.size)
+        // ...unless the app's daypart changes while it is on its way: then it draws when it comes.
+        home.controller.onDaypartChanged()
+        runCurrent()
+        assertEquals(1, port.calls.size)
+        val evening = port.section("default_evening")
+        port.answer(evening)
+        runCurrent()
+        assertEquals(HomeSectionDisplay.Server(evening), home.display)
     }
 
     @Test
@@ -198,6 +259,14 @@ class HomeSectionControllerTest {
         runCurrent()
         assertEquals(HomeSectionDisplay.BuiltIn(HomeSectionSource.BUILT_IN_BACKOFF), next.display)
         assertEquals(1, port.calls.size)
+
+        // While Home stays on screen, the backoff's end asks again; the built-in section stays until the answer.
+        advanceTimeBy(5 * MINUTE + 1)
+        assertEquals(2, port.calls.size)
+        val evening = port.section("default_evening")
+        port.answer(evening)
+        runCurrent()
+        assertEquals(HomeSectionDisplay.Server(evening), home.display)
     }
 
     @Test

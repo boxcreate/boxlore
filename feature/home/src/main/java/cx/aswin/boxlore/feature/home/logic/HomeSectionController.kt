@@ -43,14 +43,22 @@ internal sealed interface HomeSectionDisplay {
  * - **Home load** ([onKey] with the first key; a new ViewModel, so a cold start or process death).
  *   The built-in header draws over skeleton rows while the server is asked. An answer within
  *   [LOAD_WAIT_MS] draws on this load; a later one is stored and drawn at the next Home load, or at
- *   the next change of the app's own time of day while the built-in section shows
- *   ([onDaypartChanged]). Never mid-view, and never at ON_START alone.
+ *   the next change of the app's own time of day while it still holds. Never mid-view, and never
+ *   at ON_START alone.
  * - **ON_START** ([onStart]). While a server section still applies (before its `endsAt`) it keeps
  *   drawing while the server is asked again; a new answer swaps header and rows in one emission, a
  *   304 keeps them, a failure draws the built-in section. After `endsAt` it starts over like a Home
  *   load. While the built-in section shows, the answer is only stored.
- * - **A timer** at the answer's expiry plus up to [MAX_JITTER_MS], while Home is started and a
- *   server section shows. The section keeps drawing until the answer, then changes in one emission.
+ * - **A timer** while Home is started, at the held answer's time plus up to [MAX_JITTER_MS]: a
+ *   section's or `use_built_in`'s expiry, or the end of a refusal or a failure's backoff. The
+ *   current section, server or built-in, keeps drawing until the answer, then header and rows
+ *   change in one emission (a failure draws the built-in section).
+ * - **The app's own daypart change** ([onDaypartChanged]) while the built-in section shows: a stored
+ *   answer that still holds draws; with none, the server is asked as at a Home load (built-in rows
+ *   reload then anyway), and a request already on its way draws its answer when it comes. With the
+ *   default schedule an answer ends exactly at these edges, so this is when a phone that fell back
+ *   to the built-in section takes the server's section again. Nothing happens while a server
+ *   section shows: its own times drive it.
  * - **A key change** ([onKey]: time zone, the phone's UTC offset, region, languages). A stored
  *   answer for the new key draws at once; otherwise the current section keeps drawing until the
  *   answer (built-in on failure), or, while the built-in section shows, the answer is stored.
@@ -75,6 +83,9 @@ internal class HomeSectionController(
     private var generation = 0
     private var timer: Job? = null
 
+    /** The latest answer for [key], stored or fetched; the timer asks again when it stops holding. */
+    private var held: HomeSectionAnswer? = null
+
     init {
         scope.launch { for (event in events) handle(event) }
     }
@@ -92,7 +103,7 @@ internal class HomeSectionController(
         events.trySend(Event.Stop)
     }
 
-    /** The app's own time of day changed: while the built-in section shows, a stored answer may now draw. */
+    /** The app's own time of day changed: while the built-in section shows, the server's section may draw now. */
     fun onDaypartChanged() {
         events.trySend(Event.Daypart)
     }
@@ -118,7 +129,7 @@ internal class HomeSectionController(
     /** How a request's answer is used: drawn if it comes in time, drawn when it comes, or only stored. */
     private enum class Mode { WAIT, KEEP, STORE }
 
-    private class Fetch(val generation: Int, val mode: Mode, val job: Job) {
+    private class Fetch(val generation: Int, var mode: Mode, val job: Job) {
         var waited = false
     }
 
@@ -143,6 +154,7 @@ internal class HomeSectionController(
     private suspend fun onKeyEvent(next: HomeSectionKey?) {
         val previous = key
         key = next
+        if (previous != next) held = null
         when {
             next == null -> {
                 cancelFetch()
@@ -162,8 +174,9 @@ internal class HomeSectionController(
         val now = nowMs()
         val stored = localOrNull(key, now)
         if (stored != null) {
-            // While the built-in section shows, a stored answer draws only at a Home load or a
-            // daypart change, never at ON_START alone.
+            held = stored
+            // While the built-in section shows, a stored answer draws only at a Home load, a daypart
+            // change or the timer, never at ON_START alone.
             if (!(trigger == Trigger.START && _display.value is HomeSectionDisplay.BuiltIn)) {
                 cancelFetch()
                 show(stored)
@@ -171,16 +184,24 @@ internal class HomeSectionController(
             armTimer()
             return
         }
-        if (inFlight != null) return
-        val mode = modeFor(trigger, _display.value, now) ?: return armTimer()
-        startFetch(key, mode)
+        inFlight?.let { fetch ->
+            // A daypart change while the built-in section shows: an answer already on its way draws
+            // when it comes, instead of only being stored.
+            if (trigger == Trigger.DAYPART && (fetch.mode == Mode.STORE || fetch.waited)) {
+                fetch.mode = Mode.KEEP
+                fetch.waited = false
+            }
+            return
+        }
+        startFetch(key, modeFor(trigger, _display.value, now))
     }
 
-    private fun modeFor(trigger: Trigger, showing: HomeSectionDisplay, now: Long): Mode? = when {
-        trigger == Trigger.DAYPART -> null
+    private fun modeFor(trigger: Trigger, showing: HomeSectionDisplay, now: Long): Mode = when {
         showing is HomeSectionDisplay.Server && trigger == Trigger.START && now >= showing.answer.endsAtMs -> Mode.WAIT
         showing is HomeSectionDisplay.Server -> Mode.KEEP
-        trigger == Trigger.LOAD || showing is HomeSectionDisplay.Pending -> Mode.WAIT
+        trigger == Trigger.LOAD || trigger == Trigger.DAYPART || showing is HomeSectionDisplay.Pending -> Mode.WAIT
+        // The built-in section shows and what it held ran out while Home is on screen.
+        trigger == Trigger.TIMER -> Mode.KEEP
         else -> Mode.STORE
     }
 
@@ -214,10 +235,11 @@ internal class HomeSectionController(
     private fun onDone(event: Event.Done) {
         val fetch = inFlight?.takeIf { it.generation == event.generation } ?: return
         inFlight = null
+        held = event.answer
         when (fetch.mode) {
             Mode.WAIT -> if (!fetch.waited) show(event.answer)
             Mode.KEEP -> show(event.answer)
-            // Stored by the port; drawn at the next Home load or daypart change.
+            // Stored by the port; drawn at the next Home load or daypart change while it holds.
             Mode.STORE -> Unit
         }
         armTimer()
@@ -245,18 +267,34 @@ internal class HomeSectionController(
             }
     }
 
-    /** While Home is started and a server section shows: ask again when its answer expires. */
+    /**
+     * While Home is started and no request is out: ask again when what draws stops holding, the
+     * server section's expiry, or, while the built-in section shows, the held answer's time (a
+     * section's or `use_built_in`'s expiry, the end of a refusal or a backoff).
+     */
     private fun armTimer() {
         timer?.cancel()
         timer = null
-        val server = _display.value as? HomeSectionDisplay.Server ?: return
-        if (!started) return
-        val wait = (server.answer.expiresAtMs - nowMs()).coerceAtLeast(MIN_TIMER_MS) + jitterMs()
+        if (!started || inFlight != null) return
+        val due =
+            when (val showing = _display.value) {
+                is HomeSectionDisplay.Server -> showing.answer.expiresAtMs
+                is HomeSectionDisplay.BuiltIn -> held?.let(::heldUntilMs) ?: return
+                HomeSectionDisplay.Pending -> return
+            }
+        val wait = (due - nowMs()).coerceAtLeast(MIN_TIMER_MS) + jitterMs()
         timer =
             scope.launch {
                 delay(wait)
                 events.send(Event.Timer)
             }
+    }
+
+    private fun heldUntilMs(answer: HomeSectionAnswer): Long = when (answer) {
+        is HomeSectionAnswer.Section -> answer.expiresAtMs
+        is HomeSectionAnswer.UseBuiltIn -> answer.expiresAtMs
+        is HomeSectionAnswer.Refused -> answer.untilMs
+        is HomeSectionAnswer.Unavailable -> answer.retryAtMs
     }
 
     private fun cancelFetch() {

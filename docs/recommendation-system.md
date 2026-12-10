@@ -192,18 +192,27 @@ Android Auto agree.
   The stored answer belongs to the phone's time zone, its UTC offset (which moves at a DST change),
   the region and the languages; any change asks again.
 - **When Home asks.** At a Home load (a new `HomeViewModel`) Home draws the built-in header over
-  skeleton rows and waits up to 3 s; a later answer is stored and drawn at the next Home load or
-  the next change of the app's own time of day, never mid-view. While a server section shows,
-  ON_START after expiry and a timer at expiry (plus up to 30 s) ask again while it keeps drawing;
-  the answer swaps header and rows in one step, a 304 keeps them, a failure draws the built-in
-  section. The app's own daypart change does nothing while a server section shows: the answer's
-  times drive it.
+  skeleton rows and waits up to 3 s; a later answer is stored and drawn at the next Home load, or
+  at the next change of the app's own time of day while it still holds, never mid-view or at
+  ON_START alone. While a server section shows, ON_START after expiry and a timer at expiry (plus
+  up to 30 s) ask again while it keeps drawing; the answer swaps header and rows in one step, a 304
+  keeps them, a failure draws the built-in section. The app's own daypart change does nothing while
+  a server section shows: the answer's times drive it.
+- **Back from the built-in section.** While the built-in section shows, Home asks again when what it
+  holds runs out. While Home is on screen, a timer fires at the server's `use_built_in` expiry, the
+  end of a backoff or refusal, or a stored answer's expiry; the built-in section stays until the
+  answer, then header and rows change together. At the app's own daypart change a stored answer
+  that still holds draws, and with none Home asks as at a Home load (the built-in rows reload then
+  anyway). With the default schedule an answer ends at these same edges, so a phone that fell back
+  takes the server's section again by the next one.
 - **Built-in fallback.** The built-in section, header and rows exactly as before, shows whenever
   the switch is off, no answer has come yet, the stored answer expired and the request failed or
   the phone is offline, the server says to use it, or fewer than two rows can be drawn. Failures
-  back off (5 minutes, then 30, longer for a 429's `Retry-After`); other 4xx answers are stored as
-  refusals for a day, until the key changes or the app is updated. An answer whose UTC offset
-  differs from the phone's is asked for once more as `Etc/GMT∓H`, then the built-in section shows.
+  back off (5 minutes, then 30, longer for a 429's `Retry-After`), and so does a 401 about the
+  session itself (expired, revoked, or a renewal that failed for now); other 4xx answers are stored
+  as refusals for a day, until the key changes or the app is updated. An answer or 304 whose UTC
+  offset differs from the phone's is asked for once more as `Etc/GMT∓H`, then the built-in section
+  shows.
 - **Rows.** Home draws episode rails, show rails and compact lists (at most four shows); a row with
   any other layout is left out. It takes the first rows, reserve included, that still have their
   minimum once hidden shows are gone, so the reserve row steps in for one that came up short.
