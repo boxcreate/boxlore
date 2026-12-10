@@ -76,12 +76,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** The display's short side in dp, whatever this window's size: the phone-or-tablet measure (see [cx.aswin.boxlore.session.ClientFormFactor]). */
-    private fun displayShortSideDp(): Float {
-        val display = windowManager.maximumWindowMetrics.bounds
-        return minOf(display.width(), display.height()) / resources.displayMetrics.density
-    }
-
     private fun acknowledgeTabletAlphaNotice() {
         tabletAlphaPrefs.acknowledgeTabletAlphaNotice()
         tabletAlphaNoticePending = false
@@ -304,6 +298,12 @@ class MainActivity : ComponentActivity() {
 
         @Volatile private var lastConsumedAuthLink: String? = null
     }
+}
+
+/** The display's short side in dp, whatever this window's size: the phone-or-tablet measure (see [cx.aswin.boxlore.session.ClientFormFactor]). */
+private fun android.app.Activity.displayShortSideDp(): Float {
+    val display = windowManager.maximumWindowMetrics.bounds
+    return minOf(display.width(), display.height()) / resources.displayMetrics.density
 }
 
 /** Keeps the splash up for [SplashHoldPolicy.MIN_VISIBLE_MILLIS] on a cold launch, then fades it out. */
