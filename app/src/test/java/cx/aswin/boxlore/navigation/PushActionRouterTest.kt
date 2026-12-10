@@ -169,7 +169,7 @@ class PushActionRouterTest {
         render()
         // MainActivity's intake hands the player and sign-in an Intent Navigation's own link is gone from.
         val seen = mutableListOf<Intent>()
-        assertNull(takeLaunchIntent(Intent(Intent.ACTION_VIEW, Uri.parse(DEBUG_LINK)), seen::add))
+        assertNull(takeLaunchIntent(Intent(Intent.ACTION_VIEW, Uri.parse(DEBUG_LINK)), handle = seen::add))
         assertNull(seen.single().data)
         val byId = Intent().putExtra(NAV_IDS, debugIds()).putExtra(TARGET_ROUTE_EXTRA, "feedback")
         val byRoute = Intent(Intent.ACTION_VIEW, Uri.parse(DEBUG_LINK))
@@ -203,6 +203,22 @@ class PushActionRouterTest {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
             sanitizeLaunchIntent(intent)
             assertNull(link, intent.data)
+        }
+    }
+
+    @Test fun `an activity recreated after process death never opens its launch link again`() {
+        // Android hands the recreated activity its original launch Intent, link and all.
+        listOf(
+            Intent().putExtra(TARGET_ROUTE_EXTRA, "player"),
+            Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=privacy"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")),
+        ).forEach { launch ->
+            val seen = mutableListOf<Intent>()
+            val fresh = Intent(launch)
+            assertTrue(takeLaunchIntent(fresh, restored = false, handle = seen::add) === fresh)
+            assertNull(takeLaunchIntent(Intent(launch), restored = true, handle = seen::add))
+            // The player and sign-in still see both, and decide themselves what a restored launch repeats.
+            assertEquals(2, seen.size)
         }
     }
 

@@ -197,8 +197,9 @@ class MainActivity : ComponentActivity() {
         consumedAuthLink = savedInstanceState?.getString(KEY_CONSUMED_AUTH_LINK) ?: consumedAuthLink
         pendingCrossDeviceAuthLink = savedInstanceState?.getString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK)
         expandPlayerTrigger = savedInstanceState.savedPlayerOpenRequest()
-        // Before the primary NavController reads the launch Intent on its own.
-        val link = cx.aswin.boxlore.navigation.takeLaunchIntent(intent) {
+        // Before the primary NavController reads the launch Intent on its own. A recreated activity, after
+        // process death say, gets its original launch Intent again, and its link already opened.
+        val link = cx.aswin.boxlore.navigation.takeLaunchIntent(intent, restored = savedInstanceState != null) {
             handlePlayerIntent(it, restored = savedInstanceState != null)
             handleAuthIntent(it)
         }

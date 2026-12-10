@@ -153,11 +153,13 @@ internal fun sanitizeLaunchIntent(intent: Intent) {
 /**
  * MainActivity's one intake for a launch or new Intent, run before any NavController reads it: strips
  * what Navigation would read with [sanitizeLaunchIntent], lets [handle] act on what is left, then returns
- * the Intent when it still carries a link for the router.
+ * the Intent when it still carries a link for the router. A [restored] activity's launch Intent is the
+ * one whose link already opened before the activity was recreated, so it returns null.
  */
-internal fun takeLaunchIntent(intent: Intent, handle: (Intent) -> Unit): Intent? {
+internal fun takeLaunchIntent(intent: Intent, restored: Boolean = false, handle: (Intent) -> Unit): Intent? {
     sanitizeLaunchIntent(intent)
     handle(intent)
+    if (restored) return null
     return intent.takeIf { it.data != null || !it.getStringExtra(TARGET_ROUTE_EXTRA).isNullOrBlank() }
 }
 
