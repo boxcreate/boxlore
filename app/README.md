@@ -69,7 +69,7 @@
 - `CloudSyncTriggerCoordinator` syncs on process lifecycle, auth, connectivity, playback milestones and database changes, and exposes `syncStatusFlow` and `triggerManualSync` to Account. `CloudSyncWorker` adds a periodic sync and a one-shot flush.
 - Feed fix switches (`FeedFixSwitches`) fail open: a fix runs unless its switch is on.
 - Job pause switches (`SavedKillSwitch`) follow the live answer and save it; until then the saved answer decides (none: the job runs).
-- The feed-first switch (`FeedFirstSwitch`) fails closed (saved answer, else off) and is fixed for the process. `RolloutFlagMemory` saves answers whenever flags load; all reach `:core:catalog` through `AppContainer.rolloutSwitches`.
+- Rollouts (`ProcessRolloutSwitch`: `feed_first`, `home_server_rows`) fail closed (saved answer, else off), fixed per process. `RolloutFlagMemory` saves answers when flags load; all reach `:core:catalog` via `AppContainer.rolloutSwitches`.
 - `UpgradeRepairWorker.scheduleIfNeeded` runs on every launch (headless too) and enqueues the feed address repair only while stored state says work is left; a restore enqueues it again.
 - `PodcastNotificationRegistrationWorker` registers a Podcast Index show's notifications again after its saved address changes.
 - `LegacyRssRepairLaunchGate` enables the legacy RSS repair only for upgraded installs of allow-listed versions; fresh installs settle without changes and anything else fails closed.
@@ -129,7 +129,7 @@ Shared contracts (application ID, IDs, deep-link schemes, core-owned preference 
 - Notification channels: `boxlore_announcements_v2`, `boxlore_new_episodes_v1`, `boxlore_silent_v1`, `boxlore_feedback_replies_v1`.
 - SharedPreferences: `boxlore_support`, `boxlore_direct_updates`, `boxlore_play_updates`, `boxlore_update_session` and their `boxlore_test_*` counterparts.
 - FCM topics: `client_caps_1`, joined beside the audience by builds that open every message link form.
-- `noBackupFilesDir` files: `feed_first_flag`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
+- `noBackupFilesDir` files: `feed_first_flag`, `home_server_rows_flag`, `home_section_v1.json`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
 - Routes: `ACCOUNT_PAGE_ROUTE` (`settings?page=account`), `tablet_context_root`, and every route in `PushTargetRouteAllowlist`.
 - Backup and device transfer include Room, SharedPreferences and `files/datastore/`, excluding WorkManager's database, the API session, the NPS store, update state, background download consent and `auto_backup` (`res/xml/data_extraction_rules.xml`).
 - `generateLocaleConfig` (`res/resources.properties`) and `localeFilters` define the app's languages; debug adds en-XA and ar-XB pseudo-locales.

@@ -36,6 +36,7 @@ import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
 import cx.aswin.boxlore.feature.home.components.HomeLoadingHandoffMillis
 import cx.aswin.boxlore.feature.home.components.HomeLoadingReveal
 import cx.aswin.boxlore.feature.home.components.HomeRecommendationLayout
+import cx.aswin.boxlore.feature.home.components.HomeTimeBlock
 import cx.aswin.boxlore.feature.home.components.bleed
 import cx.aswin.boxlore.feature.home.logic.shouldAnimateHomeShimmer
 import cx.aswin.boxlore.feature.home.logic.showHomeDiscoveryContent
@@ -67,7 +68,19 @@ internal data class PodcastFeedUiState(
     val showDiscoveryGreeting: Boolean = true,
     /** False once Picked for you is off, which also removes Explore's For you tab. */
     val exploreHasForYou: Boolean = true,
-)
+    /** The server section's header; null draws the built-in [discoveryGreeting]. */
+    val sectionHeader: HomeSectionHeaderUi? = null,
+    /** Null while Home waits for the server's first answer. */
+    val sectionAnalytics: HomeSectionAnalytics? = HomeSectionAnalytics(),
+) {
+    /** What analytics reports as the time of day: the header's English title and the section shown. */
+    val timeBlock: HomeTimeBlock
+        get() = HomeTimeBlock(
+            title = sectionHeader?.titleFallback?.takeIf(String::isNotBlank) ?: discoveryGreeting.analyticsTitle,
+            sectionId = sectionAnalytics?.sectionIdAt(discoveryGreeting.daypart),
+            sectionSource = sectionAnalytics?.source?.analyticsValue,
+        )
+}
 
 @androidx.compose.runtime.Stable
 internal data class PodcastFeedRecommendationState(
@@ -181,7 +194,7 @@ internal fun PodcastFeed(
             }
             curatedForYouItems(content, feedState, recommendationState, playback, callbacks, derivedState, HomeRecommendationLayout(posterColumns, tablet))
             discoveryGreetingItem(feedState, callbacks, loadingState.isEditorialRowsLoading, content.editorialRows.list.size)
-            editorialFeedItems(content, feedState, loadingState, callbacks)
+            editorialFeedItems(content, feedState, loadingState, playback, callbacks)
             discoverFeedItems(feedState, derivedState, callbacks, posterColumns, tablet)
         }
     }

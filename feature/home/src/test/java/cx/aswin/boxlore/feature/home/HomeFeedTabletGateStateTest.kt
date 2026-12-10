@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,6 +20,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.homesection.HomeSection
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionAnswer
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionHeader
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionIcon
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionKey
+import cx.aswin.boxlore.core.catalog.homesection.HomeSectionRow
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -31,6 +40,13 @@ import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
+import cx.aswin.boxlore.feature.home.logic.HomeSectionController
+import cx.aswin.boxlore.feature.home.logic.HomeSectionDisplay
+import cx.aswin.boxlore.feature.home.logic.HomeSectionLogic
+import cx.aswin.boxlore.feature.home.logic.HomeSectionPort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +77,8 @@ class HomeFeedTabletGateStateTest {
     private val style = mutableStateOf(HeroCardStyle.COVER)
     private val uiState = mutableStateOf(state())
     private val sections = HomeSectionsUiState.initial()
+    private val opened = mutableListOf<Pair<String, String>>()
+    private val played = mutableListOf<Pair<String, String>>()
 
     @Test
     fun `the Daily Mix rail and its open menu keep their place across the tablet gates`() {
@@ -171,6 +189,104 @@ class HomeFeedTabletGateStateTest {
     }
 
     /**
+     * A server section (a campaign's still icon over a compact list and a rail) is held by Home's
+     * ViewModel ([HomeSectionController]), so crossing the tablet gates in both directions only
+     * redraws it: the header keeps its still icon (no animated mark), the list keeps its place,
+     * episodes in reading order and its live row and play actions, and nothing is read or asked again.
+     */
+    @Test
+    fun `a server section keeps its header, rows and place across the tablet gates without asking again`() {
+        val port = StoredSectionPort(campaign())
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val controller = HomeSectionController(scope, port, { 0L }, jitterMs = { 0L })
+        controller.onKey(HomeSectionKey("Asia/Kolkata", 330, "in", "en", false, "0.0.36"))
+        val ui = requireNotNull(HomeSectionLogic.ui((controller.display.value as HomeSectionDisplay.Server).answer.section, HomeOutlineIcons::parse))
+        uiState.value = state().copy(sectionHeader = ui.header, editorialRows = ui.rows, sectionAnalytics = HomeSectionAnalytics(ui.sectionId, HomeSectionSource.SERVER))
+        val reads = port.reads
+        render()
+        composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_cricket_talk")
+        val steps = listOf(
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.GATE_600x480,
+            BoxloreTestWindows.GATE_599x479,
+            BoxloreTestWindows.TABLET,
+            BoxloreTestWindows.PHONE_LAND,
+            BoxloreTestWindows.W599_H900,
+        )
+        for (layout in steps) {
+            window.value = layout
+            composeRule.waitForIdle()
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            assertTrue("$label: the list left the screen", isOnScreen("home_editorial_list_cricket_talk"))
+            assertEquals("$label: one list", 1, composeRule.onAllNodesWithTag("home_editorial_list_cricket_talk", useUnmergedTree = true).fetchSemanticsNodes().size)
+            // The list reads in the server's order: down one column, or a row at a time in two.
+            val rows = (0 until 4).map { "home_filtered_episode_daily-$it" }
+            val readingOrder = rows.sortedWith(compareBy({ inQuickList(it).positionInRoot.y }, { inQuickList(it).positionInRoot.x }))
+            assertEquals("$label: the list's episodes in order", rows, readingOrder)
+            // A row and its artwork's play button still reach the current callbacks, once each.
+            tapInQuickList("home_filtered_episode_daily-1")
+            tapInQuickList("home_mix_play_daily-2")
+            assertEquals("$label: opened", listOf("daily-1" to "2"), opened)
+            assertEquals("$label: played", listOf("daily-2" to "3"), played)
+            opened.clear()
+            played.clear()
+            // The header keeps the campaign's still icon, never an animated mark.
+            composeRule.onNodeWithTag(GRID).performScrollToKey("discovery_greeting")
+            assertTrue("$label: the header's icon", exists("home_section_icon"))
+            assertFalse("$label: an animated mark", exists("home_daypart_mark"))
+            assertTrue("$label: the header's title", composeRule.onAllNodesWithText("Cricket Fanatic").fetchSemanticsNodes().isNotEmpty())
+            composeRule.onNodeWithTag(GRID).performScrollToKey("editorial_cricket_talk")
+            assertEquals("$label: nothing read or asked again", reads, port.reads)
+        }
+        assertEquals(0, port.fetches)
+        scope.cancel()
+    }
+
+    /** A stored campaign section: reads are counted, and the server is never asked. */
+    private class StoredSectionPort(private val section: HomeSection) : HomeSectionPort {
+        var reads = 0
+        var fetches = 0
+
+        override suspend fun local(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer {
+            reads++
+            return HomeSectionAnswer.Section(section, Long.MAX_VALUE, Long.MAX_VALUE)
+        }
+
+        override suspend fun fetch(key: HomeSectionKey, nowMs: Long): HomeSectionAnswer {
+            fetches++
+            error("asked the server")
+        }
+    }
+
+    private fun campaign() = HomeSection(
+        sectionId = "cricket_fanatic_2027",
+        header = HomeSectionHeader("home_section_cricket_fanatic_title", "Cricket Fanatic", null, HomeSectionIcon("sports", "M 7.25 3 L 9.5 3 L 9.5 16 L 7.25 16 Z")),
+        maxRows = 3,
+        rows =
+        listOf(
+            HomeSectionRow("cricket_talk", "cricket", "home_section_cricket_talk_title", "Cricket talk", HomeSectionIcon("sports"), "compact_list", 3, false, podcasts.take(4)),
+            HomeSectionRow("match_day", "sports_fan", "mood_sports_fan_title", "Game time", HomeSectionIcon("sports"), "episode_rail", 3, false, podcasts.drop(4)),
+        ),
+    )
+
+    private fun quickListNode(tag: String): SemanticsMatcher = hasTestTag(tag) and hasAnyAncestor(hasTestTag("home_editorial_list_cricket_talk"))
+
+    private fun inQuickList(tag: String) = composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+
+    private fun tapInQuickList(tag: String) {
+        composeRule.onAllNodes(quickListNode(tag), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun isOnScreen(tag: String): Boolean {
+        val grid = composeRule.onNodeWithTag(GRID).fetchSemanticsNode().boundsInRoot
+        return composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { node ->
+            node.boundsInRoot.bottom > grid.top && node.boundsInRoot.top < grid.bottom
+        }
+    }
+
+    /**
      * With Marquee (the style the issue-1254 reporter uses), unfolding switches Home to the tablet
      * look. That used to rebuild all of Home: the hero went back to its first card and Your shows reset.
      */
@@ -259,10 +375,11 @@ class HomeFeedTabletGateStateTest {
     )
 
     private fun feedCallbacks() = HomeFeedCallbacks(
-        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = { _: Episode, _: Podcast, _: String? -> },
+        onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> },
+        onEpisodeClick = { episode: Episode, podcast: Podcast, _: String? -> opened += episode.id to podcast.id },
         onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
         onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
-        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
+        onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { episode, podcast, _ -> played += episode.id to podcast.id }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
         onDismissBriefingForever = {}, onFeedbackClick = {},
     )
