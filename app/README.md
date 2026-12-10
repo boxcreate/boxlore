@@ -21,7 +21,7 @@
 - The container gives core modules ports, not reverse dependencies: `feedTelemetry` for feed events, `rolloutSwitches`, and a `DownloadServiceLauncherHolder` starting `MediaDownloadService`.
 - `onCreate` order: API sessions, the Coil image loader (before widgets and services), Media3 Cast from `BoxLoreCastOptionsProvider`, the shared `UserPreferencesRepository`, the container and its holders. PostHog starts later in the background (`PostHogStartup`), after `AnalyticsHelper.initPolicy`.
 - `StartupWorkGate` holds optional work (cloud sync, Smart Downloads reconciliation, address repair scheduling, foreground subscription sync, legacy RSS repair, first widget preview) until the first screen commits, one initializer at a time.
-- Home releases the gate two frames after its content, other routes after two frames, headless worker or widget launches at the first idle main queue; an early Activity stop also releases it, recreation doesn't.
+- Home releases the gate two frames after its content, other routes after two frames, a headless worker or widget launch at the first idle main queue; an early Activity stop also releases it, recreation doesn't.
 - The theme fast cache fills missing DataStore appearance keys off the main thread, never overwriting existing choices.
 - `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows before the root composes; update and survey prompts wait behind it.
 
