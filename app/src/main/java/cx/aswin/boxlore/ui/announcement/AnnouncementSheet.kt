@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialog
@@ -228,24 +227,6 @@ internal fun announcementSheetHeader(kind: AnnouncementKind, windowHeightDp: Flo
     val scale = if (windowHeightDp < ANNOUNCEMENT_SHORT_WINDOW_DP) 0.8f else 1f
     val base = if (kind == AnnouncementKind.QUESTION) 196.dp else 140.dp
     return AnnouncementHeaderMetrics(height = base * scale, scale = scale)
-}
-
-/** A picture is at most this share of the window's height, so the title still shows below it. */
-internal const val ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE = 0.4f
-
-/** The height of the panel a `cover` picture sits in, at most. */
-internal val ANNOUNCEMENT_COVER_PANEL_HEIGHT = 220.dp
-
-/**
- * How big a picture is drawn in [width]: a banner at 16:9, the whole width while that keeps it within
- * [ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE] of [windowHeight], else narrower at the same 16:9. A
- * [cover] keeps the whole width for its panel, as tall as [ANNOUNCEMENT_COVER_PANEL_HEIGHT] allows.
- */
-internal fun announcementPictureSize(cover: Boolean, width: Dp, windowHeight: Dp): DpSize {
-    val maxHeight = windowHeight * ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE
-    if (cover) return DpSize(width, minOf(ANNOUNCEMENT_COVER_PANEL_HEIGHT, maxHeight))
-    val height = width * 9f / 16f
-    return if (height <= maxHeight) DpSize(width, height) else DpSize(maxHeight * 16f / 9f, maxHeight)
 }
 
 /**

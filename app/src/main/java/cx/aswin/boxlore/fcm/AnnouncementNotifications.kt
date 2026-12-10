@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import cx.aswin.boxlore.navigation.PushTargetRouteAllowlist
+import cx.aswin.boxlore.navigation.isOpenableLink
 
 /**
  * Posts an announcement's system notification, from the FCM service or from a message that waited
@@ -78,7 +79,8 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             notificationBuilder.setSound(config.soundUri)
         }
 
-        val route = target
+        // Like a card's, the button shows only for a link boxlore can open; tapping the notification still opens boxlore.
+        val route = target?.takeIf(::isOpenableLink)
         if (notification.showActionInPush && !route.isNullOrBlank()) {
             val actionPendingIntent = announcementPendingIntent(actionRequestCode, notification, route)
             if (actionPendingIntent != null) {
