@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,23 @@ class ManualDispatchTest(unittest.TestCase):
         arguments.body += "x"
         with self.assertRaises(ValueError):
             sender.notification_plan(arguments)
+
+    def test_a_cards_plain_screen_goes_out_in_the_form_older_versions_open(self):
+        script = Path(sender.__file__)
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "preview.json"
+            subprocess.run(
+                [sys.executable, str(script), "--title", "t", "--body", "b", "--type", "in-app", "--route", "settings?page=account",
+                 "--preview-only", "true", "--preview-output", str(output)],
+                check=True, capture_output=True,
+            )
+            self.assertEqual(json.loads(output.read_text())["data"]["route"], "boxlore://settings?page=account")
+        # Notifications open plain screens on every version; links with a scheme stay as written.
+        for route, kind in (("library", "both"), ("library", "push"), ("boxlore://library", "in-app"), ("https://boxlore.in/", "both"), ("", "both")):
+            with self.subTest(route=route, kind=kind):
+                data = sender.notification_plan(sender.openable_link(args("--type", kind, "--route", route)))["data"]
+                expected = "boxlore://library" if (route, kind) == ("library", "both") else route
+                self.assertEqual(data.get("route", ""), expected)
 
     def test_release_url_requires_release_alert_before_transport(self):
         transport = Mock()
