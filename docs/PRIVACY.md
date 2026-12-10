@@ -54,6 +54,7 @@ Here is the data collected by our application and API services, and exactly how 
 * **What is sent:** App version, Android OS version, device manufacturer and model, local time zone hour and day of the week, an anonymous random analytics ID, and approximate location (country, region, city and postcode area) that PostHog works out from your IP address. The IP address itself is discarded and not stored. Events recorded before 16 October 2026 still include it.
 * **Why:** Telemetry tracks basic device environment properties by default. This helps us spot platform-specific bugs (for example, if a background crash only happens on Samsung Android 14 devices). We use rough location to see which countries boxlore is used in, for example to check that support prices make sense in each country once payments are on.
 * **What is not sent:** boxlore never asks for or reads your phone's GPS location.
+* **Also sent to our servers:** the app version, the kind of app (phone, TV or watch) and which features it understands, so the server can answer in a form your version can read, and, for Home's time-of-day picks, your phone's time zone (for example Europe/Berlin), so they match your local time.
 
 ### 6. Crash and Error Logs
 * **What is sent:** Technical stack traces, error codes, and crash contexts.

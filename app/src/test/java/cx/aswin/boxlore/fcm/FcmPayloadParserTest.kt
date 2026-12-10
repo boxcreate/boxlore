@@ -184,4 +184,18 @@ class FcmPayloadParserTest {
         assertNull(FcmPayloadParser.catalogKey(mapOf("catalogKey" to "  ")))
         assertNull(FcmPayloadParser.parse(emptyMap(), FALLBACKS).recipeId)
     }
+
+    @Test
+    fun aPreviewTakesTheRouteADeliveredMessageTakes() {
+        val message = mapOf("type" to "both", "title" to "Now on the web", "body" to "Try boxlore.in", "category" to "TIP")
+        assertEquals("Now on the web", previewMessage(message, FALLBACKS)?.title)
+        assertEquals("Now on the web", previewMessage(message + ("type" to "push"), FALLBACKS)?.title, "a push-only message still previews its card")
+        assertNull(previewMessage(mapOf("type" to "new_episode", "title" to "Episode", "body" to "Body"), FALLBACKS))
+        assertNull(previewMessage(mapOf("type" to "support_reply", "title" to "Reply", "body" to "Body"), FALLBACKS))
+        // A type this build doesn't know, such as a poll before polls, never previews as a release card.
+        assertNull(previewMessage(mapOf("type" to "poll", "title" to "How do you find new shows?", "body" to "One tap"), FALLBACKS))
+        val fallback = previewMessage(mapOf("type" to "quiz", "fallback_type" to "in-app", "title" to "Quiz", "body" to "Body"), FALLBACKS)
+        assertEquals("Quiz", fallback?.title)
+        assertEquals(false, fallback?.releaseAlert)
+    }
 }
