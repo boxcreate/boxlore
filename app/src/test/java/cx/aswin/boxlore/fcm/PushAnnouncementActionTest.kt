@@ -43,6 +43,11 @@ class PushAnnouncementActionTest {
     @Test fun `unsafe and empty destinations do not create dead action buttons`() {
         assertNull(show("javascript:alert(1)").actions)
         assertNull(show("").actions)
+        // An app link to a screen boxlore doesn't have, like a typo, gets no button either.
+        assertNull(show("boxlore://libary").actions)
+        assertNull(show("boxlore://unknown/path").actions)
+        val known = shadowOf(show("boxlore://library").actions.single().actionIntent).savedIntent
+        assertEquals("boxlore://library", known.getStringExtra("target_route"))
     }
 
     private fun show(route: String, release: Boolean = false): Notification {
