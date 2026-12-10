@@ -54,7 +54,10 @@ internal fun AnnouncementPicture(parts: AnnouncementParts, windowHeight: Dp, mod
     }
 }
 
-/** The row above a picture: the type's label at the start and the close icon at the end, clear of the picture. */
+/**
+ * The row above a picture, or above the words when a short panel has no room for the header art:
+ * the type's label at the start and the close icon at the end, clear of what follows.
+ */
 @Composable
 internal fun AnnouncementPictureBar(parts: AnnouncementParts, dismiss: () -> Unit, containerColor: Color, modifier: Modifier = Modifier) {
     val colors = announcementRoleColors(MaterialTheme.colorScheme, parts.kind.role)

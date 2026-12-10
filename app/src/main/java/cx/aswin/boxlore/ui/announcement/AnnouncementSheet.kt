@@ -2,7 +2,6 @@ package cx.aswin.boxlore.ui.announcement
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,9 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialog
 import cx.aswin.boxlore.core.designsystem.components.BoxloreModalBottomSheet
@@ -44,7 +46,9 @@ import cx.aswin.boxlore.ui.NativeDialogSystemBars
  * centred words, steps, and full-width buttons. Every presentation keeps a close icon in its top
  * end corner as well as the type's own close button. A message with a picture shows the picture
  * whole instead of the header art ([AnnouncementPicture]), with its label and close icon in a row
- * above it, so nothing covers the picture whatever the scroll. The close icon and Got it end the
+ * above it, so nothing covers the picture whatever the scroll. A sheet sizes its header from the room
+ * its own panel has, not the window, so the title and the start of the body show in short panels
+ * too ([announcementSheetFit]). The close icon and Got it end the
  * message ([dismiss]); Not now, swiping the sheet away and Back set it aside for later ([setAside]);
  * a tap outside never closes a message, so a stray tap doesn't lose it. [bodyScroll] is the caller's, so the words keep their place when the window
  * changes size. A picture that fails to load gives way to the type's art for
@@ -113,7 +117,8 @@ private fun AnnouncementSheetHost(
 
 /**
  * The message sheet every in-app message shares: the header and [words] scroll above the [buttons],
- * which stay in reach, and a close icon stays in the top end corner. The close icon goes through
+ * which stay in reach while the words have room ([announcementSheetFit]), and a close icon stays in
+ * the top end corner. The close icon goes through
  * [dismiss], swiping it away and Back through [setAside]; a tap outside leaves it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,8 +133,12 @@ internal fun AnnouncementSheetFrame(
 ) {
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
     val windowHeightDp = LocalBoxloreWindowLayout.current.heightDp
-    val metrics = announcementSheetHeader(parts.kind, windowHeightDp)
     val picture = parts.imageUrl != null
+    val density = LocalDensity.current
+    val wordsRoom = with(density) { ANNOUNCEMENT_WORDS_ROOM.toDp() }
+    // The buttons' height as last laid out, so the room above them is this panel's own, not the window's.
+    var buttonsHeight by remember { mutableStateOf(0.dp) }
+    val buttonsModifier = Modifier.onSizeChanged { buttonsHeight = with(density) { it.height.toDp() } }.padding(top = 20.dp)
     BoxloreModalBottomSheet(
         onDismissRequest = setAside,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -140,17 +149,24 @@ internal fun AnnouncementSheetFrame(
         // Back and a swipe down still close it; a tap on the dimmed screen doesn't.
         properties = ModalBottomSheetProperties(shouldDismissOnClickOutside = false),
     ) {
-        Box(Modifier.fillMaxWidth().testTag(ANNOUNCEMENT_PANEL_TAG)) {
-            Column(Modifier.fillMaxWidth().padding(start = SHEET_EDGE, end = SHEET_EDGE, bottom = 28.dp)) {
-                if (picture) AnnouncementPictureBar(parts, dismiss, sheetColor)
-                // The buttons stay in reach; the header and words scroll above them when they run long.
-                Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
-                    if (picture) AnnouncementPicture(parts, windowHeightDp.dp) else AnnouncementHeader(parts, metrics, ringColor = sheetColor)
-                    words()
-                }
-                buttons(Modifier.padding(top = 20.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth().testTag(ANNOUNCEMENT_PANEL_TAG)) {
+            val fit = if (picture) {
+                AnnouncementSheetFit(header = null, buttonsPinned = true)
+            } else {
+                announcementSheetFit(parts.kind, room = maxHeight - SHEET_BOTTOM - buttonsHeight, wordsRoom)
             }
-            if (!picture) {
+            val labelRow = fit.header == null
+            Column(Modifier.fillMaxWidth().padding(start = SHEET_EDGE, end = SHEET_EDGE, bottom = SHEET_BOTTOM)) {
+                if (labelRow) AnnouncementPictureBar(parts, dismiss, sheetColor)
+                // The buttons stay in reach while the words have room; the header and words scroll above them.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll)) {
+                    if (picture) AnnouncementPicture(parts, windowHeightDp.dp) else fit.header?.let { AnnouncementHeader(parts, it, ringColor = sheetColor) }
+                    words()
+                    if (!fit.buttonsPinned) buttons(buttonsModifier)
+                }
+                if (fit.buttonsPinned) buttons(buttonsModifier)
+            }
+            if (!labelRow) {
                 AnnouncementCloseButton(
                     dismiss,
                     sheetColor,
@@ -234,8 +250,17 @@ private val SHEET_EDGE = 16.dp
 /** The sheet's width cap: the bounded panel on tablets, and the sheet on medium windows. */
 internal val ANNOUNCEMENT_SHEET_MAX_WIDTH = 560.dp
 
-/** Below this window height (dp) the header shrinks so the words and buttons keep their room. */
-internal const val ANNOUNCEMENT_SHORT_WINDOW_DP = 480f
+/** The sheet's margin below its buttons. */
+private val SHEET_BOTTOM = 28.dp
+
+/** The room the title and the start of the body keep below the header art, in text size so it grows with large text. */
+internal val ANNOUNCEMENT_WORDS_ROOM = 112.sp
+
+/** The smallest the header art is drawn, as a share of its full size; with less room it gives way to the label row. */
+internal const val ANNOUNCEMENT_HEADER_MIN_SCALE = 0.7f
+
+/** The label row's height ([AnnouncementPictureBar]): the close icon and the gap below it. */
+private val LABEL_ROW_HEIGHT = 56.dp
 
 /** How the header is sized and shaped in one presentation. */
 internal data class AnnouncementHeaderMetrics(
@@ -245,14 +270,26 @@ internal data class AnnouncementHeaderMetrics(
     val bottomCornersOnly: Boolean = false,
 )
 
+/** How a sheet fits its panel: the header art, if any ([header]), and whether the buttons stay put below the words. */
+internal data class AnnouncementSheetFit(val header: AnnouncementHeaderMetrics?, val buttonsPinned: Boolean)
+
 /**
- * The sheet's header art: taller for Echo, 80% on short windows (landscape phones, split-screen
- * halves) so the words still show above the buttons. A picture is sized on its own ([announcementPictureSize]).
+ * How the sheet fits [room], the height its panel or sheet has above the buttons: what is left
+ * once the system bars, a half-open fold and the buttons have taken theirs, never the whole
+ * window. The header art (taller for Echo) keeps its full size while the words keep [wordsRoom]
+ * below it, shrinks to [ANNOUNCEMENT_HEADER_MIN_SCALE] when they would not, and with less room
+ * gives way to the label row, as above a picture. When even then the words would not have their
+ * room, the buttons follow the words in the scroll, so the title and the start of the body still
+ * show first. A picture is sized on its own ([announcementPictureSize]).
  */
-internal fun announcementSheetHeader(kind: AnnouncementKind, windowHeightDp: Float): AnnouncementHeaderMetrics {
-    val scale = if (windowHeightDp < ANNOUNCEMENT_SHORT_WINDOW_DP) 0.8f else 1f
+internal fun announcementSheetFit(kind: AnnouncementKind, room: Dp, wordsRoom: Dp): AnnouncementSheetFit {
     val base = if (kind == AnnouncementKind.QUESTION) 196.dp else 140.dp
-    return AnnouncementHeaderMetrics(height = base * scale, scale = scale)
+    val scale = ((room - wordsRoom) / base).coerceAtMost(1f)
+    return if (scale >= ANNOUNCEMENT_HEADER_MIN_SCALE) {
+        AnnouncementSheetFit(AnnouncementHeaderMetrics(height = base * scale, scale = scale), buttonsPinned = true)
+    } else {
+        AnnouncementSheetFit(header = null, buttonsPinned = room - LABEL_ROW_HEIGHT >= wordsRoom)
+    }
 }
 
 /**
