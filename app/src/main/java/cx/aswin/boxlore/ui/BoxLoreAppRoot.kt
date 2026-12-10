@@ -579,7 +579,7 @@ fun BoxLoreAppRoot(
             }
 
             // The update page always wins: messages and polls wait behind it.
-            cx.aswin.boxlore.updates.BehindUpdatePage(application.container.serverUpdateAsks) {
+            cx.aswin.boxlore.updates.UpdatePageGate(application.container.serverUpdateAsks) {
             if (onboardingCompleted && activeAnnouncement != null) {
                 val announcement = activeAnnouncement!!
                 val suppressWhatsNewOnPlay =

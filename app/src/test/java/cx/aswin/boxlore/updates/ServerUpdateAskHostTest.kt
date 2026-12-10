@@ -434,7 +434,7 @@ class ServerUpdateAskHostTest {
     }
 
     /**
-     * The message and poll host sits in [BehindUpdatePage], as in BoxLoreAppRoot. A message or poll
+     * The message and poll host sits in [UpdatePageGate], as in BoxLoreAppRoot. A message or poll
      * queued before or while the page is up never covers it or counts a view behind it, through every
      * window change; once the listener continues without updating, it shows.
      */
@@ -449,7 +449,7 @@ class ServerUpdateAskHostTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     AppUpdatesHost(appUpdates, compose.activity) {
-                        BehindUpdatePage(asks) {
+                        UpdatePageGate(asks) {
                             if (queued.value) QueuedMessage(onViewed = { messageViews++ })
                         }
                         ServerUpdateAskHost(asks, appUpdates, promptAllowed = !queued.value, session = SESSION)
@@ -484,7 +484,7 @@ class ServerUpdateAskHostTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     AppUpdatesHost(appUpdates, compose.activity) {
-                        BehindUpdatePage(asks) { QueuedMessage(onViewed = {}) }
+                        UpdatePageGate(asks) { QueuedMessage(onViewed = {}) }
                         ServerUpdateAskHost(asks, appUpdates, promptAllowed = false, session = SESSION)
                     }
                 }

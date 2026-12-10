@@ -121,7 +121,7 @@ fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllow
  * continues without updating.
  */
 @Composable
-fun BehindUpdatePage(asks: ServerUpdateAsks, content: @Composable () -> Unit) {
+fun UpdatePageGate(asks: ServerUpdateAsks, content: @Composable () -> Unit) {
     val pageUp by asks.messagesWait.collectAsStateWithLifecycle()
     if (!pageUp) content()
 }
