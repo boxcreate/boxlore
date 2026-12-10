@@ -4,7 +4,10 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +25,8 @@ import cx.aswin.boxlore.core.testing.walkWindows
 import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +57,9 @@ class InAppMessageQueueTest {
 
     /** The session a card's button opened something in, as the app root keeps it. */
     private val actedIn = mutableStateOf<String?>(null)
+
+    /** Each frame: whether the queue was still loading, and whether Home's prompts were told a message may be up. */
+    private val promptFrames = mutableListOf<Pair<Boolean, Boolean>>()
 
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
@@ -90,9 +98,12 @@ class InAppMessageQueueTest {
         BoxLoreTheme(darkTheme = false, dynamicColor = false) {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalEchoMotion provides false) {
                 val session = rememberAnnouncementSession { now }
+                // The app root reads the queue from storage, so a new or recreated screen has it only after its first frame.
+                val loaded by produceState(false) { value = true }
+                val loadedQueue = queue.value.takeIf { loaded }
                 // Held and put first as the app root does.
                 val up = rememberUpAnnouncement(
-                    queue.value,
+                    loadedQueue,
                     session,
                     held = held.value || actedIn.value == session,
                     goesFirst = AndroidAutoTip::isAlert,
@@ -112,6 +123,7 @@ class InAppMessageQueueTest {
                         onActionEnded = { actedIn.value = session },
                     )
                 }
+                SideEffect { promptFrames += (loadedQueue == null) to messageSheetMayBeUp(loadedQueue, up) }
             }
         }
     }
@@ -340,10 +352,23 @@ class InAppMessageQueueTest {
         assertShowing("first", hidden = "later")
         now = 10_000
 
+        val beforeRestore = promptFrames.size
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         assertShowing("first", hidden = "later")
         assertEquals(1, queue.value!!.first { it.schedule!!.messageId == "first" }.schedule!!.shows)
         assertEquals(1, viewed("first"))
+        // From its first frame, while the queue loads, the recreated screen tells Home's prompts a
+        // message may be up, so a waiting survey never opens under the card coming back.
+        val recreated = promptFrames.drop(beforeRestore)
+        assertTrue("The queue was still loading in the first frame", recreated.first().first)
+        assertTrue(recreated.all { (_, mayBeUp) -> mayBeUp })
+
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
+        assertFalse("With no message left the prompts may show", promptFrames.last().second)
     }
 }

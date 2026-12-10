@@ -33,7 +33,10 @@ class PromptSheetGate {
 /** The app's [PromptSheetGate]; null where nothing hosts messages, such as previews and tests. */
 val LocalPromptSheetGate = staticCompositionLocalOf<PromptSheetGate?> { null }
 
-/** Whether boxlore's message or poll sheet is up; a prompt that isn't on screen yet waits while it is. */
+/**
+ * Whether boxlore's message or poll sheet is up, or may be (the app's messages are still loading); a
+ * prompt that isn't on screen yet waits while it is.
+ */
 val LocalMessageSheetUp = compositionLocalOf { false }
 
 /** Marks a prompt as on screen for as long as this is composed, so the next message waits for it. */
