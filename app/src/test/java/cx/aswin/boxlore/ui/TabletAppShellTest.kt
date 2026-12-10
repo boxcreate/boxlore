@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,21 +33,29 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreBottomChromeReserved
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
 import cx.aswin.boxlore.core.testing.walkWindows
+import cx.aswin.boxlore.navigation.LinkOrigin
 import cx.aswin.boxlore.navigation.TabletContextRoot
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
+import cx.aswin.boxlore.navigation.openAppLink
 import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
+import cx.aswin.boxlore.navigation.tabletLinkTargets
+import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
+import cx.aswin.boxlore.ui.announcement.canOpenAnnouncementAction
+import cx.aswin.boxlore.ui.announcement.openAnnouncementAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +85,11 @@ class TabletAppShellTest {
     private val tabTaps = mutableListOf<Pair<String, Boolean>>()
     private lateinit var navigation: TabletDetailNavigation
     private lateinit var restoration: StateRestorationTester
+    private var overlay: @Composable () -> Unit = {}
+
+    /** Web links the shared router handed to the browser. */
+    private val external = mutableListOf<Uri>()
+    private val links by lazy { tabletLinkTargets({ navigation }, { external.add(it) }, {}) }
 
     @Test
     fun `empty context closes and show details open beside retained browsing state`() {
@@ -412,6 +426,150 @@ class TabletAppShellTest {
         }
     }
 
+    @Test
+    fun `message links close a show only where it would hide the linked screen`() {
+        render()
+        // Each window, and whether a show stays beside a linked Settings page there.
+        val windows = listOf(
+            BoxloreWindowLayout(840f, 700f) to true,
+            BoxloreWindowLayout(839f, 700f) to false,
+            BoxloreWindowLayout(840f, 700f) to true,
+            BoxloreTestWindows.W600_H900 to false,
+            BoxloreTestWindows.W599_H900 to false,
+            BoxloreTestWindows.TABLET to true,
+        )
+        windows.forEach { (size, split) ->
+            listOf("settings?page=privacy", "boxlore://settings?page=privacy", "https://example.org/news").forEach { link ->
+                openShowAt(size)
+                var opened = false
+                fixture.compose.runOnUiThread {
+                    navigation.immersive = !link.startsWith("https")
+                    opened = openAppLink(link, LinkOrigin.Trusted, links)
+                }
+                advance()
+                assertTrue("$link at $size", opened)
+                if (link.startsWith("https")) {
+                    // The browser opens the page; neither pane changes.
+                    assertTrue("$link at $size", navigation.hasDetail)
+                    assertEquals(Uri.parse(link), external.last())
+                } else {
+                    assertEquals("$link at $size", split, navigation.hasDetail)
+                    assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
+                    // The linked page opens in front of the full-screen player.
+                    assertTrue(!navigation.immersive)
+                }
+            }
+        }
+        assertEquals(windows.size, external.size)
+        // A show hidden for now (a page without the player is up) closes where it would cover the
+        // linked screen once it shows again, and stays where it would come back beside it.
+        listOf(BoxloreTestWindows.W600_H900 to false, BoxloreTestWindows.TABLET to true).forEach { (size, split) ->
+            openShowAt(size)
+            fixture.compose.runOnIdle { allowed.value = false }
+            advance()
+            assertTrue("hidden at $size", navigation.hasDetail && !navigation.detailCoversPrimary)
+            fixture.compose.runOnUiThread { assertTrue(openAppLink("settings?page=privacy", LinkOrigin.Trusted, links)) }
+            advance()
+            fixture.compose.runOnIdle { allowed.value = true }
+            advance()
+            assertEquals("shown again at $size", split, navigation.hasDetail)
+            assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
+        }
+        // A reply notification's Feedback replaces the show even beside it.
+        listOf("feedback", "boxlore://feedback").forEach { link ->
+            openShowAt(BoxloreTestWindows.TABLET)
+            fixture.compose.runOnUiThread { assertTrue(openAppLink(link, LinkOrigin.Trusted, links)) }
+            advance()
+            assertEquals("feedback", navigation.primary.currentDestination?.route)
+            assertTrue(link, !navigation.hasDetail)
+        }
+    }
+
+    @Test
+    fun `a card's button opens through the shared router once per tap across window changes`() {
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        val restoreAnalytics = cx.aswin.boxlore.core.analytics.AnalyticsHelper.installRecordingSink(events)
+        val news = Announcement("News", "Body", null, null, null, false, 1, "ANNOUNCEMENT")
+        val card = mutableStateOf<Announcement?>(news.copy(releaseAlert = true))
+        overlay = {
+            card.value?.let { value ->
+                InAppAnnouncementDialog(
+                    value,
+                    onDismiss = { card.value = null },
+                    onAction = { route -> if (openAnnouncementAction(value, route, links)) card.value = null },
+                    canOpen = { canOpenAnnouncementAction(it, links) },
+                )
+            }
+        }
+        try {
+            render()
+            openShowAt(BoxloreTestWindows.TABLET)
+            val github = fixture.compose.activity.getString(cx.aswin.boxlore.R.string.announcement_github)
+            // Compact to tablet and back across the 600dp width, 480dp height and 840dp split gates.
+            val windows = listOf(
+                BoxloreTestWindows.W599_H900,
+                BoxloreTestWindows.W600_H900,
+                BoxloreTestWindows.W599_H900,
+                BoxloreTestWindows.W900_H479,
+                BoxloreTestWindows.W900_H480,
+                BoxloreTestWindows.W900_H479,
+                BoxloreWindowLayout(839f, 600f),
+                BoxloreWindowLayout(840f, 600f),
+                BoxloreWindowLayout(839f, 600f),
+                BoxloreTestWindows.TABLET,
+                // A foldable flat, then half open as a book and as a tabletop, and flat again.
+                BoxloreTestWindows.FOLD_FLAT,
+                BoxloreTestWindows.FOLD_BOOK,
+                BoxloreTestWindows.FOLD_TABLETOP,
+                BoxloreTestWindows.FOLD_FLAT,
+            )
+            windows.forEachIndexed { index, size ->
+                fixture.compose.runOnIdle { window.value = size }
+                advance()
+                fixture.compose.onNodeWithText(github).performClick()
+                advance()
+                // A release card stays up after its GitHub page opens, and the show stays open.
+                assertEquals("after $size", index + 1, external.size)
+                assertTrue("after $size", card.value != null && navigation.hasDetail)
+            }
+            // Half open as a book, a Settings button opens its page and the card goes; the show stays
+            // only where it sits beside the page.
+            fixture.compose.runOnIdle { window.value = BoxloreTestWindows.FOLD_BOOK }
+            advance()
+            val beside = !navigation.detailCoversPrimaryWhenShown
+            fixture.compose.runOnIdle { card.value = news.copy(route = "settings?page=privacy", showActionInApp = true, actionLabel = "Open Settings", timestamp = 3) }
+            advance()
+            fixture.compose.onNodeWithText("Open Settings").performClick()
+            advance()
+            assertEquals("privacy", navigation.primary.currentBackStackEntry?.arguments?.getString("page"))
+            assertTrue(card.value == null)
+            assertEquals(beside, navigation.hasDetail)
+            // Half open as a tabletop with a show open, Feedback replaces the show.
+            openShowAt(BoxloreTestWindows.FOLD_TABLETOP)
+            fixture.compose.runOnIdle { card.value = news.copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback", timestamp = 2) }
+            advance()
+            fixture.compose.onNodeWithText("Open Feedback").performClick()
+            advance()
+            assertEquals("feedback", navigation.primary.currentDestination?.route)
+            assertTrue(card.value == null && !navigation.hasDetail)
+        } finally {
+            restoreAnalytics()
+        }
+    }
+
+    /** Leaves the test show open in [size], opening it beside browsing first when it is closed. */
+    private fun openShowAt(size: BoxloreWindowLayout) {
+        if (!navigation.hasDetail) {
+            fixture.compose.runOnIdle { window.value = BoxloreTestWindows.TABLET }
+            advance()
+            fixture.compose.runOnUiThread { navigation.navigate(navigation.primary, "podcast/rss%3Ashow%2Ftest") }
+            advance()
+        }
+        fixture.compose.runOnIdle { window.value = size }
+        advance()
+        assertTrue("$size", navigation.hasDetail)
+    }
+
     private fun render() {
         fixture.prepare()
         restoration = StateRestorationTester(fixture.compose)
@@ -450,7 +608,8 @@ class TabletAppShellTest {
                                             }
                                         }
                                     }
-                                    composable("settings") { Text("Primary settings") }
+                                    composable("settings?page={page}", arguments = listOf(navArgument("page") { defaultValue = "hub" })) { Text("Primary settings") }
+                                    composable("feedback") { Text("Primary feedback") }
                                     composable("explore") { Text("Primary explore") }
                                     composable("library") { Text("Primary library") }
                                     composable("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Primary episode") }
@@ -480,6 +639,7 @@ class TabletAppShellTest {
                             player = { context -> Text(if (context) "Pane playback" else "Docked playback") },
                             ),
                         )
+                        overlay()
                     }
                 }
             }

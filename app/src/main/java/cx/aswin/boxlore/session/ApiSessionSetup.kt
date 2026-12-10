@@ -15,6 +15,7 @@ import cx.aswin.boxlore.core.network.session.AndroidKeystoreDeviceKey
 import cx.aswin.boxlore.core.network.session.ApiSessionManager
 import cx.aswin.boxlore.core.network.session.DataStoreApiSessionStore
 import cx.aswin.boxlore.core.network.session.OkHttpSessionExchanger
+import cx.aswin.boxlore.core.prefs.BoxcastPrefs
 import cx.aswin.boxlore.installBuildAppCheckProvider
 import cx.aswin.boxlore.session.turnstile.TurnstileStepUpController
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
@@ -57,9 +58,16 @@ internal class ApiSessionSetup private constructor(
         const val STEP_UP_FLAG = "api-turnstile-step-up"
         private const val TAG = "ApiSessionSetup"
 
-        fun install(app: Application, scope: CoroutineScope): ApiSessionSetup? {
+        /** This process's `X-App-Client` on the phone app, kept in `boxlore_prefs` between processes. */
+        fun clientIdentity(app: Application): PhoneClientIdentity {
+            val prefs = BoxcastPrefs(app)
+            return PhoneClientIdentity(BuildConfig.VERSION_CODE, prefs::getClientForm, prefs::setClientForm) { NetworkModule.clientIdentity = it }
+        }
+
+        fun install(app: Application, scope: CoroutineScope, clientIdentity: PhoneClientIdentity): ApiSessionSetup? {
             NetworkModule.appVersion = BuildConfig.VERSION_NAME
             NetworkModule.appChannel = InstallChannel.of(BuildConfig.BOXLORE_DIRECT_UPDATES) { app.isInstalledFromPlayStore() }
+            clientIdentity.start()
             installAppCheck()
             val baseUrl = BuildConfig.BOXLORE_API_BASE_URL
             if (baseUrl.toHttpUrlOrNull() == null) {
@@ -73,6 +81,7 @@ internal class ApiSessionSetup private constructor(
                     client = NetworkModule.createSessionExchangeClient(),
                     appVersion = { NetworkModule.appVersion },
                     channel = { NetworkModule.appChannel },
+                    clientIdentity = { NetworkModule.clientIdentity?.headerValue() },
                 ),
                 store = DataStoreApiSessionStore(app),
                 deviceKey = AndroidKeystoreDeviceKey(),

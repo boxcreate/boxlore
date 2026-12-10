@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.core.network.session
 
+import cx.aswin.boxlore.core.network.ClientIdentity
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,13 +16,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * `POST /auth/watch/session` over a plain client (no session interceptor): the session, its proof
- * and the account token go only on this request, set by [ApiSessionManager].
+ * and the account token go only on this request, set by [ApiSessionManager]. [clientIdentity] gives
+ * the [ClientIdentity.HEADER] value.
  */
 class OkHttpPairedSessionTrader(
     apiBaseUrl: String,
     private val client: OkHttpClient,
     private val appVersion: () -> String?,
     private val channel: () -> String?,
+    private val clientIdentity: () -> String? = { null },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : PairedSessionTrader {
     private val url: HttpUrl = (apiBaseUrl.trimEnd('/') + ApiSessionManager.PAIRED_SESSION_PATH).toHttpUrl()
@@ -36,6 +39,7 @@ class OkHttpPairedSessionTrader(
             .apply {
                 appVersion()?.let { header("X-App-Version", it) }
                 channel()?.let { header("X-App-Channel", it) }
+                clientIdentity()?.let { header(ClientIdentity.HEADER, it) }
             }
             .build()
         try {

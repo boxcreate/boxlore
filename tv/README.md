@@ -160,8 +160,8 @@ src/release/java/...         # release TvContainerFactory
 - Service `cx.aswin.boxlore.tv.playback.TvPlaybackService`.
 - SharedPreferences `boxlore_tv_account` (`TvAccountStore.FILE_NAME`): the TV's account token, and
   tokens signed out whose sign-out the API has not confirmed yet.
-- Install channel `tv` (`TvServer.CHANNEL`); the API session uses `:core:network`'s own file and
-  Keystore alias, created fresh on the TV.
+- Install channel, client form `tv` (`TvServer.CHANNEL`, `CAPS`); the API session's
+  `:core:network` file and Keystore alias are the TV's own.
 
 ## Testing notes
 

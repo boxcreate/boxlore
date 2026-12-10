@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.fcm
 
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
+import cx.aswin.boxlore.ui.announcement.AnnouncementActionKind
+import cx.aswin.boxlore.ui.announcement.announcementActions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -44,6 +46,26 @@ class AnnouncementPolicyTest {
         assertFalse(current.releaseAlert!!)
         assertTrue(current.includePlay)
         assertTrue(current.testOnly)
+    }
+
+    @Test fun `a fallback for an unknown type is never a release card and keeps the test-mode check`() {
+        val payload = mapOf(
+            "type" to "listening_poll",
+            "fallback_type" to "in-app",
+            "title" to "News",
+            "body" to "Body",
+            "category" to "NEW RELEASE",
+            "release_alert" to "true",
+            "route" to "feedback",
+        )
+        fun fallback(data: Map<String, String>) =
+            (FcmPayloadParser.route(data, PushTextFallbacks("", "", "")) as FcmRoute.Announcement).notification.toAnnouncement()
+
+        val card = fallback(payload)
+        assertFalse(isReleaseAnnouncement(card))
+        assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card) { true }.map { it.kind })
+        assertTrue(announcementAllowed(card, play = true, testBuild = false, installedVersion = 28))
+        assertFalse(announcementAllowed(fallback(payload + ("test_mode" to "true")), play = false, testBuild = false, installedVersion = 28))
     }
 
     @Test fun `message keys give a schedule only with a valid id, read the window and cap it at 30 days`() {
@@ -116,5 +138,15 @@ class AnnouncementPolicyTest {
         assertFalse(shouldDismissAnnouncementForAction(value, releaseAnnouncementUrl(value)))
         assertTrue(shouldDismissAnnouncementForAction(value, "boxlore://updates/download"))
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", releaseAnnouncementUrl(value.copy(releaseUrl = "https://evil.example/releases/tag/v30")))
+    }
+
+    @Test fun `a card stays up when its button opened nothing`() {
+        val ordinary = alert().copy(releaseAlert = false, route = "feedback")
+        assertTrue(clearsAnnouncementAfterAction(ordinary, "feedback", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(ordinary, "feedback", opened = false))
+        val release = alert().copy(releaseAlert = true)
+        assertTrue(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = true))
+        assertFalse(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = false))
+        assertFalse(clearsAnnouncementAfterAction(release, releaseAnnouncementUrl(release), opened = true))
     }
 }
