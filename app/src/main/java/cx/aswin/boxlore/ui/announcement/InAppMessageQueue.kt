@@ -68,26 +68,34 @@ internal suspend fun <T> announcementWrite(fallback: T, write: suspend () -> T):
 }
 
 /**
- * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads or
- * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold
- * or a recreated screen never swaps it for another message that became eligible meanwhile; the
- * choice is saved with the screen. When it is finished, the next eligible one comes up straight
- * away. Dates are checked when the queue or session changes and each time boxlore comes back to
- * the foreground. View counts are left out of what is returned, so counting a view doesn't hand
+ * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads, while
+ * the next card is [held] back for something else on screen (the card already up stays), or when
+ * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold or
+ * a recreated screen never swaps it for another message that became eligible meanwhile; the choice is
+ * saved with the screen. When it is finished, the next eligible one comes up straight away, a message
+ * that [goesFirst] ahead of older ones. Dates are checked when the queue or session changes and each time boxlore comes back
+ * to the foreground. View counts are left out of what is returned, so counting a view doesn't hand
  * the card a changed message.
  */
 @Composable
-internal fun rememberUpAnnouncement(queue: List<Announcement>?, session: String, nowMs: () -> Long = System::currentTimeMillis): Announcement? {
+internal fun rememberUpAnnouncement(
+    queue: List<Announcement>?,
+    session: String,
+    held: Boolean = false,
+    goesFirst: (Announcement) -> Boolean = { false },
+    nowMs: () -> Long = System::currentTimeMillis,
+): Announcement? {
     var pinned by rememberSaveable { mutableStateOf<String?>(null) }
     var foregroundCount by remember { mutableIntStateOf(0) }
     LifecycleStartEffect(Unit) {
         foregroundCount++
         onStopOrDispose {}
     }
-    val up = remember(queue, session, foregroundCount) {
-        queue?.let { AnnouncementQueue.next(it, pinned, nowMs(), session) }?.let { announcement ->
-            announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null))
-        }
+    val up = remember(queue, session, foregroundCount, held) {
+        queue?.let { AnnouncementQueue.next(it, pinned, nowMs(), session, goesFirst) }
+            // A hold never takes down the card on screen; it only keeps the next one back.
+            ?.takeUnless { held && AnnouncementQueue.key(it) != pinned }
+            ?.let { announcement -> announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null)) }
     }
     val upKey = up?.let(AnnouncementQueue::key)
     LaunchedEffect(upKey, queue == null) {
@@ -102,7 +110,8 @@ internal fun rememberUpAnnouncement(queue: List<Announcement>?, session: String,
  * finishes it. [onAction] opens a button's link and returns true when the card should then close
  * ([openAnnouncementAction]), so a button that opened nothing leaves the card up. [canOpen] and
  * [canOpenKey] pick the buttons as in [InAppAnnouncementDialog]. A message the release rules no
- * longer allow ([isSuppressed]) is finished without showing.
+ * longer allow ([isSuppressed]) is finished without showing. [onActionEnded] hears that a button
+ * opened something and ended the card, so the next card can wait instead of covering it.
  */
 @Suppress("LongParameterList", "kotlin:S107") // The message, its session and store, plus the dialog's link checks.
 @Composable
@@ -115,6 +124,7 @@ internal fun InAppMessageHost(
     canOpen: (route: String) -> Boolean,
     canOpenKey: Any? = null,
     linksReady: Boolean = true,
+    onActionEnded: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val suppressed = remember(announcement) { isSuppressed(announcement) }
@@ -126,11 +136,15 @@ internal fun InAppMessageHost(
         announcement = announcement,
         onDismiss = { scope.launch { announcementWrite(Unit) { store.finish(announcement) } } },
         onAction = { route ->
-            if (onAction(announcement, route)) scope.launch { announcementWrite(Unit) { store.finish(announcement) } }
+            if (onAction(announcement, route)) {
+                onActionEnded()
+                scope.launch { announcementWrite(Unit) { store.finish(announcement) } }
+            }
         },
         canOpen = canOpen,
         canOpenKey = canOpenKey,
         linksReady = linksReady,
         recordView = { announcementWrite(true) { store.recordView(announcement, session) } },
+        viewSession = session,
     )
 }

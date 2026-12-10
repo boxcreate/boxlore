@@ -50,6 +50,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `DiscoveryTabSwitcher`: Explore and Subscriptions tab capsule; pages keep selection; long names grow the pill, and icons drop before names shorten.
 - `TopBarUtilityActions`: connected Update, Feedback and Settings segments, named in tooltips. Update shows only with `LocalUpdateAvailableAction` and sweeps three times, never with animations off; `LocalFeedbackReplyWaiting` dots Feedback.
 - `BoxloreTooltip`, `BoxloreTooltipPosition`: names icon-only buttons, above or below, on hover or long-press.
+- `PromptSheetGate`, `LocalPromptSheetGate`, `LocalMessageSheetUp`, `PromptSheetShowing`: keep the app's message sheet and a screen's own prompts from stacking; a prompt waits while a message is up, and the next message waits while a prompt shows.
 - `BoxloreTopBar`, `boxloreLargeTitlePresentation`: page header, slim in short panes.
 - `ConnectedOptionSelector`, `RegionSegmentedSelector`, `ContentRegionPickerSheet`: option buttons (long names shrink, wrap, stack); region picker card or `compact` chip.
 - `BoxloreFilterChip`, `BoxloreMoreChip`, `BoxloreFilterChipDefaults`: the one filter chip, with a sheet container; `PillFilterChip` is it for genre pills.

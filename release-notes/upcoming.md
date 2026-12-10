@@ -31,7 +31,7 @@ Announcement title:
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
 - On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
 - Messages from boxlore now have a coloured header with its own look for each kind of message, a label and big buttons within reach. On phones they slide up from the bottom; on tablets and half-open foldables they open as a panel in the middle. Steps in a tip now show as a numbered list. Tapping outside a message no longer closes it by accident; use its close button or its own button instead.
-- When boxlore has more than one message for you, they now show one after another, and some only appear for a limited time.
+- When boxlore has more than one message for you, they now show one after another, never on top of another prompt or the screen a message just opened, and some only appear for a limited time. A message you've already closed no longer notifies you again.
 
 ## Fixed
 
