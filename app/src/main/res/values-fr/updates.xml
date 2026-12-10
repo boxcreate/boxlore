@@ -13,6 +13,7 @@
     <string name="updates_play">Mettre à jour avec Google Play</string>
     <string name="updates_play_failed">Impossible d’ouvrir la mise à jour. Réessayez.</string>
     <string name="updates_play_check_failed">Impossible de rechercher les mises à jour sur Google Play</string>
+    <string name="updates_play_blocked">Google Play ne peut pas installer la mise à jour pour le moment</string>
     <string name="updates_open_play">Ouvrir Google Play</string>
     <string name="updates_try_again">Réessayer</string>
     <string name="updates_play_unavailable">Cette mise à jour n’est plus disponible. Recherchez à nouveau des mises à jour.</string>
@@ -36,5 +37,6 @@
     <string name="update_ask_required_body">Cette version ne fonctionne plus avec les serveurs de boxlore : la recherche, Explorer et la synchronisation ne marcheront qu’après la mise à jour. Les podcasts que vous suivez et vos téléchargements restent lisibles.</string>
     <string name="update_ask_required_body_no_update">Cette version ne fonctionne plus avec les serveurs de boxlore, et aucune mise à jour ne peut encore être installée. Les podcasts que vous suivez et vos téléchargements restent lisibles. Revenez vérifier plus tard.</string>
     <string name="update_ask_required_body_incompatible">Cette version ne fonctionne plus avec les serveurs de boxlore, et la dernière mise à jour nécessite une version plus récente d’Android. Les podcasts que vous suivez et vos téléchargements restent lisibles.</string>
+    <string name="update_ask_required_body_play_blocked">Cette version ne fonctionne plus avec les serveurs de boxlore, et Google Play ne peut pas installer la mise à jour pour le moment. Les podcasts que vous suivez et vos téléchargements restent lisibles.</string>
     <string name="update_ask_continue">Continuer sans mettre à jour</string>
 </resources>

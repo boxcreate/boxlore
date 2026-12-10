@@ -37,3 +37,4 @@ Announcement title:
 - On show pages, an episode's picture sits level with its title and description when both run to two lines.
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
+- When Google Play can't install a boxlore update right now, App updates now says so and offers to open Google Play, instead of saying the update needs a newer Android version.

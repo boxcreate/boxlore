@@ -12,6 +12,8 @@
     <string name="updates_play">Update with Google Play</string>
     <string name="updates_play_failed">Couldn’t open the update. Try again.</string>
     <string name="updates_play_check_failed">Couldn’t check Google Play for updates</string>
+    <!-- On Google Play installs, when Play lists an update but won't install it now (low storage, or not allowed in the device's current state). -->
+    <string name="updates_play_blocked">Google Play can’t install the update right now</string>
     <string name="updates_open_play">Open Google Play</string>
     <string name="updates_try_again">Try again</string>
     <string name="updates_play_unavailable">This update is no longer available. Check for updates again.</string>
@@ -38,8 +40,10 @@
     <string name="update_ask_required_body">This version no longer works with boxlore’s servers, so search, Explore and sync won’t work until you update. Shows you follow and your downloads still play.</string>
     <!-- When the updater found no update in this store yet. -->
     <string name="update_ask_required_body_no_update">This version no longer works with boxlore’s servers, and there’s no update you can install yet. Shows you follow and your downloads still play. Check again later.</string>
-    <!-- When the latest update can't be installed on this device. -->
+    <!-- On direct installs, when the latest update needs a newer Android than this device has. -->
     <string name="update_ask_required_body_incompatible">This version no longer works with boxlore’s servers, and the latest update needs a newer Android version. Shows you follow and your downloads still play.</string>
+    <!-- On Google Play installs, when Play lists an update but won't install it now. -->
+    <string name="update_ask_required_body_play_blocked">This version no longer works with boxlore’s servers, and Google Play can’t install the update right now. Shows you follow and your downloads still play.</string>
     <!-- Closes the page until boxlore is opened again. -->
     <string name="update_ask_continue">Continue without updating</string>
 </resources>

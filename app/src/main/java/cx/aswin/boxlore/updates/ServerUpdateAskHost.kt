@@ -174,7 +174,8 @@ private fun UpdateRequiredPage(usesPlay: Boolean, check: UpdateCheckState, scrol
     val noUpdate = check.noUpdateToInstall()
     val body = when {
         !noUpdate -> R.string.update_ask_required_body
-        check.status == UpdateCheckStatus.INCOMPATIBLE -> R.string.update_ask_required_body_incompatible
+        // Google Play never offers a version the device can't run: it lists one it won't install right now.
+        check.status == UpdateCheckStatus.INCOMPATIBLE -> if (usesPlay) R.string.update_ask_required_body_play_blocked else R.string.update_ask_required_body_incompatible
         else -> R.string.update_ask_required_body_no_update
     }
     Dialog(

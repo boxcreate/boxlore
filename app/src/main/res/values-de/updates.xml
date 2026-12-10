@@ -12,6 +12,7 @@
     <string name="updates_play">Über Google Play aktualisieren</string>
     <string name="updates_play_failed">Das Update konnte nicht geöffnet werden. Versuch es noch mal.</string>
     <string name="updates_play_check_failed">Suche nach Updates bei Google Play nicht möglich</string>
+    <string name="updates_play_blocked">Google Play kann das Update gerade nicht installieren</string>
     <string name="updates_open_play">Google Play öffnen</string>
     <string name="updates_try_again">Noch mal versuchen</string>
     <string name="updates_play_unavailable">Dieses Update ist nicht mehr verfügbar. Such noch mal nach Updates.</string>
@@ -35,5 +36,6 @@
     <string name="update_ask_required_body">Diese Version funktioniert nicht mehr mit den Servern von boxlore, deshalb gehen Suche, Entdecken und Synchronisierung erst nach dem Update wieder. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen.</string>
     <string name="update_ask_required_body_no_update">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und es gibt noch kein Update, das du installieren kannst. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen. Schau später noch einmal nach.</string>
     <string name="update_ask_required_body_incompatible">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und das neueste Update braucht eine neuere Android-Version. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen.</string>
+    <string name="update_ask_required_body_play_blocked">Diese Version funktioniert nicht mehr mit den Servern von boxlore, und Google Play kann das Update gerade nicht installieren. Deine abonnierten Podcasts und Downloads lassen sich weiter abspielen.</string>
     <string name="update_ask_continue">Ohne Update weiter</string>
 </resources>

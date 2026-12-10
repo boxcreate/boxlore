@@ -62,6 +62,7 @@ class ServerUpdateAskHostTest {
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
     private val screen = mutableStateOf<UpdateAskScreen>(UpdateAskScreen.None)
     private val promptAllowed = mutableStateOf(true)
+    private val usesPlay = mutableStateOf(false)
     private val check = mutableStateOf(UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var updates = 0
@@ -134,7 +135,7 @@ class ServerUpdateAskHostTest {
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
-                    ServerUpdateAskContent(screen.value, usesPlay = false, promptAllowed = promptAllowed.value, updaterOpen = false, check = check.value, actions = actions)
+                    ServerUpdateAskContent(screen.value, usesPlay = usesPlay.value, promptAllowed = promptAllowed.value, updaterOpen = false, check = check.value, actions = actions)
                 }
             }
         }
@@ -278,6 +279,19 @@ class ServerUpdateAskHostTest {
         }
         compose.onNodeWithText(text(R.string.updates_check)).performScrollTo().performClick()
         assertEquals(2, checks)
+
+        // On Google Play the same status means Play lists an update it won't install right now (low
+        // storage, say), never a newer Android: the page says that, and its check leads to Google Play.
+        compose.runOnIdle { usesPlay.value = true }
+        listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.W839, BoxloreTestWindows.W841, BoxloreTestWindows.PHONE).forEach { next ->
+            move(next)
+            assertSame("$next: the same page window", page, shownDialog())
+            compose.onNodeWithText(text(R.string.update_ask_required_body_play_blocked)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.update_ask_required_body_incompatible)).assertDoesNotExist()
+        }
+        compose.onNodeWithText(text(R.string.updates_check)).performScrollTo().performClick()
+        assertEquals(3, checks)
+        compose.runOnIdle { usesPlay.value = false }
 
         compose.runOnIdle { check.value = UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")) }
         compose.onNodeWithText(text(R.string.update_ask_required_body_incompatible)).assertDoesNotExist()

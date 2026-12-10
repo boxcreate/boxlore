@@ -181,8 +181,9 @@ internal fun updateAskScreen(
 
 /**
  * The updater finished a check and found nothing this device can install: the server asked too early
- * for this store ([UpdateCheckStatus.CURRENT]), or the update needs a newer Android
- * ([UpdateCheckStatus.INCOMPATIBLE]). The page then says so instead of offering an update.
+ * for this store ([UpdateCheckStatus.CURRENT]), or the update can't be installed here
+ * ([UpdateCheckStatus.INCOMPATIBLE]: it needs a newer Android, or Google Play won't install it right
+ * now). The page then says so instead of offering an update.
  */
 internal fun UpdateCheckState.noUpdateToInstall(): Boolean = offer == null && (status == UpdateCheckStatus.CURRENT || status == UpdateCheckStatus.INCOMPATIBLE)
 
