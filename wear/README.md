@@ -166,8 +166,8 @@ src/release/java/...         # release WatchContainerFactory
   signed out whose sign-out the API has not confirmed yet, and why the sign-in screen waits for a
   tap (`sign_in_hold`) and, for a wait that lifts by itself, until when (`sign_in_hold_until`).
 - The capability `boxlore_watch` (`res/values/wear.xml`) is how the phone app finds this app.
-- The API session uses `:core:network`'s own file and Keystore alias, created fresh on the watch.
-- Install channel `wear` (`WatchServer.CHANNEL`).
+- The API session's `:core:network` file and Keystore alias are its own.
+- Install channel `wear`, client form `watch` (`WatchServer.CHANNEL`, `CAPS`).
 
 ## Testing notes
 

@@ -58,11 +58,47 @@ data class PushTextFallbacks(val title: String, val body: String, val actionLabe
     }
 }
 
+/** What an FCM data message asks the app to do ([FcmPayloadParser.route]). */
+sealed interface FcmRoute {
+    data object NewEpisode : FcmRoute
+
+    data object SupportReply : FcmRoute
+
+    data class Announcement(val notification: ParsedFcmNotification) : FcmRoute
+
+    /** A message type this build does not know and that names no usable fallback. */
+    data class Ignore(val type: String) : FcmRoute
+}
+
 /**
  * Pure Kotlin parser to extract notification configurations from raw FCM map data.
  * Built to be cleanly testable under JVM unit tests.
  */
 object FcmPayloadParser {
+    /** FCM data key: how a build that does not know a message's `type` may show it instead. */
+    const val FALLBACK_TYPE_KEY = "fallback_type"
+
+    private val announcementTypes = setOf("push", "in-app", "both")
+
+    /**
+     * Routes [data] by its `type`. Known types and a missing type behave as they always have. An
+     * unknown type becomes an ordinary announcement only when it names a [FALLBACK_TYPE_KEY]
+     * (`push`, `in-app` or `both`) and carries its own title and body; it is never a release card.
+     */
+    fun route(data: Map<String, String>, fallbacks: PushTextFallbacks): FcmRoute = when (val type = data["type"]) {
+        "new_episode" -> FcmRoute.NewEpisode
+        "support_reply" -> FcmRoute.SupportReply
+        null, in announcementTypes -> FcmRoute.Announcement(parse(data, fallbacks))
+        else -> {
+            val fallbackType = data[FALLBACK_TYPE_KEY]?.takeIf { it in announcementTypes }
+            if (fallbackType == null || data["title"].isNullOrBlank() || data["body"].isNullOrBlank()) {
+                FcmRoute.Ignore(type)
+            } else {
+                FcmRoute.Announcement(parse(data, fallbacks).copy(type = fallbackType, releaseAlert = false))
+            }
+        }
+    }
+
     /** Reads [data]; a title, text or button label the push leaves out comes from [fallbacks]. */
     fun parse(data: Map<String, String>, fallbacks: PushTextFallbacks): ParsedFcmNotification {
         val title = data["title"] ?: fallbacks.title

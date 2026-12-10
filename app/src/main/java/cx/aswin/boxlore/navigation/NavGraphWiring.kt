@@ -23,9 +23,9 @@ private val TRANSITION_EASING = FastOutSlowInEasing
 // Navigation route constants
 // ---------------------------------------------------------------------------
 
-/** Nav graph route pattern for the Explore tab root. */
+/** Nav graph route pattern for the Explore tab root; a link's `query` opens it searching ([applyExploreLinkQuery]). */
 internal const val ExploreTabRoutePattern =
-    "explore?category={category}&entryPoint={entryPoint}&tab={tab}"
+    "explore?category={category}&entryPoint={entryPoint}&tab={tab}&query={query}"
 
 /** Concrete explore navigation target used by the bottom-nav tab. */
 internal const val ExploreBottomNavRoute = "explore?entryPoint=bottom_nav"

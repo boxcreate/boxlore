@@ -41,6 +41,11 @@ class InAppMessageQueueTest {
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private var restoreAnalytics: () -> Unit = {}
     private var now = 1_000L
+    private val linksReady = mutableStateOf(true)
+
+    /** Whether a button's link opens; the routes its taps asked for. */
+    private var opens = true
+    private val opened = mutableListOf<String>()
 
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
@@ -80,7 +85,18 @@ class InAppMessageQueueTest {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalEchoMotion provides false) {
                 val session = rememberAnnouncementSession { now }
                 rememberUpAnnouncement(queue.value, session) { now }?.let { up ->
-                    InAppMessageHost(up, session, messageStore, isSuppressed = { false }, onOpen = { _, _ -> })
+                    InAppMessageHost(
+                        up,
+                        session,
+                        messageStore,
+                        isSuppressed = { false },
+                        onAction = { _, route ->
+                            opened += route
+                            opens
+                        },
+                        canOpen = { it == "feedback" },
+                        linksReady = linksReady.value,
+                    )
                 }
             }
         }
@@ -181,6 +197,37 @@ class InAppMessageQueueTest {
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Message soon").assertDoesNotExist()
         assertEquals(1, viewed("soon"))
+    }
+
+    @Test
+    fun `a card waits for its links before it counts a view, and stays up when its button opened nothing`() {
+        linksReady.value = false
+        val ask = message("ask", at = 1).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
+        queue.value = listOf(ask, message("next", at = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        assertEquals(0, queue.value!!.first().schedule!!.shows)
+        assertEquals(0, viewed("ask"))
+
+        // Once links resolve it is seen with its button, and that is the view counted.
+        compose.runOnIdle { linksReady.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithText("Open Feedback").assertExists()
+        assertEquals(1, queue.value!!.first().schedule!!.shows)
+        assertEquals(1, viewed("ask"))
+
+        opens = false
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        assertShowing("ask", hidden = "next")
+
+        opens = true
+        compose.onNodeWithText("Open Feedback").performClick()
+        compose.waitForIdle()
+        assertShowing("next", hidden = "ask")
+        assertEquals(listOf("feedback", "feedback"), opened)
+        assertEquals(1, viewed("ask"))
     }
 
     @Test

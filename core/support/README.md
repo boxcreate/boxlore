@@ -9,7 +9,7 @@ It does not own UI (the Feedback screens live in [`:feature:settings`](../../fea
 ## Public API
 
 - `SupportRepository`: the one application-scoped repository, created in `AppContainer`. It takes the `SupportApi`, the old feedback form (`legacySubmit`) and a `SupportLocalStore`.
-- Sending: `send(OutgoingFeedback): SendResult` (`Sent`, `SentByEmailForm`, `Refused` with the server's message, `Failed`) and `uploadPhoto(bytes, mimeType): PhotoUpload` (`Uploaded`, `Unavailable`, `Failed`).
+- Sending: `send(OutgoingFeedback): SendResult` (`Sent`, `SentByEmailForm`, `Refused` with the server's message, `Failed`) and `uploadPhoto(bytes, mimeType): PhotoUpload` (`Uploaded`, `Unavailable`, `Failed`). The optional `OutgoingFeedback.source` names the boxlore message whose link opened the form; it is left out when null and never reaches the old form.
 - `meta` (`StateFlow<SupportMeta>`): the last known switches and limits; `SupportMeta.Offline` until a refresh succeeds or when support is not there.
 - `threads` (`StateFlow<List<SupportThread>?>`, null until a refresh succeeds), `replyWaiting` and `hasConversations` drive the Feedback entry point and list.
 - `refresh()` reads `meta` and the conversation list; `refreshIfDue(minIntervalMs)` runs one check at a time and counts a failed attempt, so an outage is not asked about on every start.
@@ -54,7 +54,7 @@ src/main/java/cx/aswin/boxlore/core/support/
 - When support is not there but the old feedback form can still deliver (not found, support switched off, or a refused proof), the message goes through `legacySubmit` and the result is `SentByEmailForm`.
 - The old form needs the API session too, so a missing or refused session is a failure and the screen keeps the draft. The old form knows only feature, bug and other categories and takes no photos.
 - A refresh that finds support gone resets `meta` to `SupportMeta.Offline`, so a pause the server set earlier cannot keep Send off.
-- `meta.categories` are the server's choices, filtered to valid IDs and bounded; empty means the app's own list.
+- `meta.categories` are the server's choices, filtered to valid IDs and bounded; empty means the app's own list. `isValidSupportCategoryId` applies the same ID check to a category from a link.
 - Support requests ask the HTTP cache not to store anything.
 
 ## Testing notes

@@ -1,20 +1,36 @@
 package cx.aswin.boxlore.feature.settings
 
-internal fun String?.toSettingsDestination(): ProfileSettingsDestination = when (this?.trim()?.lowercase()) {
-    "account" -> ProfileSettingsDestination.Account
-    "sync", "sync_and_backups", "sync-and-backups", "backups" -> ProfileSettingsDestination.SyncAndBackups
-    "library" -> ProfileSettingsDestination.Library
-    "recommendations" -> ProfileSettingsDestination.Recommendations
-    "appearance" -> ProfileSettingsDestination.Appearance
-    "theme" -> ProfileSettingsDestination.Theme
-    "playback" -> ProfileSettingsDestination.Playback
-    "downloads" -> ProfileSettingsDestination.Downloads
-    "wear", "wear_os", "wear-os", "watch" -> ProfileSettingsDestination.WearOs
-    "privacy" -> ProfileSettingsDestination.Privacy
-    "about" -> ProfileSettingsDestination.About
-    "support", "support_us", "support-us", "donate", "tips" -> ProfileSettingsDestination.Support
-    else -> ProfileSettingsDestination.Hub
+/**
+ * The page names `settings?page=` links and the app use. They are permanent: a name may gain a page but
+ * never change which page it opens.
+ */
+private val settingsPageNames: Map<String, ProfileSettingsDestination> = buildMap {
+    fun names(destination: ProfileSettingsDestination, vararg names: String) = names.forEach { put(it, destination) }
+    names(ProfileSettingsDestination.Account, "account")
+    names(ProfileSettingsDestination.SyncAndBackups, "sync", "sync_and_backups", "sync-and-backups", "backups")
+    names(ProfileSettingsDestination.Library, "library")
+    names(ProfileSettingsDestination.Recommendations, "recommendations")
+    names(ProfileSettingsDestination.Appearance, "appearance")
+    names(ProfileSettingsDestination.Theme, "theme")
+    names(ProfileSettingsDestination.CustomTheme, "custom_theme")
+    names(ProfileSettingsDestination.AppearanceHome, "home")
+    names(ProfileSettingsDestination.AppearanceShowPages, "show_pages")
+    names(ProfileSettingsDestination.AppearancePlayer, "player_style")
+    names(ProfileSettingsDestination.AppearanceNavigation, "navigation")
+    names(ProfileSettingsDestination.AppearanceText, "text")
+    names(ProfileSettingsDestination.AppearanceWidgets, "widgets")
+    names(ProfileSettingsDestination.AppearanceLanguage, "language")
+    names(ProfileSettingsDestination.Playback, "playback")
+    names(ProfileSettingsDestination.Downloads, "downloads")
+    names(ProfileSettingsDestination.WearOs, "wear", "wear_os", "wear-os", "watch")
+    names(ProfileSettingsDestination.Privacy, "privacy")
+    names(ProfileSettingsDestination.About, "about")
+    names(ProfileSettingsDestination.Support, "support", "support_us", "support-us", "donate", "tips")
 }
+
+/** The page a `page` name opens; an unknown or missing name opens the hub. */
+internal fun String?.toSettingsDestination(): ProfileSettingsDestination =
+    settingsPageNames[this?.trim()?.lowercase()] ?: ProfileSettingsDestination.Hub
 
 internal sealed interface SettingsBackAction {
     data object NavigateBack : SettingsBackAction

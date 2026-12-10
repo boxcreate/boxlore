@@ -10,7 +10,7 @@ It does not own analytics event storage, playback behaviour, ranking storage, ca
 
 - `UserPreferencesRepository`: the one entry point for DataStore settings, as Flows plus `suspend` setters. It delegates to internal same-package helpers that share the one DataStore.
 - `Context.userPreferencesDataStore`: the `user_preferences` DataStore delegate.
-- `BoxcastPrefs`: typed facade for `boxlore_prefs` (onboarding, genres, recommendation caches, feedback drafts, sync cursors, device IDs, one-time notices).
+- `BoxcastPrefs`: typed facade for `boxlore_prefs` (onboarding, genres, recommendation caches, feedback drafts, sync cursors, device IDs and form, one-time notices).
 - `PrefsFileMigrator`: opens canonical SharedPreferences files and reads through to their legacy `boxcast_*` names.
 - `ThemeSelection`: opaque brand, surface and wallpaper-colour inputs; `setThemeSelection` and `setThemePreset` write them in one update, DataStore and fast cache together.
 - `FontRoundnessAxis`: lettering preset keys and ROND axis values for non-Compose readers, plus the `boxlore_theme_fast_cache` file name.
@@ -116,7 +116,7 @@ Contracts:
 - `seen_listening_story` stores the last monthly listening story opened as `yyyy-MM`, local to the phone.
 - `sync_device_id` is backed up with `boxlore_prefs`; the listening device ID is not, so two phones restored from one backup stay distinct. `getListeningLegacyOrigin()` is `legacy-` plus the sync device ID.
 - Sync cursors in `boxlore_prefs`: `sync_last_timestamp`, `sync_last_user_id`, `sync_metadata_version`, `sync_history_newer_copy_check_done`, `sync_listening_pulled_until`, `sync_listening_dates_sent_after`, `sync_listening_dates_sent`, `sync_listening_totals_sent`, `sync_listening_release_known_sent`.
-- Other `boxlore_prefs` keys include `onboarding_completed`, `user_genres`, `cached_byl_*`, `pending_auth_email`, `feedback_draft_*`, `featured_video_showcase_dismissed`, `tablet_ui_alpha_notice_acknowledged`, `has_requested_notification_permission`, `learner_log_enabled`.
+- Other `boxlore_prefs` keys include `onboarding_completed`, `user_genres`, `cached_byl_*`, `pending_auth_email`, `feedback_draft_*`, `featured_video_showcase_dismissed`, `tablet_ui_alpha_notice_acknowledged`, `client_form`, `has_requested_notification_permission`, `learner_log_enabled`.
 - `AutoBackupStore.setFolder` turns automatic backup on and forgets another folder's last backup; `turnOff` forgets the folder, whose grant the app releases. Successes and problems are recorded only for the folder they happened in. `settingsWhenReadable` emits nothing while the file can't be read, instead of reading as off, and reads it again after a growing pause, so the schedule stays and later changes still reach it.
 - `app_language` in `boxlore_prefs` holds the picked `AppLanguage.tag` (empty for the phone's language); absent means never picked. Android 12 applies the language from it.
 - `AutoDownloadBackgroundSettings` is enabled only by its explicit setter; auto-download preferences and per-show flags never grant consent.

@@ -48,16 +48,16 @@ class BoxLoreFcmService : FirebaseMessagingService() {
             podcastId = FcmPayloadParser.podcastId(data),
             episodeId = FcmPayloadParser.episodeId(data),
         )
-        if (type == "new_episode") {
-            handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
-            return
+        when (val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))) {
+            FcmRoute.NewEpisode -> handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
+            FcmRoute.SupportReply -> handleSupportReply(data)
+            is FcmRoute.Announcement -> handleAnnouncement(route.notification, type)
+            is FcmRoute.Ignore -> android.util.Log.w("BoxLoreFcmService", "Ignored message type ${route.type}")
         }
-        if (type == "support_reply") {
-            handleSupportReply(data)
-            return
-        }
+    }
 
-        val parsed = FcmPayloadParser.parse(data, PushTextFallbacks.from(this))
+    /** Fallbacks pass the same checks as every announcement, and their routes the same allowlist. */
+    private fun handleAnnouncement(parsed: ParsedFcmNotification, type: String) {
         if (applicationContext.shouldSuppressAnnouncement(parsed.toAnnouncement())) return
 
         if (parsed.type == "in-app" || parsed.type == "both") {

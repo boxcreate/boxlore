@@ -67,6 +67,30 @@ class WearLinkCodecTest {
         val newer = WearLinkCodec.pack("""{"showsLayout":"List","storageLimitMb":1000,"changedAt":3,"somethingNew":true}""")
 
         assertEquals(WearLinkSettings("List", 1000, 3L), WearLinkCodec.decode<WearLinkSettings>(newer))
+        val nextVersion = WearLinkCodec.pack("""{"version":2,"shows":[],"history":[],"sentAt":4,"playlists":[{"id":"p"}]}""")
+        assertEquals(PhoneLibrary(version = 2, sentAt = 4L), WearLinkCodec.decode<PhoneLibrary>(nextVersion))
+    }
+
+    @Test
+    fun `unreadable bytes are reported by type name once, and a null sync field is never read as its default`() {
+        val failures = mutableListOf<String>()
+        WearLinkCodec.onDecodeFailure = { failures += it }
+        try {
+            assertNull(WearLinkCodec.decode<PhoneLibrary>(byteArrayOf(1, 2, 3)))
+            assertEquals(listOf("cx.aswin.boxlore.core.wearlink.PhoneLibrary"), failures)
+
+            val nullRow = """{"history":[{"episodeId":"e","podcastId":"s","isCompleted":null,"updatedAt":1}]}"""
+            assertNull(WearLinkCodec.decode<PhoneLibrary>(WearLinkCodec.pack(nullRow)))
+            assertEquals(2, failures.size)
+            assertEquals(true, WearLinkCodec.decode<PhoneLibrary>(WearLinkCodec.pack(nullRow.replace("null", "true")))?.history?.single()?.isCompleted)
+
+            assertEquals(WearLinkSettings("List", 1000, 3L), WearLinkCodec.decode<WearLinkSettings>(WearLinkCodec.encode(WearLinkSettings("List", 1000, 3L))))
+            assertNull(WearLinkCodec.decode<PhoneLibrary>(null))
+            assertNull(WearLinkCodec.decode<EpisodeListReply>(ByteArray(0)))
+            assertEquals(2, failures.size, "a readable value, an absent item or an empty answer is no failure")
+        } finally {
+            WearLinkCodec.onDecodeFailure = null
+        }
     }
 
     @Test
