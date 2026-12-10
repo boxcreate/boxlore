@@ -124,15 +124,9 @@ internal class AnnouncementPreferences(
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
-                if (outcome is AnnouncementOutcome.Answered) rememberAnsweredQuestion(pref, announcement.poll?.questionKey)
+                if (outcome is AnnouncementOutcome.Answered) pref.addId(AnnouncementKeys.ANSWERED_QUESTIONS, announcement.poll?.questionKey)
             }
         }
-    }
-
-    private fun rememberAnsweredQuestion(pref: MutablePreferences, question: String?) {
-        if (question == null) return
-        val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
-        pref[AnnouncementKeys.ANSWERED_QUESTIONS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question)))
     }
 
     /** What this phone has done with [messageId]'s notification ([AnnouncementQueue.pushState]). */
@@ -237,4 +231,10 @@ internal class AnnouncementPreferences(
             AnnouncementKeys.SLOT_ASIDE_SESSION,
         ).forEach { pref.remove(it) }
     }
+}
+
+/** Adds [id] to the id list stored under [key] (an answered poll's question, so it never asks again under another id). */
+private fun MutablePreferences.addId(key: Preferences.Key<String>, id: String?) {
+    if (id == null) return
+    this[key] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(AnnouncementQueueJson.decodeIds(this[key]), listOf(id)))
 }
