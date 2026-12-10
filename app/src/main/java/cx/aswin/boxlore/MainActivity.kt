@@ -65,16 +65,21 @@ class MainActivity : ComponentActivity() {
         private set
     private var resumePromptsAfterTabletNotice = false
 
-    private fun restoreTabletAlphaNotice(savedInstanceState: Bundle?) {
+    private fun restoreTabletAlphaNotice(savedInstanceState: Bundle?, displayShortSideDp: Float) {
         val bounds = windowManager.currentWindowMetrics.bounds
-        val display = windowManager.maximumWindowMetrics.bounds
         val density = resources.displayMetrics.density
         tabletAlphaNoticePending = cx.aswin.boxlore.ui.shouldShowTabletAlphaNotice(
             cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout(bounds.width() / density, bounds.height() / density),
-            minOf(display.width(), display.height()) / density,
+            displayShortSideDp,
             tabletAlphaPrefs::hasAcknowledgedTabletAlphaNotice,
             savedInstanceState?.takeIf { it.containsKey(KEY_TABLET_ALPHA_NOTICE_PENDING) }?.getBoolean(KEY_TABLET_ALPHA_NOTICE_PENDING),
         )
+    }
+
+    /** The display's short side in dp, whatever this window's size: the phone-or-tablet measure (see [cx.aswin.boxlore.session.ClientFormFactor]). */
+    private fun displayShortSideDp(): Float {
+        val display = windowManager.maximumWindowMetrics.bounds
+        return minOf(display.width(), display.height()) / resources.displayMetrics.density
     }
 
     private fun acknowledgeTabletAlphaNotice() {
@@ -192,7 +197,9 @@ class MainActivity : ComponentActivity() {
         (application as BoxLoreApplication).startupWorkGate.onUiCreated()
         installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
         super.onCreate(savedInstanceState)
-        restoreTabletAlphaNotice(savedInstanceState)
+        val displayShortSide = displayShortSideDp()
+        (application as BoxLoreApplication).clientIdentity.onDisplayMeasured(displayShortSide)
+        restoreTabletAlphaNotice(savedInstanceState, displayShortSide)
         consumedAuthLink = savedInstanceState?.getString(KEY_CONSUMED_AUTH_LINK) ?: consumedAuthLink
         pendingCrossDeviceAuthLink = savedInstanceState?.getString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK)
         expandPlayerTrigger = savedInstanceState.savedPlayerOpenRequest()

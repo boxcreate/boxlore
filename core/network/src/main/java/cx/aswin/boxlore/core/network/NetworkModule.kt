@@ -30,16 +30,25 @@ object NetworkModule {
     var appChannel: String? = null
 
     /**
+     * Device form, build and feature level, set by the phone, TV or watch app at startup (the phone
+     * may refine its form once an Activity has measured the display). Sent as [ClientIdentity.HEADER].
+     */
+    @Volatile
+    var clientIdentity: ClientIdentity? = null
+
+    /**
      * This install's API session, set by the app module at startup. Requests carry
      * X-Boxlore-Session from it and never the bundled app key (see [ApiSessionInterceptor]).
      */
     @Volatile
     var sessionManager: ApiSessionManager? = null
 
-    private val clientHeadersInterceptor = okhttp3.Interceptor { chain ->
+    /** Adds `X-App-Version`, `X-App-Channel` and [ClientIdentity.HEADER] from the values set at startup; internal for tests. */
+    internal val clientHeadersInterceptor = okhttp3.Interceptor { chain ->
         val builder = chain.request().newBuilder()
         appVersion?.let { builder.header("X-App-Version", it) }
         appChannel?.let { builder.header("X-App-Channel", it) }
+        clientIdentity?.let { builder.header(ClientIdentity.HEADER, it.headerValue()) }
         chain.proceed(builder.build())
     }
 
