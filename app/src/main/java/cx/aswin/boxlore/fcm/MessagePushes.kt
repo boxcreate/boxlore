@@ -63,7 +63,7 @@ internal object MessagePushes {
         val showing = messageId != null && notifications.isShowing(messageId)
         when (val plan = plan(parsed, state, showing, nowMs)) {
             MessagePushPlan.Skip -> Unit
-            is MessagePushPlan.Wait -> MessageNotificationWorker.enqueue(context, data, plan.atMs - nowMs)?.result?.await()
+            is MessagePushPlan.Wait -> MessageNotificationWorker.enqueue(context, data, plan.atMs - nowMs)?.await()
             MessagePushPlan.Post -> {
                 notifications.show(parsed)
                 messageId?.let { memory.notified(it) }
