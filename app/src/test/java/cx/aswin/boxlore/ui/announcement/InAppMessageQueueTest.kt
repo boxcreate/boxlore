@@ -100,8 +100,13 @@ class InAppMessageQueueTest {
                 AnnouncementOutcome.Finished -> queue.value.orEmpty().filterNot { AnnouncementQueue.key(it) == key }
                 is AnnouncementOutcome.Answered ->
                     queue.value.orEmpty().map { if (AnnouncementQueue.key(it) == key) it.copy(schedule = it.schedule!!.copy(answeredSession = outcome.session)) else it }
-                is AnnouncementOutcome.SetAside ->
-                    queue.value.orEmpty().map { if (AnnouncementQueue.key(it) == key) it.copy(schedule = it.schedule!!.copy(asideSession = outcome.session)) else it }
+                is AnnouncementOutcome.SetAside -> queue.value.orEmpty().map { waiting ->
+                    when {
+                        AnnouncementQueue.key(waiting) != key -> waiting
+                        waiting.schedule == null -> waiting.copy(slotAsideSession = outcome.session)
+                        else -> waiting.copy(schedule = waiting.schedule!!.copy(asideSession = outcome.session))
+                    }
+                }
             }
         }
     }
@@ -472,7 +477,7 @@ class InAppMessageQueueTest {
     }
 
     @Test
-    fun `Not now or Back sets a message aside like a poll, while its close icon ends it for good`() {
+    fun `Not now or Back sets a message aside like a poll, with or without an id, while its close icon ends it for good`() {
         val ask = message("ask", at = 1, maxShows = 3).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")
         queue.value = listOf(ask)
         compose.setContent { Host() }
@@ -501,6 +506,30 @@ class InAppMessageQueueTest {
         assertTrue(queue.value!!.isEmpty())
         leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
         compose.onNodeWithText("Message ask").assertDoesNotExist()
+
+        // A message sent without an id, such as a release card, is set aside the same way, and with no
+        // show limit it comes back in every later session until it is closed.
+        compose.runOnIdle { queue.value = listOf(slot(at = 2).copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback")) }
+        compose.waitForIdle()
+        compose.walkWindows(window, BoxloreTestWindows.TABLET) {
+            compose.onNodeWithText("Not now").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Message slot").assertDoesNotExist()
+        }
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message slot").assertDoesNotExist()
+        repeat(3) {
+            leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+            compose.onNodeWithText("Message slot").assertExists()
+            compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithText("Message slot").assertDoesNotExist()
+        }
+        assertEquals(4, viewedSlot(at = 2))
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertTrue(queue.value!!.isEmpty())
     }
 
     @Test

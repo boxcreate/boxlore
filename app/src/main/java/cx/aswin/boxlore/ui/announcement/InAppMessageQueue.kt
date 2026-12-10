@@ -119,7 +119,9 @@ internal fun rememberUpAnnouncement(
         queue?.filterNot { AnnouncementQueue.key(it) in unsavedEndings }?.let { AnnouncementQueue.next(it, pinned, nowMs(), session, goesFirst) }
             // A hold never takes down the card on screen; it only keeps the next one back.
             ?.takeUnless { held && AnnouncementQueue.key(it) != pinned }
-            ?.let { announcement -> announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null, asideSession = null)) }
+            ?.let { announcement ->
+                announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null, asideSession = null), slotAsideSession = null)
+            }
     }
     val upKey = up?.let(AnnouncementQueue::key)
     LaunchedEffect(upKey, queue == null) {
@@ -166,7 +168,8 @@ internal fun InAppMessageHost(
     InAppAnnouncementDialog(
         announcement = announcement,
         onDismiss = { scope.launch { store.end(announcement, putAway = onUnsavedEnding) } },
-        // Not now on a message means what it means on a poll: back in a later session while it has shows left.
+        // Not now on a message means what it means on a poll: back in a later session while it has shows
+        // left. The slot's message has no show limit, so it always comes back.
         onSetAside = { scope.launch { store.end(announcement, AnnouncementOutcome.SetAside(session), onUnsavedEnding) } },
         onAction = { route ->
             if (onAction(announcement, route)) {

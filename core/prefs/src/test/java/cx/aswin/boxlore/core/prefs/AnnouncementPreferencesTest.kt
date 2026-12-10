@@ -186,10 +186,16 @@ class AnnouncementPreferencesTest {
         assertTrue(repository.recordAnnouncementView(slot, "third"))
         assertFalse(repository.recordAnnouncementView(slot, "third"))
         assertTrue(repository.recordAnnouncementView(slot, "fourth"))
+        // Set aside, it stays away for the rest of that session only and keeps its place.
+        repository.finishAnnouncement(slot, AnnouncementOutcome.SetAside("fourth"))
+        val aside = repository.activeAnnouncementStream.first()!!
+        assertFalse(AnnouncementQueue.isEligible(aside, Long.MAX_VALUE, "fourth"))
+        assertTrue("It has no show limit, so it comes back", AnnouncementQueue.isEligible(aside, Long.MAX_VALUE, "fifth"))
         val replacement = message(null, at = 103L, title = "New slot")
         repository.setAnnouncement(replacement, nowMs = 103L)
         assertFalse("A replaced message is gone, so it counts nothing", repository.recordAnnouncementView(slot, "fifth"))
         assertTrue(repository.recordAnnouncementView(replacement, "fourth"))
+        assertTrue("A new message is not set aside", AnnouncementQueue.isEligible(repository.activeAnnouncementStream.first()!!, 104L, "fourth"))
     }
 
     @Test

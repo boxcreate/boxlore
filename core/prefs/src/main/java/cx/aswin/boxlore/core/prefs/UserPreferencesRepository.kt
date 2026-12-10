@@ -597,6 +597,8 @@ class UserPreferencesRepository(context: Context,) {
         val schedule: AnnouncementSchedule? = null,
         /** The question's ids and answers when this is a one-tap poll; its [title] is the question. */
         val poll: AnnouncementPoll? = null,
+        /** The session the slot's message was set aside in; a message with an id keeps its own in [schedule]. */
+        val slotAsideSession: String? = null,
     )
 
     /** The message sent without an id: the single slot older builds read. */
