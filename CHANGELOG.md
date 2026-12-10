@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unknown or newer server data (update manifests, push types, catalog schemas and layouts) is skipped or narrowed instead of failing; cloud sync still decodes strictly. ([#1337](https://github.com/boxcreate/boxlore/pull/1337)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 - Flaky `UnfinishedEpisodeStoreTest` and `SmartDownloadSyncNowTest` runs in CI. ([#1346](https://github.com/boxcreate/boxlore/pull/1346)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 - The update test build compiles again: `AnnouncementTestReceiver` passes `PushTextFallbacks` to `FcmPayloadParser.parse`, and the app lint shard now compiles `updateTest` Kotlin. ([#1349](https://github.com/boxcreate/boxlore/pull/1349)) <!-- impact:no-user-impact --> <!-- copy:locked -->
+- Echo's onboarding chat reads guided turns with a newer `version` or unknown `intent` as version 1 and shows an unknown `kind` that carries a question as a plain question, instead of failing the turn (`GuidedOnboardingLogic.accept`); unknown kinds never start the feed build. ([#1351](https://github.com/boxcreate/boxlore/pull/1351)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ## [v0.0.35] - 2026-12-04
 
 ### Changed
