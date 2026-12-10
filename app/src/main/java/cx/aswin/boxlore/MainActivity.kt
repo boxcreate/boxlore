@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.posthog.PostHog
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.playback.PlaybackRepository
+import cx.aswin.boxlore.navigation.putPendingLaunchLink
 import cx.aswin.boxlore.ui.BoxLoreAppRoot
 import cx.aswin.boxlore.updates.PlayAppUpdateHelper
 import kotlinx.coroutines.launch
@@ -190,6 +191,8 @@ class MainActivity : ComponentActivity() {
         outState.putString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK, pendingCrossDeviceAuthLink)
         outState.putBoolean(KEY_TABLET_ALPHA_NOTICE_PENDING, tabletAlphaNoticePending)
         outState.putPlayerOpenRequest(expandPlayerTrigger)
+        // A link still waiting for the router, behind the tablet notice say, opens after recreation.
+        outState.putPendingLaunchLink(warmStartIntent.value)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -203,8 +206,9 @@ class MainActivity : ComponentActivity() {
         pendingCrossDeviceAuthLink = savedInstanceState?.getString(KEY_PENDING_CROSS_DEVICE_AUTH_LINK)
         expandPlayerTrigger = savedInstanceState.savedPlayerOpenRequest()
         // Before the primary NavController reads the launch Intent on its own. A recreated activity, after
-        // process death say, gets its original launch Intent again, and its link already opened.
-        val link = cx.aswin.boxlore.navigation.takeLaunchIntent(intent, restored = savedInstanceState != null) {
+        // process death say, gets its original launch Intent again, and its link already opened unless it
+        // was still waiting for the router.
+        val link = cx.aswin.boxlore.navigation.launchLinkOnCreate(intent, savedInstanceState) {
             handlePlayerIntent(it, restored = savedInstanceState != null)
             handleAuthIntent(it)
         }
