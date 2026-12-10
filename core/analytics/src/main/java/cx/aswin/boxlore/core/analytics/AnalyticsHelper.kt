@@ -413,7 +413,7 @@ object AnalyticsHelper : Analytics {
 
     /** A time-of-day row was shown; [sectionId] and [sectionSource] say which section it came from. */
     fun trackCuratedBlockImpression(blockTitle: String, vibeIds: List<String>, sectionId: String? = null, sectionSource: String? = null,) =
-        DiscoveryAnalyticsTracks.trackCuratedBlockImpression(blockTitle, vibeIds, sectionId, sectionSource)
+        DiscoveryAnalyticsTracks.trackCuratedBlockImpression(blockTitle, vibeIds, DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource))
 
     fun trackVideoSpotlightImpression(itemsCount: Int, podcastIds: List<String>,) = DiscoveryAnalyticsTracks.trackVideoSpotlightImpression(itemsCount, podcastIds)
 
@@ -437,7 +437,12 @@ object AnalyticsHelper : Analytics {
         timeBlockTitle: String?,
         sectionId: String? = null,
         sectionSource: String? = null,
-    ) = DiscoveryAnalyticsTracks.trackHomeRecommendationsImpression(recommendationsCount, episodeIds, timeBlockTitle, sectionId, sectionSource)
+    ) = DiscoveryAnalyticsTracks.trackHomeRecommendationsImpression(
+        recommendationsCount,
+        episodeIds,
+        timeBlockTitle,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
+    )
 
     fun trackHomeRecommendationCardTapped(
         episodeId: String,
@@ -455,8 +460,7 @@ object AnalyticsHelper : Analytics {
         podcastName,
         positionIndex,
         timeBlockTitle,
-        sectionId,
-        sectionSource,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
     )
 
     fun trackExploreRecommendationsImpression(recommendationsCount: Int, episodeIds: List<String>,) = DiscoveryAnalyticsTracks.trackExploreRecommendationsImpression(recommendationsCount, episodeIds)
@@ -511,7 +515,13 @@ object AnalyticsHelper : Analytics {
         positionIndex: Int,
         sectionId: String? = null,
         sectionSource: String? = null,
-    ) = DiscoveryAnalyticsTracks.trackCuratedCardTapped(podcastId, podcastName, vibeId, positionIndex, sectionId, sectionSource)
+    ) = DiscoveryAnalyticsTracks.trackCuratedCardTapped(
+        podcastId,
+        podcastName,
+        vibeId,
+        positionIndex,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
+    )
 
     fun trackEpisodeInfoScreenViewed(properties: Map<String, Any>) = DiscoveryAnalyticsTracks.trackEpisodeInfoScreenViewed(properties)
 
