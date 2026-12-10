@@ -25,9 +25,10 @@ internal object CampaignLifecycle {
 
     /**
      * Applies one flag [read]. Unknown keeps everything. Off, invalid and not-for-this-build withdraw
-     * pending and armed specs; invalid also reports once per digest. A valid spec with a new triple
-     * becomes pending (an armed older one keeps showing until it arms); the same triple as a
-     * withdrawn spec re-arms at once when [canRearm] says its files and checks are still good.
+     * pending and armed specs; invalid also reports once per digest. A valid read names the only spec
+     * that may arm next, so any other pending spec is dropped or withdrawn. A new triple becomes
+     * pending (an armed older one keeps showing until it arms); the same triple as a withdrawn spec
+     * re-arms at once when [canRearm] says its files and checks are still good.
      */
     fun learn(state: CampaignState, read: CampaignFlagRead, nowMs: Long, canRearm: (CampaignRecord) -> Boolean): Change =
         when (read) {
@@ -41,8 +42,9 @@ internal object CampaignLifecycle {
         val key = CampaignSpecKey(read.spec.id, read.spec.rev, read.digest)
         val known = state.records.firstOrNull { it.key == key }
         if (known != null) {
-            if (known.status != CampaignStatus.WITHDRAWN) return state
-            return if (canRearm(known)) arm(state, key, known.art, known.probe) else replace(state, known.copy(status = CampaignStatus.PENDING))
+            val only = withdrawPendingExcept(state, key)
+            if (known.status != CampaignStatus.WITHDRAWN) return only
+            return if (canRearm(known)) arm(only, key, known.art, known.probe) else replace(only, known.copy(status = CampaignStatus.PENDING))
         }
         val record =
             CampaignRecord(
@@ -57,6 +59,15 @@ internal object CampaignLifecycle {
         val kept = state.records.filterNot { it.status == CampaignStatus.PENDING }
         return state.copy(records = kept + record)
     }
+
+    /** Pending specs other than [key] become withdrawn: the flag no longer offers them. */
+    private fun withdrawPendingExcept(state: CampaignState, key: CampaignSpecKey): CampaignState =
+        state.copy(
+            records =
+            state.records.map { record ->
+                if (record.status == CampaignStatus.PENDING && record.key != key) record.copy(status = CampaignStatus.WITHDRAWN) else record
+            },
+        )
 
     /** Pending and armed specs become withdrawn. */
     fun withdraw(state: CampaignState): CampaignState =

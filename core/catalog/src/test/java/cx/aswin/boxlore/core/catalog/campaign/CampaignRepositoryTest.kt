@@ -208,6 +208,28 @@ class CampaignRepositoryTest {
     }
 
     @Test
+    fun aRollbackToTheArmedSpecWithdrawsTheNewerPendingOne() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        val edited = valid(spec(title = "Podcasts for the IPL"))
+
+        repository.onFlagsLoaded(edited)
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        repository.boundary()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals(CampaignStatus.WITHDRAWN, repository.status(edited.digest))
+
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        repository.onFlagsLoaded(edited)
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        repository.boundary()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest, "a re-armed spec also withdraws the pending one")
+        assertEquals(CampaignStatus.WITHDRAWN, repository.status(edited.digest))
+    }
+
+    @Test
     fun aMissingPageHidesTheEntriesForADayAndEndedLastsUntilNewContent() = runTest {
         val repository = repository()
         repository.armAndShow()
