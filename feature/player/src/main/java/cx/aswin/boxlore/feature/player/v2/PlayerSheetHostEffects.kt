@@ -46,15 +46,29 @@ internal fun PlayerSheetExternalExpansion(
 
 /**
  * Collapses the open sheet when the host sets [PlayerPresentationController.expanded] to false, as a link
- * opening a page does, so the page shows instead of opening hidden under the player.
+ * opening a page does, so the page shows instead of opening hidden under the player. Each collapse runs in
+ * its own job: Back, a drag or an open request taking the sheet over cuts that collapse short, never this
+ * watch. The sheet still counts as open until whatever took over settles it, so the host's next close
+ * applies too.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerSheetHostCollapse(sheetState: AnchoredDraggableState<PlayerSheetValue>, presentation: PlayerPresentationController?) {
     if (presentation == null) return
+    val scope = rememberCoroutineScope()
     LaunchedEffect(sheetState, presentation) {
         snapshotFlow { presentation.expanded }.collect { expanded ->
-            if (!expanded && sheetState.currentValue == PlayerSheetValue.Expanded) sheetState.animateTo(PlayerSheetValue.Collapsed)
+            if (!expanded && sheetState.currentValue == PlayerSheetValue.Expanded) {
+                scope.launch {
+                    try {
+                        sheetState.animateTo(PlayerSheetValue.Collapsed)
+                    } catch (exception: CancellationException) {
+                        // A sheet leaving composition keeps the host's close for the sheet composed next.
+                        if (scope.isActive && sheetState.currentValue == PlayerSheetValue.Expanded) presentation.expanded = true
+                        throw exception
+                    }
+                }
+            }
         }
     }
 }
