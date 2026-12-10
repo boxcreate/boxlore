@@ -341,10 +341,14 @@ class AnnouncementRenderTest {
         }
         assertEquals(0, dismissed)
         assertEquals(0, dismissEvents())
-        // The tablet panel it ended in ignores a tap outside and closes once through its close icon.
+        // The tablet panel it ended in ignores a tap outside, and Back still closes it once
+        // (the sheet walk above ends with the close icon instead).
         tapOutside()
         assertEquals(0, dismissed)
-        closeWithIcon(scrolled = true)
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        assertEquals(1, dismissEvents())
     }
 
     @Test fun `a picture fills the header, and one that fails to load gives way to the type's shapes`() {
