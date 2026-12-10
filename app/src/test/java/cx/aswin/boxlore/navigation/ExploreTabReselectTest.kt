@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 class ExploreTabReselectTest {
     @get:Rule val composeRule = createComposeRule()
     private lateinit var navController: NavHostController
+    private lateinit var navigation: TabletDetailNavigation
 
     @Test fun `only the Explore page itself turns a repeat tap into a search request`() {
         assertTrue(shouldRequestExploreSearch("explore", "explore", ExploreTabRoutePattern, revealedPrimary = false))
@@ -31,6 +32,34 @@ class ExploreTabReselectTest {
         assertFalse(shouldRequestExploreSearch("explore", "home", "home", revealedPrimary = false))
         assertFalse(shouldRequestExploreSearch("home", "home", "home", revealedPrimary = false))
         assertFalse(shouldRequestExploreSearch("library", "explore", ExploreTabRoutePattern, revealedPrimary = false))
+    }
+
+    @Test fun `a link to a tab's page switches tabs, so each tab still shows its own page`() {
+        render()
+        // From Home: the tab tapped after the link shows its own page, however often it is tapped.
+        link("explore?category=history")
+        assertEquals(listOf("home", ExploreTabRoutePattern), stackRoutes())
+        repeat(2) { tapTab("home") }
+        assertEquals(listOf("home"), stackRoutes())
+        // From Library: Library keeps its page, through Home and back.
+        tapTab("library")
+        link("explore")
+        assertOnExplore(searchRequested = null)
+        tapTab("library")
+        assertEquals("library", navController.currentDestination?.route)
+        tapTab("home")
+        tapTab("library")
+        assertEquals(listOf("home", "library"), stackRoutes())
+        // A link home leaves Library as it was, and a link to the tab already showing stacks nothing on it.
+        link("home")
+        assertEquals(listOf("home"), stackRoutes())
+        link("home")
+        tapTab("library")
+        link("library")
+        assertEquals(listOf("home", "library"), stackRoutes())
+        // Other screens still open over the tab showing.
+        link("podcast/1")
+        assertEquals(listOf("home", "library", SHOW_ROUTE), stackRoutes())
     }
 
     @Test fun `repeat tap on the Explore page requests search and stays on it`() {
@@ -63,10 +92,17 @@ class ExploreTabReselectTest {
     @Test fun `a link's search opens Explore with the decoded query and stays the reselect target`() {
         assertEquals(ExploreTabRoutePattern, bottomNavTabRoutePattern("explore"))
         render()
-        composeRule.runOnUiThread { navController.navigate("explore?query=history%20of%20rome") }
-        composeRule.waitForIdle()
+        link("explore?query=history%20of%20rome")
         assertEquals(ExploreTabRoutePattern, navController.currentDestination?.route)
         assertEquals("history of rome", navController.currentBackStackEntry?.arguments?.getString("query"))
+        // A second search link on Explore replaces that page with a fresh one, which types its own search.
+        composeRule.runOnUiThread { navController.currentBackStackEntry?.savedStateHandle?.set(ExploreLinkQueryAppliedKey, true) }
+        link("explore?query=rome")
+        assertEquals(listOf("home", ExploreTabRoutePattern), stackRoutes())
+        assertEquals("rome", navController.currentBackStackEntry?.arguments?.getString("query"))
+        assertNull(navController.currentBackStackEntry?.savedStateHandle?.get<Boolean>(ExploreLinkQueryAppliedKey))
+        tapTab("home")
+        assertEquals(listOf("home"), stackRoutes())
     }
 
     @Test fun `a link's search is typed in once per Explore page, never again after recreation`() {
@@ -103,6 +139,14 @@ class ExploreTabReselectTest {
         composeRule.waitForIdle()
     }
 
+    /** A tap on the bottom bar or rail, with the tab the shell highlights as the active one. */
+    private fun tapTab(route: String) = tap(route, resolveBottomNavTab(navController.currentDestination?.route, snapshotNavBackStack(navController)))
+
+    private fun link(route: String) {
+        composeRule.runOnUiThread { assertTrue(route, openAppLink(route, LinkOrigin.Trusted, tabletLinkTargets({ navigation }, { false }, {}))) }
+        composeRule.waitForIdle()
+    }
+
     private fun assertOnExplore(searchRequested: Boolean?) {
         assertEquals(ExploreTabRoutePattern, navController.currentDestination?.route)
         val requested = navController.currentBackStackEntry?.savedStateHandle?.get<Boolean>(ExploreSearchRequestKey)
@@ -114,6 +158,7 @@ class ExploreTabReselectTest {
     private fun render() {
         composeRule.setContent {
             navController = rememberNavController()
+            navigation = rememberTabletDetailNavigation(navController)
             NavHost(navController, startDestination = "home") {
                 composable("home") {}
                 composable(
@@ -126,6 +171,7 @@ class ExploreTabReselectTest {
                     },
                 ) {}
                 composable(SHOW_ROUTE) {}
+                composable("library") {}
             }
         }
         composeRule.waitForIdle()

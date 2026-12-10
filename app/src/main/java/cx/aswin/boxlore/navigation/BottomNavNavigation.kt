@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.navigation
 
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 
 /** One-shot flag on the Explore root entry: tapping its tab again opens search. */
@@ -104,4 +106,29 @@ fun NavHostController.navigateBottomNavTab(route: String, activeTab: String) {
             }
         }
     }
+}
+
+/**
+ * How a link opens [route]. A tab's own page (Home, Learn, Explore, Library) switches tabs as a tap on that
+ * tab does: the tab left is saved, and a bare link returns to the linked tab as it was left, while one with
+ * its own query opens a fresh page. On the tab already open, the link replaces what is stacked on it.
+ * Stacked on another tab instead, the page would come back each time that tab is tapped. Other screens
+ * open over the one showing.
+ */
+internal fun NavController.linkNavOptions(route: String): NavOptionsBuilder.() -> Unit {
+    val tab = route.substringBefore('?')
+    if (bottomNavTabRoutePattern(tab) == null) return {}
+    val leavingTab = openTab() != tab
+    return {
+        popUpTo("home") { saveState = leavingTab }
+        launchSingleTop = true
+        restoreState = leavingTab && tab == route
+    }
+}
+
+/** The tab whose pages the back stack holds: the tab page right above Home, else Home. */
+private fun NavController.openTab(): String {
+    val routes = snapshotNavBackStack(this).mapNotNull { it.destination.route }
+    val tabPage = routes.getOrNull(routes.indexOf("home") + 1) ?: return "home"
+    return listOf("learn", "explore", "library").firstOrNull { bottomNavTabRoutePattern(it) == tabPage } ?: "home"
 }
