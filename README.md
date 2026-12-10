@@ -71,6 +71,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <ul align="left">
 <li>On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.</li>
 <li>On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.</li>
+<li>Announcements and notifications can now also open the player, Echo, a search or more Settings pages.</li>
 <li>Settings › Privacy now ends with a link to the full privacy policy.</li>
 </ul>
 <b>🐛 Fixed:</b>
