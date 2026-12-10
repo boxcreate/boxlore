@@ -100,14 +100,20 @@ class CampaignRepository(
             true
         }
 
-    /** Counts one tap-hint showing for the active campaign's digest and returns the new count. */
-    suspend fun noteHintShown(): Int =
+    /**
+     * The active campaign's tap hint: [CampaignHint.SHOWING] counts one showing and returns true
+     * while fewer than [HINT_LIMIT] were shown for its digest; [CampaignHint.TAPPED] uses up the rest
+     * (the listener found the logo) and returns false.
+     */
+    suspend fun noteHint(event: CampaignHint): Boolean =
         mutex.withLock {
-            val digest = active.value?.key?.digest ?: return@withLock 0
+            val digest = active.value?.key?.digest ?: return@withLock false
             val state = state()
-            val count = (state.hintsShown[digest] ?: 0) + 1
-            save(state.copy(hintsShown = state.hintsShown + (digest to count)))
-            count
+            val count = state.hintsShown[digest] ?: 0
+            val next = if (event == CampaignHint.TAPPED) HINT_LIMIT else count + 1
+            if (count >= HINT_LIMIT) return@withLock false
+            save(state.copy(hintsShown = state.hintsShown + (digest to next)))
+            event == CampaignHint.SHOWING
         }
 
     /** The stored state, for the Debug tab. */
@@ -153,5 +159,11 @@ class CampaignRepository(
     companion object {
         /** A return after this long in the background is a presentation boundary. */
         val AWAY_BOUNDARY_MS: Long = TimeUnit.MINUTES.toMillis(30)
+
+        /** The logo's tap hint shows at most this many times per campaign digest. */
+        const val HINT_LIMIT: Int = 2
     }
 }
+
+/** What happened to the logo's tap hint; see [CampaignRepository.noteHint]. */
+enum class CampaignHint { SHOWING, TAPPED }

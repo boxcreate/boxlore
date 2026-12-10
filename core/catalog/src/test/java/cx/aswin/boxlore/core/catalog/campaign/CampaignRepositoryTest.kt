@@ -277,12 +277,28 @@ class CampaignRepositoryTest {
         assertTrue(repository.markShown(CampaignEntry.LOGO))
         assertFalse(repository.markShown(CampaignEntry.LOGO))
         assertTrue(repository.markShown(CampaignEntry.HERO))
-        repository.noteHintShown()
-        assertEquals(2, repository.noteHintShown())
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "the hint shows at most twice per digest")
 
         val nextProcess = repository()
         nextProcess.boundary()
         assertFalse(nextProcess.markShown(CampaignEntry.LOGO))
+    }
+
+    @Test
+    fun aTapOnTheLogoRetiresItsHint() = runTest {
+        val repository = repository()
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "nothing on screen")
+        repository.armAndShow()
+
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertFalse(repository.noteHint(CampaignHint.TAPPED))
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "no hint after a tap")
+
+        val nextProcess = repository()
+        nextProcess.boundary()
+        assertFalse(nextProcess.noteHint(CampaignHint.SHOWING), "the tap is kept across launches")
     }
 
     @Test
