@@ -1,6 +1,9 @@
 package cx.aswin.boxlore.session
 
+import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
+import cx.aswin.boxlore.core.network.ClientForm
+import cx.aswin.boxlore.core.network.ClientIdentity
 import cx.aswin.boxlore.core.network.session.ApiAttestation
 import cx.aswin.boxlore.core.network.session.ApiSessionExchangeEvent
 import cx.aswin.boxlore.core.network.session.ApiSessionRenewOutcome
@@ -10,11 +13,12 @@ import java.io.IOException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-/** App wiring for API sessions: install channel, App Check failure reasons and analytics. */
+/** App wiring for API sessions: install channel, client identity, App Check failure reasons and analytics. */
 class ApiSessionAppTest {
     private val recorder = mutableListOf<Pair<String, Map<String, Any>>>()
     private lateinit var restore: () -> Unit
@@ -40,6 +44,52 @@ class ApiSessionAppTest {
         assertEquals(0, asked, "the Play build never asks the installer")
         assertEquals("play", InstallChannel.of(directUpdates = true) { true })
         assertEquals("github", InstallChannel.of(directUpdates = true) { false })
+    }
+
+    @Test
+    fun `the display's short side picks phone or tablet at the tablet notice's 600dp`() {
+        assertEquals(ClientForm.Phone, ClientFormFactor.formOf(599f))
+        assertEquals(ClientForm.Phone, ClientFormFactor.formOf(599.9f))
+        assertEquals(ClientForm.Tablet, ClientFormFactor.formOf(600f))
+        assertEquals(ClientForm.Tablet, ClientFormFactor.formOf(800f))
+        assertFalse(ClientFormFactor.isTabletDisplay(599f))
+        assertTrue(ClientFormFactor.isTabletDisplay(600f))
+    }
+
+    @Test
+    fun `the phone's identity starts from the saved form, then keeps the first form measured in the process`() {
+        var saved: String? = "tablet"
+        val published = mutableListOf<ClientIdentity>()
+        val identity = PhoneClientIdentity(BuildConfig.VERSION_CODE, { saved }, { saved = it }) { published += it }
+
+        identity.start()
+        identity.onDisplayMeasured(412f)
+        // Rotation, a resized window or an unfolded foldable recreate the screen: the form stays.
+        identity.onDisplayMeasured(840f)
+        identity.start()
+
+        assertEquals(
+            listOf(ClientIdentity(ClientForm.Tablet, BuildConfig.VERSION_CODE, 1), ClientIdentity(ClientForm.Phone, BuildConfig.VERSION_CODE, 1)),
+            published,
+        )
+        assertEquals("phone", saved, "the measured form is kept for work that runs before the next screen opens")
+        assertEquals(1, PHONE_CAPS)
+    }
+
+    @Test
+    fun `an install that never opened a screen sends no form, and a build without a version code sends nothing`() {
+        val published = mutableListOf<ClientIdentity>()
+        PhoneClientIdentity(35, { null }, {}) { published += it }.start()
+        PhoneClientIdentity(35, { "tv" }, {}) { published += it }.start()
+        assertEquals(listOf(ClientIdentity(null, 35, 1), ClientIdentity(null, 35, 1)), published)
+        assertNull(published.first().form)
+
+        published.clear()
+        PhoneClientIdentity(0, { "phone" }, {}) { published += it }.apply {
+            start()
+            onDisplayMeasured(700f)
+        }
+        assertTrue(published.isEmpty())
     }
 
     @Test

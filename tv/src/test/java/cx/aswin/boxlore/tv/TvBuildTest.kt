@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.tv
 
+import cx.aswin.boxlore.tv.net.TvServer
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -15,6 +16,14 @@ class TvBuildTest {
     @Test
     fun `the TV carries the phone's version name`() {
         assertEquals(phone("""^\s*versionName\s*=\s*"([^"]+)"\s*$"""), BuildConfig.VERSION_NAME)
+    }
+
+    // boxlore's API reads the build the phone, the watch and the TV share, not each app's own Play version code.
+    @Test
+    fun `the TV tells the API it is a TV on the phone's release number`() {
+        val releaseCode = phone("""^\s*versionCode\s*=\s*(\d+)\s*$""").toInt()
+        assertEquals(releaseCode, BuildConfig.BOXLORE_RELEASE_CODE)
+        assertEquals("form=tv;build=$releaseCode;caps=1", TvServer.clientIdentity().headerValue())
     }
 
     // Google Play takes each version code once per app; the phone, the watch (+1,000,000) and the TV are one app there.

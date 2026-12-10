@@ -198,8 +198,8 @@ describe('check-new-episodes-lib', () => {
             },
             piEpisode: { id: '99', enclosureUrl: 'https://other.mp3', guid: 'other' },
         });
-        assert.equal(data.route, 'boxlore://podcast/123');
         assert.equal(data.episodeId, undefined);
+        assert.equal('route' in data, false, 'the phone builds the tap route itself');
         assert.equal(data.guid, 'guid-new');
         assert.equal(data.feedUrl, 'https://feeds.example/show.xml');
         assert.ok(!Object.values(data).some((v) => String(v).startsWith('-')));
@@ -218,7 +218,10 @@ describe('check-new-episodes-lib', () => {
             piEpisode: { id: 555, enclosureUrl: 'https://cdn.example.com/ep.mp3' },
         });
         assert.equal(data.episodeId, '555');
-        assert.equal(data.route, 'boxlore://episode/555?autoplay=false');
+        assert.equal('route' in data, false);
+        const pi = lib.buildPiFcmData({ podcastId: '123', piEpisode: { id: 555, title: 'Matched' }, feedUrl: 'https://feeds.example/show.xml' });
+        assert.equal(pi.episodeId, '555');
+        assert.equal('route' in pi, false);
     });
 
     it('durationMinutes covers empty, seconds, clock forms, and negatives', () => {
@@ -572,13 +575,15 @@ describe('working addresses, served IDs and safe topics (own-episode-IDs P2)', (
         assert.equal(lib.stateChanged(existing, { ...existing }), false);
     });
 
-    it('pushes carry the served ID, or open the show when there is none', () => {
+    it('pushes carry the served ID, or no episode ID when there is none, and never a route', () => {
         const data = { type: 'new_episode', podcastId: '74467', episodeId: '61', route: 'boxlore://episode/61?autoplay=false' };
-        assert.deepEqual(lib.applyServedId(data, '74467', 4503599627370777), { ...data, episodeId: '4503599627370777', route: 'boxlore://episode/4503599627370777?autoplay=false' });
+        const { route: _route, ...rest } = data;
+        assert.deepEqual(lib.applyServedId(data, '74467', 4503599627370777), { ...rest, episodeId: '4503599627370777' });
         const none = lib.applyServedId(data, '74467', null);
         assert.equal(none.episodeId, undefined);
-        assert.equal(none.route, 'boxlore://podcast/74467');
-        assert.equal(lib.applyServedId(data, '74467', '-5').route, 'boxlore://podcast/74467', 'never a negative or malformed ID');
+        assert.equal(none.podcastId, '74467');
+        assert.equal('route' in none, false);
+        assert.equal(lib.applyServedId(data, '74467', '-5').episodeId, undefined, 'never a negative or malformed ID');
     });
 
     it('never sends a new-episode push to a broadcast topic', () => {

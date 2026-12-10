@@ -100,7 +100,7 @@ class PairedSessionTest {
             scope = scope,
             clock = clock,
             timing = ApiSessionTiming(requestWaitMs = 3_000, loadWaitMs = 1_000),
-            pairedTrader = OkHttpPairedSessionTrader(base, OkHttpClient(), { "1.2.3" }, { "tv" }),
+            pairedTrader = OkHttpPairedSessionTrader(base, OkHttpClient(), { "1.2.3" }, { "tv" }, { "form=tv;build=35;caps=1" }),
         ).also {
             it.pairedAccount = account
             beforeStart(it)
@@ -140,6 +140,7 @@ class PairedSessionTest {
         assertEquals("Bearer bwt1.account", trade.getHeader("Authorization"))
         assertEquals("$BASE_S.${deviceKey.signatureOf(RequestProofSigner.message("limited-1", "POST", ApiSessionManager.PAIRED_SESSION_PATH, BASE_S))}", trade.getHeader(RequestProofInterceptor.PROOF_HEADER))
         assertEquals("tv", trade.getHeader("X-App-Channel"))
+        assertEquals("form=tv;build=35;caps=1", trade.getHeader("X-App-Client"))
         assertEquals(listOf(pairedToken("paired-1"), pairedToken("paired-1")), routesTo("/trending").map { it.session() })
         assertEquals(0, appCheckCalls.get(), "watches and TVs never ask App Check")
         eventually { ApiSessionToken.parse(store.state.token)?.attestation == ApiAttestation.Paired }

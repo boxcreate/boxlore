@@ -12,8 +12,8 @@ from pathlib import Path
 DEFAULT_NOTES = 'Isolated update test. No release was published and no alert was sent.'
 
 
-def manifest(apk, code, state='available', notes=DEFAULT_NOTES, upcoming=""):
-    value = dict(schemaVersion=1, packageName='cx.aswin.boxlore', versionCode=code,
+def manifest(apk, code, state='available', notes=DEFAULT_NOTES, upcoming="", schema_version=1):
+    value = dict(schemaVersion=schema_version, packageName='cx.aswin.boxlore', versionCode=code,
                 versionName=f'Test {code}', minSdk=99 if state == 'incompatible' else 31,
                 apkUrl='http://127.0.0.1:8765/candidate.apk',
                 apkSha256='0' * 64 if state == 'corrupt' else hashlib.sha256(apk.read_bytes()).hexdigest(),
@@ -26,13 +26,13 @@ def manifest(apk, code, state='available', notes=DEFAULT_NOTES, upcoming=""):
     return value
 
 
-def handler(apk, code, state, notes=DEFAULT_NOTES, upcoming=""):
+def handler(apk, code, state, notes=DEFAULT_NOTES, upcoming="", schema_version=1):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == '/update.json':
                 if state == 'unavailable':
                     self.send_error(404); return
-                data = json.dumps(manifest(apk, code, state, notes, upcoming), ensure_ascii=False).encode('utf-8')
+                data = json.dumps(manifest(apk, code, state, notes, upcoming, schema_version), ensure_ascii=False).encode('utf-8')
                 self.send_response(200); self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
             elif self.path == '/candidate.apk':
@@ -67,14 +67,16 @@ if __name__ == '__main__':
     parser.add_argument('--state', choices=('available','unavailable','incompatible','corrupt'), default='available')
     parser.add_argument('--notes-file', type=Path, help='UTF-8 sample release notes for local scrolling tests')
     parser.add_argument('--upcoming-file', type=Path, help='UTF-8 local unreleased preview')
+    parser.add_argument('--schema-version', type=int, default=1, help='Manifest schema; 2 tries how builds read a newer schema')
     args = parser.parse_args()
     if not args.apk.is_file() or args.version_code <= 0: parser.error('Use an existing signed test APK and a positive version code')
+    if args.schema_version < 1: parser.error('Use a schema version of 1 or more')
     try:
         notes = args.notes_file.read_text(encoding='utf-8') if args.notes_file else DEFAULT_NOTES
         upcoming = args.upcoming_file.read_text(encoding='utf-8') if args.upcoming_file else ''
         if len(upcoming.encode('utf-16-le')) // 2 > 6_000: raise ValueError('Upcoming preview exceeds 6,000 characters')
-        manifest(args.apk, args.version_code, args.state, notes, upcoming)
+        manifest(args.apk, args.version_code, args.state, notes, upcoming, args.schema_version)
     except (OSError, UnicodeError, ValueError) as error:
         parser.error(str(error))
     print('Local test feed: http://127.0.0.1:8765/update.json; use adb reverse tcp:8765 tcp:8765', flush=True)
-    ThreadingHTTPServer(('127.0.0.1', 8765), handler(args.apk, args.version_code, args.state, notes, upcoming)).serve_forever()
+    ThreadingHTTPServer(('127.0.0.1', 8765), handler(args.apk, args.version_code, args.state, notes, upcoming, args.schema_version)).serve_forever()
