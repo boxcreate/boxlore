@@ -124,13 +124,15 @@ internal class AnnouncementPreferences(
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
-                val question = announcement.poll?.questionKey
-                if (outcome is AnnouncementOutcome.Answered && question != null) {
-                    val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
-                    pref[AnnouncementKeys.ANSWERED_QUESTIONS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question)))
-                }
+                if (outcome is AnnouncementOutcome.Answered) rememberAnsweredQuestion(pref, announcement.poll?.questionKey)
             }
         }
+    }
+
+    private fun rememberAnsweredQuestion(pref: MutablePreferences, question: String?) {
+        if (question == null) return
+        val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
+        pref[AnnouncementKeys.ANSWERED_QUESTIONS] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question)))
     }
 
     /** What this phone has done with [messageId]'s notification ([AnnouncementQueue.pushState]). */
