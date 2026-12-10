@@ -60,6 +60,7 @@ internal data class DebugScreenContentState(
     val history: List<DebugHistoryItem>,
     val podcasts: List<PodcastEntity>,
     val scrollBottomPadding: Dp,
+    val canApplyCampaignNow: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,12 +186,18 @@ private fun DebugScreenPagerPage(
         DebugTab.Flags ->
             DebugTabScrollPane(bottomContentPadding = state.scrollBottomPadding) {
                 val npsSurveyStatus by viewModel.npsSurveyStatus.collectAsStateWithLifecycle()
+                val campaign by viewModel.campaign.collectAsStateWithLifecycle()
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     FlagsCacheSection(
                         onResetFeatureFlag = viewModel::resetFeatureFlag,
                         onClearDismissedCuriosities = viewModel::clearDismissedCuriosities,
                     )
                     NpsSurveyDebugSection(status = npsSurveyStatus, onReset = viewModel::resetNpsSurveyTiming)
+                    CampaignDebugSection(
+                        readout = campaign,
+                        canApplyNow = state.canApplyCampaignNow,
+                        onApplyNow = viewModel::applyCampaignNow,
+                    )
                 }
             }
     }

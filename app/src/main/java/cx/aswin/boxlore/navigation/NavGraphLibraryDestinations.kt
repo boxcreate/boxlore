@@ -8,7 +8,9 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.core.playback.playEpisode
+import cx.aswin.boxlore.feature.home.CampaignDebugAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -31,6 +33,11 @@ internal fun androidx.navigation.NavGraphBuilder.addDebugDestination(w: NavGraph
             engagementPromptCoordinator = w.application.engagementPromptCoordinator,
             bottomContentPadding = w.session.miniPlayerPadding,
             onBack = { navController.popBackStack() },
+            campaigns =
+            CampaignDebugAccess(
+                repository = { container.campaigns },
+                canApplyNow = BuildConfig.DEBUG || BuildConfig.BOXLORE_ISOLATED_TESTS,
+            ),
         )
     }
 }

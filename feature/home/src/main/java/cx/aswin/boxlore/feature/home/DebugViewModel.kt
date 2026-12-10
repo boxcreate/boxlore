@@ -23,6 +23,7 @@ import cx.aswin.boxlore.core.ranking.LearningEvent
 import cx.aswin.boxlore.core.ranking.LearningEventLog
 import cx.aswin.boxlore.core.ranking.RankingShadowDiagnostics
 import cx.aswin.boxlore.core.ranking.RankingShadowSnapshot
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ class DebugViewModel(
     private val userPrefs: UserPreferencesRepository,
     private val adaptiveRankingRepository: AdaptiveRankingRepository,
     private val engagementCoordinator: EngagementPromptCoordinator,
+    private val campaigns: CampaignDebugAccess? = null,
 ) : AndroidViewModel(application) {
     val history: Flow<List<DebugHistoryItem>> =
         playbackRepository
@@ -72,12 +74,16 @@ class DebugViewModel(
     private val _npsSurveyStatus = MutableStateFlow<String?>(null)
     val npsSurveyStatus: StateFlow<String?> = _npsSurveyStatus.asStateFlow()
 
+    private val _campaign = MutableStateFlow<CampaignDebugReadout?>(null)
+    internal val campaign: StateFlow<CampaignDebugReadout?> = _campaign.asStateFlow()
+
     private val installedAtMs: Long =
         runCatching { application.packageManager.getPackageInfo(application.packageName, 0).firstInstallTime }.getOrDefault(0L)
 
     init {
         refreshLearnerSnapshot()
         refreshNpsSurveyStatus()
+        refreshCampaign()
     }
 
     fun setLogEnabled(enabled: Boolean) {
@@ -131,6 +137,23 @@ class DebugViewModel(
         viewModelScope.launch {
             engagementCoordinator.resetNpsSurveyForTesting()
             refreshNpsSurveyStatus()
+        }
+    }
+
+    fun refreshCampaign() {
+        val access = campaigns ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            _campaign.value = campaignDebugReadout(access.repository().snapshot(), System.currentTimeMillis())
+        }
+    }
+
+    /** Skips the download delay, finishes pending work and applies a presentation boundary now. */
+    fun applyCampaignNow() {
+        val access = campaigns?.takeIf { it.canApplyNow } ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val repository = access.repository()
+            repository.applyNow()
+            _campaign.value = campaignDebugReadout(repository.snapshot(), System.currentTimeMillis())
         }
     }
 

@@ -1,0 +1,83 @@
+package cx.aswin.boxlore.feature.home
+
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRecord
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRejectReason
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRejection
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignState
+import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** The Flags tab shows each stored campaign record, warns about content changed without a rev bump and names the last refusal. */
+class DebugCampaignTest {
+    private val valid =
+        CampaignFlagRead.interpret(
+            flag = "variant",
+            payload =
+            """
+            {"schema":1,"id":"ipl-2027","rev":1,"startsAt":"2027-03-14T00:00:00+05:30","endsAt":"2027-06-01T00:00:00+05:30",
+            "entries":["hero"],"hero":{"artwork":{"url":"https://boxlore.in/c/ipl-2027/hero.webp","sha256":"${"a".repeat(64)}","bytes":10},
+            "label":{"en":"Cricket season"},"title":{"en":"Podcasts for cricket season"},"cta":{"en":"See the picks"}},
+            "page":{"url":"https://boxlore.in/c/ipl-2027/","title":{"en":"Best podcasts for this IPL"}}}
+            """.trimIndent(),
+            versionCode = 1_000,
+        ) as CampaignFlagRead.Valid
+
+    private fun record(digest: String, status: CampaignStatus, changedWithoutRev: Boolean = false, missingUntilMs: Long = 0L) =
+        CampaignRecord(
+            key = CampaignSpecKey(valid.spec.id, valid.spec.rev, digest),
+            json = valid.json,
+            spec = valid.spec,
+            status = status,
+            learnedAtMs = 0L,
+            missingUntilMs = missingUntilMs,
+            changedWithoutRev = changedWithoutRev,
+        )
+
+    @Test
+    fun `each record is listed with its status and only edited content warns`() {
+        val armed = "1".repeat(64)
+        val edited = "2".repeat(64)
+        val readout =
+            campaignDebugReadout(
+                CampaignState(
+                    records =
+                    listOf(
+                        record(armed, CampaignStatus.ARMED, missingUntilMs = NOW_MS + 1),
+                        record(edited, CampaignStatus.PENDING, changedWithoutRev = true),
+                    ),
+                ),
+                nowMs = NOW_MS,
+            )
+
+        assertEquals(2, readout.records.size)
+        assertTrue(readout.records[0].contains(armed.take(8)) && readout.records[0].contains(CampaignStatus.ARMED.wire))
+        assertTrue(readout.records[0].contains("missing until"), "an active missing hold is shown")
+        assertTrue(readout.records[1].contains(CampaignStatus.PENDING.wire) && !readout.records[1].contains("missing until"))
+        assertEquals(1, readout.warnings.size)
+        assertTrue(readout.warnings.single().contains(edited.take(8)))
+        assertNull(readout.lastRejection)
+    }
+
+    @Test
+    fun `the last refusal names its reason and digest`() {
+        val digest = "3".repeat(64)
+        val readout =
+            campaignDebugReadout(
+                CampaignState(lastRejection = CampaignRejection(digest, CampaignRejectReason.ASSET_HASH, NOW_MS)),
+                nowMs = NOW_MS,
+            )
+
+        val rejection = requireNotNull(readout.lastRejection)
+        assertTrue(rejection.contains(CampaignRejectReason.ASSET_HASH.wire) && rejection.contains(digest.take(8)))
+        assertTrue(readout.records.isEmpty())
+    }
+
+    private companion object {
+        const val NOW_MS = 1_805_000_000_000L
+    }
+}
