@@ -187,7 +187,7 @@ class CampaignSpecParserTest {
 
     @Test
     fun controlAndBidiCharactersAreStrippedBeforeTheLimitIsChecked() {
-        val sneaky = "‮See\u0000 the⁦ picks‏\n"
+        val sneaky = "\u202ESee\u0000 the\u2066 picks\u200F\n"
         val parsed = valid(spec().apply { section("hero")["cta"] = mapOf("en" to sneaky) }).spec
 
         assertEquals("See the picks", parsed.hero!!.cta.resolve(null))

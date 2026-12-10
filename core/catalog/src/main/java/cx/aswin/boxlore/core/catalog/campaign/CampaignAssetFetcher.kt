@@ -2,6 +2,7 @@ package cx.aswin.boxlore.core.catalog.campaign
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -109,7 +110,8 @@ class CampaignAssetFetcher(
                 else -> CampaignFetchResult.Stored(store.add(temp, asset.sha256, contentType))
             }
         } finally {
-            temp.delete()
+            // A temp file left behind is swept by the store's next retainOnly.
+            Files.deleteIfExists(temp.toPath())
         }
     }
 

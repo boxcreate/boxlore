@@ -34,7 +34,7 @@ class CampaignAssetStore(private val directory: File) {
     /** Deletes every file (and leftover download) whose hash is not in [keep]. */
     fun retainOnly(keep: Set<String>) {
         directory.listFiles()?.forEach { file ->
-            if (file.name.substringBefore('.') !in keep) file.delete()
+            if (file.name.substringBefore('.') !in keep) runCatching { Files.deleteIfExists(file.toPath()) }
         }
     }
 
