@@ -8,12 +8,15 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
 TOPIC_PAYLOAD_LIMIT = 2048  # FCM counts UTF-8 data keys and values for topics.
 AUDIENCES = ("all_users", "debug_users", "prod_users", "test_users", "direct_users")
+# A link's own scheme (https:, boxlore:). A colon after the screen's name, as in feedback?source=wear:dec, is not one.
+LINK_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 
 
 def boolean(value, field):
@@ -102,6 +105,19 @@ def plan_digest(plan):
     return hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def openable_link(args):
+    """The arguments with a card's plain app screen in its boxlore:// form (library -> boxlore://library).
+
+    boxlore 0.0.35 and older open a card's link only in that form: a plain screen closes the card and
+    opens nothing. Notifications open both forms on every version. It runs before the plan, which the
+    console shares rule for rule, so a preview and its send turn the same input into the same link.
+    """
+    route = getattr(args, "route", "").strip()
+    if not route or LINK_SCHEME.match(route) or args.type not in ("in-app", "both"):
+        return args
+    return argparse.Namespace(**{**vars(args), "route": "boxlore://" + route})
+
+
 def _firebase_send(plan):
     # Only the sending path imports/initializes Firebase. Offline previews cannot send.
     import firebase_admin
@@ -160,7 +176,7 @@ def argument_parser():
 
 if __name__ == "__main__":
     try:
-        send_notification(argument_parser().parse_args())
+        send_notification(openable_link(argument_parser().parse_args()))
     except (ValueError, OSError) as error:
         print(f"Announcement stopped: {error}", file=sys.stderr)
         sys.exit(1)

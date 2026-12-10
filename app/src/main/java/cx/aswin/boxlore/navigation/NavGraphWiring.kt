@@ -62,11 +62,7 @@ internal fun snapshotNavBackStack(navController: NavController): List<androidx.n
  */
 internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx.navigation.NavBackStackEntry>,): String {
     val route = currentRoute ?: return "home"
-    return when {
-        route == "home" -> "home"
-        route.startsWith("learn") -> "learn"
-        route.startsWith("explore") -> "explore"
-        route.startsWith("library") -> "library"
+    return ownerBottomNavTab(route) ?: when {
         route.startsWith("settings") ||
             route.startsWith("debug") ||
             route.startsWith("podcast") ||
@@ -80,14 +76,18 @@ internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx
 internal fun resolveBottomNavTabFromBackStack(backStack: List<androidx.navigation.NavBackStackEntry>,): String {
     for (i in backStack.size - 2 downTo 0) {
         val prior = backStack.getOrNull(i)?.destination?.route ?: continue
-        when {
-            prior.startsWith("learn") -> return "learn"
-            prior.startsWith("explore") -> return "explore"
-            prior.startsWith("library") -> return "library"
-            prior == "home" -> return "home"
-        }
+        ownerBottomNavTab(prior)?.let { return it }
     }
     return "home"
+}
+
+/** The tab whose own pages include [route], its first page or one inside it; null for a screen that opens over any tab. */
+internal fun ownerBottomNavTab(route: String): String? = when {
+    route == "home" -> "home"
+    route.startsWith("learn") -> "learn"
+    route.startsWith("explore") -> "explore"
+    route.startsWith("library") -> "library"
+    else -> null
 }
 
 /**

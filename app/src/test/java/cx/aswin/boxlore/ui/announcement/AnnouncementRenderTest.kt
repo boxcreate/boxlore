@@ -24,6 +24,9 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.navigation.AppLinkTargets
+import cx.aswin.boxlore.navigation.LinkOrigin
+import cx.aswin.boxlore.navigation.canOpenAppLink
 import cx.aswin.boxlore.updates.releaseNotesBlocks
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +46,7 @@ class AnnouncementRenderTest {
     private val window = mutableStateOf(BoxloreTestWindows.TABLET)
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private var dismissed = 0
+    private val linksReady = mutableStateOf(true)
 
     private fun alert() = Announcement("News", "Exact **copy**", null, null, null, false, 1, "ANNOUNCEMENT")
 
@@ -63,7 +67,13 @@ class AnnouncementRenderTest {
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
-                    InAppAnnouncementDialog(announcement, onDismiss = { dismissed++ }, onAction = {})
+                    InAppAnnouncementDialog(
+                        announcement,
+                        onDismiss = { dismissed++ },
+                        onAction = {},
+                        canOpen = { linksReady.value && it == "feedback" },
+                        linksReady = linksReady.value,
+                    )
                 }
             }
         }
@@ -120,7 +130,8 @@ class AnnouncementRenderTest {
 
     @Test fun `release download stays in app and GitHub action uses a validated page`() {
         val value = alert().copy(releaseAlert = true, route = "https://github.com/boxcreate/boxlore/releases/download/v29/app.apk", releaseUrl = "https://evil.example/update")
-        val items = announcementActions(value)
+        // Release buttons never depend on what the router can open.
+        val items = announcementActions(value) { false }
         assertEquals(listOf(AnnouncementActionKind.UPDATE, AnnouncementActionKind.GITHUB), items.map { it.kind })
         assertEquals("boxlore://updates/download", items[0].route)
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", items[1].route)
@@ -128,12 +139,41 @@ class AnnouncementRenderTest {
 
     @Test fun `ordinary announcements honour optional action visibility and exact custom labels`() {
         val value = alert().copy(route = "https://example.org", actionLabel = "Read the story")
-        assertTrue(announcementActions(value).isEmpty())
-        val action = announcementActions(value.copy(showActionInApp = true)).single()
+        assertTrue(announcementActions(value) { true }.isEmpty())
+        val action = announcementActions(value.copy(showActionInApp = true)) { true }.single()
         assertEquals(AnnouncementActionKind.CUSTOM, action.kind)
         assertEquals(value.route, action.route)
         assertEquals(value.actionLabel, action.label)
-        assertTrue(announcementActions(value.copy(showActionInApp = true, route = " ")).isEmpty())
+        assertTrue(announcementActions(value.copy(showActionInApp = true, route = " ")) { true }.isEmpty())
+    }
+
+    @Test fun `a custom button shows only when boxlore can open its link`() {
+        val targets = AppLinkTargets(
+            handleDeepLink = { false },
+            canOpenLink = { false },
+            canNavigate = { it == "feedback" },
+            navigate = {},
+            openExternal = { true },
+            openUpdater = {},
+        )
+        val canOpen = { route: String -> canOpenAppLink(route, LinkOrigin.Trusted, targets) }
+        val card = alert().copy(showActionInApp = true)
+        listOf("market://details?id=x", "unknown/path", "debug").forEach { route ->
+            assertTrue(route, announcementActions(card.copy(route = route), canOpen).isEmpty())
+        }
+        assertEquals(listOf("feedback"), announcementActions(card.copy(route = "feedback"), canOpen).map { it.route })
+        val release = card.copy(releaseAlert = true, route = "market://details?id=x")
+        assertEquals(listOf(AnnouncementActionKind.UPDATE, AnnouncementActionKind.GITHUB), announcementActions(release, canOpen).map { it.kind })
+    }
+
+    @Test fun `a card waits until links resolve, then counts one view with the button it shows`() {
+        linksReady.value = false
+        render(alert().copy(route = "feedback", showActionInApp = true, actionLabel = "Open Feedback"))
+        compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertDoesNotExist()
+        compose.runOnIdle { linksReady.value = true }
+        compose.onNodeWithText("Open Feedback").assertIsDisplayed()
+        val views = events.filter { (name, props) -> name == "feature_announcement_action" && "viewed" in props.values }
+        assertEquals(listOf(true), views.map { it.second["has_action"] })
     }
 
     @Test fun `tone changes action and tag colours without replacing surfaces or text roles`() {
