@@ -78,7 +78,8 @@ internal fun rememberAppLinkTargets(
 
 /**
  * Link targets over both tablet panes, reading [navigation] when called. A linked screen opens in front of
- * the full-screen player; an open detail closes only as [routeClosesDetails] says.
+ * the full player, on a phone or a tablet; an open detail closes only as [routeClosesDetails] says, and a
+ * page of another tab opens on that tab ([enterLinkTab]).
  */
 internal fun tabletLinkTargets(
     navigation: () -> TabletDetailNavigation,
@@ -91,8 +92,8 @@ internal fun tabletLinkTargets(
     navigate = { route ->
         val tablet = navigation()
         if (routeClosesDetails(route, tablet.detailCoversPrimaryWhenShown)) tablet.closeDetails()
-        tablet.immersive = false
-        tablet.navigate(tablet.primary, route)
+        tablet.closeFullPlayer()
+        tablet.navigate(tablet.primary, route, tablet.primary.enterLinkTab(route))
     },
     openExternal = openExternal,
     openUpdater = openUpdater,
