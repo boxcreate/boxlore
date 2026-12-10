@@ -11,6 +11,8 @@
 # Retrofit constructs these interfaces through Proxy and reads their generic types.
 -keep,allowoptimization interface cx.aswin.boxlore.core.network.BoxLoreApi { *; }
 -keep,allowoptimization interface cx.aswin.boxlore.core.network.BoxLoreApiV2 { *; }
+# Cloud sync routes decode strictly only while this annotation survives on them.
+-keep @interface cx.aswin.boxlore.core.network.StrictJson
 # Retrofit 2.9's consumer rules predate full-mode generic return-type protection.
 -keep,allowoptimization,allowobfuscation interface retrofit2.Call
 -keep,allowoptimization,allowobfuscation class retrofit2.Response

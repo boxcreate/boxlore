@@ -3,6 +3,8 @@ package cx.aswin.boxlore.wear.net
 import android.content.Context
 import android.util.Log
 import cx.aswin.boxlore.core.network.BoxLoreApiV2
+import cx.aswin.boxlore.core.network.ClientForm
+import cx.aswin.boxlore.core.network.ClientIdentity
 import cx.aswin.boxlore.core.network.NetworkModule
 import cx.aswin.boxlore.core.network.WatchAccountApi
 import cx.aswin.boxlore.core.network.session.AndroidKeystoreDeviceKey
@@ -13,6 +15,7 @@ import cx.aswin.boxlore.core.network.session.DataStoreApiSessionStore
 import cx.aswin.boxlore.core.network.session.OkHttpPairedSessionTrader
 import cx.aswin.boxlore.core.network.session.OkHttpSessionExchanger
 import cx.aswin.boxlore.core.network.session.PairedSessionAccount
+import cx.aswin.boxlore.wear.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -28,8 +31,18 @@ internal class WatchApis(val catalog: BoxLoreApiV2, val account: WatchAccountApi
 internal object WatchServer {
     private const val TAG = "WatchServer"
 
+    /**
+     * The watch app's feature level in X-App-Client ([ClientIdentity]), counted apart from the phone's.
+     * Level 1 is the baseline: the watch sends this header. Add 1 in the change that ships something
+     * the server must check for before using it; never for fixes, and never lower it.
+     */
+    const val CAPS = 1
+
     /** Sent as the install channel, so the API can tell watch sessions from phone ones. */
     const val CHANNEL = "wear"
+
+    /** What this watch sends as X-App-Client: its form, the release number it shares with the phone, and [CAPS]. */
+    fun clientIdentity(): ClientIdentity = ClientIdentity(ClientForm.Watch, BuildConfig.BOXLORE_RELEASE_CODE, CAPS)
 
     /**
      * Starts this watch's API session for [account] and returns its APIs, or null when the build
@@ -42,6 +55,7 @@ internal object WatchServer {
         }
         NetworkModule.appVersion = appVersion
         NetworkModule.appChannel = CHANNEL
+        NetworkModule.clientIdentity = clientIdentity()
         val exchangeClient = NetworkModule.createSessionExchangeClient()
         val manager =
             ApiSessionManager(
@@ -52,12 +66,13 @@ internal object WatchServer {
                         client = exchangeClient,
                         appVersion = { NetworkModule.appVersion },
                         channel = { NetworkModule.appChannel },
+                        clientIdentity = { NetworkModule.clientIdentity?.headerValue() },
                     ),
                 store = DataStoreApiSessionStore(context),
                 deviceKey = AndroidKeystoreDeviceKey(),
                 appCheck = NoAppCheck,
                 scope = scope,
-                pairedTrader = OkHttpPairedSessionTrader(baseUrl, exchangeClient, { NetworkModule.appVersion }, { NetworkModule.appChannel }),
+                pairedTrader = OkHttpPairedSessionTrader(baseUrl, exchangeClient, { NetworkModule.appVersion }, { NetworkModule.appChannel }, { NetworkModule.clientIdentity?.headerValue() }),
             )
         manager.pairedAccount = account
         NetworkModule.sessionManager = manager

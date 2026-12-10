@@ -152,7 +152,7 @@ async function sendFcm(podcastId, data) {
     if (DRY_RUN) {
         // Never log feed addresses: private RSS feeds can carry credentials, and run logs can be public.
         const safe = String(podcastId).startsWith('rss:') ? 'rss show' : `show ${podcastId}`;
-        console.log(`[dry run] would send: ${safe}, episode ${data.episodeId || '-'}, route ${data.route}, address ${data.feedUrl ? 'yes' : 'no'}`);
+        console.log(`[dry run] would send: ${safe}, episode ${data.episodeId || '-'}, address ${data.feedUrl ? 'yes' : 'no'}`);
         return;
     }
     const messageId = await admin.messaging().send(message);

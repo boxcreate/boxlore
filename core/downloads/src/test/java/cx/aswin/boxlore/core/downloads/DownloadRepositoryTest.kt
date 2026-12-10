@@ -91,6 +91,14 @@ class DownloadRepositoryTest {
         return condition()
     }
 
+    /**
+     * Waits until [episodeId]'s request reaches Media3, the last step of the work [DownloadRepository.addDownload]
+     * runs on its own scope. A test that ends sooner leaves that work running into [tearDown], which clears the
+     * service launcher it reads; the exception it then throws fails whichever later test calls runTest first.
+     */
+    private suspend fun awaitRequestInMedia3(episodeId: String): Boolean =
+        pollUntil(timeoutMs = 10_000L) { DownloadRepository.getDownloadManager(context).downloadIndex.getDownload(episodeId) != null }
+
     @Test
     fun `reconcileDownloadStatus deletes stale orphaned row when Media3 has no record`() =
         withDownloadTestLooper {
@@ -304,6 +312,7 @@ class DownloadRepositoryTest {
         assertNotNull(inserted)
         assertEquals(DownloadedEpisodeEntity.STATUS_DOWNLOADING, inserted!!.status)
         assertFalse(inserted.isSmartDownloaded)
+        assertTrue(withDownloadTestLooper { awaitRequestInMedia3("ep-bg") })
     }
 
     @Test
@@ -340,7 +349,8 @@ class DownloadRepositoryTest {
             )
 
         repository.addDownload(episode, podcast, isSmartDownloaded = true, isForeground = false)
-        val updated = withDownloadTestLooper { pollUntilNotNull { dao.getDownload("ep-manual") } }
+        assertTrue(withDownloadTestLooper { awaitRequestInMedia3("ep-manual") })
+        val updated = withDownloadTestLooper { dao.getDownload("ep-manual") }
         assertNotNull(updated)
         assertFalse(updated!!.isSmartDownloaded)
     }
@@ -379,7 +389,8 @@ class DownloadRepositoryTest {
             )
 
         repository.addDownload(episode, podcast, isSmartDownloaded = true, isForeground = false)
-        val updated = withDownloadTestLooper { pollUntilNotNull { dao.getDownload("ep-already-completed") } }
+        assertTrue(withDownloadTestLooper { awaitRequestInMedia3("ep-already-completed") })
+        val updated = withDownloadTestLooper { dao.getDownload("ep-already-completed") }
         assertNotNull(updated)
         assertEquals(DownloadedEpisodeEntity.STATUS_COMPLETED, updated!!.status)
         assertFalse(updated.isSmartDownloaded)
