@@ -7,7 +7,7 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 ## Public API
 
 - `SettingsScreen`: the hub and every page, on the app's `settings?page=…` route. It takes `SettingsScreenConfig`, `SettingsRepositories`, `RegionSettings`, `AppearanceSettings`, `PlaybackSettings`, `LibraryBackupWriters` and `DownloadsNavigation`.
-- `SettingsScreenConfig.initialPage` opens a page directly (`account`, `sync`, `library`, `recommendations`, `appearance`, `theme`, `playback`, `downloads`, `privacy`, `about`, `support`); anything else opens the hub. `isOnboarding` makes Back leave Settings at once.
+- `SettingsScreenConfig.initialPage` opens a page by name; anything else opens the hub. `isOnboarding` makes Back leave Settings at once.
 - Shell callbacks on `SettingsScreenConfig`: `onSendFeedback`, `onCheckForUpdates` (the shell owns release checks and installation), and `onSupportPageVisibilityChanged` / `onAccountPageVisibilityChanged`, used to hide player chrome.
 - `SettingsViewModel`, built by `SettingsViewModelAssembler` (`create` / `factory`): the Add RSS flow and Reset recommendations.
 - `AppearanceUiState`, `AppearanceActions`, `AddableWidget`, `AppearanceHeroPreview` and `AppearanceWidgetPreview`; `PlaybackUiState` and `PlaybackActions`; `LibraryDiscoveryPreferences` and `SavedShowsControl`. App wiring persists every value through `:core:prefs`.
@@ -27,7 +27,7 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 - App language (`AppearanceLanguagePage`) lists System default and each `AppLanguage` (`:core:prefs`) in its own words, with a note that translations are made with AI help. `AppearanceActions.onSetAppLanguage` hands a pick to the app, which applies it at once; it is reported as `app_language_changed`.
 - Theme & colors offers four looks (boxlore classic, Pure, Material 3, Custom) and **Use artwork colors** (on by default). Legacy palettes show as Custom without changing stored values (`ThemeSettingsLogic.kt`).
 - The custom theme editor is a full page. Drafts change only its preview; Save applies the palette in one write, and Back discards it.
-- Widgets holds the widgets' colours (App theme or System) and a card per widget (`AddableWidget`, from the app): its real look (`AppearanceWidgetPreview`, scaled to fit, never enlarged), its name and an Add button that asks the home screen app to add it. The two round players share a row; the Your Shows card carries the cover choice (whole covers or shapes) under its picture. When nothing answers the latest request within `ADD_WIDGET_ANSWER_MS` (no pause for a confirmation, nothing from `AppearanceActions.addedWidgets`), that card offers help and a way to the app's permission settings, until an answer arrives. When the home screen app can't add widgets (`AppearanceActions.canAddWidgets`), the cards have no buttons and show the steps for adding one by hand.
+- Widgets holds the widgets' colours (App theme or System) and a card per widget (`AddableWidget`, from the app): its real look (`AppearanceWidgetPreview`), its name and an Add button that asks the home screen app to add it. The two round players share a row; the Your Shows card carries the cover choice (whole covers or shapes) under its picture. When nothing answers the latest request within `ADD_WIDGET_ANSWER_MS` (no pause for a confirmation, nothing from `AppearanceActions.addedWidgets`), that card offers help and a way to the app's permission settings, until an answer arrives. When the home screen app can't add widgets (`AppearanceActions.canAddWidgets`), the cards have no buttons and show the steps for adding one by hand.
 - Home holds the hero card style and its colour choice, with live previews drawn by the app through `AppearanceHeroPreview`. Hero styles are described in [`feature/home/README.md`](../home/README.md).
 - Show pages holds **Episode titles only** (off by default), the same choice as each show page's menu; show pages then list short title rows (see [`feature/info/README.md`](../info/README.md)).
 - Player holds **Player style** (Standard or bunpod) and the miniplayer's **Seek buttons** (off by default). The bunpod option credits Kamran Bekirov's BunPod design. Video always uses Standard.
@@ -69,14 +69,14 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 
 - Library holds Charts › Country (`ContentRegionPickerSheet`), Recommendations › Languages with Include English (`ContentLanguagesSheet`), Add podcast by RSS feed, and Storage › Clear saved shows.
 - Clear saved shows counts unfollowed shows with saved episode lists through `SavedShowsControl` (wired by the app); `ClearSavedShowsDialog` confirms that history, downloads and queue stay.
-- LeaveMeAlone (`ProfileSettingsDestination.Recommendations`, entry `recommendations`) holds every switchable section, saved through `trackedDiscoverySectionSetter`, and Hidden shows (`HiddenShowsControl` in `RegionSettings`) with Unhide per show. Appearance › Home links to it and becomes its Back target. The sections are described in [`feature/home/README.md`](../home/README.md).
+- LeaveMeAlone (`ProfileSettingsDestination.Recommendations`) holds every switchable section, saved through `trackedDiscoverySectionSetter`, and Hidden shows (`HiddenShowsControl` in `RegionSettings`) with Unhide per show. Appearance › Home links to it and becomes its Back target. The sections are described in [`feature/home/README.md`](../home/README.md).
 
 ## Playback, downloads and privacy
 
 - Playback holds trimming, trim silence, seek lengths (also the miniplayer's seek buttons), skip behaviour, forgotten-episode restarts, Smart queue, auto-closing the player and where completed episodes hide.
 - Automatic downloads offers 1, 2, 3 or 5 episodes per show. Backup background checks are off by default; their network and charging controls show only when on and keep their values while hidden.
 - Privacy explains analytics and offers Reset recommendations, the analytics ID (copy or start a new one) and a request to delete analytics data.
-- Wear OS (`ProfileSettingsDestination.WearOs`, entry `wear_os`) sets the watch's Your shows layout and download storage limit and shows what the watch last reported. The hub and tablet split list it only when `SettingsScreenConfig.wearOs` is set, once boxlore on a watch has linked.
+- Wear OS (`ProfileSettingsDestination.WearOs`) sets the watch's Your shows layout and download storage limit and shows what the watch last reported. The hub and tablet split list it only when `SettingsScreenConfig.wearOs` is set, once boxlore on a watch has linked.
 
 ## Internal structure
 
@@ -120,7 +120,7 @@ src/main/java/cx/aswin/boxlore/feature/settings/
 - `boxlore_feedback_retry` (SharedPreferences, keys `fingerprint` and `request_id`): the pending feedback retry key, kept until the message is saved or discarded so it survives the app being killed. Do not rename.
 - Everything else Settings changes is stored by `:core:prefs` (`UserPreferencesRepository`, `BoxcastPrefs`).
 - The Support world comes only from the `support-world` flag; nothing is stored locally, and the debug override lives in memory.
-- `initialPage` keys above are deep-link contracts.
+- `initialPage` names are deep-link contracts: `account`, `sync`, `library`, `recommendations`, `appearance`, `theme`, `custom_theme`, `home`, `show_pages`, `player_style`, `navigation`, `text`, `widgets`, `language`, `playback`, `downloads`, `wear_os`, `privacy`, `about` and `support`.
 - Stable Compose test tags: `settings_add_rss_url`, `settings_add_rss_confirm`, `settings_add_rss_cancel` (used by Maestro), `settings_downloads_smart`, `settings_downloads_auto`, `settings_reset_analytics_confirm`, `settings_reset_analytics_cancel`, `settings_clear_saved_shows_confirm`, `settings_clear_saved_shows_cancel`.
 - Analytics: every page sends `screen_viewed` through `TrackScreenView`; controls send `settings_interaction` only when a value changes. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 

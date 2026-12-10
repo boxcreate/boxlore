@@ -26,6 +26,7 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.navigation.AppLinkTargets
 import cx.aswin.boxlore.navigation.LinkOrigin
+import cx.aswin.boxlore.navigation.LinkedScreen
 import cx.aswin.boxlore.navigation.canOpenAppLink
 import cx.aswin.boxlore.updates.releaseNotesBlocks
 import org.junit.After
@@ -164,6 +165,44 @@ class AnnouncementRenderTest {
         assertEquals(listOf("feedback"), announcementActions(card.copy(route = "feedback"), canOpen).map { it.route })
         val release = card.copy(releaseAlert = true, route = "market://details?id=x")
         assertEquals(listOf(AnnouncementActionKind.UPDATE, AnnouncementActionKind.GITHUB), announcementActions(release, canOpen).map { it.kind })
+    }
+
+    @Test fun `a player button shows once an episode loads while the card is up, on a phone and a tablet`() {
+        val episodeLoaded = mutableStateOf(false)
+        val targets = AppLinkTargets(
+            handleDeepLink = { false },
+            canOpenLink = { false },
+            canNavigate = { false },
+            navigate = {},
+            openExternal = { true },
+            openUpdater = {},
+            player = LinkedScreen(canOpen = { episodeLoaded.value }, open = { episodeLoaded.value }),
+        )
+        window.value = BoxloreTestWindows.PHONE
+        compose.setContent {
+            BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                    InAppAnnouncementDialog(
+                        alert().copy(route = "player", showActionInApp = true, actionLabel = "Open the player"),
+                        onDismiss = { dismissed++ },
+                        onAction = {},
+                        canOpen = { canOpenAnnouncementAction(it, targets) },
+                        canOpenKey = episodeLoaded.value,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Open the player").assertDoesNotExist()
+        compose.runOnIdle { episodeLoaded.value = true }
+        compose.onNodeWithText("Open the player").assertIsDisplayed()
+        // The card moves into the tablet panel and back with its button.
+        listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE).forEach { next ->
+            compose.runOnIdle { window.value = next }
+            compose.onNodeWithText("Open the player").assertIsDisplayed()
+        }
+        compose.runOnIdle { episodeLoaded.value = false }
+        compose.onNodeWithText("Open the player").assertDoesNotExist()
+        assertEquals(0, dismissed)
     }
 
     @Test fun `a card waits until links resolve, then counts one view with the button it shows`() {

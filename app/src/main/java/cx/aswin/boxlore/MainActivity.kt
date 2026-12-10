@@ -132,6 +132,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens the full player once, as a notification's open-player flag does, and saves that request. */
+    internal fun requestPlayerOpen() {
+        expandPlayerTrigger = nextPlayerOpenRequest(expandPlayerTrigger, System.currentTimeMillis())
+    }
+
     private fun handlePlayerIntent(intent: android.content.Intent, restored: Boolean = false) {
         takePlayerOpenRequest(intent, restored, System.currentTimeMillis())?.let { expandPlayerTrigger = it }
         if (intent.getBooleanExtra("from_push", false)) {
@@ -351,5 +356,14 @@ internal fun Bundle.putPlayerOpenRequest(request: Long) = putLong(KEY_PLAYER_OPE
 
 /** The open-player request [putPlayerOpenRequest] saved, or 0 for none. */
 internal fun Bundle?.savedPlayerOpenRequest(): Long = this?.getLong(KEY_PLAYER_OPEN_REQUEST, 0L) ?: 0L
+
+/**
+ * A new open-player request after [previous]: the time [now], or just after [previous] when two come in
+ * the same millisecond, so a second request never matches one the player already handled.
+ */
+internal fun nextPlayerOpenRequest(previous: Long, now: Long): Long = maxOf(now, previous + 1)
+
+/** The open-player request a player should act on: [request] until it is [handled], then 0 for none. */
+internal fun pendingPlayerOpenRequest(request: Long, handled: Long): Long = request.takeIf { it != handled } ?: 0L
 
 private const val KEY_PLAYER_OPEN_REQUEST = "cx.aswin.boxlore.player_open_request"

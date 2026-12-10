@@ -7,7 +7,9 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import cx.aswin.boxlore.feature.onboarding.OnboardingViewModel
 import cx.aswin.boxlore.updates.AppUpdates
 
 /** The extra boxlore's own notifications carry their link in. */
@@ -25,20 +27,33 @@ internal data class AppLinkTargets(
     /** Opens a web link outside boxlore; false when nothing can open it. */
     val openExternal: (Uri) -> Boolean,
     val openUpdater: (download: Boolean) -> Unit,
+    /** The full player, for `player` links. */
+    val player: LinkedScreen = LinkedScreen.Unavailable,
+    /** Echo, for `echo` and `onboarding` links. */
+    val echo: LinkedScreen = LinkedScreen.Unavailable,
 )
 
 /**
  * The one set of link targets that push taps, outside links and in-app announcement buttons share, above
- * both tablet panes. Every target reads the current activity, navigation and updater, never ones captured
- * when it was first composed.
+ * both tablet panes. Every target reads the current activity, navigation, updater, player and onboarding,
+ * never ones captured when it was first composed.
  */
 @Composable
-internal fun rememberAppLinkTargets(activity: Activity, navigation: TabletDetailNavigation, updates: AppUpdates): AppLinkTargets {
+internal fun rememberAppLinkTargets(
+    activity: Activity,
+    navigation: TabletDetailNavigation,
+    updates: AppUpdates,
+    player: PlayerLinkState,
+    onboarding: OnboardingViewModel,
+): AppLinkTargets {
     val currentActivity by rememberUpdatedState(activity)
     val currentNavigation by rememberUpdatedState(navigation)
     val currentUpdates by rememberUpdatedState(updates)
+    val currentPlayer by rememberUpdatedState(player)
+    val currentOnboarding by rememberUpdatedState(onboarding)
+    val scope = rememberCoroutineScope()
     return remember {
-        tabletLinkTargets(
+        val links = tabletLinkTargets(
             navigation = { currentNavigation },
             openExternal = { uri ->
                 runCatching { currentActivity.startActivity(externalPushActionIntent(uri)) }
@@ -48,6 +63,15 @@ internal fun rememberAppLinkTargets(activity: Activity, navigation: TabletDetail
             openUpdater = { download ->
                 if (download) currentUpdates.openAndDownload() else currentUpdates.open(checkNow = true)
             },
+        )
+        links.copy(
+            player = playerLinkTarget({ currentPlayer }, scope),
+            echo = echoLinkTarget(
+                onboardingCompleted = { currentOnboarding.isOnboardingCompleted() },
+                currentRoute = { currentNavigation.primary.currentDestination?.route },
+                start = { currentOnboarding.startOnboarding("app_link") },
+                navigate = links.navigate,
+            ),
         )
     }
 }

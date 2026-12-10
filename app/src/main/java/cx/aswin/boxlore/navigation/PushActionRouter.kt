@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // Every rule a link passes, from parsing to the launch Intent, stays in one file.
+
 package cx.aswin.boxlore.navigation
 
 import android.content.ComponentName
@@ -29,6 +31,12 @@ internal sealed interface AppAction {
 
     /** Opens the updater, downloading the update when [download] is true. */
     data class Updater(val download: Boolean) : AppAction
+
+    /** Opens the full player. [panel] names one of its sheets; reserved, so the player opens as it is. */
+    data class OpenPlayer(val panel: String?) : AppAction
+
+    /** Starts a fresh conversation with Echo. */
+    data object Echo : AppAction
 }
 
 private val updaterLinks = setOf("boxlore://updates", "boxlore://updates/download", "boxcast://updates", "boxcast://updates/download")
@@ -36,23 +44,41 @@ private val launchQueryFlags = setOf("fromOnboarding", "fromImport")
 
 /**
  * Turns a raw link into the action it asks for, or null when boxlore must not open it. Push taps,
- * outside links and in-app announcement buttons all pass through here. [origin] is where the link came
- * from; every origin follows the same rules today.
+ * outside links and in-app announcement buttons all pass through here. Only a [LinkOrigin.Trusted] link
+ * may start Echo.
  */
-@Suppress("UnusedParameter") // Origin-specific rules attach here, so every caller already states it.
-internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? { // NOSONAR: origin is part of the contract callers state
+internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? {
     val route = PushTargetRouteAllowlist.sanitize(raw) ?: return null
     if (isBoxloreReleaseApk(route)) return AppAction.Updater(download = true)
     if (route in updaterLinks) return AppAction.Updater(download = route.endsWith("/download"))
-    if (!PushTargetRouteAllowlist.isAppOrWebUri(route)) return AppAction.Navigate(normalizeRoute(route))
-    val uri = Uri.parse(route)
-    if (uri.isWebLink()) {
+    val uri = route.takeIf(PushTargetRouteAllowlist::isAppOrWebUri)?.let(Uri::parse)
+    if (uri != null && uri.isWebLink()) {
         return if (uri.host.isNullOrBlank()) null else AppAction.Link(uri, fallbackRoute = null)
     }
-    val appRoute = uri.host.orEmpty() + uri.encodedPath.orEmpty() + (uri.encodedQuery?.let { "?$it" } ?: "")
+    // An app-scheme link names the same route as its plain form: boxlore://player is player.
+    val appRoute = uri?.let { it.host.orEmpty() + it.encodedPath.orEmpty() + (it.encodedQuery?.let { query -> "?$query" } ?: "") } ?: route
+    linkedScreenAction(appRoute)?.let { action ->
+        // A web page or another app must never start Echo: that would wipe a conversation in progress.
+        return action.takeUnless { it == AppAction.Echo && origin != LinkOrigin.Trusted }
+    }
+    if (uri == null) return AppAction.Navigate(normalizeRoute(route))
     val fallback = PushTargetRouteAllowlist.sanitize(appRoute)?.takeUnless(PushTargetRouteAllowlist::isAppOrWebUri)
     return AppAction.Link(uri, fallback?.let(::normalizeRoute))
 }
+
+/** The player and Echo, which open through app state rather than a route; null for any other route. */
+private fun linkedScreenAction(appRoute: String): AppAction? = when {
+    appRoute == "player" || appRoute.startsWith("player?") -> AppAction.OpenPlayer(playerPanel(appRoute))
+    // `onboarding` is Echo's older name, kept so links that use it still work.
+    appRoute == "echo" || appRoute == ECHO_ROUTE -> AppAction.Echo
+    else -> null
+}
+
+private val playerPanels = setOf("queue", "sleep", "chapters", "speed")
+
+/** A player link's `panel` when it names one of the player's sheets; anything else is dropped. */
+private fun playerPanel(appRoute: String): String? = appRoute.substringAfter('?', "").split('&')
+    .firstOrNull { it.startsWith("panel=") }?.substringAfter('=')?.takeIf { it in playerPanels }
 
 /**
  * The route a link may open. Settings' `fromOnboarding` and `fromImport` belong to flows inside the app,
@@ -73,6 +99,8 @@ internal fun dispatchAppAction(action: AppAction, targets: AppLinkTargets): Bool
         true
     }
     is AppAction.Navigate -> navigateIfKnown(action.route, targets)
+    is AppAction.OpenPlayer -> targets.player.open()
+    AppAction.Echo -> targets.echo.open()
     is AppAction.Link -> when {
         // The Intent carries the URI alone: never a caller's extras, flags or Navigation's own keys.
         targets.handleDeepLink(Intent(Intent.ACTION_VIEW, action.uri)) -> true
@@ -92,6 +120,8 @@ internal fun canOpenAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTa
         null -> false
         is AppAction.Updater -> true
         is AppAction.Navigate -> targets.canNavigate(action.route)
+        is AppAction.OpenPlayer -> targets.player.canOpen()
+        AppAction.Echo -> targets.echo.canOpen()
         is AppAction.Link -> action.uri.isWebLink() ||
             targets.canOpenLink(action.uri) ||
             action.fallbackRoute?.let(targets.canNavigate) == true

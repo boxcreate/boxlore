@@ -130,29 +130,6 @@ fun BoxLoreAppRoot(
     val navController = rememberNavController()
     val tabletNavigation = cx.aswin.boxlore.navigation.rememberTabletDetailNavigation(navController)
 
-    // Push taps, outside links and in-app announcement buttons share one router above both tablet panes.
-    val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates)
-    val currentWarmIntent = warmStartIntent.value
-    LaunchedEffect(currentWarmIntent) {
-        val intent = currentWarmIntent ?: return@LaunchedEffect
-        val trackedLinks = appLinks.copy(
-            handleDeepLink = { link ->
-                val uri = link.data
-                AnalyticsHelper.trackDeepLinkOpened(
-                    linkScheme = uri?.scheme ?: "unknown",
-                    isFirstOpen = false,
-                    linkHost = uri?.host,
-                    coldStart = false,
-                )
-                appLinks.handleDeepLink(link)
-            },
-        )
-        runCatching { cx.aswin.boxlore.navigation.openIntentLink(intent, trackedLinks) }
-            .onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
-        intent.removeExtra(cx.aswin.boxlore.navigation.TARGET_ROUTE_EXTRA)
-        warmStartIntent.value = null
-    }
-
     // A sign-in link opens Account & sync, which shows the sign-in and the first sync.
     val accountPageRequest by application.container.emailLinkSignIn.accountPageRequests.collectAsState()
     var handledAccountPageRequest by rememberSaveable { mutableLongStateOf(0L) }
@@ -174,7 +151,7 @@ fun BoxLoreAppRoot(
     // A notification's open-player request reaches the players until one acts on it, so a player
     // composed again after a rotation or window change never replays it.
     var handledPlayerOpenRequest by rememberSaveable { mutableLongStateOf(0L) }
-    val playerOpenRequest = expandPlayerTrigger.takeIf { it != handledPlayerOpenRequest } ?: 0L
+    val playerOpenRequest = cx.aswin.boxlore.pendingPlayerOpenRequest(expandPlayerTrigger, handledPlayerOpenRequest)
     val onPlayerOpenRequestHandled: (Long) -> Unit = { handledPlayerOpenRequest = it }
 
     val navBackStackEntry = navController.currentBackStackEntryAsState().value
@@ -248,6 +225,41 @@ fun BoxLoreAppRoot(
                 echoLanguageTag = { application.container.appLanguage.shownTranslationTag() },
             )
         }
+
+    // Push taps, outside links and in-app announcement buttons share one router above both tablet panes.
+    // A player link on a cold start waits for the last session to come back ([sessionRestored]).
+    // It opens only while a player is on screen ([playerShownNow], set once the page's chrome is known).
+    val sessionRestored = remember { kotlinx.coroutines.CompletableDeferred<Unit>() }
+    val playerShownNow = remember { mutableStateOf(false) }
+    val playerLink = remember(playbackRepository, sessionRestored, activity) {
+        cx.aswin.boxlore.navigation.PlayerLinkState(
+            hasEpisode = { playbackRepository.playerState.value.currentEpisode != null },
+            playerShown = { playerShownNow.value },
+            sessionRestored = sessionRestored,
+            requestOpen = { (activity as? cx.aswin.boxlore.MainActivity)?.requestPlayerOpen() },
+        )
+    }
+    val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates, playerLink, onboardingViewModel)
+    val currentWarmIntent = warmStartIntent.value
+    LaunchedEffect(currentWarmIntent) {
+        val intent = currentWarmIntent ?: return@LaunchedEffect
+        val trackedLinks = appLinks.copy(
+            handleDeepLink = { link ->
+                val uri = link.data
+                AnalyticsHelper.trackDeepLinkOpened(
+                    linkScheme = uri?.scheme ?: "unknown",
+                    isFirstOpen = false,
+                    linkHost = uri?.host,
+                    coldStart = false,
+                )
+                appLinks.handleDeepLink(link)
+            },
+        )
+        runCatching { cx.aswin.boxlore.navigation.openIntentLink(intent, trackedLinks) }
+            .onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
+        intent.removeExtra(cx.aswin.boxlore.navigation.TARGET_ROUTE_EXTRA)
+        warmStartIntent.value = null
+    }
 
     val currentIntent = intentState.value
     val hasDeepLink = currentIntent?.data != null
@@ -508,14 +520,18 @@ fun BoxLoreAppRoot(
     fun performJsonImport(uri: android.net.Uri) = importViewModel.importJson(uri)
 
     LaunchedEffect(Unit) {
-        if (playbackRepository.restoreLastSession()) {
-            val state = playbackRepository.playerState.value
-            AnalyticsHelper.trackSessionRestorePrompt(
-                action = "restored",
-                episodeId = state.currentEpisode?.id,
-                podcastId = state.currentPodcast?.id,
-                positionSeconds = state.position / 1000f,
-            )
+        try {
+            if (playbackRepository.restoreLastSession()) {
+                val state = playbackRepository.playerState.value
+                AnalyticsHelper.trackSessionRestorePrompt(
+                    action = "restored",
+                    episodeId = state.currentEpisode?.id,
+                    podcastId = state.currentPodcast?.id,
+                    positionSeconds = state.position / 1000f,
+                )
+            }
+        } finally {
+            sessionRestored.complete(Unit)
         }
     }
 
@@ -540,6 +556,8 @@ fun BoxLoreAppRoot(
 
     val artworkNavigation = remember { cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors() }
     val windowLayout = LocalBoxloreWindowLayout.current
+    val playerShown = playerHostShown(windowLayout, showBottomNav, shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching), tabletNavigation.hasDetail)
+    playerShownNow.value = playerShown // Kept current in composition, as rememberUpdatedState does.
     BoxLoreTheme(
         darkTheme = darkTheme,
         dynamicColor = useDynamicColor,
@@ -579,6 +597,8 @@ fun BoxLoreAppRoot(
                             if (openAnnouncementAction(announcement, route, appLinks)) scope.launch { userPrefs.clearAnnouncement() }
                         },
                         canOpen = { canOpenAnnouncementAction(it, appLinks) },
+                        // A player button needs an episode and a player on screen, an Echo button needs Echo closed.
+                        canOpenKey = (currentEpisode != null && playerShown) to (currentRoute == cx.aswin.boxlore.navigation.ECHO_ROUTE),
                         // Links resolve once the primary graph is set; the card waits until then.
                         linksReady = navBackStackEntry != null,
                     )
