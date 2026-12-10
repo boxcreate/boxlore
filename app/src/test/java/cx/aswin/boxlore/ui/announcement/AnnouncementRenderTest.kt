@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -364,19 +366,75 @@ class AnnouncementRenderTest {
         assertEquals(1, dismissEvents())
     }
 
-    @Test fun `a picture fills the header, and one that fails to load gives way to the type's shapes`() {
+    /**
+     * The picture is drawn whole at 16:9, within [ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE] of [windowHeight]
+     * when given, and the label and close icon sit clear of it.
+     */
+    private fun assertPictureWholeAndClear(windowHeight: Dp? = null) {
+        val picture = compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("16:9 at ${picture.width} by ${picture.height}", 16f / 9f, picture.width.value / picture.height.value, 0.02f)
+        listOf(ANNOUNCEMENT_LABEL_TAG, ANNOUNCEMENT_CLOSE_TAG).forEach { tag ->
+            val other = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val clear = other.bottom <= picture.top || other.top >= picture.bottom || other.right <= picture.left || other.left >= picture.right
+            assertTrue("$tag clear of the picture", clear)
+        }
+        windowHeight?.let { assertTrue("Picture ${picture.height} tall in a $it window", picture.height <= it * ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE + 1.dp) }
+    }
+
+    @Test fun `a picture shows whole at 16 by 9 with its label and close icon clear of it, and one that fails to load gives way to the type's shapes`() {
         window.value = BoxloreTestWindows.PHONE
         val picture = alert().copy(category = "TIP", imageUrl = "https://example.org/a.png")
         installImageLoader(fail = false)
         render(picture)
-        compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertExists()
-        assertEquals(180.dp, compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot().height)
+        assertPictureWholeAndClear(915.dp)
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+
+        render(picture.copy(timestamp = 3, presentation = "fullscreen"))
+        assertPictureWholeAndClear()
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(2, dismissed)
+        dismissed = 0
 
         installImageLoader(fail = true)
         render(picture.copy(timestamp = 2))
         compose.onNodeWithTag(ANNOUNCEMENT_IMAGE_TAG, useUnmergedTree = true).assertDoesNotExist()
         assertEquals("The header drops to the shapes' height", 140.dp, compose.onNodeWithTag(ANNOUNCEMENT_HEADER_TAG).getUnclippedBoundsInRoot().height)
         assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun `a picture stays whole and clear of its label and close icon while the window crosses every gate both ways`() {
+        installImageLoader(fail = false)
+        window.value = BoxloreTestWindows.PHONE
+        render(alert().copy(category = "TIP", imageUrl = "https://example.org/a.png"))
+        compose.walkWindows(
+            window,
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W900_H480,
+            BoxloreTestWindows.W900_H479,
+            BoxloreTestWindows.W900_H480,
+            BoxloreTestWindows.W841,
+            BoxloreTestWindows.W839,
+            BoxloreTestWindows.FOLD_BOOK,
+            BoxloreTestWindows.PHONE_LAND,
+            BoxloreTestWindows.TABLET,
+            BoxloreTestWindows.PHONE,
+        ) { next ->
+            compose.mainClock.advanceTimeBy(1_500)
+            compose.waitForIdle()
+            compose.onNodeWithTag(ANNOUNCEMENT_PANEL_TAG).assertExists()
+            assertPictureWholeAndClear(next.heightDp.dp)
+        }
+        assertEquals(0, dismissed)
+        // The sheet it ended in still closes once through its close icon.
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        assertEquals(1, dismissEvents())
     }
 
     @Test fun `the sender's style picks the type, else the category words do, and unknown styles are ignored`() {
@@ -421,17 +479,19 @@ class AnnouncementRenderTest {
         assertEquals(listOf("3" to "Third", "4" to "Fourth"), (sections[3] as AnnouncementBodySection.Steps).steps.map { it.number to it.text })
     }
 
-    @Test fun `the header shrinks on short windows and grows for Echo or a picture`() {
+    @Test fun `the header shrinks on short windows and grows for Echo, and a picture keeps its 16 by 9 in any window`() {
         val url = "https://example.org/a.png"
-        assertEquals(140.dp, announcementSheetHeader(AnnouncementKind.TIP, null, null, 915f).height)
-        assertEquals(196.dp, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, 915f).height)
-        assertEquals(180.dp, announcementSheetHeader(AnnouncementKind.TIP, url, null, 915f).height)
-        assertEquals(220.dp, announcementSheetHeader(AnnouncementKind.TIP, url, "cover", 915f).height)
+        assertEquals(140.dp, announcementSheetHeader(AnnouncementKind.TIP, 915f).height)
+        assertEquals(196.dp, announcementSheetHeader(AnnouncementKind.QUESTION, 915f).height)
         assertEquals("Only https pictures count", null, AnnouncementParts.of(alert().copy(imageUrl = "http://example.org/a.png")).imageUrl)
         assertEquals("A picture that failed to load no longer counts", null, AnnouncementParts.of(alert().copy(imageUrl = url), imageFailed = true).imageUrl)
         // Either side of the 480dp height gate.
-        assertEquals(1f, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, ANNOUNCEMENT_SHORT_WINDOW_DP).scale)
-        assertEquals(0.8f, announcementSheetHeader(AnnouncementKind.QUESTION, null, null, ANNOUNCEMENT_SHORT_WINDOW_DP - 1).scale)
+        assertEquals(1f, announcementSheetHeader(AnnouncementKind.QUESTION, ANNOUNCEMENT_SHORT_WINDOW_DP).scale)
+        assertEquals(0.8f, announcementSheetHeader(AnnouncementKind.QUESTION, ANNOUNCEMENT_SHORT_WINDOW_DP - 1).scale)
+        // A banner takes the whole width at 16:9 while that fits, else a narrower 16:9; a cover keeps the width.
+        assertEquals(DpSize(352.dp, 198.dp), announcementPictureSize(cover = false, width = 352.dp, windowHeight = 915.dp))
+        assertEquals(DpSize(288.dp, 162.dp), announcementPictureSize(cover = false, width = 528.dp, windowHeight = 405.dp))
+        assertEquals(DpSize(352.dp, ANNOUNCEMENT_COVER_PANEL_HEIGHT), announcementPictureSize(cover = true, width = 352.dp, windowHeight = 915.dp))
         val full = announcementFullScreenHeader(AnnouncementKind.QUESTION, 915.dp, 24.dp, inTabletPanel = false)
         assertTrue(full.bottomCornersOnly)
         assertEquals(24.dp, full.topInset)
