@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.explore.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,8 +69,9 @@ import cx.aswin.boxlore.feature.explore.orderedExploreItems
 /**
  * Topic destinations retain the catalog's ordering and card positions. A collection refused until
  * this phone passes the quick check ([check]) offers the check instead of Try again. The heading
- * looks its mood up by [vibeId] (its icon and translated subtitle); a server row's collection that
- * isn't a mood shows its [iconName] and no subtitle.
+ * shows [titleRes] in the app's language (else [title]) and looks its mood up by [vibeId] (its icon
+ * and translated subtitle); a server row's collection that isn't a mood shows its [iconName] and no
+ * subtitle.
  */
 @Suppress("LongParameterList") // The collection's answer and the actions for each of its states.
 internal fun LazyStaggeredGridScope.exploreTopicResults(
@@ -84,9 +86,10 @@ internal fun LazyStaggeredGridScope.exploreTopicResults(
     onStartCheck: () -> Unit = {},
     vibeId: String? = null,
     iconName: String? = null,
+    @StringRes titleRes: Int? = null,
 ) {
     item(key = "topic_heading", span = StaggeredGridItemSpan.FullLine) {
-        ExploreTopicHeading(title, vibeId, iconName)
+        ExploreTopicHeading(titleRes?.let { stringResource(it) } ?: title, vibeId, iconName)
     }
     when {
         loading && podcasts.isEmpty() -> items(6, key = { "topic_loading_$it" }) { index ->
