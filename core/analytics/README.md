@@ -54,6 +54,7 @@ It does not configure the PostHog SDK (`:app` does, and installs `AnalyticsBefor
 - Surveys (`SurveyAnalyticsTracks`): PostHog's standard survey events for boxlore's own NPS card; `surveyCopyOverrides` reads survey wording from a flag payload.
 - Support (`SupportAnalyticsTracks`, `SupportWorldContext`): `supportWorldVariant` reads the support experiment flag once per visit and records an exposure only for a known variant.
 - Unfinished episodes (`TidyUpAnalyticsTracks`, called directly): one `unfinished_tidy_up` per tidy-up action on Home or automatic clean-up run.
+- Campaigns (`CampaignAnalyticsTracks`, called directly): one `campaign_action` for a shown entry, a page opened or failed, or a refused payload; `ENTRY_POINT` (`campaign`) tags plays and visits started on a campaign page.
 - Wear OS (`WatchAnalyticsTracks`, called directly): what the phone sees through the watch link; the watch app sends no events. `WatchListeningSummary` adds up the watch's merges into one `watch_changes_merged` a day, kept in this module's preferences until the day is over; `:app` calls `sendFinished` at startup.
 - Onboarding, growth, discovery, library, queue and playback façades live in their matching `*AnalyticsTracks.kt` files; `GenrePersonaLogic` derives onboarding's genre persona properties.
 - `InstallAttribution` saves `install_channel` once `:app` knows whether the Play Store installed the copy: Play's referrer only for Play installs, kept when the installer is still unknown, `not_play` otherwise.
@@ -122,7 +123,7 @@ Tests live in `core/analytics/src/test` (JUnit 5). Use `RecordingAnalytics` for 
 | Listening and errors | `ListenAnalyticsTest`, `PlayerSessionAggregatorTest` |
 | Façades | `AnalyticsTracksFacadeTest`, `RecordingAnalyticsTest`, `RecordingAnalyticsExtraTest`, `AnalyticsHelperStateTest` |
 | Person properties | `PersonSetOnceTest`, `HomeHeroStyleAnalyticsTest` |
-| Area events | `FeedAnalyticsTracksTest`, `RecommendationsAnalyticsTest`, `SurveyAnalyticsTest`, `SupportWorldVariantTest`, `GenrePersonaLogicTest` |
+| Area events | `FeedAnalyticsTracksTest`, `RecommendationsAnalyticsTest`, `SurveyAnalyticsTest`, `SupportWorldVariantTest`, `GenrePersonaLogicTest`, `CampaignAnalyticsTest` |
 
 `GlossaryCoverageGuardTest` in `:core:testing` keeps the CSV, allowlist and inventory in step.
 

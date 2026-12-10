@@ -129,6 +129,8 @@ object AnalyticsGlossary {
             "own_ids_upgrade_completed",
             // Home's tidy-up of unfinished episodes: listener actions and automatic clean-up runs
             "unfinished_tidy_up",
+            // Campaign logo and hero promos: shown, page opened or failed, payload rejected
+            "campaign_action",
         )
 
     val PHASE_A_UNION_B_UNION_C: Set<String> = PHASE_A_UNION_B + PHASE_C
@@ -303,6 +305,8 @@ object AnalyticsGlossary {
             "player_up_next",
             "smart_queue",
             "onboarding_suggestion",
+            // A campaign page (CampaignAnalyticsTracks.ENTRY_POINT); never a home_hero_* value.
+            "campaign",
             "unknown",
         )
 }
