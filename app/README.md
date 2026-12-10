@@ -57,7 +57,7 @@
 - `InstallChannel` picks the flow and API channel header: Play builds and installs use Play Core (`PlayAppUpdateHelper`), others a versioned `update.json` from GitHub's Latest release.
 - Foreground checks are rate-limited with failure backoff, except Settings → Check for updates; background checks never prompt or download.
 - Direct updates download, verify and install separately, rechecking checksum, package, version, minimum Android and signer at each handoff; sessions survive permission screens and restarts, outside backups.
-- `ServerUpdateAsks` prompts at most daily per version and shows the update page only online, after this process's `required` ask. `UpdatePageGate` holds messages and polls behind it; a release message defers the prompt a session.
+- `ServerUpdateAsks` prompts at most daily per version and shows the update page only online, after this process's `required` ask. `UpdatePageGate` holds messages and polls behind it; a release message defers the prompt.
 - Build types: `release` is the direct APK with the installer and `REQUEST_INSTALL_PACKAGES` (`src/direct`); `playRelease` the Play AAB without either; `updateTest` isolated, unpublished ([isolated testing](../docs/TESTING.md#isolated-update-and-announcement-testing)).
 
 ## API sessions
