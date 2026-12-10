@@ -57,7 +57,10 @@ internal fun cx.aswin.boxlore.core.network.model.ContentCatalogResponse.toConten
     val mappedIntents = intents.mapNotNull { intent ->
         val surfaces = intent.surfaces.mapNotNull(String::toRankingSurface).toSet()
         val dayparts = intent.dayparts.mapNotNull(String::toContentDaypart).toSet()
-        val layout = intent.layout.toContentLayout() ?: return@mapNotNull null
+        // A layout this build doesn't know falls back to the intent's fallbackLayout, else drops only this intent.
+        val layout = listOfNotNull(intent.layout, intent.fallbackLayout)
+            .firstNotNullOfOrNull { name -> name.toContentLayout() }
+            ?: return@mapNotNull null
         if (surfaces.isEmpty() || dayparts.isEmpty()) return@mapNotNull null
         runCatching {
             cx.aswin.boxlore.core.catalog.content.ContentIntent(
@@ -92,10 +95,10 @@ internal fun cx.aswin.boxlore.core.network.model.ContentCatalogResponse.toConten
                     minimumSemanticScore = intent.quality.minSemanticScore,
                     unseenShowReserve = intent.quality.unseenShowReserve,
                 ),
-                protected = intent.layout == "protected_card",
+                protected = layout == cx.aswin.boxlore.core.catalog.content.ContentLayout.PROTECTED_CARD,
             )
         }.getOrNull()
-    }
+    }.distinctBy(cx.aswin.boxlore.core.catalog.content.ContentIntent::id)
     return cx.aswin.boxlore.core.catalog.content.ContentCatalogSnapshot(
         schemaVersion = schemaVersion,
         catalogVersion = catalogVersion.toString(),

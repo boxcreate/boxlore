@@ -159,6 +159,8 @@ data class ContentIntentDto(
     val dayparts: List<String>,
     val providerQueryRef: String,
     val layout: String,
+    /** A layout older builds know, used when they don't know [layout]; without one they skip the intent. */
+    val fallbackLayout: String? = null,
     val refreshPolicy: String? = null,
     val minCandidates: Int,
     val maxCandidates: Int,
