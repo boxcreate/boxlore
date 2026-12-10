@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.core.catalog.homesection
 
 import cx.aswin.boxlore.core.network.model.HomeSectionResponse
+import cx.aswin.boxlore.core.network.session.ApiErrorCodes
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -27,14 +28,15 @@ internal sealed interface HomeSectionWire {
  * - **304.** `If-None-Match` goes out only with a stored body of the same content (region and
  *   languages). A 304 keeps that body with the new times from `X-Valid-Until` and
  *   `X-Section-Ends-At`; a 304 with no body to keep asks again without `If-None-Match`.
- * - **Clock check.** An answer whose `utcOffsetMinutes` differs from the phone's own offset is
- *   dropped. A whole-hour offset asks once more as `Etc/GMT∓H` (still only a time zone); otherwise
- *   the phone stays built-in ([HomeSectionAnswer.CLOCK_MISMATCH]) until the key changes or a day
- *   passes.
- * - **Failures** (network, timeout, 5xx, 429, a body that won't parse) back off: no request for 5
- *   minutes after the first, 30 after later ones, or longer for a 429's `Retry-After`. Success or
- *   another key resets it.
- * - **Refusals** (any other 4xx) hold for [REFUSAL_MS], until the key changes or the app version does.
+ * - **Clock check.** An answer whose `utcOffsetMinutes` (a 304's `X-Utc-Offset-Minutes`) differs
+ *   from the phone's own offset is dropped. A whole-hour offset asks once more as `Etc/GMT∓H`
+ *   (still only a time zone); otherwise the phone stays built-in ([HomeSectionAnswer.CLOCK_MISMATCH])
+ *   until the key changes or a day passes.
+ * - **Failures** (network, timeout, 5xx, 429, a body that won't parse, a 401 about the session
+ *   itself) back off: no request for 5 minutes after the first, 30 after later ones, or longer for
+ *   a 429's `Retry-After`. Success or another key resets it.
+ * - **Refusals** (any other 4xx, such as a limited session's `verification_required`) hold for
+ *   [REFUSAL_MS], until the key changes or the app version does.
  */
 internal class HomeSectionClient(
     private val store: HomeSectionStore,
@@ -78,14 +80,15 @@ internal class HomeSectionClient(
         val dateMs = response.headers().getDate("Date")?.time ?: request.nowMs
         val code = response.code()
         return when {
-            code == HTTP_NOT_MODIFIED -> notModified(request, response, dateMs)
+            code == HTTP_NOT_MODIFIED -> notModified(request, response, dateMs, clockRetry)
             response.isSuccessful -> answered(request, response, dateMs, clockRetry)
-            code == HTTP_TOO_MANY || code >= HTTP_SERVER_ERROR -> fail(key, request.record, request.nowMs, retryAfterMs(response, dateMs))
+            code == HTTP_TOO_MANY || code >= HTTP_SERVER_ERROR || isSessionProblem(response) ->
+                fail(key, request.record, request.nowMs, retryAfterMs(response, dateMs))
             else -> refuse(key, request.record, "http_$code", request.nowMs)
         }
     }
 
-    private fun notModified(request: Request, response: Response<HomeSectionResponse>, dateMs: Long): HomeSectionWire {
+    private fun notModified(request: Request, response: Response<HomeSectionResponse>, dateMs: Long, clockRetry: Boolean): HomeSectionWire {
         val record = request.record
         val kept = record?.body?.takeIf { request.etag != null }?.let(::decode)
         if (record == null || kept == null) {
@@ -97,6 +100,8 @@ internal class HomeSectionClient(
             }
         }
         val headers = response.headers()
+        // The 304's times were worked out with the server's offset for this zone: checked like an answer's.
+        clockMismatch(request, headers[HEADER_UTC_OFFSET]?.trim()?.toIntOrNull(), clockRetry)?.let { return it }
         val expiresAt = expiresAt(request.nowMs, dateMs, headers[HEADER_VALID_UNTIL])
         val endsAt = endsAt(request.nowMs, dateMs, headers[HEADER_SECTION_ENDS_AT], expiresAt)
         store.write(
@@ -117,15 +122,7 @@ internal class HomeSectionClient(
         val key = request.key
         val body = response.body()
         if (body == null || body.status !in KNOWN_STATUSES) return fail(key, request.record, request.nowMs, retryAfterMs = null)
-        val serverOffset = body.utcOffsetMinutes
-        if (serverOffset != null && serverOffset != key.offsetMinutes) {
-            val etcZone = HomeSectionKey.etcZoneFor(key.offsetMinutes)
-            return if (clockRetry && etcZone != null && etcZone != request.tz) {
-                request(Request(key, etcZone, null, request.record, request.nowMs), clockRetry = false)
-            } else {
-                refuse(key, request.record, HomeSectionAnswer.CLOCK_MISMATCH, request.nowMs)
-            }
-        }
+        clockMismatch(request, body.utcOffsetMinutes, clockRetry)?.let { return it }
         val expiresAt = expiresAt(request.nowMs, dateMs, body.validUntil)
         val endsAt = endsAt(request.nowMs, dateMs, body.sectionEndsAt, expiresAt)
         store.write(
@@ -139,6 +136,23 @@ internal class HomeSectionClient(
             ),
         )
         return HomeSectionWire.Stored(body, expiresAt, endsAt)
+    }
+
+    /**
+     * Null when the server worked its times out with the phone's own UTC offset (or sent none).
+     * Otherwise one side has outdated zone rules: a whole-hour offset asks once more as `Etc/GMT∓H`
+     * (with the same validator, so an unchanged body can still come back as a 304, checked the same
+     * way); anything else is a [HomeSectionAnswer.CLOCK_MISMATCH] refusal.
+     */
+    private fun clockMismatch(request: Request, serverOffset: Int?, clockRetry: Boolean): HomeSectionWire? {
+        val key = request.key
+        if (serverOffset == null || serverOffset == key.offsetMinutes) return null
+        val etcZone = HomeSectionKey.etcZoneFor(key.offsetMinutes)
+        return if (clockRetry && etcZone != null && etcZone != request.tz) {
+            request(Request(key, etcZone, request.etag, request.record, request.nowMs), clockRetry = false)
+        } else {
+            refuse(key, request.record, HomeSectionAnswer.CLOCK_MISMATCH, request.nowMs)
+        }
     }
 
     private fun fail(key: HomeSectionKey, record: HomeSectionRecord?, nowMs: Long, retryAfterMs: Long?): HomeSectionWire {
@@ -161,6 +175,7 @@ internal class HomeSectionClient(
     companion object {
         private const val TAG = "HomeSection"
         private const val HTTP_NOT_MODIFIED = 304
+        private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_TOO_MANY = 429
         private const val HTTP_SERVER_ERROR = 500
         private const val MINUTE_MS = 60_000L
@@ -177,6 +192,7 @@ internal class HomeSectionClient(
         const val DEFAULT_VALID_MS = 15 * MINUTE_MS
         const val HEADER_VALID_UNTIL = "X-Valid-Until"
         const val HEADER_SECTION_ENDS_AT = "X-Section-Ends-At"
+        const val HEADER_UTC_OFFSET = "X-Utc-Offset-Minutes"
         private val KNOWN_STATUSES = setOf(HomeSectionResponse.STATUS_OK, HomeSectionResponse.STATUS_USE_BUILT_IN)
         private val json =
             Json {
@@ -195,6 +211,17 @@ internal class HomeSectionClient(
         }
 
         private fun parseInstant(value: String?): Long? = value?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+
+        /**
+         * A 401 about the session itself (expired, invalid, revoked, wanting proof or missing; the
+         * interceptor's one renewal failed for now): the next request may well work, so it backs off
+         * like a failure instead of being refused for a day. Consumes the error body.
+         */
+        private fun isSessionProblem(response: Response<*>): Boolean {
+            if (response.code() != HTTP_UNAUTHORIZED) return false
+            val code = ApiErrorCodes.of(response)
+            return code in ApiErrorCodes.SESSION_REJECTIONS || code == ApiErrorCodes.SESSION_REQUIRED
+        }
 
         private fun retryAfterMs(response: Response<*>, dateMs: Long): Long? {
             val value = response.headers()["Retry-After"]?.trim() ?: return null

@@ -50,8 +50,8 @@ class PodcastRepositoryHomeSectionTest {
     @Volatile
     private var hidden: Set<String> = emptySet()
 
-    /** The server's clock: 2026-12-10 13:30 UTC, 19:00 in Kolkata. */
-    private val serverNow = Instant.parse("2026-12-10T13:30:00Z").toEpochMilli()
+    /** The server's clock: 2027-01-12 13:30 UTC, 19:00 in Kolkata (the server's evening answer). */
+    private val serverNow = Instant.parse("2027-01-12T13:30:00Z").toEpochMilli()
 
     private val kolkata = HomeSectionKey.current("in", listOf("en"), "0.0.36", ZoneId.of("Asia/Kolkata"), Instant.ofEpochMilli(serverNow))
 
@@ -78,7 +78,7 @@ class PodcastRepositoryHomeSectionTest {
 
     @Test
     fun aStoredSectionIsUsedWithNoRequestUntilItExpiresAndOutlivesTheProcess() = runTest {
-        answers += { section(validUntil = "2026-12-10T17:30:00Z") }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z") }
         val repository = repository()
 
         val first = repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section
@@ -98,7 +98,7 @@ class PodcastRepositoryHomeSectionTest {
         assertEquals(1, seen.size)
 
         // Expired: the next call asks again, sending the stored validator.
-        answers += { section(validUntil = "2026-12-10T21:30:00Z") }
+        answers += { section(validUntil = "2027-01-12T21:30:00Z") }
         afterRestart.homeSection(kolkata, allowNetwork = true, nowMs = serverNow + 4 * HOUR)
         assertEquals(2, seen.size)
         assertEquals("W/\"hs1-evening\"", seen.last().getHeader("If-None-Match"))
@@ -106,7 +106,7 @@ class PodcastRepositoryHomeSectionTest {
 
     @Test
     fun theAnswerBelongsToItsZoneOffsetRegionAndLanguages() = runTest {
-        answers += { section(validUntil = "2026-12-10T17:30:00Z") }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z") }
         val repository = repository()
         repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow)
 
@@ -128,7 +128,7 @@ class PodcastRepositoryHomeSectionTest {
         val repository = repository()
         for (skew in listOf(-2 * HOUR, 2 * HOUR)) {
             File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-            answers += { section(validUntil = "2026-12-10T17:30:00Z") }
+            answers += { section(validUntil = "2027-01-12T17:30:00Z") }
             val phoneNow = serverNow + skew
 
             val answer = repository.homeSection(kolkata, allowNetwork = true, nowMs = phoneNow) as HomeSectionAnswer.Section
@@ -142,20 +142,20 @@ class PodcastRepositoryHomeSectionTest {
         assertNull(repository.homeSection(kolkata, allowNetwork = false, nowMs = serverNow + 2 * HOUR - 1))
         // validUntil is capped at 6 h (and a little slack) whatever the server says.
         File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-        answers += { section(validUntil = "2026-12-11T13:30:00Z") }
+        answers += { section(validUntil = "2027-01-13T13:30:00Z") }
         val capped = repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section
         assertEquals(6 * HOUR + 5 * MINUTE, capped.expiresAtMs - serverNow)
     }
 
     @Test
     fun a304KeepsTheBodyWithNewTimesAndOneWithNothingToKeepAsksAgain() = runTest {
-        answers += { section(validUntil = "2026-12-10T14:30:00Z") }
+        answers += { section(validUntil = "2027-01-12T14:30:00Z") }
         val repository = repository()
         val first = repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section
 
         answers += {
             MockResponse().setResponseCode(304).setHeader("Date", HTTP_DATE_PLUS_1H).setHeader("ETag", "W/\"hs1-evening\"")
-                .setHeader("X-Valid-Until", "2026-12-10T17:30:00Z").setHeader("X-Section-Ends-At", "2026-12-10T17:30:00Z")
+                .setHeader("X-Valid-Until", "2027-01-12T17:30:00Z").setHeader("X-Section-Ends-At", "2027-01-12T17:30:00Z")
         }
         val revalidated = repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow + HOUR) as HomeSectionAnswer.Section
         assertEquals(first.section, revalidated.section)
@@ -163,7 +163,7 @@ class PodcastRepositoryHomeSectionTest {
 
         // The file went: a 304 can't be used, so the whole answer is asked for without the validator.
         File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-        answers += { section(validUntil = "2026-12-10T17:30:00Z") }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z") }
         repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow + 5 * HOUR)
         assertNull(seen.last().getHeader("If-None-Match"))
     }
@@ -209,8 +209,8 @@ class PodcastRepositoryHomeSectionTest {
     fun aClockMismatchAsksOnceMoreWithTheEtcZoneThenStaysBuiltIn() = runTest {
         // A phone in Almaty on new rules (UTC+5) and a server on old ones (UTC+6).
         val almaty = kolkata.copy(zone = "Asia/Almaty", offsetMinutes = 300)
-        answers += { section(validUntil = "2026-12-10T17:30:00Z", offsetMinutes = 360) }
-        answers += { section(validUntil = "2026-12-10T17:30:00Z", offsetMinutes = 300) }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 360) }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 300) }
         val repository = repository()
 
         val answer = repository.homeSection(almaty, allowNetwork = true, nowMs = serverNow)
@@ -222,15 +222,15 @@ class PodcastRepositoryHomeSectionTest {
 
         // Still wrong after the retry: built-in, with no third request.
         File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-        answers += { section(validUntil = "2026-12-10T17:30:00Z", offsetMinutes = 360) }
-        answers += { section(validUntil = "2026-12-10T17:30:00Z", offsetMinutes = 360) }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 360) }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 360) }
         val mismatch = repository.homeSection(almaty, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Refused
         assertEquals(HomeSectionAnswer.CLOCK_MISMATCH, mismatch.reason)
         assertEquals(4, seen.size)
 
         // A half-hour offset can't be sent as an Etc zone: built-in at once.
         File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-        answers += { section(validUntil = "2026-12-10T17:30:00Z", offsetMinutes = 300) }
+        answers += { section(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 300) }
         val kolkataOldRules = repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Refused
         assertEquals(HomeSectionAnswer.CLOCK_MISMATCH, kolkataOldRules.reason)
         assertEquals(5, seen.size)
@@ -251,7 +251,7 @@ class PodcastRepositoryHomeSectionTest {
 
     @Test
     fun aUseBuiltInAnswerIsStoredAndRowsLeaveHiddenShowsOutAndCarryTheirOutline() = runTest {
-        answers += { json("""{"schemaVersion":1,"status":"use_built_in","reason":"too_few_rows","validUntil":"2026-12-10T14:30:00Z","utcOffsetMinutes":330}""") }
+        answers += { json("""{"schemaVersion":1,"status":"use_built_in","reason":"too_few_rows","validUntil":"2027-01-12T14:30:00Z","utcOffsetMinutes":330}""") }
         val repository = repository()
         assertEquals(HomeSectionAnswer.UseBuiltIn("too_few_rows", serverNow + HOUR), repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow))
         assertEquals(HomeSectionAnswer.UseBuiltIn("too_few_rows", serverNow + HOUR), repository.homeSection(kolkata, allowNetwork = false, nowMs = serverNow + MINUTE))
@@ -262,23 +262,88 @@ class PodcastRepositoryHomeSectionTest {
                 .replace("\"mark\": \"evening\"", "\"icon\": {\"name\": \"sports\", \"outline\": \"bat\"}")
                 .replace("\"maxRows\": 3,", "\"maxRows\": 3, \"outlines\": {\"bat\": \"M 2 2 L 22 2 L 22 22 Z\"},")
         answers += { json(withOutline) }
-        hidden = setOf("902000")
+        hidden = setOf("105003")
         val section = (repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section).section
 
         assertEquals("M 2 2 L 22 2 L 22 22 Z", section.header.icon?.outlinePath)
         assertNull(section.header.mark)
-        assertEquals(listOf("902001", "902002", "902003"), section.rows.first().podcasts.map { it.id })
-        assertEquals("https://example.com/902001.mp3", section.rows.first().podcasts.first().latestEpisode?.audioUrl)
+        assertEquals(listOf("105004", "106003", "106004", "106007", "106009", "106010", "106014"), section.rows.first().podcasts.map { it.id })
+        assertEquals("https://audio.example/5/4/0.mp3", section.rows.first().podcasts.first().latestEpisode?.audioUrl)
         // Hidden later: the stored answer leaves the show out too.
-        hidden = setOf("902010")
+        hidden = setOf("111003")
         val again = (repository.homeSection(kolkata, allowNetwork = false, nowMs = serverNow) as HomeSectionAnswer.Section).section
-        assertEquals(listOf("902011", "902012", "902013"), again.rows[1].podcasts.map { it.id })
+        assertEquals(listOf("111004", "112003", "112004"), again.rows[1].podcasts.take(3).map { it.id })
+        assertTrue(again.rows.none { row -> row.podcasts.any { it.id == "111003" } })
     }
+
+    @Test
+    fun theServersCampaignAnswerDecodesWithItsOutlineAndCompactList() = runTest {
+        answers += { json(fixture("campaign_example.json")) }
+        val answer = repository().homeSection(kolkata, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section
+
+        val section = answer.section
+        assertEquals("cricket_test", section.sectionId)
+        assertNull(section.header.mark)
+        assertEquals("sports", section.header.icon?.name)
+        assertTrue(section.header.icon?.outlinePath.orEmpty().startsWith("M 3.51 18.51"))
+        assertEquals(listOf("compact_list", "episode_rail", "episode_rail", "episode_rail"), section.rows.map { it.layout })
+        assertEquals(section.header.icon?.outlinePath, section.rows.first().icon?.outlinePath)
+        assertEquals(4, section.rows.first().podcasts.size)
+        assertEquals(serverNow + HOUR, answer.expiresAtMs)
+        assertEquals(serverNow + 4 * HOUR, answer.endsAtMs)
+    }
+
+    @Test
+    fun aSessionProblemBacksOffLikeAFailureAndOtherRefusalsHoldForADay() = runTest {
+        val repository = repository()
+        for (code in listOf("session_expired", "session_invalid", "session_revoked", "attestation_required", "session_required")) {
+            File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
+            answers += { MockResponse().setResponseCode(401).setBody("""{"error":"$code"}""") }
+            assertEquals(code, HomeSectionAnswer.Unavailable(HomeSectionAnswer.ERROR, serverNow + 5 * MINUTE), repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow))
+        }
+        // A limited session the route won't take until this phone is checked: refused for a day.
+        File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
+        answers += { MockResponse().setResponseCode(401).setBody("""{"error":"verification_required"}""") }
+        assertEquals(HomeSectionAnswer.Refused("http_401", serverNow + 24 * HOUR), repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow))
+    }
+
+    @Test
+    fun a304ChecksTheClockLikeAnAnswerSoAnEtcRetryKeepsTheListenersTime() = runTest {
+        // A phone in Almaty on new rules (UTC+5) and a server on old ones (UTC+6): the body came from the Etc retry.
+        val almaty = kolkata.copy(zone = "Asia/Almaty", offsetMinutes = 300)
+        answers += { section(validUntil = "2027-01-12T14:30:00Z", offsetMinutes = 360) }
+        answers += { section(validUntil = "2027-01-12T14:30:00Z", offsetMinutes = 300) }
+        val repository = repository()
+        val first = repository.homeSection(almaty, allowNetwork = true, nowMs = serverNow) as HomeSectionAnswer.Section
+
+        // Revalidation: the server's 304 for Asia/Almaty carries times from its own (old) offset; the
+        // phone doesn't keep them and asks again as Etc/GMT-5, whose 304 it keeps.
+        answers += { notModified(validUntil = "2027-01-12T18:30:00Z", offsetMinutes = 360) }
+        answers += { notModified(validUntil = "2027-01-12T17:30:00Z", offsetMinutes = 300) }
+        val revalidated = repository.homeSection(almaty, allowNetwork = true, nowMs = serverNow + HOUR) as HomeSectionAnswer.Section
+
+        assertEquals(listOf("Asia/Almaty", "Etc/GMT-5", "Asia/Almaty", "Etc/GMT-5"), seen.map { it.requestUrl!!.queryParameter("tz") })
+        assertEquals(listOf(null, null, "W/\"hs1-evening\"", "W/\"hs1-evening\""), seen.map { it.getHeader("If-None-Match") })
+        assertEquals(first.section, revalidated.section)
+        assertEquals(serverNow + 4 * HOUR, revalidated.expiresAtMs)
+
+        // A 304 whose offset still disagrees after the retry: built-in until the key changes.
+        answers += { notModified(validUntil = "2027-01-12T18:30:00Z", offsetMinutes = 360) }
+        answers += { notModified(validUntil = "2027-01-12T18:30:00Z", offsetMinutes = 360) }
+        val mismatch = repository.homeSection(almaty, allowNetwork = true, nowMs = serverNow + 4 * HOUR) as HomeSectionAnswer.Refused
+        assertEquals(HomeSectionAnswer.CLOCK_MISMATCH, mismatch.reason)
+        assertEquals(6, seen.size)
+    }
+
+    /** A 304 sent an hour after [serverNow]. */
+    private fun notModified(validUntil: String, offsetMinutes: Int): MockResponse = MockResponse().setResponseCode(304).setHeader("Date", HTTP_DATE_PLUS_1H)
+        .setHeader("ETag", "W/\"hs1-evening\"").setHeader("X-Valid-Until", validUntil).setHeader("X-Section-Ends-At", "2027-01-12T17:30:00Z")
+        .setHeader("X-Utc-Offset-Minutes", offsetMinutes.toString())
 
     private fun section(validUntil: String, offsetMinutes: Int = 330): MockResponse =
         json(
             fixture("default_evening.json")
-                .replace("\"validUntil\": \"2026-12-10T17:30:00Z\"", "\"validUntil\": \"$validUntil\"")
+                .replace("\"validUntil\": \"2027-01-12T17:30:00Z\"", "\"validUntil\": \"$validUntil\"")
                 .replace("\"utcOffsetMinutes\": 330", "\"utcOffsetMinutes\": $offsetMinutes"),
         ).setHeader("ETag", "W/\"hs1-evening\"")
 
@@ -308,7 +373,7 @@ class PodcastRepositoryHomeSectionTest {
         const val HOUR = 60 * MINUTE
 
         /** The server's `Date` at [serverNow], and an hour later. */
-        const val HTTP_DATE = "Thu, 10 Dec 2026 13:30:00 GMT"
-        const val HTTP_DATE_PLUS_1H = "Thu, 10 Dec 2026 14:30:00 GMT"
+        const val HTTP_DATE = "Tue, 12 Jan 2027 13:30:00 GMT"
+        const val HTTP_DATE_PLUS_1H = "Tue, 12 Jan 2027 14:30:00 GMT"
     }
 }

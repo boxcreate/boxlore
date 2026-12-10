@@ -4,6 +4,10 @@ import cx.aswin.boxlore.core.catalog.R as CatalogR
 import cx.aswin.boxlore.core.catalog.content.SectionRowStrings
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -14,9 +18,10 @@ import org.junit.jupiter.api.Test
  * builds keep when they shrink resources. Together the tables name exactly the server's list.
  */
 class HomeSectionStringsTest {
+    /** The title keys the server may send, from its contract file (`app-contract.json`, copied from the server). */
     private val fixtureKeys: Set<String> by lazy {
-        val text = requireNotNull(javaClass.classLoader?.getResource("fixtures/home_section/home_app_string_keys.json")).readText()
-        Regex("\"([a-z0-9_]+)\"").findAll(text).map { it.groupValues[1] }.toSet()
+        val text = requireNotNull(javaClass.classLoader?.getResource("fixtures/home_section/app-contract.json")).readText()
+        Json.parseToJsonElement(text).jsonObject.getValue("stringKeys").jsonArray.map { it.jsonPrimitive.content }.toSet()
     }
 
     @Test

@@ -3,6 +3,10 @@ package cx.aswin.boxlore.core.catalog.content
 import cx.aswin.boxlore.core.catalog.R
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,9 +35,10 @@ class SectionRowStringsTest {
         }
     }
 
+    /** The title keys the server may send, from its contract file (`app-contract.json`, copied from the server). */
     private fun fixtureKeys(): List<String> {
-        val text = requireNotNull(javaClass.classLoader?.getResource("fixtures/home_section/home_app_string_keys.json")).readText()
-        return Regex("\"([a-z0-9_]+)\"").findAll(text).map { it.groupValues[1] }.toList()
+        val text = requireNotNull(javaClass.classLoader?.getResource("fixtures/home_section/app-contract.json")).readText()
+        return Json.parseToJsonElement(text).jsonObject.getValue("stringKeys").jsonArray.map { it.jsonPrimitive.content }
     }
 
     private fun stringNames(file: File): Set<String> {

@@ -9,6 +9,7 @@ import cx.aswin.boxlore.core.catalog.homesection.HomeSectionHeader
 import cx.aswin.boxlore.core.catalog.homesection.HomeSectionIcon
 import cx.aswin.boxlore.core.catalog.homesection.HomeSectionRow
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.network.model.HomeSectionIconDto
 import cx.aswin.boxlore.core.network.model.HomeSectionResponse
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.home.HomeEditorialIcon
@@ -17,6 +18,8 @@ import cx.aswin.boxlore.feature.home.HomeOutlineIcons
 import cx.aswin.boxlore.feature.home.HomeSectionLeading
 import cx.aswin.boxlore.feature.home.R
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,7 +29,8 @@ import org.junit.jupiter.api.Test
 /**
  * A section answer from boxlore's server as Home draws it: which rows show, how the header leads
  * (a known mark animates, else an icon draws still, else the closest mark), icons and outlines,
- * and titles through the app's own strings. Built from the default schedule's fixtures.
+ * and titles through the app's own strings. Built from the server's own answers (fixtures copied
+ * from its tests).
  */
 class HomeSectionLogicTest {
     @Test
@@ -104,7 +108,8 @@ class HomeSectionLogicTest {
 
     @Test
     fun `every outline the server ships parses into nodes inside the box`() {
-        val outlines = Json.decodeFromString<Map<String, String>>(fixture("home_outlines.json"))
+        val outlines = Json.parseToJsonElement(fixture("app-contract.json")).jsonObject.getValue("outlines").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        assertTrue("cricket_bat_ball" in outlines, "the contract lists the shipped outlines")
         (outlines.values + BAT).forEach { path ->
             val nodes = addPathNodes(path)
             assertTrue(nodes.isNotEmpty(), path)
@@ -135,6 +140,23 @@ class HomeSectionLogicTest {
 
         val thin = HomeSection("s", header(), 3, listOf(sectionRow("one", "episode_rail", 3), sectionRow("two", "episode_rail", 1)))
         assertNull(HomeSectionLogic.ui(thin, HomeOutlineIcons::parse))
+    }
+
+    @Test
+    fun `the server's campaign answer draws its header icon still with its outline, over a compact list of four`() {
+        val ui = requireNotNull(HomeSectionLogic.ui(fixtureSection("campaign_example"), HomeOutlineIcons::parse))
+
+        val still = ui.header.leading as HomeSectionLeading.Still
+        assertEquals(HomeEditorialIcon.SPORTS, still.icon)
+        assertNotNull(still.outline, "the outline the answer sent once parses")
+        assertNull(ui.header.titleRes, "a campaign title this build doesn't ship")
+        assertEquals("Cricket Fanatic", ui.header.titleFallback)
+        assertEquals(listOf("match_talk", "comedy_gold", "tv_film_buff"), ui.rows.map { it.providerId }, "three rows; the reserve stays out")
+        val list = ui.rows.first()
+        assertEquals(HomeEditorialRowLayout.COMPACT_LIST, list.layout)
+        assertEquals(4, list.podcasts.size)
+        assertEquals("sports_fan", list.vibeId)
+        assertNotNull(list.outline)
     }
 
     @Test
@@ -180,12 +202,13 @@ class HomeSectionLogicTest {
 
     private fun fixture(name: String): String = requireNotNull(javaClass.classLoader?.getResource("fixtures/home_section/$name")) { name }.readText()
 
-    /** A default section's fixture as the repository maps it (its shows as plain test shows). */
+    /** One of the server's answers (copied from its tests) as the repository maps it, its shows as plain test shows. */
     private fun fixtureSection(id: String): HomeSection {
         val response = json.decodeFromString(HomeSectionResponse.serializer(), fixture("$id.json"))
+        fun HomeSectionIconDto.toIcon() = HomeSectionIcon(name, outline?.let(response.outlines::get))
         return HomeSection(
             sectionId = response.sectionId.orEmpty(),
-            header = response.header!!.let { HomeSectionHeader(it.titleKey, it.titleFallback, it.mark, it.icon?.let { icon -> HomeSectionIcon(icon.name) }) },
+            header = response.header!!.let { HomeSectionHeader(it.titleKey, it.titleFallback, it.mark, it.icon?.toIcon()) },
             maxRows = response.maxRows,
             rows =
             response.rows.map { row ->
@@ -194,7 +217,7 @@ class HomeSectionLogicTest {
                     vibe = row.vibe,
                     titleKey = row.titleKey,
                     titleFallback = row.titleFallback,
-                    icon = row.icon?.let { HomeSectionIcon(it.name) },
+                    icon = row.icon?.toIcon(),
                     layout = row.layout,
                     minItems = row.minItems,
                     reserve = row.reserve,
