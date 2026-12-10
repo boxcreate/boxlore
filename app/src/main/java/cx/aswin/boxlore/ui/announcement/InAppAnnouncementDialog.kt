@@ -36,6 +36,7 @@ import cx.aswin.boxlore.util.isInstalledFromPlayStore
  * with the card still up counts it again, once, so the card counts in every session it is seen in.
  */
 @Composable
+@Suppress("LongParameterList", "kotlin:S107") // The message, its callbacks and link checks, and how its view counts.
 fun InAppAnnouncementDialog(
     announcement: Announcement,
     onDismiss: () -> Unit,

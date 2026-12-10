@@ -53,9 +53,6 @@ internal object NewEpisodeFcmLogic {
     const val ANNOUNCEMENT_TAGGED_REQUEST_CODE = 20_050
     const val ANNOUNCEMENT_TAGGED_ACTION_REQUEST_CODE = 20_150
 
-    /** The notification tag and tap identifier of message [messageId]. */
-    fun announcementTag(messageId: String): String = "message:$messageId"
-
     /**
      * The hashed slot (0..15) older builds posted a show's untagged notification in, at
      * [EPISODE_NOTIFICATION_ID_BASE] plus the slot; only used to clear those older copies.

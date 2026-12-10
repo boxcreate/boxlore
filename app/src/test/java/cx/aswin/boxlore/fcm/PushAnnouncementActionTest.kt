@@ -81,7 +81,7 @@ class PushAnnouncementActionTest {
     }
 
     private fun posted(id: String): Notification? =
-        shadowOf(manager).getNotification(NewEpisodeFcmLogic.announcementTag(id), NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID)
+        shadowOf(manager).getNotification(announcementTag(id), NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID)
 
     private fun waiting(id: String) = WorkManager.getInstance(context).getWorkInfosForUniqueWork(MessageNotificationWorker.workName(id)).get()
 
@@ -115,7 +115,7 @@ class PushAnnouncementActionTest {
         assertTrue(replaced.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
 
         // Once the listener cleared it, a resend posts nothing; its in-app copy still updates.
-        manager.cancel(NewEpisodeFcmLogic.announcementTag("web-beta"), NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID)
+        manager.cancel(announcementTag("web-beta"), NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID)
         receive(message("web-beta"))
         assertNull(posted("web-beta"))
         assertEquals(3, queued.count { it.schedule?.messageId == "web-beta" })
@@ -150,6 +150,7 @@ class PushAnnouncementActionTest {
         assertNull(posted("ended"))
         assertTrue(waiting("ended").isEmpty())
     }
+
     @Test fun `a real notification action preserves the configured website destination`() {
         val route = "https://example.org/listen"
         val notification = show(route)

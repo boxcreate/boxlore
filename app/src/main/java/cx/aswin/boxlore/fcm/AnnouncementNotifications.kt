@@ -14,10 +14,13 @@ import androidx.core.net.toUri
 import cx.aswin.boxlore.navigation.PushTargetRouteAllowlist
 import cx.aswin.boxlore.navigation.isOpenableLink
 
+/** The notification tag and tap identifier of message [messageId]. */
+internal fun announcementTag(messageId: String): String = "message:$messageId"
+
 /**
  * Posts an announcement's system notification, from the FCM service or from a message that waited
  * for its start ([MessageNotificationWorker]). A message with a `message_id` has its own notification,
- * tagged with its id ([NewEpisodeFcmLogic.announcementTag]), so two messages never replace each other,
+ * tagged with its id ([announcementTag]), so two messages never replace each other,
  * a resend replaces its own without alerting again, and its taps carry the id. One without an id keeps
  * the four shared slots older builds used.
  */
@@ -25,7 +28,7 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
     /** Whether message [messageId]'s notification still shows. */
     fun isShowing(messageId: String): Boolean {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val tag = NewEpisodeFcmLogic.announcementTag(messageId)
+        val tag = announcementTag(messageId)
         return notificationManager.activeNotifications.any { it.tag == tag && it.id == NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID }
     }
 
@@ -50,7 +53,7 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             }
         notificationManager.createNotificationChannel(channel)
 
-        val tag = notification.messageId?.let(NewEpisodeFcmLogic::announcementTag)
+        val tag = notification.messageId?.let(::announcementTag)
         val slot = NewEpisodeFcmLogic.announcementSlot(notification.podcastId ?: notification.route ?: notification.title)
         val notificationId = if (tag != null) NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_NOTIFICATION_ID else NewEpisodeFcmLogic.ANNOUNCEMENT_NOTIFICATION_ID_BASE + slot
         val contentRequestCode = if (tag != null) NewEpisodeFcmLogic.ANNOUNCEMENT_TAGGED_REQUEST_CODE else NewEpisodeFcmLogic.ANNOUNCEMENT_REQUEST_CODE_BASE + slot
@@ -102,7 +105,7 @@ internal class AnnouncementNotifications(base: Context) : ContextWrapper(base) {
             requestCode,
             // Taps on two messages' notifications share request codes, so the message's tag keeps each its own.
             createPushIntent(target, notification.type, notification.podcastId, notification.episodeId, notification.messageId)
-                .apply { notification.messageId?.let { identifier = NewEpisodeFcmLogic.announcementTag(it) } },
+                .apply { notification.messageId?.let { identifier = announcementTag(it) } },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     } catch (e: SecurityException) {
