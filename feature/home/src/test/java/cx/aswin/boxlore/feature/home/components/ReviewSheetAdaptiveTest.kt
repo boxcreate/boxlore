@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.text.TextLayoutResult
@@ -70,8 +71,10 @@ class ReviewSheetAdaptiveTest {
 
     @After fun tearDown() = restore()
 
+    private val restoration = StateRestorationTester(compose)
+
     private fun render() {
-        compose.setContent {
+        restoration.setContent {
             val layout = window.value
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale.floatValue), LocalBoxloreWindowLayout provides layout) {
                 run {
@@ -102,7 +105,7 @@ class ReviewSheetAdaptiveTest {
     private fun promptShown() = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun `the rating prompt waits while a message is up, then counts once and holds the next message while it shows`() {
+    fun `the rating prompt waits while a message is up, then counts once and holds the next message while it shows, through a recreated screen`() {
         messageUp.value = true
         render()
         assertFalse(promptShown())
@@ -114,6 +117,15 @@ class ReviewSheetAdaptiveTest {
         assertTrue(promptShown())
         assertEquals(1, displays)
         assertTrue("The next message waits for it", gate.promptUp)
+
+        // A recreated screen (a new text or display size) reports a message may be up while its queue
+        // loads; the prompt on screen keeps its place, keeps holding the next message and counts nothing more.
+        compose.runOnIdle { messageUp.value = true }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertTrue(promptShown())
+        assertTrue(gate.promptUp)
+        assertEquals(1, displays)
 
         compose.runOnIdle { showPrompt.value = false }
         compose.waitForIdle()

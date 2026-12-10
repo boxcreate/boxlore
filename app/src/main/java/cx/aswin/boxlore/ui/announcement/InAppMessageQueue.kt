@@ -90,6 +90,13 @@ internal suspend fun InAppMessageStore.end(
 internal fun rememberUnsavedEndings(session: String): MutableState<List<String>> = rememberSaveable(session) { mutableStateOf(emptyList()) }
 
 /**
+ * Whether a screen's own prompts (Home's survey and review prompt) should wait for a message or poll
+ * sheet: while [queue] is still loading, since a recreated screen's card comes back only once it has,
+ * and while the card [up] is on screen.
+ */
+internal fun messageSheetMayBeUp(queue: List<Announcement>?, up: Announcement?): Boolean = queue == null || up != null
+
+/**
  * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads, while
  * the next card is [held] back for something else on screen (the card already up stays), or when
  * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold or

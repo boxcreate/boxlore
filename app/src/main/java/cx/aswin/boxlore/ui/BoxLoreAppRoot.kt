@@ -586,7 +586,9 @@ fun BoxLoreAppRoot(
         val feedbackReplyWaiting by application.container.supportRepository.replyWaiting.collectAsState()
         CompositionLocalProvider(
             cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate provides promptSheets,
-            cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp provides (onboardingCompleted && activeAnnouncement != null),
+            // Until the queue loads a recreated screen's card may be on its way back, so Home's prompts wait too.
+            cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp provides
+                (onboardingCompleted && cx.aswin.boxlore.ui.announcement.messageSheetMayBeUp(announcementQueue, activeAnnouncement)),
         ) {
         CompositionLocalProvider(cx.aswin.boxlore.core.designsystem.components.LocalFeedbackReplyWaiting provides feedbackReplyWaiting, LocalBoxloreWindowLayout provides windowLayout, cx.aswin.boxlore.core.designsystem.components.LocalArtworkRecoveryGeneration provides artworkRecoveryGeneration, LocalNavigationStyle provides navigationStyle, cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors provides artworkNavigation) {
             // The API session's Turnstile check runs here (sign-in and step-ups), on any screen; invisible unless Turnstile asks for a tap.
