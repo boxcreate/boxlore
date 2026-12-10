@@ -26,6 +26,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -243,10 +246,16 @@ class FeedbackViewModel internal constructor(
     init {
         loadInitialState()
         viewModelScope.launch {
-            support.meta.collect { meta ->
+            // While a link's category leads, diagnostics follow the choice that shows, and this form's saved
+            // draft keeps the change. A message going out keeps what it was sent with; the form catches up
+            // once the send settles.
+            combine(support.meta, _uiState.map { it.isSubmitting }.distinctUntilChanged(), ::Pair).collect { (meta, submitting) ->
+                val before = _uiState.value
                 _uiState.update { state ->
-                    state.copy(meta = meta).let { if (diagnosticsFollowLink) it.withShownChoiceDiagnostics() else it }
+                    state.copy(meta = meta).let { if (diagnosticsFollowLink && !submitting) it.withShownChoiceDiagnostics() else it }
                 }
+                val ownsDraft = before.message.isNotBlank() && boxcastPrefs.getFeedbackDraft()?.message == before.message
+                if (_uiState.value.attachDiagnostics != before.attachDiagnostics && ownsDraft) saveCurrentDraft()
             }
         }
         viewModelScope.launch { runCatching { support.refresh() } }

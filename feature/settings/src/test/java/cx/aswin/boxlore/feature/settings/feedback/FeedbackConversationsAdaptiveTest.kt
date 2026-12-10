@@ -208,7 +208,10 @@ class FeedbackConversationsAdaptiveTest {
             // Side by side, the list sits beside the form instead of replacing it.
             fixture.compose.onNodeWithTag(FEEDBACK_LIST_TAG).apply { if (feedbackUsesSplit(size.widthDp, size)) assertExists() else assertDoesNotExist() }
         }
-        for (size in listOf(BoxloreWindowLayout(839f, 600f), BoxloreWindowLayout(840f, 600f), BoxloreWindowLayout(839f, 600f), TABLET, PHONE)) {
+        val sizes = listOf(BoxloreWindowLayout(839f, 600f), BoxloreWindowLayout(840f, 600f), BoxloreWindowLayout(839f, 600f), TABLET, PHONE)
+        // Width and height gates both ways: the split needs 840dp across and 480dp down.
+        val heightGate = listOf(BoxloreWindowLayout(840f, 480f), BoxloreWindowLayout(840f, 479f), BoxloreWindowLayout(840f, 480f))
+        for (size in sizes + heightGate) {
             fixture.compose.runOnIdle { window.value = size }
             fixture.compose.runOnUiThread { Snapshot.sendApplyNotifications() }
             fixture.compose.waitForIdle()
