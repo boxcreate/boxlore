@@ -234,6 +234,11 @@ class FcmPayloadParserTest {
         )
         assertEquals(listOf("Search", "Friends"), previewMessage(poll, FALLBACKS)?.poll?.choices)
         assertNull(previewMessage(poll - "survey_id", FALLBACKS))
+        // A list message previews as the ordinary message its phones show, whoever is on the list.
+        val listed = previewMessage(TargetedMessagesTest.payload(mode = "exclude"), FALLBACKS)
+        assertEquals("A tip for you", listed?.title)
+        assertEquals("winter-tip", listed?.schedule?.messageId)
+        assertNull(previewMessage(TargetedMessagesTest.payload() - "audience_salt", FALLBACKS))
         // A type this build doesn't know and that names no fallback previews nothing, never a release card.
         assertNull(previewMessage(mapOf("type" to "quiz", "title" to "Quiz", "body" to "Body"), FALLBACKS))
         val fallback = previewMessage(mapOf("type" to "quiz", "fallback_type" to "in-app", "title" to "Quiz", "body" to "Body"), FALLBACKS)

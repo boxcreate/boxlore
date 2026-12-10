@@ -222,13 +222,15 @@ object FcmPayloadParser {
  * The in-app message an on-device preview of [data] shows (the update test build's ADB receiver).
  * [data] is routed as a delivered message is ([FcmPayloadParser.route]), so the preview takes the path
  * a phone takes and draws what it would draw; whatever the message's `type`, its card is previewed,
- * and a poll its poll sheet. Null when that route shows no card (a new-episode or support push, a poll
- * that doesn't read, or a type this build ignores) or the message has no words.
+ * a poll its poll sheet, and a delivery-list message the ordinary message its phones show, whatever
+ * its list. Null when that route shows no card (a new-episode or support push, a poll or list that
+ * doesn't read, or a type this build ignores) or the message has no words.
  */
 internal fun previewMessage(data: Map<String, String>, fallbacks: PushTextFallbacks): UserPreferencesRepository.Announcement? =
     when (val routed = FcmPayloadParser.route(data, fallbacks)) {
         is FcmRoute.Announcement -> routed.notification.takeIf { it.title.isNotBlank() && it.body.isNotBlank() }?.toAnnouncement()
         is FcmRoute.Poll -> routed.poll
+        is FcmRoute.Targeted -> routed.audience?.let { previewMessage(TargetedMessages.ordinary(data, it), fallbacks) }
         // Each route is listed, so a new one has to say what its preview shows.
         FcmRoute.NewEpisode, FcmRoute.SupportReply, is FcmRoute.Ignore -> null
     }
