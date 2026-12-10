@@ -178,16 +178,16 @@ private fun AnnouncementFullScreenHost(
             val panelHeight = maxHeight
             val room = measures.room(panelHeight - topInset, wordsRoom, rowDiffers = actions.isNotEmpty())
             val picture = parts.imageUrl != null
-            val fit = announcementFit(room, announcementFullScreenArt(panelHeight), announcementArtBase(parts.kind) * ANNOUNCEMENT_HEADER_MIN_SCALE, picture)
+            val fit = announcementFit(room, announcementFullScreenArt(panelHeight), announcementArtBase(parts.kind) * ANNOUNCEMENT_HEADER_MIN_SCALE, picture, FULL_SCREEN_LABEL_GAP)
             val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             // The words, steps and buttons share one 24dp edge.
             Column(Modifier.fillMaxSize()) {
                 // A picture, or words with no room for the art, start below the status bar under a row with the label and close icon.
                 if (fit.art == null) {
-                    AnnouncementPictureBar(parts, dismiss, surface, sides.padding(top = topInset + 8.dp, start = FULL_SCREEN_EDGE, end = ANNOUNCEMENT_CLOSE_INSET))
+                    AnnouncementPictureBar(parts, dismiss, surface, sides.padding(top = topInset + FULL_SCREEN_LABEL_GAP, start = FULL_SCREEN_EDGE, end = ANNOUNCEMENT_CLOSE_INSET))
                 }
                 Column(Modifier.weight(1f).verticalScroll(bodyScroll)) {
-                    val pictureRoom = announcementPictureRoom(room, fit, panelHeight)
+                    val pictureRoom = announcementPictureRoom(room, fit, panelHeight, FULL_SCREEN_LABEL_GAP)
                     if (picture && !fit.pictureAfterWords) AnnouncementPicture(parts, pictureRoom, sides.padding(horizontal = FULL_SCREEN_EDGE))
                     fit.art?.let { AnnouncementHeader(parts, announcementFullScreenHeader(parts.kind, it, topInset), ringColor = surface) }
                     AnnouncementWords(parts, measures.words().then(sides).padding(horizontal = FULL_SCREEN_EDGE))
@@ -260,6 +260,9 @@ private fun announcementWordsRoom(): Dp = with(LocalDensity.current) { ANNOUNCEM
 
 private val FULL_SCREEN_EDGE = 24.dp
 
+/** Full screen's label row sits this far below the status bar, on top of its own height. */
+private val FULL_SCREEN_LABEL_GAP = 8.dp
+
 /** The sheet's side margin around the header, words and buttons. */
 private val SHEET_EDGE = 16.dp
 
@@ -319,12 +322,12 @@ internal data class AnnouncementFit(val art: Dp?, val compactButtons: Boolean, v
  * even below the label row, the buttons go in one compact row; they always stay in reach below the
  * words. A [picture] always sits under the label row with at least [ANNOUNCEMENT_PICTURE_MIN_HEIGHT]
  * of its own ([announcementPictureRoom]); in a panel too short for that and the words, it follows
- * the words, so the title still shows first.
+ * the words, so the title still shows first. [labelRowGap] is any space the label row keeps above it.
  */
-internal fun announcementFit(room: AnnouncementRoom, art: Dp, minArt: Dp, picture: Boolean = false): AnnouncementFit {
+internal fun announcementFit(room: AnnouncementRoom, art: Dp, minArt: Dp, picture: Boolean = false, labelRowGap: Dp = 0.dp): AnnouncementFit {
     val aboveStack = room.height - room.stackedButtons
     val artRoom = minOf(art, aboveStack - room.words - ANNOUNCEMENT_LABEL_HANG)
-    val labelRowNeeds = LABEL_ROW_HEIGHT + room.words + if (picture) ANNOUNCEMENT_PICTURE_MIN_HEIGHT else 0.dp
+    val labelRowNeeds = LABEL_ROW_HEIGHT + labelRowGap + room.words + if (picture) ANNOUNCEMENT_PICTURE_MIN_HEIGHT else 0.dp
     return when {
         !picture && artRoom >= minArt -> AnnouncementFit(artRoom, compactButtons = false)
         aboveStack >= labelRowNeeds -> AnnouncementFit(art = null, compactButtons = false)
@@ -337,12 +340,12 @@ internal fun announcementFit(room: AnnouncementRoom, art: Dp, minArt: Dp, pictur
  * The most height a picture takes under the label row: what [room] leaves once the buttons [fit]
  * draws and, unless the picture follows them, the words have theirs; at most
  * [ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE] of [windowHeight] and never less than
- * [ANNOUNCEMENT_PICTURE_MIN_HEIGHT].
+ * [ANNOUNCEMENT_PICTURE_MIN_HEIGHT]. [labelRowGap] is any space the label row keeps above it.
  */
-internal fun announcementPictureRoom(room: AnnouncementRoom, fit: AnnouncementFit, windowHeight: Dp): Dp {
+internal fun announcementPictureRoom(room: AnnouncementRoom, fit: AnnouncementFit, windowHeight: Dp, labelRowGap: Dp = 0.dp): Dp {
     val buttons = if (fit.compactButtons) room.rowButtons else room.stackedButtons
     val words = if (fit.pictureAfterWords) 0.dp else room.words
-    val left = room.height - buttons - LABEL_ROW_HEIGHT - words
+    val left = room.height - buttons - LABEL_ROW_HEIGHT - labelRowGap - words
     return minOf(windowHeight * ANNOUNCEMENT_PICTURE_MAX_WINDOW_SHARE, left).coerceAtLeast(ANNOUNCEMENT_PICTURE_MIN_HEIGHT)
 }
 
