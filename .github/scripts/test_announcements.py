@@ -72,6 +72,8 @@ class AnnouncementContractsTest(unittest.TestCase):
             path=Path(directory)/'test.apk';path.write_bytes(b'fixture')
             value=serve_update_test.manifest(path,29)
             self.assertTrue(value['testOnly']);self.assertEqual(value['apkUrl'],'http://127.0.0.1:8765/candidate.apk')
+            self.assertEqual(value['schemaVersion'],1)
+            self.assertEqual(serve_update_test.manifest(path,29,schema_version=2)['schemaVersion'],2)
     def test_local_update_fixture_serves_exact_bytes_and_resumes_a_partial_download(self):
         import tempfile
         class Connection:
