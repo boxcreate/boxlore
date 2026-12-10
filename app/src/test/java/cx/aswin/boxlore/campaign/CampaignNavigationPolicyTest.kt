@@ -1,0 +1,65 @@
+package cx.aswin.boxlore.campaign
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Where links on a campaign page go, for every scheme and host. */
+class CampaignNavigationPolicyTest {
+    private fun decide(url: String, mainFrame: Boolean = true) = CampaignNavigationPolicy.decide(url, "ipl-2027", mainFrame)
+
+    @Test
+    fun `the campaign's own pages load in the web view`() {
+        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/"))
+        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/schedule.html"))
+        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/#picks"))
+        assertEquals(CampaignNavigation.Allow, decide("about:blank"))
+        assertEquals(CampaignNavigation.Allow, decide("about:blank", mainFrame = false))
+    }
+
+    @Test
+    fun `boxlore share links to a show or an episode open in boxlore after a tap`() {
+        assertEquals(CampaignNavigation.Gated(CampaignEffect.Navigate("podcast/42?entryPoint=campaign")), decide("https://boxlore.in/share?type=podcast&id=42"))
+        assertEquals(
+            CampaignNavigation.Gated(CampaignEffect.Navigate("episode/7?entryPoint=campaign&autoplay=false&podcastId=42")),
+            decide("https://boxlore.in/share?type=episode&id=7&show=42"),
+        )
+        assertEquals(CampaignNavigation.Gated(CampaignEffect.Navigate("podcast/42?entryPoint=campaign")), decide("https://aswin.cx/boxlore/share?type=podcast&id=42"))
+    }
+
+    @Test
+    fun `other share links are cancelled`() {
+        assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/share?type=app"))
+        assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/share?type=podcast&id=abc"))
+        assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/share?type=podcast&id=boxlore://debug"))
+    }
+
+    @Test
+    fun `other https addresses, boxlore's included, open outside after a tap`() {
+        listOf(
+            "https://boxlore.in/",
+            "https://boxlore.in/c/another-campaign/",
+            "https://boxlore.in/privacy",
+            "https://www.espncricinfo.com/",
+        ).forEach { url -> assertEquals(url, CampaignNavigation.Gated(CampaignEffect.OpenExternal(url)), decide(url)) }
+    }
+
+    @Test
+    fun `every other scheme, user info and sub-frame navigation is refused`() {
+        listOf(
+            "http://boxlore.in/c/ipl-2027/",
+            "intent://scan/#Intent;scheme=zxing;end",
+            "javascript:alert(1)",
+            "file:///sdcard/x.html",
+            "content://cx.aswin.boxlore/x",
+            "data:text/html,hi",
+            "market://details?id=cx.aswin.boxlore",
+            "tel:123",
+            "mailto:a@b.c",
+            "about:srcdoc",
+            "https://user@boxlore.in/c/ipl-2027/",
+            "boxlore://podcast/1",
+            "not a url",
+        ).forEach { url -> assertEquals(url, CampaignNavigation.Block, decide(url)) }
+        assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/c/ipl-2027/", mainFrame = false))
+    }
+}
