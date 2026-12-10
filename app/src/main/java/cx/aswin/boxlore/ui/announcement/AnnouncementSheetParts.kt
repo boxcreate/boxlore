@@ -254,10 +254,10 @@ internal fun AnnouncementButtons(kind: AnnouncementKind, actions: List<Announcem
     val dismissLabel = stringResource(label)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (actions.isEmpty()) {
-            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel) }
+            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
         } else {
             actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
-            TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel) }
+            TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
         }
     }
 }
