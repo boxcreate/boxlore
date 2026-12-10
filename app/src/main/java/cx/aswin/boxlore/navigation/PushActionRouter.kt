@@ -125,6 +125,17 @@ internal fun canOpenAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTa
             action.fallbackRoute?.let(targets.canNavigate) == true
     }
 
+/**
+ * Whether [raw] names something boxlore can open, checked without any screen: a notification's button is
+ * set when the notification is posted. An app-scheme link must name a screen boxlore knows, as every
+ * registered one does, so a typo in it gets no button. A web link counts, as the browser opens it.
+ */
+internal fun isOpenableLink(raw: String?): Boolean = when (val action = parseAppAction(raw, LinkOrigin.Trusted)) {
+    null -> false
+    is AppAction.Link -> action.uri.isWebLink() || action.fallbackRoute != null
+    else -> true
+}
+
 /** Whether [route] names a destination of this controller's graph; false until the graph is set. */
 internal fun NavController.hasRoute(route: String): Boolean = currentBackStackEntry != null && graph.findNode(route) != null
 
