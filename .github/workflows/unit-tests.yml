@@ -226,6 +226,8 @@ jobs:
             features) prefix='^:feature:' ;;
           esac
           tasks="$(modules | grep -E "$prefix" | sed 's/$/:lintDebug/' | tr '\n' ' ')"
+          # The update test build has its own sources (the ADB preview receiver); compile them too.
+          if [ "$SHARD" = app ]; then tasks="$tasks :app:compileUpdateTestKotlin"; fi
           echo "Running: $tasks"
           ./gradlew $tasks --continue
 
