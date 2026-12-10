@@ -44,6 +44,8 @@ class UpdateManifestTest {
         assertTrue(trimmed.notes.length <= 24_000 && notes.startsWith(trimmed.notes + "\n"))
         assertTrue(trimmed.upcoming.length <= 6_000 && upcoming.startsWith(trimmed.upcoming + "\n"))
         assertEquals("a".repeat(24_000), updateManifest().copy(notes = "a".repeat(24_001)).validate().notes)
+        // The cut never keeps half of an emoji.
+        assertEquals("a".repeat(23_999), updateManifest().copy(notes = "a".repeat(23_999) + "\uD83D\uDE00").validate().notes)
         assertEquals(updateManifest(), updateManifest().validate())
     }
 

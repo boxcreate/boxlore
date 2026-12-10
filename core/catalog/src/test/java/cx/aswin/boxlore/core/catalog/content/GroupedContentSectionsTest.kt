@@ -63,11 +63,15 @@ class GroupedContentSectionsTest {
                 layoutIntent("future", layout = "story_carousel"),
                 layoutIntent("both_unknown", layout = "story_carousel", fallbackLayout = "hologram"),
                 layoutIntent("rail", layout = "podcast_rail", fallbackLayout = "compact_list"),
+                layoutIntent("shouted", layout = "story_carousel", fallbackLayout = "PROTECTED_CARD"),
             ).toContentCatalogSnapshot(fetchedAt = 1_000L)
 
-        assertEquals(listOf("story", "rail"), snapshot.intents.map(ContentIntent::id))
-        assertEquals(listOf(ContentLayout.PROTECTED_CARD, ContentLayout.PODCAST_RAIL), snapshot.intents.map(ContentIntent::layout))
-        assertEquals(listOf(true, false), snapshot.intents.map(ContentIntent::protected))
+        assertEquals(listOf("story", "rail", "shouted"), snapshot.intents.map(ContentIntent::id))
+        assertEquals(
+            listOf(ContentLayout.PROTECTED_CARD, ContentLayout.PODCAST_RAIL, ContentLayout.PROTECTED_CARD),
+            snapshot.intents.map(ContentIntent::layout),
+        )
+        assertEquals(listOf(true, false, true), snapshot.intents.map(ContentIntent::protected))
         assertEquals(true, snapshot.isSupported(now = 2_000L))
     }
 

@@ -57,10 +57,13 @@ data class UpdateManifest(
     }
 }
 
-/** At most [max] characters, ending at the last whole line that fits (or cut at [max] when no line break fits). */
+/**
+ * At most [max] characters, ending at the last whole line that fits (or cut at [max] when no line
+ * break fits, one character sooner when [max] would split an emoji's surrogate pair).
+ */
 internal fun String.trimToLines(max: Int): String {
     if (length <= max) return this
-    val cut = take(max)
+    val cut = take(if (this[max - 1].isHighSurrogate()) max - 1 else max)
     val lineEnd = cut.lastIndexOf('\n')
     return if (lineEnd > 0) cut.substring(0, lineEnd) else cut
 }
