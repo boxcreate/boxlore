@@ -90,19 +90,23 @@ internal suspend fun InAppMessageStore.end(
 internal fun rememberUnsavedEndings(session: String): MutableState<List<String>> = rememberSaveable(session) { mutableStateOf(emptyList()) }
 
 /**
- * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads or
- * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold
- * or a recreated screen never swaps it for another message that became eligible meanwhile; the
- * choice is saved with the screen. When it is finished, the next eligible one comes up straight
- * away. Dates are checked when the queue or session changes and each time boxlore comes back to
- * the foreground. View counts are left out of what is returned, so counting a view doesn't hand
- * the card a changed message. Messages in [unsavedEndings] ([rememberUnsavedEndings]) are skipped.
+ * The waiting message whose card is up ([AnnouncementQueue.next]), or null while [queue] loads, while
+ * the next card is [held] back for something else on screen (the card already up stays), or when
+ * nothing is eligible. The one on screen stays up while it is eligible, so a window change, a fold or
+ * a recreated screen never swaps it for another message that became eligible meanwhile; the choice is
+ * saved with the screen. When it is finished, the next eligible one comes up straight away, a message
+ * that [goesFirst] ahead of older ones. Dates are checked when the queue or session changes and each
+ * time boxlore comes back to the foreground. View counts are left out of what is returned, so counting
+ * a view doesn't hand the card a changed message. Messages in [unsavedEndings] ([rememberUnsavedEndings])
+ * are skipped.
  */
 @Composable
 internal fun rememberUpAnnouncement(
     queue: List<Announcement>?,
     session: String,
     unsavedEndings: List<String> = emptyList(),
+    held: Boolean = false,
+    goesFirst: (Announcement) -> Boolean = { false },
     nowMs: () -> Long = System::currentTimeMillis,
 ): Announcement? {
     var pinned by rememberSaveable { mutableStateOf<String?>(null) }
@@ -111,10 +115,11 @@ internal fun rememberUpAnnouncement(
         foregroundCount++
         onStopOrDispose {}
     }
-    val up = remember(queue, session, foregroundCount, unsavedEndings) {
-        queue?.filterNot { AnnouncementQueue.key(it) in unsavedEndings }?.let { AnnouncementQueue.next(it, pinned, nowMs(), session) }?.let { announcement ->
-            announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null, asideSession = null))
-        }
+    val up = remember(queue, session, foregroundCount, unsavedEndings, held) {
+        queue?.filterNot { AnnouncementQueue.key(it) in unsavedEndings }?.let { AnnouncementQueue.next(it, pinned, nowMs(), session, goesFirst) }
+            // A hold never takes down the card on screen; it only keeps the next one back.
+            ?.takeUnless { held && AnnouncementQueue.key(it) != pinned }
+            ?.let { announcement -> announcement.copy(schedule = announcement.schedule?.copy(shows = 0, lastShownSession = null, asideSession = null)) }
     }
     val upKey = up?.let(AnnouncementQueue::key)
     LaunchedEffect(upKey, queue == null) {
@@ -131,7 +136,8 @@ internal fun rememberUpAnnouncement(
  * [canOpenKey] pick the buttons as in [InAppAnnouncementDialog]. A message the release rules no
  * longer allow ([isSuppressed]) is finished without showing. A poll draws its own sheet
  * ([PollMessageHost]); its answers are its buttons, so it needs no links. An ending that can't be
- * saved goes to [onUnsavedEnding].
+ * saved goes to [onUnsavedEnding]. [onActionEnded] hears that a button opened something and ended
+ * the card, so the next card can wait instead of covering it.
  */
 @Suppress("LongParameterList", "kotlin:S107") // The message, its session and store, an unsaved ending, plus the dialog's link checks.
 @Composable
@@ -145,6 +151,7 @@ internal fun InAppMessageHost(
     canOpen: (route: String) -> Boolean,
     canOpenKey: Any? = null,
     linksReady: Boolean = true,
+    onActionEnded: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val suppressed = remember(announcement) { isSuppressed(announcement) }
@@ -160,11 +167,15 @@ internal fun InAppMessageHost(
         announcement = announcement,
         onDismiss = { scope.launch { store.end(announcement, putAway = onUnsavedEnding) } },
         onAction = { route ->
-            if (onAction(announcement, route)) scope.launch { store.end(announcement, putAway = onUnsavedEnding) }
+            if (onAction(announcement, route)) {
+                onActionEnded()
+                scope.launch { store.end(announcement, putAway = onUnsavedEnding) }
+            }
         },
         canOpen = canOpen,
         canOpenKey = canOpenKey,
         linksReady = linksReady,
         recordView = { announcementWrite(true) { store.recordView(announcement, session) } },
+        viewSession = session,
     )
 }

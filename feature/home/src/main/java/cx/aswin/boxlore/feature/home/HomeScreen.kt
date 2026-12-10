@@ -39,6 +39,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
+import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
+import cx.aswin.boxlore.core.designsystem.components.PromptSheetShowing
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.downloads.CompletedDownloadItem
 import cx.aswin.boxlore.core.model.Episode
@@ -487,21 +489,17 @@ private fun HomeScreenBottomSheets(
     callbacks: HomeScreenCallbacks,
     onDismissChangePodcastSheet: () -> Unit,
 ) {
-    if (sheets.showReviewPrompt) {
-        val lifecycleOwner = LocalLifecycleOwner.current
-        LaunchedEffect(lifecycleOwner) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { callbacks.onReviewPromptDisplayed() }
-        }
-        cx.aswin.boxlore.feature.home.components.ReviewPromptSheet(
-            completedCount = uiState.completedEpisodeCount,
-            onDismissRequest = callbacks.onDismissReviewPrompt,
-            onNavigateToReview = callbacks.onNavigateToPlayStoreReview,
-            onNavigateToFeedback = {
-                callbacks.onDismissReviewPrompt()
-                callbacks.feed.onFeedbackClick()
-            },
-        )
-    }
+    ReviewPromptHost(
+        show = sheets.showReviewPrompt,
+        completedCount = uiState.completedEpisodeCount,
+        onDisplayed = callbacks.onReviewPromptDisplayed,
+        onDismissRequest = callbacks.onDismissReviewPrompt,
+        onNavigateToReview = callbacks.onNavigateToPlayStoreReview,
+        onNavigateToFeedback = {
+            callbacks.onDismissReviewPrompt()
+            callbacks.feed.onFeedbackClick()
+        },
+    )
 
     if (sheets.showPostReview) {
         cx.aswin.boxlore.feature.home.components.PostReviewSheet(
@@ -549,6 +547,35 @@ private fun HomeScreenBottomSheets(
             },
         )
     }
+}
+
+/**
+ * Home's review prompt once it is decided ([show]). It waits while boxlore's message sheet is up
+ * ([LocalMessageSheetUp]), counts as shown ([onDisplayed]) once Home is resumed with it on screen, and
+ * holds the next message while it shows ([PromptSheetShowing]).
+ */
+@Composable
+@Suppress("LongParameterList") // Whether it shows, its count, and one callback per thing the listener can do.
+internal fun ReviewPromptHost(
+    show: Boolean,
+    completedCount: Int,
+    onDisplayed: () -> Unit,
+    onDismissRequest: () -> Unit,
+    onNavigateToReview: () -> Unit,
+    onNavigateToFeedback: () -> Unit,
+) {
+    if (!show || LocalMessageSheetUp.current) return
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { onDisplayed() }
+    }
+    PromptSheetShowing()
+    cx.aswin.boxlore.feature.home.components.ReviewPromptSheet(
+        completedCount = completedCount,
+        onDismissRequest = onDismissRequest,
+        onNavigateToReview = onNavigateToReview,
+        onNavigateToFeedback = onNavigateToFeedback,
+    )
 }
 
 /** Home's top bar, with its analytics; over Marquee's cover it starts clear ([overArtwork]). */

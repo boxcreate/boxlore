@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Notification channel names and descriptions, shown in Android's notification settings for boxlore. -->
-    <string name="app_channel_announcements">Anuncios</string>
+    <string name="app_channel_announcements">Mensajes de boxlore</string>
     <string name="app_channel_announcements_description">Noticias y novedades de boxlore</string>
     <!-- Older name of the new-episode channel, used when an announcement push asks for the chime. -->
     <string name="app_channel_new_episode_alerts">Alertas de episodios nuevos</string>

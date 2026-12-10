@@ -25,6 +25,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
+import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
+import cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate
+import cx.aswin.boxlore.core.designsystem.components.PromptSheetGate
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
@@ -66,6 +69,10 @@ class NpsSurveySheetAdaptiveTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 740f))
     private val playing = mutableStateOf(false)
+
+    /** Whether boxlore's message sheet is up, and the gate the survey holds the next message with. */
+    private val messageUp = mutableStateOf(false)
+    private val gate = PromptSheetGate()
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private lateinit var restore: () -> Unit
     private var scheduledDisplays = 0
@@ -102,7 +109,12 @@ class NpsSurveySheetAdaptiveTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 val layout = window.value
                 // Echo's idle never ends; its resting still keeps Compose idle for the checks.
-                CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalEchoMotion provides false) {
+                CompositionLocalProvider(
+                    LocalBoxloreWindowLayout provides layout,
+                    LocalEchoMotion provides false,
+                    LocalMessageSheetUp provides messageUp.value,
+                    LocalPromptSheetGate provides gate,
+                ) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
                         NpsSurveyHost(controller, isPlaying = playing.value)
                     }
@@ -255,6 +267,28 @@ class NpsSurveySheetAdaptiveTest {
         compose.onNodeWithText(copy.question).assertIsDisplayed()
         assertEquals(listOf("survey shown"), names())
         assertEquals(1, scheduledDisplays)
+    }
+
+    @Test
+    fun `a decided survey waits while a message is up, and holds the next message while it shows`() {
+        messageUp.value = true
+        render()
+        open()
+        compose.onNodeWithTag(NPS_SHEET_TAG).assertDoesNotExist()
+        assertTrue(names().isEmpty())
+        assertEquals(0, scheduledDisplays)
+        assertFalse(gate.promptUp)
+
+        compose.runOnIdle { messageUp.value = false }
+        compose.waitForIdle()
+        compose.onNodeWithText(copy.question).assertIsDisplayed()
+        assertEquals(listOf("survey shown"), names())
+        assertEquals(1, scheduledDisplays)
+        assertTrue("The next message waits for it", gate.promptUp)
+
+        compose.runOnIdle { controller.onClose() }
+        compose.waitForIdle()
+        assertFalse(gate.promptUp)
     }
 
     @Test

@@ -65,6 +65,12 @@ class InAppMessageQueueTest {
     private var opens = true
     private val opened = mutableListOf<String>()
 
+    /** Something else on screen the next card waits for: the updater, or one of Home's prompts. */
+    private val held = mutableStateOf(false)
+
+    /** The session a card's button opened something in, as the app root keeps it. */
+    private val actedIn = mutableStateOf<String?>(null)
+
     @Before fun recordAnalytics() {
         restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
     }
@@ -98,8 +104,8 @@ class InAppMessageQueueTest {
         }
     }
 
-    private fun message(id: String, at: Long, startsAt: Long? = null) =
-        Announcement("Message $id", "Body", null, null, null, false, at, "ANNOUNCEMENT", schedule = AnnouncementSchedule(id, startsAtMs = startsAt))
+    private fun message(id: String, at: Long, startsAt: Long? = null, maxShows: Int = 1) =
+        Announcement("Message $id", "Body", null, null, null, false, at, "ANNOUNCEMENT", schedule = AnnouncementSchedule(id, startsAtMs = startsAt, maxShows = maxShows))
 
     private fun poll(id: String, at: Long, maxShows: Int = 1) = message(id, at).copy(
         title = "How do you find new shows?",
@@ -133,7 +139,15 @@ class InAppMessageQueueTest {
                         queue.value = list.filterNot { AnnouncementQueue.isSpent(it, now, session) }
                     }
                 }
-                rememberUpAnnouncement(queue.value, session, unsavedEndings) { now }?.let { up ->
+                // Held and put first as the app root does.
+                val up = rememberUpAnnouncement(
+                    queue.value,
+                    session,
+                    unsavedEndings,
+                    held = held.value || actedIn.value == session,
+                    goesFirst = AndroidAutoTip::isAlert,
+                ) { now }
+                up?.let {
                     InAppMessageHost(
                         up,
                         session,
@@ -146,6 +160,7 @@ class InAppMessageQueueTest {
                         },
                         canOpen = { it == "feedback" },
                         linksReady = linksReady.value,
+                        onActionEnded = { actedIn.value = session },
                     )
                 }
             }
@@ -272,12 +287,83 @@ class InAppMessageQueueTest {
         compose.waitForIdle()
         assertShowing("ask", hidden = "next")
 
+        // A button that opened Feedback ends the card, and the next one waits instead of covering Feedback.
         opens = true
         compose.onNodeWithText("Open Feedback").performClick()
         compose.waitForIdle()
-        assertShowing("next", hidden = "ask")
+        compose.onNodeWithText("Message ask").assertDoesNotExist()
+        compose.onNodeWithText("Message next").assertDoesNotExist()
         assertEquals(listOf("feedback", "feedback"), opened)
         assertEquals(1, viewed("ask"))
+        assertEquals(0, viewed("next"))
+
+        // A short break is the same session; the next session brings it up.
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS - 1)
+        compose.onNodeWithText("Message next").assertDoesNotExist()
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        assertShowing("next", hidden = "ask")
+        assertEquals(1, viewed("next"))
+    }
+
+    @Test
+    fun `while the updater or a Home prompt is up the next card waits, and the card already up stays`() {
+        queue.value = listOf(message("first", at = 1), message("second", at = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        assertShowing("first", hidden = "second")
+
+        // A hold never takes down the card on screen, whatever the window does meanwhile.
+        compose.runOnIdle { held.value = true }
+        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) {
+            compose.waitForIdle()
+            assertShowing("first", hidden = "second")
+        }
+        compose.onNodeWithText("Got it").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message second").assertDoesNotExist()
+        assertEquals(0, viewed("second"))
+
+        compose.runOnIdle { held.value = false }
+        compose.waitForIdle()
+        assertShowing("second", hidden = "first")
+        assertEquals(1, viewed("second"))
+    }
+
+    @Test
+    fun `a card left open into a new session counts there too, and goes once its sessions are used`() {
+        queue.value = listOf(message("twice", at = 1, maxShows = 2))
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        assertEquals(1, viewed("twice"))
+
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message twice").assertExists()
+        assertEquals(2, viewed("twice"))
+        assertEquals(2, queue.value!!.single().schedule!!.shows)
+
+        leaveAndComeBack(awayMs = ANNOUNCEMENT_SESSION_GAP_MS)
+        compose.onNodeWithText("Message twice").assertDoesNotExist()
+        assertEquals(2, viewed("twice"))
+    }
+
+    @Test
+    fun `the Android Auto tip goes ahead of messages that were already waiting`() {
+        val tip = Announcement(
+            "Put boxlore on your car screen",
+            "Body",
+            AndroidAutoTip.GUIDE_URL,
+            null,
+            "Open the guide",
+            true,
+            5L,
+            AndroidAutoTip.CATEGORY,
+            presentation = "fullscreen",
+        )
+        queue.value = listOf(message("older", at = 1), tip)
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Put boxlore on your car screen").assertExists()
+        compose.onNodeWithText("Message older").assertDoesNotExist()
     }
 
     @Test

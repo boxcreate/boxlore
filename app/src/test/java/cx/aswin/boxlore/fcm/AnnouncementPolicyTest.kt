@@ -29,9 +29,15 @@ class AnnouncementPolicyTest {
 
     @Test fun `isolated builds unsubscribe every production audience and Play preserves normal audiences`() {
         val isolated = announcementTopics(false, true, false)
-        assertEquals(setOf("test_users"), isolated.first)
+        assertEquals(setOf("test_users", "client_caps_1"), isolated.first)
         assertTrue(isolated.second.containsAll(setOf("all_users", "prod_users", "play_users", "direct_users")))
-        assertEquals(setOf("all_users", "prod_users", "play_users"), announcementTopics(false, false, true).first)
+        assertEquals(setOf("all_users", "prod_users", "play_users", "client_caps_1"), announcementTopics(false, false, true).first)
+        // Every build joins the capability topic beside its audience, and none ever leaves it.
+        for ((debug, test, play) in listOf(Triple(true, false, false), Triple(false, false, false))) {
+            val (joined, left) = announcementTopics(debug, test, play)
+            assertTrue("client_caps_1" in joined && "all_users" in joined)
+            assertFalse("client_caps_1" in left)
+        }
     }
 
     @Test fun `legacy payload defaults to compact and new payload preserves exact presentation`() {

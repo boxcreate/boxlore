@@ -297,5 +297,26 @@ class AnnouncementPreferencesTest {
         assertEquals("The card on screen stays up", "later", AnnouncementQueue.next(queue, "id:later", 150L, "s")!!.schedule!!.messageId)
         assertEquals("later", AnnouncementQueue.next(queue, "id:early", 200L, "s")!!.schedule!!.messageId)
         assertTrue(AnnouncementQueue.isEligible(message(null, at = 3L), Long.MAX_VALUE, "any"))
+
+        // A message the caller puts first comes ahead of older ones, but never swaps the card on screen.
+        val urgent = message(null, at = 4L, title = "Urgent")
+        val waiting = listOf(early, later, urgent)
+        assertEquals("Urgent", AnnouncementQueue.next(waiting, null, 150L, "s") { it.title == "Urgent" }!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, null, 150L, "s")!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, "id:early", 150L, "s") { it.title == "Urgent" }!!.title)
+    }
+
+    @Test
+    fun aMessageIdIsNotifiedOnceAndAFinishedOneNeverAgain() = runTest {
+        assertEquals(AnnouncementPushState.NEW, repository.announcementPushState("spring"))
+        repository.rememberAnnouncementNotified("spring")
+        repository.rememberAnnouncementNotified("spring")
+        assertEquals(AnnouncementPushState.NOTIFIED, repository.announcementPushState("spring"))
+        assertEquals("Other ids are untouched", AnnouncementPushState.NEW, repository.announcementPushState("summer"))
+
+        val spring = message("spring", at = 10L)
+        repository.setAnnouncement(spring, nowMs = 10L)
+        repository.finishAnnouncement(spring)
+        assertEquals("A finished card wins", AnnouncementPushState.DONE, repository.announcementPushState("spring"))
     }
 }

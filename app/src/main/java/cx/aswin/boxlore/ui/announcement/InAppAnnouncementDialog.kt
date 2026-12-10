@@ -32,9 +32,11 @@ import cx.aswin.boxlore.util.isInstalledFromPlayStore
  * [canOpenKey], the state [canOpen] reads, changes. The card waits for [linksReady], so it is first seen,
  * and counted as viewed, with the buttons it keeps.
  * [recordView] counts the view and says whether it is the first in this session; only then is
- * `viewed` sent, so a window change or a recreated screen never sends it twice.
+ * `viewed` sent, so a window change or a recreated screen never sends it twice. A new [viewSession]
+ * with the card still up counts it again, once, so the card counts in every session it is seen in.
  */
 @Composable
+@Suppress("LongParameterList", "kotlin:S107") // The message, its callbacks and link checks, and how its view counts.
 fun InAppAnnouncementDialog(
     announcement: Announcement,
     onDismiss: () -> Unit,
@@ -43,6 +45,7 @@ fun InAppAnnouncementDialog(
     canOpenKey: Any? = null,
     linksReady: Boolean = true,
     recordView: suspend () -> Boolean = { true },
+    viewSession: Any? = null,
 ) {
     if (!linksReady) return
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
@@ -70,7 +73,7 @@ fun InAppAnnouncementDialog(
         AnalyticsHelper.trackInAppAnnouncementAction(announcement.category, hasImage, kind.name.lowercase(), ref)
         onAction(route)
     }
-    LaunchedEffect(AnnouncementQueue.key(announcement)) {
+    LaunchedEffect(AnnouncementQueue.key(announcement), viewSession) {
         if (recordView()) AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
