@@ -78,8 +78,10 @@ posthog-setup-report.md
 .agents/**/cache/
 /.cursor/
 
-# Maintainer-only instructions and Codex hooks
+# Maintainer-only instructions, guides and Codex hooks
 /AGENTS.internal.md
+/NOTIFICATIONS.md
+/SERVER_CONTROLS.md
 /.codex/hooks.json
 /.codex/hooks/
 
