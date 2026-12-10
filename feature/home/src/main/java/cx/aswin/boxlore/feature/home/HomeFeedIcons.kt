@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SentimentVerySatisfied
@@ -20,37 +19,24 @@ import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.vector.ImageVector
 
-private val homeSectionIcons: Map<String, ImageVector> =
+private val homeEditorialIcons: Map<HomeEditorialIcon, ImageVector> =
     mapOf(
-        "news" to Icons.AutoMirrored.Rounded.Article,
-        "bolt" to Icons.Rounded.Bolt,
-        "commute" to Icons.Rounded.DirectionsCar,
-        "devices" to Icons.Rounded.Devices,
-        "neurology" to Icons.Rounded.Psychology,
-        "science" to Icons.Rounded.Science,
-        "sentiment_very_satisfied" to Icons.Rounded.SentimentVerySatisfied,
-        "sports" to Icons.Rounded.SportsSoccer,
-        "history_edu" to Icons.Rounded.HistoryEdu,
-        "record_voice_over" to Icons.Rounded.RecordVoiceOver,
-        "movie" to Icons.Rounded.Movie,
-        "moon" to Icons.Rounded.NightsStay,
-        "mystery" to Icons.Rounded.Search,
-        "explore" to Icons.Rounded.Explore,
+        HomeEditorialIcon.HEADLINES to Icons.AutoMirrored.Rounded.Article,
+        HomeEditorialIcon.UPLIFTING to Icons.Rounded.Bolt,
+        HomeEditorialIcon.BUSINESS to Icons.Rounded.Work,
+        HomeEditorialIcon.SCIENCE to Icons.Rounded.Science,
+        HomeEditorialIcon.TECHNOLOGY to Icons.Rounded.Devices,
+        HomeEditorialIcon.CREATIVITY to Icons.Rounded.Palette,
+        HomeEditorialIcon.COMEDY to Icons.Rounded.SentimentVerySatisfied,
+        HomeEditorialIcon.SCREEN to Icons.Rounded.Movie,
+        HomeEditorialIcon.SPORTS to Icons.Rounded.SportsSoccer,
+        HomeEditorialIcon.TRUE_CRIME to Icons.Rounded.Search,
+        HomeEditorialIcon.HISTORY to Icons.Rounded.HistoryEdu,
+        HomeEditorialIcon.MYSTERY to Icons.Rounded.NightsStay,
+        HomeEditorialIcon.COMMUTE to Icons.Rounded.DirectionsCar,
+        HomeEditorialIcon.LEARNING to Icons.Rounded.Psychology,
+        HomeEditorialIcon.CONVERSATION to Icons.Rounded.RecordVoiceOver,
+        HomeEditorialIcon.EXPLORE to Icons.Rounded.Explore,
     )
 
-internal fun String?.toHomeSectionIcon(): ImageVector = homeSectionIcons[this?.lowercase()] ?: Icons.Rounded.School
-
-internal fun HomeEditorialIcon.toHomeEditorialIcon(): ImageVector = when (this) {
-    HomeEditorialIcon.HEADLINES -> Icons.AutoMirrored.Rounded.Article
-    HomeEditorialIcon.UPLIFTING -> Icons.Rounded.Bolt
-    HomeEditorialIcon.BUSINESS -> Icons.Rounded.Work
-    HomeEditorialIcon.SCIENCE -> Icons.Rounded.Science
-    HomeEditorialIcon.TECHNOLOGY -> Icons.Rounded.Devices
-    HomeEditorialIcon.CREATIVITY -> Icons.Rounded.Palette
-    HomeEditorialIcon.COMEDY -> Icons.Rounded.SentimentVerySatisfied
-    HomeEditorialIcon.SCREEN -> Icons.Rounded.Movie
-    HomeEditorialIcon.SPORTS -> Icons.Rounded.SportsSoccer
-    HomeEditorialIcon.TRUE_CRIME -> Icons.Rounded.Search
-    HomeEditorialIcon.HISTORY -> Icons.Rounded.HistoryEdu
-    HomeEditorialIcon.MYSTERY -> Icons.Rounded.NightsStay
-}
+internal fun HomeEditorialIcon.toHomeEditorialIcon(): ImageVector = homeEditorialIcons.getValue(this)

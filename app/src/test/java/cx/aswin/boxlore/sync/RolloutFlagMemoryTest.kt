@@ -14,8 +14,9 @@ class RolloutFlagMemoryTest {
         }
     }
 
-    private class Fixture(feedFirstLive: Any? = null) {
+    private class Fixture(feedFirstLive: Any? = null, homeRowsLive: Any? = null) {
         val feedFirstSaved = MemoryFlag()
+        val homeRowsSaved = MemoryFlag()
         val repairSaved = MemoryFlag()
         val checkSaved = MemoryFlag()
         var exposures = 0
@@ -31,7 +32,8 @@ class RolloutFlagMemoryTest {
             )
         val repair = SavedKillSwitch(FeedFixSwitches.UPGRADE_REPAIR_OFF, { null }, repairSaved)
         val check = SavedKillSwitch(FeedFixSwitches.ADDRESS_CHECK_OFF, { null }, checkSaved)
-        val memory = RolloutFlagMemory(feedFirst, listOf(repair, check))
+        val homeRows = ProcessRolloutSwitch(HomeServerRowsSwitch.FLAG, { homeRowsLive }, homeRowsSaved)
+        val memory = RolloutFlagMemory(feedFirst, listOf(repair, check), listOf(homeRows))
     }
 
     @Test
@@ -79,5 +81,19 @@ class RolloutFlagMemoryTest {
         assertEquals(true, fixture.repairSaved.value)
         assertEquals(true, fixture.checkSaved.value)
         assertEquals(false, fixture.feedFirstSaved.value)
+    }
+
+    @Test
+    fun homeServerRowsStartsOffAndALoadedAnswerOnlyReachesTheNextProcess() {
+        val fixture = Fixture()
+        // No PostHog answer and nothing saved: Home keeps its bundled rows.
+        assertFalse(fixture.homeRows.isOn())
+
+        fixture.memory.onFlagsLoaded { flag -> if (flag == HomeServerRowsSwitch.FLAG) true else null }
+
+        assertEquals(true, fixture.homeRowsSaved.value)
+        assertFalse("this process keeps the rows it started with", fixture.homeRows.isOn())
+        val nextProcess = ProcessRolloutSwitch(HomeServerRowsSwitch.FLAG, { null }, fixture.homeRowsSaved)
+        assertTrue(nextProcess.isOn())
     }
 }

@@ -31,6 +31,7 @@ Announcement title:
 - On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.
 - On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
 - Announcements and notifications can now also open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.
+- Settings › Privacy now ends with a link to the full privacy policy.
 
 ## Fixed
 
@@ -38,6 +39,7 @@ Announcement title:
 - On show pages, an episode's picture sits level with its title and description when both run to two lines.
 - On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.
 - A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.
+- On Home, the time-of-day rows now show their names in your app language instead of English, and so do the mood chips in Explore's For you.
 - With the player open over Settings or Echo, Back now closes the player first instead of the page underneath.
 - Buttons on boxlore's announcements now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows.
 - A screen opened from a notification now goes Back to where you were, tapping Home or Library afterwards shows that tab again, and reopening boxlore from Recents no longer opens the screen a second time.

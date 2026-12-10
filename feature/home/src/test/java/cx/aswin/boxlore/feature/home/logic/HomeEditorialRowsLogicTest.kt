@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.home.logic
 
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
+import cx.aswin.boxlore.core.catalog.content.CuratedMoods
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.home.HomeEditorialRow
@@ -66,6 +67,18 @@ class HomeEditorialRowsLogicTest {
         assertEquals(listOf("morning_news", "morning_motivation"), rows.map { it.providerId })
         assertEquals(listOf("pod-1", "pod-2"), rows[0].podcasts.map { it.id })
         assertEquals(listOf("pod-4"), rows[1].podcasts.map { it.id })
+    }
+
+    @Test
+    fun `built-in rows show the moods' translated titles and keep the English for analytics`() {
+        ContentDaypart.entries.forEach { daypart ->
+            val moods = CuratedMoods.forDaypart(daypart)
+            val rows = buildHomeEditorialRows(daypart, moods.associate { it.id to listOf(podcast(id = "${it.id}-1", episodeId = "${it.id}-ep")) })
+
+            assertEquals(moods.map { it.titleRes }, rows.map { it.titleRes }, "$daypart")
+            assertEquals(moods.map { it.title }, rows.map { it.title }, "$daypart")
+            assertEquals(moods.map { it.titleRes }, editorialRowDefinitionsFor(daypart).map { it.titleRes }, "$daypart skeletons")
+        }
     }
 
     @Test
