@@ -41,6 +41,7 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreFoldSafeViewport
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.session.ClientFormFactor
 
 /**
  * A restored startup decision survives resize; acknowledging never completes onboarding.
@@ -52,7 +53,7 @@ internal fun shouldShowTabletAlphaNotice(
     displayShortSideDp: Float,
     acknowledged: () -> Boolean,
     restoredPending: Boolean? = null,
-): Boolean = (restoredPending ?: (window.usesTabletLayout && displayShortSideDp >= 600f)) && !acknowledged()
+): Boolean = (restoredPending ?: (window.usesTabletLayout && ClientFormFactor.isTabletDisplay(displayShortSideDp))) && !acknowledged()
 
 /** The app subtree, including Welcome and separate sign-in UI, is absent until acknowledgment. */
 @Composable

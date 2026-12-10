@@ -790,6 +790,7 @@ class AppContainer(
 
     /** The phone's end of the Wear OS link; it stays idle until boxlore on a watch makes contact. */
     val phoneWearLink: cx.aswin.boxlore.core.wearlink.PhoneWearLink by lazy {
+        cx.aswin.boxlore.core.wearlink.WearLinkCodec.onDecodeFailure = { type -> android.util.Log.w("PhoneWearLink", "Unreadable $type from the watch") }
         cx.aswin.boxlore.core.wearlink.PhoneWearLink(
             transport =
                 cx.aswin.boxlore.core.wearlink.GmsWearLinkTransport(

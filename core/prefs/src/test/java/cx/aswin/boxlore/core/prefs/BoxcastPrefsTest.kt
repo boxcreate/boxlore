@@ -88,6 +88,13 @@ class BoxcastPrefsTest {
     }
 
     @Test
+    fun clientFormIsUnknownUntilSavedThenSurvivesANewProcess() {
+        assertNull(prefs.getClientForm())
+        prefs.setClientForm("tablet")
+        assertEquals("tablet", BoxcastPrefs(ApplicationProvider.getApplicationContext()).getClientForm())
+    }
+
+    @Test
     fun userGenresDefaultEmptyAndRoundTrip() {
         assertTrue(prefs.getUserGenres().isEmpty())
         prefs.setUserGenres(setOf("news", "tech"))

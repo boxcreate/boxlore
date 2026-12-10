@@ -35,6 +35,13 @@ class BoxcastPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_TABLET_ALPHA_NOTICE_ACKNOWLEDGED, true).apply()
     }
 
+    /** The device form (`phone` or `tablet`) last measured by the app's screen, for requests sent before one opens; null until then. */
+    fun getClientForm(): String? = prefs.getString(KEY_CLIENT_FORM, null)
+
+    fun setClientForm(form: String) {
+        prefs.edit().putString(KEY_CLIENT_FORM, form).apply()
+    }
+
     // ── App language ────────────────────────────────────────────────────────
 
     /**
@@ -191,6 +198,7 @@ class BoxcastPrefs(context: Context) {
 
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_TABLET_ALPHA_NOTICE_ACKNOWLEDGED = "tablet_ui_alpha_notice_acknowledged"
+        const val KEY_CLIENT_FORM = "client_form"
         const val KEY_APP_LANGUAGE = "app_language"
         const val KEY_APP_LANGUAGE_WITH_FRAMEWORK = "app_language_with_framework"
         const val KEY_USER_GENRES = "user_genres"

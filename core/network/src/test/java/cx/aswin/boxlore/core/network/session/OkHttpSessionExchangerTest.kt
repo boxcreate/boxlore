@@ -28,6 +28,7 @@ class OkHttpSessionExchangerTest {
             client = OkHttpClient(),
             appVersion = { "0.0.29" },
             channel = { "github" },
+            clientIdentity = { "form=phone;build=35;caps=1" },
         )
     }
 
@@ -50,6 +51,7 @@ class OkHttpSessionExchangerTest {
         assertEquals("ac-token", recorded.getHeader("X-Firebase-AppCheck"))
         assertEquals("0.0.29", recorded.getHeader("X-App-Version"))
         assertEquals("github", recorded.getHeader("X-App-Channel"))
+        assertEquals("form=phone;build=35;caps=1", recorded.getHeader("X-App-Client"))
         assertNull(recorded.getHeader("X-App-Key"))
         val sent = body(recorded.body.readUtf8())
         assertEquals("install-123", sent["installId"]?.jsonPrimitive?.content)

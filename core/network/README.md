@@ -16,9 +16,11 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 - `SupportApi`: the support conversation routes used by [`:core:support`](../support/README.md); nothing it returns enters the HTTP cache.
 - `NetworkModule.createCachedClient(context)`: the one shared OkHttp client with the HTTP cache. Build every service on it (`createBoxLoreApi`, `createBoxLoreApiV2`, `createWatchAccountApi`, `createSupportApi`); two caches must never share a directory, so there is no context-based shortcut.
 - `NetworkModule.createSessionExchangeClient()`: the plain client for session exchanges (no session interceptor, no authenticator, no cache).
-- `NetworkModule.appVersion` / `appChannel` are sent as `X-App-Version` and `X-App-Channel`; `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
+- `NetworkModule.appVersion`, `appChannel` and `clientIdentity` are sent as `X-App-Version`, `X-App-Channel` and `X-App-Client`, each when its value is set, on every request through the cached client. The session exchange client adds none: `OkHttpSessionExchanger` and `OkHttpPairedSessionTrader` send the same headers from the providers their callers pass, so every caller must pass them. `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
+- `ClientIdentity`: the `X-App-Client` value, `[form=…;]build=…;caps=…` (device form, absent until the phone app has measured its display; the release number the phone, TV and watch share; feature level).
 - Debug logging redacts every credential, App Check, session and proof header, and a watch's or TV's renewed account token; release builds log nothing.
-- `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string.
+- `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string, and ignores unknown fields on every route.
+- A null in a non-nullable field with a default takes the default (nullable fields keep the null), except on `@StrictJson` routes (every cloud sync route must carry it), which fail instead.
 - `EnglishOffInterceptor` (first on the API client): adds `englishOff` to requests whose `languages` leave English out; every other request passes through unchanged.
 - `FirebaseAuthAuthenticator`: refreshes the Firebase ID token on a 401 from the API base URL's origin only, one refresh at a time (`Mutex`), using `AuthRepository` from [`:core:auth`](../auth/README.md). It ignores other hosts' 401s and 401s carrying `ApiErrorCodes.SHIELD_CODES`, which belong to the session layer.
 - `AccountTokenInterceptor`: adds the signed-in account's ID token to support requests.
@@ -61,6 +63,7 @@ src/main/java/cx/aswin/boxlore/core/network/
   WatchAccountApi.kt             # watch and TV sign-in, and their cloud sync
   SupportApi.kt                  # support conversation routes
   NetworkModule.kt               # clients, cache, service factories
+  ClientIdentity.kt              # X-App-Client value
   EnglishOffInterceptor.kt
   AccountTokenInterceptor.kt
   FirebaseAuthAuthenticator.kt
@@ -116,6 +119,7 @@ Never rename these:
 - Keystore alias `boxlore_api_session_device_key` (`AndroidKeystoreDeviceKey.DEFAULT_ALIAS`). Renaming either signs every install out of its session.
 - The install ID inside the session store is random and separate from the analytics and sync device IDs.
 - Recipe IDs, show IDs and legacy episode IDs on the wire follow [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md); negative `rss:` IDs are never sent.
+- Header `X-App-Client`, its keys `form`, `build`, `caps` and forms `phone`, `tablet`, `tv`, `watch`; `caps` is counted per app (phone and tablet, TV, watch; no form means the phone) and only ever rises.
 - No other user data is stored here. Base URL, app version, attestation tokens and device identifiers come from app wiring at runtime.
 
 ## Testing notes
@@ -133,7 +137,7 @@ Tests live in `core/network/src/test` (JUnit 5, MockWebServer, virtual time); re
 | Sessions and proofs | `session/ApiSessionInterceptorTest`, `ApiSessionSchedulerTest`, `ApiSessionPolicyTest`, `OkHttpSessionExchangerTest`, `RequestProofTest`, `PairedSessionTest` |
 | Turnstile checks taking turns, a Skip, waits for a check on screen | `session/ApiSessionCheckTurnsTest`, `ApiSessionCheckGateTest` |
 | Lending a watch or TV the sign-in: step up first, never from a limited session | `session/ApiSessionLendingTest` |
-| Client limits, redacted debug logs | `NetworkModuleTest` |
+| Client limits and headers, redacted debug logs | `NetworkModuleTest` |
 
 ```bash
 ./gradlew :core:network:testDebugUnitTest

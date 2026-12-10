@@ -168,7 +168,7 @@ class HomeEditorialRowsLogicTest {
         assertEquals(listOf("quick_update"), HomeServerRows.intentsFor(catalog, nowMs = 1_000L, minuteOfDay = 390, daypart = ContentDaypart.MORNING)?.map { it.id })
         assertEquals(listOf("tech_now"), HomeServerRows.intentsFor(catalog, nowMs = 1_000L, minuteOfDay = 450, daypart = ContentDaypart.MORNING)?.map { it.id })
         assertNull(HomeServerRows.intentsFor(catalog, nowMs = 2_000L, minuteOfDay = 390, daypart = ContentDaypart.MORNING), "expired")
-        assertNull(HomeServerRows.intentsFor(catalog.copy(schemaVersion = 2), nowMs = 1_000L, minuteOfDay = 390, daypart = ContentDaypart.MORNING), "unsupported")
+        assertNull(HomeServerRows.intentsFor(catalog.copy(schemaVersion = 0), nowMs = 1_000L, minuteOfDay = 390, daypart = ContentDaypart.MORNING), "unsupported")
         assertNull(HomeServerRows.intentsFor(null, nowMs = 1_000L, minuteOfDay = 390, daypart = ContentDaypart.MORNING), "missing")
     }
 

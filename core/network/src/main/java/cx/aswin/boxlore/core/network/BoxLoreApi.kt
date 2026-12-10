@@ -77,6 +77,7 @@ interface BoxLoreApi {
         @Query("itunesId") itunesId: String? = null
     ): retrofit2.Call<PodcastResponse>
 
+    @StrictJson
     @POST("sync")
     fun syncSubscriptions(@Header("X-App-Key") publicKey: String, @Body request: SyncRequest): retrofit2.Call<SyncResponse>
 
@@ -139,6 +140,7 @@ interface BoxLoreApi {
 
     // --- USER CLOUD SYNC ---
 
+    @StrictJson
     @POST("user/sync/push")
     fun syncPush(
         @Header("X-App-Key") publicKey: String,
@@ -146,6 +148,7 @@ interface BoxLoreApi {
         @Body request: SyncPushRequest,
     ): retrofit2.Call<SyncPushResponse>
 
+    @StrictJson
     @POST("user/sync/pull")
     fun syncPull(
         @Header("X-App-Key") publicKey: String,
@@ -153,6 +156,7 @@ interface BoxLoreApi {
         @Body request: SyncPullRequest,
     ): retrofit2.Call<SyncPullResponse>
 
+    @StrictJson
     @DELETE("user/sync/account")
     fun deleteSyncAccount(
         @Header("X-App-Key") publicKey: String,

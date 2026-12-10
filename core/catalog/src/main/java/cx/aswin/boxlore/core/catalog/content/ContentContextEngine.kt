@@ -13,7 +13,11 @@ data class ContentCatalogSnapshot(
     /** The catalog's own daypart windows; an intent names them in [ContentIntent.daypartIds]. */
     val dayparts: List<ContentDaypartWindow> = emptyList(),
 ) {
-    fun isSupported(now: Long): Boolean = schemaVersion == SUPPORTED_SCHEMA_VERSION &&
+    /**
+     * A newer [schemaVersion] only adds to schema 1, so it is read as schema 1. A breaking change
+     * moves the catalog to a new route instead (`/v4`), as `/v3` did.
+     */
+    fun isSupported(now: Long): Boolean = schemaVersion >= SUPPORTED_SCHEMA_VERSION &&
         catalogVersion.isNotBlank() &&
         validUntil > now &&
         intents.isNotEmpty() &&

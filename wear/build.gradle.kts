@@ -44,7 +44,10 @@ android {
         applicationId = "cx.aswin.boxlore"
         minSdk = 33
         targetSdk = 36
-        versionCode = watchVersionCodeOffset + phoneVersion("""^\s*versionCode\s*=\s*(\d+)\s*$""").toInt()
+        val phoneVersionCode = phoneVersion("""^\s*versionCode\s*=\s*(\d+)\s*$""").toInt()
+        versionCode = watchVersionCodeOffset + phoneVersionCode
+        // The release number the phone, the watch and the TV share, sent to the API as `build` in X-App-Client.
+        buildConfigField("int", "BOXLORE_RELEASE_CODE", phoneVersionCode.toString())
         versionName = phoneVersion("""^\s*versionName\s*=\s*"([^"]+)"\s*$""")
         buildConfigField("String", "BOXLORE_API_BASE_URL", "\"$apiBaseUrl\"")
     }
