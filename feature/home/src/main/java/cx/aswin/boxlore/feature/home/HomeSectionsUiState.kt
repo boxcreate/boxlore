@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
 import cx.aswin.boxlore.feature.home.components.HeroPages
@@ -56,22 +57,25 @@ internal class HomeSectionsUiState(
      */
     val heroIndex: MutableIntState = mutableIntStateOf(heroIndex)
 
+    private val promoSlot = mutableIntStateOf(heroPromoSlot)
+
     /** The campaign slide's page when [heroIndex] was last set: [NoPromoSlot] without one, [UnknownPromoSlot] before the hero showed. */
-    var heroPromoSlot: Int = heroPromoSlot
-        private set
+    val heroPromoSlot: Int get() = promoSlot.intValue
 
     /**
      * Keeps [heroIndex] on the same card when the campaign slide appears, moves or goes at a
      * presentation boundary ([HeroPages.shiftIndex]). The first hero Home shows takes the slide's
-     * slot as it is, so a new Home starts on its first page.
+     * slot as it is, so a new Home starts on its first page. Called while the hero composes, before
+     * it reads [heroIndex]; both are snapshot state, so a discarded composition discards the move too.
      */
     fun syncHeroPromo(promoAt: Int?) {
         val slot = promoAt ?: NoPromoSlot
-        if (slot == heroPromoSlot) return
-        val from = heroPromoSlot
-        heroPromoSlot = slot
+        val from = Snapshot.withoutReadObservation { promoSlot.intValue }
+        if (slot == from) return
+        promoSlot.intValue = slot
         if (from == UnknownPromoSlot) return
-        heroIndex.intValue = HeroPages.shiftIndex(heroIndex.intValue, from.takeIf { it >= 0 }, promoAt)
+        val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+        heroIndex.intValue = HeroPages.shiftIndex(index, from.takeIf { it >= 0 }, promoAt)
     }
 
     /** The show whose Pin/Unpin menu is open, or null. */

@@ -61,7 +61,7 @@ fun HeroCarousel(
     val maxScrolledIndex = rememberHeroSwipeTelemetry(heroItems.list.size)
     val sections = LocalHomeSectionsUiState.current
     // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
-    remember(sections, pages.promoAt) { sections?.syncHeroPromo(pages.promoAt) }
+    sections?.syncHeroPromo(pages.promoAt)
     if (style == HeroCardStyle.MARQUEE) {
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
