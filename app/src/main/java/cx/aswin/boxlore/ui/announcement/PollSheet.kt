@@ -123,9 +123,9 @@ internal fun PollMessageHost(
             words = { if (answered) PollThanks() else PollQuestion(parts, poll.choices, answer) },
         ) { modifier ->
             if (answered) {
-                Button(onClick = close, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.announcement_poll_done)) }
+                Button(onClick = close, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.announcement_poll_done), textAlign = TextAlign.Center) }
             } else {
-                TextButton(onClick = close, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.announcement_dismiss)) }
+                TextButton(onClick = close, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.announcement_dismiss), textAlign = TextAlign.Center) }
             }
         }
     }
