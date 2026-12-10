@@ -77,6 +77,7 @@ internal fun cx.aswin.boxlore.core.network.model.ContentCatalogResponse.toConten
                 daypartIds = intent.dayparts,
                 providerQueryRef = intent.providerQueryRef,
                 layout = layout,
+                fallbackLayout = intent.fallbackLayout?.toContentLayout(),
                 refreshPolicy = intent.refreshPolicy.toContentRefreshPolicy()
                     ?: cx.aswin.boxlore.core.catalog.content.ContentRefreshPolicy.SESSION,
                 minimumItems = intent.minCandidates,

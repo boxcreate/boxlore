@@ -92,6 +92,8 @@ data class ContentIntent(
     val daypartIds: List<String> = emptyList(),
     val providerQueryRef: String? = null,
     val layout: ContentLayout,
+    /** The catalog's fallback layout, for a screen that can't draw [layout]; null when it names none this build knows. */
+    val fallbackLayout: ContentLayout? = null,
     val refreshPolicy: ContentRefreshPolicy = ContentRefreshPolicy.SESSION,
     val minimumItems: Int = 1,
     val maximumItems: Int = 10,

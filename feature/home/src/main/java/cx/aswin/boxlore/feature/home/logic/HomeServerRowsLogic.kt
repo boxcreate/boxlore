@@ -67,9 +67,9 @@ internal data class HomeEditorialRowsPlan(
 }
 
 /**
- * Home's time-of-day rows from boxlore's content catalog (`home_server_rows`). A row Home can't draw
- * or fill is left out on its own; fewer than [MINIMUM_ROWS] rows, or no usable catalog, means the
- * bundled rows.
+ * Home's time-of-day rows from boxlore's content catalog (`home_server_rows`). A row whose layout
+ * Home can't draw uses its fallback layout; one Home can draw in neither, or can't fill, is left out
+ * on its own. Fewer than [MINIMUM_ROWS] rows, or no usable catalog, means the bundled rows.
  */
 internal object HomeServerRows {
     const val MINIMUM_ROWS = 2
@@ -169,7 +169,7 @@ internal object HomeServerRows {
     }
 
     private fun rowFor(intent: ContentIntent, stringForKey: (String) -> String?,): HomeServerRowDefinition? {
-        val layout = layoutFor(intent.layout) ?: return null
+        val layout = listOfNotNull(intent.layout, intent.fallbackLayout).firstNotNullOfOrNull(::layoutFor) ?: return null
         val queryId = intent.providerQueryRef?.takeIf(String::isNotBlank) ?: return null
         val title = intent.titleKey?.let(stringForKey)?.takeIf(String::isNotBlank) ?: intent.title
         val subtitle = intent.subtitleKey?.let(stringForKey)?.takeIf(String::isNotBlank) ?: intent.subtitle.orEmpty()

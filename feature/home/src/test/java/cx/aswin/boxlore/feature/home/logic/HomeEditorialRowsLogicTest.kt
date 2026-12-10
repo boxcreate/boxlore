@@ -92,7 +92,7 @@ class HomeEditorialRowsLogicTest {
     }
 
     @Test
-    fun `server rows keep the catalog's order, wording and icons and leave out only rows Home can't draw`() {
+    fun `server rows keep the catalog's order, wording and icons, use a fallback Home can draw and leave out the rest`() {
         val plan =
             HomeServerRows.plan(
                 serverIntents =
@@ -102,6 +102,11 @@ class HomeEditorialRowsLogicTest {
                     serverIntent("tech_now", "tech_culture", ContentLayout.EPISODE_RAIL, icon = "not_an_icon"),
                     serverIntent("big_conversations", "long_form_interview", ContentLayout.PODCAST_RAIL, icon = "record_voice_over"),
                     serverIntent("spotlight", "comedy_gold", ContentLayout.HERO_CAROUSEL),
+                    // Home draws neither a carousel nor a masonry, so these use their fallback rail
+                    // or list; a fallback Home can't draw either leaves the row out.
+                    serverIntent("spotlight_rail", "comedy_gold", ContentLayout.HERO_CAROUSEL, fallback = ContentLayout.EPISODE_RAIL),
+                    serverIntent("masonry_list", "science_now", ContentLayout.MIXED_MASONRY, fallback = ContentLayout.COMPACT_LIST),
+                    serverIntent("spotlight_card", "true_crime_sleep", ContentLayout.HERO_CAROUSEL, fallback = ContentLayout.PROTECTED_CARD),
                     serverIntent("no_query", null, ContentLayout.EPISODE_RAIL),
                     serverIntent("mystery", "anything_new", ContentLayout.EPISODE_RAIL, icon = null),
                 ),
@@ -110,18 +115,35 @@ class HomeEditorialRowsLogicTest {
             )
 
         val rows = plan.definitions
-        assertEquals(listOf("quick_update", "tech_now", "big_conversations", "mystery"), rows.map { it.providerId })
-        assertEquals(listOf("morning_news", "tech_culture", "long_form_interview", "anything_new"), plan.queryIds)
-        assertEquals(listOf("Quick update, from the app", "tech_now title", "big_conversations title", "mystery title"), rows.map { it.title })
+        assertEquals(listOf("quick_update", "tech_now", "big_conversations", "spotlight_rail", "masonry_list", "mystery"), rows.map { it.providerId })
+        assertEquals(listOf("morning_news", "tech_culture", "long_form_interview", "comedy_gold", "science_now", "anything_new"), plan.queryIds)
+        assertEquals(
+            listOf("Quick update, from the app", "tech_now title", "big_conversations title", "spotlight_rail title", "masonry_list title", "mystery title"),
+            rows.map { it.title },
+        )
         assertEquals("tech_now subtitle", rows[1].subtitle)
         // A known key maps to its icon; an unknown one keeps the bundled row's icon for the same
         // collection, and with no bundled row the headlines icon.
         assertEquals(
-            listOf(HomeEditorialIcon.HEADLINES, HomeEditorialIcon.TECHNOLOGY, HomeEditorialIcon.CONVERSATION, HomeEditorialIcon.HEADLINES),
+            listOf(
+                HomeEditorialIcon.HEADLINES,
+                HomeEditorialIcon.TECHNOLOGY,
+                HomeEditorialIcon.CONVERSATION,
+                HomeEditorialIcon.HEADLINES,
+                HomeEditorialIcon.HEADLINES,
+                HomeEditorialIcon.HEADLINES,
+            ),
             rows.map { it.icon },
         )
         assertEquals(
-            listOf(HomeEditorialRowLayout.COMPACT_LIST, HomeEditorialRowLayout.EPISODE_RAIL, HomeEditorialRowLayout.PODCAST_RAIL, HomeEditorialRowLayout.EPISODE_RAIL),
+            listOf(
+                HomeEditorialRowLayout.COMPACT_LIST,
+                HomeEditorialRowLayout.EPISODE_RAIL,
+                HomeEditorialRowLayout.PODCAST_RAIL,
+                HomeEditorialRowLayout.EPISODE_RAIL,
+                HomeEditorialRowLayout.COMPACT_LIST,
+                HomeEditorialRowLayout.EPISODE_RAIL,
+            ),
             rows.map { it.layout },
         )
         // Every icon a row can carry draws.
@@ -222,6 +244,7 @@ class HomeEditorialRowsLogicTest {
         id: String,
         query: String?,
         layout: ContentLayout = ContentLayout.EPISODE_RAIL,
+        fallback: ContentLayout? = null,
         icon: String? = "news",
         titleKey: String? = null,
         window: String = "morning",
@@ -241,6 +264,7 @@ class HomeEditorialRowsLogicTest {
         daypartIds = listOf(window),
         providerQueryRef = query,
         layout = layout,
+        fallbackLayout = fallback,
         minimumItems = minimum,
         maximumItems = maximum,
         freshnessDays = freshnessDays,

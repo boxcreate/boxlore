@@ -186,8 +186,9 @@ it expires) instead of the bundled moods:
   it has one; icons map from the catalog's icon key, else the matching bundled row's icon.
 - Each row reads its `providerQueryRef` through the same curated requests, then keeps playable,
   fresh shows not already shown above, within the intent's minimum and maximum.
-- Episode rails, show rails and compact lists are drawn; any other layout is skipped for that row
-  only. Fewer than two rows, or a missing, expired or unsupported catalog, keeps the bundled rows.
+- Episode rails, show rails and compact lists are drawn; any other layout uses the intent's fallback
+  layout, and a row with neither drawable is skipped on its own. Fewer than two rows, or a missing,
+  expired or unsupported catalog, keeps the bundled rows.
 - Analytics are the mood rows' events, with the intent ID as the row ID.
 - The saved catalog is read when Home loads, when the app's daypart changes and when one of the
   catalog's windows starts or ends, never per playback tick. At Home's first load a missing or

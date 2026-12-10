@@ -71,7 +71,7 @@ class GroupedContentSectionsTest {
     }
 
     @Test
-    fun `an unknown layout uses its fallback, and without one only that intent is dropped`() {
+    fun `an unknown layout uses its fallback, a known one keeps it, and without one only that intent is dropped`() {
         val snapshot =
             catalogResponse(
                 layoutIntent("story", layout = "story_carousel", fallbackLayout = "protected_card"),
@@ -79,14 +79,20 @@ class GroupedContentSectionsTest {
                 layoutIntent("both_unknown", layout = "story_carousel", fallbackLayout = "hologram"),
                 layoutIntent("rail", layout = "podcast_rail", fallbackLayout = "compact_list"),
                 layoutIntent("shouted", layout = "story_carousel", fallbackLayout = "PROTECTED_CARD"),
+                layoutIntent("carousel", layout = "hero_carousel", fallbackLayout = "episode_rail"),
             ).toContentCatalogSnapshot(fetchedAt = 1_000L)
 
-        assertEquals(listOf("story", "rail", "shouted"), snapshot.intents.map(ContentIntent::id))
+        assertEquals(listOf("story", "rail", "shouted", "carousel"), snapshot.intents.map(ContentIntent::id))
         assertEquals(
-            listOf(ContentLayout.PROTECTED_CARD, ContentLayout.PODCAST_RAIL, ContentLayout.PROTECTED_CARD),
+            listOf(ContentLayout.PROTECTED_CARD, ContentLayout.PODCAST_RAIL, ContentLayout.PROTECTED_CARD, ContentLayout.HERO_CAROUSEL),
             snapshot.intents.map(ContentIntent::layout),
         )
-        assertEquals(listOf(true, false, true), snapshot.intents.map(ContentIntent::protected))
+        // A known layout keeps its fallback for screens (Home) that can't draw it.
+        assertEquals(
+            listOf(ContentLayout.PROTECTED_CARD, ContentLayout.COMPACT_LIST, ContentLayout.PROTECTED_CARD, ContentLayout.EPISODE_RAIL),
+            snapshot.intents.map(ContentIntent::fallbackLayout),
+        )
+        assertEquals(listOf(true, false, true, false), snapshot.intents.map(ContentIntent::protected))
         assertEquals(true, snapshot.isSupported(now = 2_000L))
     }
 
