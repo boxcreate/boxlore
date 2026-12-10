@@ -102,6 +102,19 @@ def plan_digest(plan):
     return hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def openable_link(args):
+    """The arguments with a card's plain app screen in its boxlore:// form (library -> boxlore://library).
+
+    boxlore 0.0.35 and older open a card's link only in that form: a plain screen closes the card and
+    opens nothing. Notifications open both forms on every version. It runs before the plan, which the
+    console shares rule for rule, so a preview and its send turn the same input into the same link.
+    """
+    route = getattr(args, "route", "").strip()
+    if not route or ":" in route or args.type not in ("in-app", "both"):
+        return args
+    return argparse.Namespace(**{**vars(args), "route": "boxlore://" + route})
+
+
 def _firebase_send(plan):
     # Only the sending path imports/initializes Firebase. Offline previews cannot send.
     import firebase_admin
@@ -160,7 +173,7 @@ def argument_parser():
 
 if __name__ == "__main__":
     try:
-        send_notification(argument_parser().parse_args())
+        send_notification(openable_link(argument_parser().parse_args()))
     except (ValueError, OSError) as error:
         print(f"Announcement stopped: {error}", file=sys.stderr)
         sys.exit(1)
