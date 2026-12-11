@@ -1,17 +1,28 @@
 package cx.aswin.boxlore.feature.home.campaign
 
+import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -50,10 +61,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -80,6 +92,7 @@ class HomeCampaignLogoTest {
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
     private val style = mutableStateOf(HeroCardStyle.MARQUEE)
     private val motion = mutableStateOf(true)
+    private val covered = mutableStateOf(false)
 
     private val still = ImageBitmap(160, 20)
     private val animation = LottieCompositionFactory.fromJsonStringSync(CampaignLogoFixtures.lottieJson(), null).value!!
@@ -89,10 +102,11 @@ class HomeCampaignLogoTest {
 
     /** The presenter Home uses, fed by a repository with [campaign] armed and decoded in time. */
     private fun presenter(campaign: ActiveCampaign? = campaign()): HomeCampaignLogoPresenter {
-        source.active.value = campaign
+        source.present(campaign)
         return HomeCampaignLogoPresenter(
             scope = scope,
-            firstSnapshot = {},
+            // Home's first snapshot comes after the boundary's decode, as caches take longer to restore.
+            firstSnapshot = { yield() },
             decoder = { CampaignLogoArt(still, still.takeIf { campaign?.logo?.tint == CampaignLogoTint.NONE }, animation, null) },
             decodeDispatcher = Dispatchers.Unconfined,
             onFirstShown = {},
@@ -100,17 +114,51 @@ class HomeCampaignLogoTest {
     }
 
     @Test
-    fun `without a campaign, or when anything fails, the bar shows the wordmark`() {
+    fun `a boundary swaps the wordmark and the logo with a short crossfade, at once with motion off`() {
+        composeRule.mainClock.autoAdvance = false
         val presenter = presenter(campaign = null)
         renderHome(presenter)
         assertTrue(exists("home_wordmark"))
         assertFalse(exists(CAMPAIGN_LOGO_TAG))
 
-        source.online = false
-        source.active.value = campaign()
-        presenter.onHomeStarted()
+        source.present(campaign())
         composeRule.waitForIdle()
-        assertTrue("offline at the boundary", exists("home_wordmark"))
+        composeRule.mainClock.advanceTimeBy(80L)
+        assertTrue("mid-crossfade both are drawn", exists("home_wordmark") && exists(CAMPAIGN_LOGO_TAG))
+        composeRule.mainClock.advanceTimeBy(200L)
+        assertFalse(exists("home_wordmark"))
+        assertTrue(exists(CAMPAIGN_LOGO_TAG))
+
+        motion.value = false
+        source.present(null)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        assertTrue("withdrawn at the boundary", exists("home_wordmark"))
+        assertFalse(exists(CAMPAIGN_LOGO_TAG))
+    }
+
+    /** A detail page over Home's pane, the full player or a feature announcement covers Home (the shell says so). */
+    @Test
+    fun `while something covers Home the logo is not counted as shown, does not play and holds its hint`() {
+        covered.value = true
+        val presenter = presenter()
+        renderHome(presenter)
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS + 2_000L)
+        composeRule.waitForIdle()
+        val logo = presenter.logo.value!!
+        assertFalse("no tooltip over the covering page", tooltipShown())
+        assertEquals(emptyList<CampaignHint>(), source.hintEvents)
+        assertEquals(emptyList<String>(), source.shownMarks)
+        assertFalse("the animation waits", logo.played)
+
+        covered.value = false
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS + 2_000L)
+        composeRule.waitForIdle()
+        assertEquals(1, source.shownMarks.size)
+        assertEquals(listOf(CampaignHint.SHOWING), source.hintEvents)
+        assertTrue("it plays once uncovered", logo.played)
     }
 
     @Test
@@ -195,13 +243,55 @@ class HomeCampaignLogoTest {
         assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
     }
 
+    /**
+     * Full-colour (`none`) art draws its dark file in the app's dark theme, whatever the system's, and
+     * sits on a solid tonal pill only over Marquee's cover; `theme` art never gets the pill.
+     */
     @Test
-    fun `full-colour art uses the dark file in a dark theme and never borrows the light animation`() {
-        val art = CampaignLogoArt(still, ImageBitmap(160, 20), animation, null)
-        assertSame(art.still, art.stillFor(dark = false))
-        assertSame(art.darkStill, art.stillFor(dark = true))
-        assertSame(animation, art.animationFor(dark = false))
-        assertNull(art.animationFor(dark = true))
+    fun `full-colour art follows the app's dark theme and gets its backing only over the cover`() {
+        val light = solid(Color.Red)
+        val dark = solid(Color.Blue)
+        val full = campaign(tint = CampaignLogoTint.NONE).let { HomeCampaignLogo(it, it.logo!!, CampaignLogoArt(light, dark, null, null)) }
+        val themed = campaign().let { HomeCampaignLogo(it, it.logo!!, CampaignLogoArt(light, null, null, null)) }
+        composeRule.setContent {
+            Column {
+                LogoFrame("app_dark", appDark = true, full, overArtwork = false)
+                LogoFrame("app_light", appDark = false, full, overArtwork = false)
+                LogoFrame("full_over_cover", appDark = false, full, overArtwork = true)
+                LogoFrame("theme_over_cover", appDark = false, themed, overArtwork = true)
+            }
+        }
+        composeRule.waitForIdle()
+        fun pixels(tag: String) = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap()
+        fun centre(tag: String) = pixels(tag).let { it[it.width / 2, it.height / 2] }
+        fun besideArt(tag: String) = pixels(tag).let { it[FRAME_PADDING_PX - 2, it.height / 2] }
+
+        assertEquals("app dark, system light: the dark file", Color.Blue, centre("app_dark"))
+        assertEquals("app light, system dark: the light file", Color.Red, centre("app_light"))
+        assertEquals("no backing off the cover", Color.Magenta, besideArt("app_light"))
+        assertNotEquals("a solid pill over the cover", Color.Magenta, besideArt("full_over_cover"))
+        assertEquals("theme art takes the bar's colour, no pill", Color.Magenta, besideArt("theme_over_cover"))
+    }
+
+    /** [logo] in a magenta frame, under the app theme [appDark] with the system theme the opposite. */
+    @Composable
+    private fun LogoFrame(tag: String, appDark: Boolean, logo: HomeCampaignLogo, overArtwork: Boolean) {
+        val base = LocalConfiguration.current
+        val system = Configuration(base).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (appDark) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+        }
+        CompositionLocalProvider(LocalConfiguration provides system, LocalCampaignMotionAllowed provides false) {
+            BoxLoreTheme(darkTheme = appDark, dynamicColor = false) {
+                Box(Modifier.testTag(tag).background(Color.Magenta).padding(FRAME_PADDING_PX.dp)) {
+                    CampaignLogo(logo, Color.Green, overArtwork, HomeCampaignCallbacks())
+                }
+            }
+        }
+    }
+
+    private fun solid(color: Color) = ImageBitmap(160, 20).also { bitmap ->
+        Canvas(bitmap).drawRect(0f, 0f, 160f, 20f, Paint().apply { this.color = color })
     }
 
     @Test
@@ -305,6 +395,7 @@ class HomeCampaignLogoTest {
             LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
             LocalMarqueeAutoAdvance provides false,
             LocalCampaignMotionAllowed provides motion.value,
+            LocalHomeCovered provides covered.value,
         ) {
             BoxLoreTheme(dynamicColor = false) {
                 Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
@@ -317,7 +408,7 @@ class HomeCampaignLogoTest {
                             campaign = HomeCampaignCallbacks(
                                 onLogoShown = presenter::onLogoShown,
                                 onHintReady = presenter::onHintReady,
-                                onLogoClick = { opened += presenter.onLogoClick(it) },
+                                onLogoClick = { logo -> presenter.onLogoClick(logo)?.let { opened += it } },
                             ),
                         ),
                         campaignLogo = logo,
@@ -345,5 +436,8 @@ class HomeCampaignLogoTest {
     private companion object {
         /** Longer than the hint's wait after the logo comes on screen. */
         const val HINT_WAIT_MS = 1_500L
+
+        /** The frame around the logo in pixel tests (1 px a dp at mdpi). */
+        const val FRAME_PADDING_PX = 8
     }
 }

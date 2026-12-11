@@ -278,6 +278,8 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.turbine)
     testImplementation(libs.okhttp.mockwebserver)
+    // Home's campaign logo art carries a Lottie composition; shell tests build one with a still only.
+    testImplementation(libs.lottie.compose)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.ui.test.junit4)
     testImplementation("androidx.test:core:1.6.1")

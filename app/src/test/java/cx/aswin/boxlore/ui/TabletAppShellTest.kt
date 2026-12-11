@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -33,6 +34,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreBottomChromeReserved
@@ -44,6 +49,11 @@ import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
 import cx.aswin.boxlore.core.testing.walkWindows
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogo
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoArt
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.navigation.TabletContextRoot
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
 import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
@@ -65,6 +75,10 @@ class TabletAppShellTest {
     private val playing = mutableStateOf(false)
     private val allowed = mutableStateOf(true)
     private val navigationVisible = mutableStateOf(true)
+    private val overlay = mutableStateOf(false)
+    private val campaignLogo = mutableStateOf<HomeCampaignLogo?>(null)
+    private val logoEvents = mutableListOf<String>()
+    private var homeCovered: Boolean? = null
     private var paneBounds: cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds? = null
     private var homeEntry: androidx.navigation.NavBackStackEntry? = null
     private var primaryTopInset = -1f
@@ -412,6 +426,60 @@ class TabletAppShellTest {
         }
     }
 
+    /**
+     * Home is covered while a detail takes its pane (no context pane beside it) or an in-window
+     * overlay is up, so a campaign logo arriving then is neither counted as shown nor hinted until
+     * Home is uncovered again, across the live resize between split and covering layouts.
+     */
+    @Test
+    fun `a detail covering Home or an overlay holds back the campaign logo until Home is uncovered`() {
+        render()
+        fixture.compose.onNodeWithText("Open show").performClick()
+        advance()
+        assertEquals("a detail beside Home covers nothing", false, homeCovered)
+
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(840f, 1_280f) }
+        advance()
+        assertEquals("the detail takes Home's pane", true, homeCovered)
+        fixture.compose.runOnIdle { campaignLogo.value = shellCampaignLogo() }
+        advance()
+        advance()
+        assertEquals(emptyList<String>(), logoEvents)
+        fixture.compose.onNodeWithText(SHELL_TAP_HINT).assertDoesNotExist()
+
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(1_280f, 800f) }
+        advance()
+        assertEquals(false, homeCovered)
+        assertEquals(listOf("shown", "hint"), logoEvents)
+
+        fixture.compose.runOnIdle { overlay.value = true }
+        advance()
+        assertEquals("a feature announcement covers Home", true, homeCovered)
+    }
+
+    private fun shellCampaignLogo(): HomeCampaignLogo {
+        val logo = ActiveCampaign.Logo(
+            still = java.io.File("still.webp"),
+            lottie = null,
+            darkStill = null,
+            darkLottie = null,
+            tint = CampaignLogoTint.THEME,
+            aspectRatio = 7.58,
+            loops = 1,
+            label = "boxlore, cricket season",
+            tapHint = SHELL_TAP_HINT,
+        )
+        val campaign = ActiveCampaign(
+            key = CampaignSpecKey("ipl-2027", 1, "1".repeat(64)),
+            logo = logo,
+            hero = null,
+            pageUrl = "https://boxlore.in/c/ipl-2027/",
+            presentation = CampaignPresentation.FULLSCREEN,
+            pageTitle = "Cricket picks",
+        )
+        return HomeCampaignLogo(campaign, logo, CampaignLogoArt(ImageBitmap(160, 20), null, null, null))
+    }
+
     private fun render() {
         fixture.prepare()
         restoration = StateRestorationTester(fixture.compose)
@@ -440,11 +508,20 @@ class TabletAppShellTest {
                                     composable("home") { entry ->
                                         var count by rememberSaveable { mutableIntStateOf(0) }
                                         homeEntry = entry
+                                        homeCovered = LocalHomeCovered.current
                                         val scroll = androidx.compose.foundation.rememberScrollState()
                                         homeScroll = scroll
                                         androidx.compose.foundation.layout.Column {
                                             Button(onClick = { count++ }) { Text("Count $count") }
                                             Button(onClick = { navigation.navigate(primary, "podcast/rss%3Ashow%2Ftest") }) { Text("Open show") }
+                                            campaignLogo.value?.let { logo ->
+                                                CampaignLogo(
+                                                    logo,
+                                                    androidx.compose.ui.graphics.Color.Black,
+                                                    overArtwork = false,
+                                                    HomeCampaignCallbacks(onLogoShown = { logoEvents += "shown" }, onHintReady = { logoEvents += "hint" }),
+                                                )
+                                            }
                                             androidx.compose.foundation.layout.Column(Modifier.height(120.dp).verticalScroll(scroll)) {
                                                 repeat(30) { Text("Row $it", Modifier.height(40.dp)) }
                                             }
@@ -479,6 +556,7 @@ class TabletAppShellTest {
                             },
                             player = { context -> Text(if (context) "Pane playback" else "Docked playback") },
                             ),
+                            overlayOverPrimary = overlay.value,
                         )
                     }
                 }
@@ -494,3 +572,5 @@ class TabletAppShellTest {
         fixture.compose.waitForIdle()
     }
 }
+
+private const val SHELL_TAP_HINT = "See cricket picks"

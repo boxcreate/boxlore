@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.home.campaign
 
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
@@ -56,17 +57,20 @@ internal object CampaignLogoFixtures {
 }
 
 /** The repository's side of Home's campaigns, with the hint limit and tap rule it keeps. */
-internal class FakeHomeCampaigns(initial: ActiveCampaign? = null) : HomeCampaigns {
-    override val active = MutableStateFlow(initial)
-    var online = true
+internal class FakeHomeCampaigns : HomeCampaigns {
+    override val boundaries = MutableStateFlow(CampaignBoundary(0, null))
     val shownMarks = mutableListOf<String>()
     val hintEvents = mutableListOf<CampaignHint>()
     private val hints = mutableMapOf<String, Int>()
+    private val active: ActiveCampaign? get() = boundaries.value.campaign
 
-    override fun isOnline(): Boolean = online
+    /** A presentation boundary showing [campaign]: a new value even when the campaign is the same. */
+    fun present(campaign: ActiveCampaign?) {
+        boundaries.value = CampaignBoundary(boundaries.value.number + 1, campaign)
+    }
 
     override suspend fun markShown(entry: CampaignEntry): Boolean {
-        val key = active.value?.key ?: return false
+        val key = active?.key ?: return false
         val mark = "${key.id}|${key.rev}|${entry.wire}"
         if (mark in shownMarks) return false
         shownMarks += mark
@@ -75,7 +79,7 @@ internal class FakeHomeCampaigns(initial: ActiveCampaign? = null) : HomeCampaign
 
     override suspend fun noteHint(event: CampaignHint): Boolean {
         hintEvents += event
-        val digest = active.value?.key?.digest ?: return false
+        val digest = active?.key?.digest ?: return false
         val count = hints[digest] ?: 0
         if (count >= CampaignRepository.HINT_LIMIT) return false
         hints[digest] = if (event == CampaignHint.TAPPED) CampaignRepository.HINT_LIMIT else count + 1

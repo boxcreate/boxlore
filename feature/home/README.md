@@ -13,13 +13,13 @@ Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes,
 - `HeroStylePreview`: any hero style scaled into given bounds, for the Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- `HomeCampaigns` and `LottieCampaignArtDecoder`: the campaign port and art check `:app` wires.
+- `HomeCampaigns`, `LocalHomeCovered` and `LottieCampaignArtDecoder`: the campaign port, cover signal and art check `:app` wires.
 
 ## Campaign logo
 
-- While a campaign with a logo is shown, `CampaignLogo` replaces the wordmark without growing the bar; it plays its Lottie loops then rests on the still (still only with motion off), and a tap opens the page.
-- `HomeCampaignLogoPresenter` decodes the art while caches restore and changes the logo only when Home starts; late art, a failed decode or being offline keeps the wordmark.
-- `HomeCampaignLogo` (on the ViewModel) keeps played and tooltip state across window changes; the tap hint shows at most twice per digest, never after a tap.
+- `CampaignLogo` replaces the wordmark without growing the bar, plays its loops then rests on the still (still only with motion off); a tap opens the page.
+- `HomeCampaignLogoPresenter` decodes each boundary's art (the first while caches restore) and crossfades the logo only at boundaries; art late for its boundary keeps the wordmark.
+- `HomeCampaignLogo` (on the ViewModel) keeps played and hint state across window changes; nothing plays, counts or hints while Home is covered. The hint shows twice per digest at most, never after a tap.
 
 ## Your shows
 

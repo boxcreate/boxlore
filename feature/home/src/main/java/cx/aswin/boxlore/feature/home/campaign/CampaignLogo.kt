@@ -2,7 +2,10 @@ package cx.aswin.boxlore.feature.home.campaign
 
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -54,6 +57,7 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.designsystem.components.BoxLoreLogo
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.feature.home.components.rememberMotionAllowed
 import kotlinx.coroutines.delay
@@ -88,15 +92,40 @@ const val CAMPAIGN_LOGO_STILL_TAG = "home_campaign_logo_still"
 /** How long the logo is on screen before its tap hint opens. */
 private const val HINT_DELAY_MS = 1_200L
 
+/** The crossfade when a presentation boundary swaps the wordmark and a campaign logo. */
+private const val SWAP_MS = 150
+
+/**
+ * Home's top-bar mark: [logo] when a campaign shows one, otherwise the boxlore wordmark. A boundary
+ * that changes it crossfades over 150 ms, or swaps at once with motion off.
+ */
+@Composable
+fun CampaignLogoSlot(
+    logo: HomeCampaignLogo?,
+    color: Color,
+    overArtwork: Boolean,
+    callbacks: HomeCampaignCallbacks,
+) {
+    val motionAllowed = LocalCampaignMotionAllowed.current ?: rememberMotionAllowed()
+    Crossfade(targetState = logo, animationSpec = if (motionAllowed) tween(SWAP_MS) else snap(), label = "campaignLogoSwap") { shown ->
+        if (shown != null) {
+            CampaignLogo(shown, color, overArtwork, callbacks)
+        } else {
+            BoxLoreLogo(Modifier.testTag("home_wordmark"), textColor = color)
+        }
+    }
+}
+
 /**
  * The campaign's mark in place of the boxlore wordmark: a button named by the payload's label whose
  * action is its tap hint. It plays its animation [ActiveCampaign.Logo.loops] times while Home is
- * resumed and motion is allowed, then rests on the still. `theme` art takes [color], the wordmark's
+ * on screen and motion is allowed, then rests on the still. `theme` art takes [color], the wordmark's
  * colour (it changes with Marquee's cover); `none` art keeps its own colours, follows the app's
  * light or dark theme and sits on a small solid pill over the cover ([overArtwork]).
  *
- * The first time it is on screen with nothing over Home, a plain tooltip under it shows the tap hint,
- * at most twice per campaign version and never after a tap. Played and hint state live in [logo].
+ * The first time it is on screen with nothing over Home (see [LocalHomeCovered]), a plain tooltip
+ * under it shows the tap hint, at most twice per campaign version and never after a tap. Played and
+ * hint state live in [logo].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,11 +137,12 @@ fun CampaignLogo(
     modifier: Modifier = Modifier,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    // A dialog over Home (privacy, What's new) takes the window's focus.
-    val unobstructed = resumed && LocalWindowInfo.current.isWindowFocused
+    // On screen: Home resumed with nothing in the window over it (a detail page, the full player or
+    // a feature announcement); a dialog over Home (privacy, What's new) also takes the window's focus.
+    val onScreen = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !LocalHomeCovered.current
+    val unobstructed = onScreen && LocalWindowInfo.current.isWindowFocused
     val current by rememberUpdatedState(callbacks)
-    LaunchedEffect(logo, resumed) { if (resumed) current.onLogoShown(logo) }
+    LaunchedEffect(logo, onScreen) { if (onScreen) current.onLogoShown(logo) }
     LaunchedEffect(logo, unobstructed) {
         if (unobstructed) {
             delay(HINT_DELAY_MS)
@@ -125,6 +155,7 @@ fun CampaignLogo(
         logo.hint = CampaignHintStep.DONE
         tooltip.show()
     }
+    LaunchedEffect(tooltip, unobstructed) { if (!unobstructed) tooltip.dismiss() }
     val scope = rememberCoroutineScope()
     val backing = MaterialTheme.colorScheme.surfaceContainerHigh.takeIf { overArtwork && logo.logo.tint == CampaignLogoTint.NONE }
     val label = logo.logo.label
@@ -145,13 +176,13 @@ fun CampaignLogo(
                 }.campaignLogoSize(logo.logo.aspectRatio)
                 .tonalBacking(backing),
         ) {
-            CampaignLogoArtwork(logo, color, resumed)
+            CampaignLogoArtwork(logo, color, onScreen)
         }
     }
 }
 
 @Composable
-private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, resumed: Boolean) {
+private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, onScreen: Boolean) {
     val theme = logo.logo.tint == CampaignLogoTint.THEME
     val dark = !theme && LocalEffectiveDarkTheme.current
     val tint by animateColorAsState(color, label = "campaignLogoTint")
@@ -159,7 +190,7 @@ private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, resumed: B
     val animation = logo.art.animationFor(dark)
     val motionAllowed = LocalCampaignMotionAllowed.current ?: rememberMotionAllowed()
     if (animation != null && motionAllowed && !logo.played) {
-        CampaignLogoAnimation(logo, animation, tint.takeIf { theme }, playing = resumed)
+        CampaignLogoAnimation(logo, animation, tint.takeIf { theme }, playing = onScreen)
     } else {
         Image(
             bitmap = still,

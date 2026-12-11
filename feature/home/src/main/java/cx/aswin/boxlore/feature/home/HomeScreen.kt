@@ -46,7 +46,7 @@ import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.DiscoverySections
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
-import cx.aswin.boxlore.feature.home.campaign.CampaignLogo
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoSlot
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
@@ -224,13 +224,11 @@ fun HomeRoute(
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START) {
                     viewModel.onHomeStarted()
-                    viewModel.campaignLogo.onHomeStarted()
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             viewModel.onHomeStarted()
-            viewModel.campaignLogo.onHomeStarted()
         }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -374,7 +372,7 @@ fun HomeRoute(
                     onLogoShown = viewModel.campaignLogo::onLogoShown,
                     onHintReady = viewModel.campaignLogo::onHintReady,
                     onLogoClick = { logo ->
-                        onOpenCampaign(viewModel.campaignLogo.onLogoClick(logo), cx.aswin.boxlore.core.catalog.campaign.CampaignEntry.LOGO)
+                        viewModel.campaignLogo.onLogoClick(logo)?.let { onOpenCampaign(it, cx.aswin.boxlore.core.catalog.campaign.CampaignEntry.LOGO) }
                     },
                 ),
             )
@@ -591,9 +589,7 @@ private fun HomeTopBar(
         showUtilityIcons = showTopBarShortcuts,
         overArtwork = overArtwork,
         artworkContent = artworkTone?.content ?: androidx.compose.ui.graphics.Color.Unspecified,
-        logo = campaignLogo?.let { logo ->
-            { color, overCover -> CampaignLogo(logo, color, overCover, callbacks.campaign) }
-        },
+        logo = { color, overCover -> CampaignLogoSlot(campaignLogo, color, overCover, callbacks.campaign) },
         onFeedbackClick = {
             cx.aswin.boxlore.core.analytics.AnalyticsHelper
                 .trackTopControlbarInteraction("feedback_clicked", "home")

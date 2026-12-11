@@ -35,6 +35,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneSpec
 import cx.aswin.boxlore.core.designsystem.layout.consumeInsetsOutside
 import cx.aswin.boxlore.core.designsystem.layout.foldSafeBrowsingRegion
 import cx.aswin.boxlore.core.designsystem.layout.foldSafeRegions
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.navigation.LocalTabletDetailNavigation
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
 import kotlin.math.roundToInt
@@ -58,6 +59,10 @@ internal data class TabletShellGeometry(
     val playerVisible: Boolean,
 ) {
     val contextPlayerVisible: Boolean get() = context != null && !detailVisible
+
+    /** With no context pane, an open detail takes the primary pane's bounds and draws over it. */
+    val detailCoversPrimary: Boolean get() = detailVisible && context == null
+
     fun miniPlayerVisible(immersive: Boolean): Boolean = playerVisible && !contextPlayerVisible && !immersive
 }
 
@@ -113,6 +118,8 @@ private fun playerCanvasBounds(window: BoxloreWindowLayout, primary: BoxloreLayo
 /**
  * Retains both hosts at the same composition positions while only their physical bounds change.
  * [hiddenNavFullWindow] lets a route without navigation use the whole window of a half-open fold.
+ * [overlayOverPrimary] is an in-window overlay (a feature announcement) drawn over every pane; with
+ * a detail over the primary pane or the player filling the window, it tells Home it is covered.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -125,6 +132,7 @@ internal fun TabletAppShell(
     onNavigateTab: (tab: String, revealedPrimary: Boolean) -> Unit,
     content: TabletShellContent,
     hiddenNavFullWindow: Boolean = false,
+    overlayOverPrimary: Boolean = false,
 ) {
     val window = LocalBoxloreWindowLayout.current
     val initialGeometry = tabletShellGeometry(
@@ -162,7 +170,10 @@ internal fun TabletAppShell(
             window,
             bottomChromeReserved = phoneFooter > 0.dp,
             modifier = keyboardModifier,
-            primary = content.primary,
+            primary = {
+                val playerOverPrimary = navigation.immersive || (!window.usesTabletLayout && presentation?.expanded == true)
+                CompositionLocalProvider(LocalHomeCovered provides primaryCovered(geometry, overlayOverPrimary, playerOverPrimary), content = content.primary)
+            },
             rail = {
                 if (geometry.railVisible) {
                     BoxLoreNavigationRail(
@@ -183,9 +194,13 @@ internal fun TabletAppShell(
     }
 }
 
+/** Something in the window covers the primary pane: a detail in its bounds, the full player or an overlay. */
+private fun primaryCovered(geometry: TabletShellGeometry, overlay: Boolean, player: Boolean): Boolean =
+    overlay || player || geometry.detailCoversPrimary
+
 private fun TabletDetailNavigation.updateShellState(geometry: TabletShellGeometry, window: BoxloreWindowLayout, contextAllowed: Boolean) {
     detailActive = geometry.detailVisible
-    detailCoversPrimary = geometry.detailVisible && geometry.context == null
+    detailCoversPrimary = geometry.detailCoversPrimary
     playerPaneAvailable = contextAllowed && boxlorePaneSpec(window, true, playerOnly = true).context != null
     splitAllowed = contextAllowed && (window.usesSplitLayout || window.usesHingeSplit)
     if (window.usesTabletLayout) hostEnabled = true
