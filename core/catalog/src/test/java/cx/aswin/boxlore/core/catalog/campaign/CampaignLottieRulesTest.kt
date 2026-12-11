@@ -67,6 +67,8 @@ class CampaignLottieRulesTest {
         assertFalse(accepts(with("op" to JsonPrimitive(0))), "ends where it starts")
         assertFalse(accepts(JsonObject(good - "layers")), "no layers")
         assertFalse(accepts(with("w" to JsonPrimitive("1920"))), "a size as text")
+        assertTrue(accepts(with("w" to JsonPrimitive(1920.0), "h" to JsonPrimitive(1080.0))), "a whole size written with a decimal point")
+        assertFalse(accepts(with("w" to JsonPrimitive(1920.5))), "a fractional size")
     }
 
     @Test

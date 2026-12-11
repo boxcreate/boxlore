@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 
 /**
  * The authoring rules a campaign animation keeps to, read from its Lottie JSON when the campaign arms:
@@ -86,7 +85,7 @@ object CampaignLottieRules {
 
     private fun breaksARule(item: JsonObject): Boolean {
         val type = item["ty"] as? JsonPrimitive
-        val layerType = type?.takeUnless { it.isString }?.intOrNull
+        val layerType = item.int("ty")
         return layerType == IMAGE_LAYER ||
             layerType == TEXT_LAYER ||
             layerType == CAMERA_LAYER ||
@@ -100,7 +99,9 @@ object CampaignLottieRules {
             (item["p"] as? JsonPrimitive)?.isString == true
     }
 
-    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+    /** A whole number, also when written with a decimal point (1920.0), as Lottie itself reads it. */
+    private fun JsonObject.int(key: String): Int? =
+        number(key)?.takeIf { it % 1.0 == 0.0 && it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.toInt()
 
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
 
