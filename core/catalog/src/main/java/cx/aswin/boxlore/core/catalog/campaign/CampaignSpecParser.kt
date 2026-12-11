@@ -66,7 +66,7 @@ object CampaignSpecParser {
                 entries = entries,
                 logo = if (CampaignEntry.LOGO in entries) logo(source.obj("logo"), id) else null,
                 hero = if (CampaignEntry.HERO in entries) hero(source.obj("hero"), id) else null,
-                page = page(source.obj("page"), id),
+                page = page(source.obj("page")),
             )
         checkFiles(spec)
         return spec
@@ -132,9 +132,9 @@ object CampaignSpecParser {
         )
     }
 
-    private fun page(source: JsonObject, id: String): CampaignPage {
+    private fun page(source: JsonObject): CampaignPage {
         val url = source.string("url")
-        require(CampaignUrlRules.isPageUrl(url, id)) { "page url not allowed" }
+        require(CampaignUrlRules.isPageUrl(url)) { "page url not allowed" }
         val presentationRaw = source.optString("presentation")
         return CampaignPage(
             url = url,

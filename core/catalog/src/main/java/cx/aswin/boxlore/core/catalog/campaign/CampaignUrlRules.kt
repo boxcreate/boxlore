@@ -5,7 +5,8 @@ import java.net.URI
 /**
  * The address rules for campaign pages and files. Every address is `https`, on an allowed host, with
  * no port, user info, query or fragment, at most [MAX_URL_LENGTH] characters, and a path made of plain
- * segments (letters, digits, `.`, `_`, `-`; never `.` or `..`) under `/c/<id>/`.
+ * segments (letters, digits, `.`, `_`, `-`; never `.` or `..`). A page may be any such path on
+ * [PAGE_HOST]; a file must sit under `/c/<id>/`.
  */
 object CampaignUrlRules {
     /** The page host; the web view (a later build) allows only this one. */
@@ -21,10 +22,10 @@ object CampaignUrlRules {
     /** Escapes and backslashes could hide a path the rules would refuse. */
     private val FORBIDDEN_CHARS = setOf('\\', '%')
 
-    /** Whether [url] is exactly the page of campaign [id]: `https://boxlore.in/c/<id>/`. */
-    fun isPageUrl(url: String, id: String): Boolean {
-        val segments = segments(url, setOf(PAGE_HOST)) ?: return false
-        return segments == listOf("c", id, "")
+    /** Whether [url] may be a campaign page: any plain path on `https://boxlore.in`, such as `/c/<id>/` or `/yearinreview/`. */
+    fun isPageUrl(url: String): Boolean {
+        val last = segments(url, setOf(PAGE_HOST))?.last() ?: return false
+        return last.isEmpty() || isPlainSegment(last)
     }
 
     /** Whether [url] names a file of campaign [id] on one of [hosts]: `/c/<id>/<file path>`. */

@@ -204,18 +204,29 @@ class CampaignSpecParserTest {
     }
 
     @Test
-    fun pageAddressesMustBeExactlyTheCampaignsPageOnBoxlore() {
+    fun pageAddressesMayBeAnyPlainPageOnBoxlore() {
         listOf(
-            "http://boxlore.in/c/ipl-2027/",
-            "https://evil.example/c/ipl-2027/",
+            "https://boxlore.in/c/ipl-2027/",
+            "https://boxlore.in/yearinreview/",
+            "https://boxlore.in/c/other-one/inner/page.html",
+            "https://boxlore.in/",
+        ).forEach { url ->
+            assertEquals(url, valid(spec().apply { section("page")["url"] = url }).spec.page.url)
+        }
+        listOf(
+            "http://boxlore.in/yearinreview/",
+            "https://evil.example/yearinreview/",
             "https://assets.boxlore.in/c/ipl-2027/",
-            "https://boxlore.in:443/c/ipl-2027/",
-            "https://user@boxlore.in/c/ipl-2027/",
-            "https://boxlore.in/c/ipl-2027/?utm=x",
-            "https://boxlore.in/c/ipl-2027/#top",
-            "https://boxlore.in/c/ipl-2027",
-            "https://boxlore.in/c/other-one/",
-            "https://boxlore.in/c/ipl-2027/inner/",
+            "https://www.boxlore.in/yearinreview/",
+            "https://boxlore.in:443/yearinreview/",
+            "https://user@boxlore.in/yearinreview/",
+            "https://boxlore.in/yearinreview/?utm=x",
+            "https://boxlore.in/yearinreview/#top",
+            "https://boxlore.in",
+            "https://boxlore.in/../yearinreview/",
+            "https://boxlore.in//yearinreview/",
+            "https://boxlore.in/year%2Finreview/",
+            "https://boxlore.in/" + "a".repeat(512),
         ).forEach { url ->
             assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("page")["url"] = url }, url)
         }
