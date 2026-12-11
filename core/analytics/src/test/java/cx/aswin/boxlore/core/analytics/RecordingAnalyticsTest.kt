@@ -194,7 +194,7 @@ class AnalyticsGlossaryAllowlistTest {
         assertTrue(AnalyticsGlossary.isAllowedEvent("app_update_ask_action"))
         // Plus campaign logo and hero promos.
         assertTrue(AnalyticsGlossary.isAllowedEvent("campaign_action"))
-        assertEquals(20, AnalyticsGlossary.PHASE_C.size)
+        assertEquals(21, AnalyticsGlossary.PHASE_C.size)
     }
 
     @Test

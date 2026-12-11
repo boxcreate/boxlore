@@ -119,6 +119,7 @@ import kotlinx.coroutines.launch
  * [cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder] and
  * [cx.aswin.boxlore.core.downloads.DownloadsDependenciesHolder].
  */
+@Suppress("LargeClass") // The composition root wires every app-scoped object; splitting it is an architecture change.
 class AppContainer(
     context: Context,
     apiBaseUrl: String,
