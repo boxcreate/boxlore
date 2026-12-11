@@ -3,11 +3,14 @@ package cx.aswin.boxlore.feature.home.campaign
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -62,6 +65,32 @@ internal object CampaignLogoFixtures {
 /** The repository's side of Home's campaigns, with the hint limit and tap rule it keeps. */
 internal class FakeHomeCampaigns : HomeCampaigns {
     override val boundaries = MutableStateFlow(CampaignBoundary(0, null))
+    override val presence = MutableStateFlow<CampaignPresence?>(null)
+    var heroSeen = 0
+    val closes = mutableListOf<CampaignSurface>()
+    val undos = mutableListOf<CampaignSurface>()
+
+    /** The campaign id and boundary number each count and × carried, as `seen|id|boundary` or `close|surface|id|boundary`. */
+    val carried = mutableListOf<String>()
+
+    override suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int) {
+        heroSeen++
+        carried += "seen|${key.id}|$boundary"
+    }
+
+    override suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome? {
+        closes += surface
+        carried += "close|${surface.wire}|${key.id}|$boundary"
+        val shown = presence.value ?: return null
+        val outcome = if (surface == CampaignSurface.HERO) shown.heroOnClose else CampaignHeroOutcome.HIDE
+        presence.value = if (surface == CampaignSurface.HERO) shown.copy(hero = outcome, pill = shown.pill || outcome == CampaignHeroOutcome.PILL) else shown.copy(pill = false)
+        return outcome
+    }
+
+    override suspend fun undoClose(surface: CampaignSurface): Boolean {
+        undos += surface
+        return true
+    }
     val shownMarks = mutableListOf<String>()
     val hintEvents = mutableListOf<CampaignHint>()
     private val hints = mutableMapOf<String, Int>()

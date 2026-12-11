@@ -10,7 +10,9 @@ import kotlinx.serialization.json.JsonPrimitive
  * The strict schema 1 reader. Any broken rule rejects the whole spec, never part of it: text over its
  * limit is refused, never shortened. Unknown keys are ignored and unknown enum values take their
  * fallback (presentation: full screen; tint: the still with the theme tint; hero position: first;
- * entries: dropped). Sections for entries the spec doesn't list are not read.
+ * entries: dropped); the hero's rules and the pill's layout have none ([CampaignPillParser]).
+ * Sections for entries the spec doesn't list are not read; the pill is also read when a hero rule
+ * turns the hero into it.
  */
 object CampaignSpecParser {
     const val SCHEMA = 1
@@ -57,6 +59,9 @@ object CampaignSpecParser {
         val span = runCatching { Math.subtractExact(endsAt, startsAt) }.getOrNull()
         require(span != null && span in 1..MAX_SPAN_MS) { "bad dates" }
         val entries = entries(source)
+        val hero = if (CampaignEntry.HERO in entries) hero(source.obj("hero"), id) else null
+        // The pill is read when it shows from the start or a hero rule turns the hero into it.
+        val needsPill = CampaignEntry.PILL in entries || hero?.rules?.usesPill == true
         val spec =
             CampaignSpec(
                 id = id,
@@ -66,8 +71,9 @@ object CampaignSpecParser {
                 endsAtMs = endsAt,
                 entries = entries,
                 logo = if (CampaignEntry.LOGO in entries) logo(source.obj("logo"), id) else null,
-                hero = if (CampaignEntry.HERO in entries) hero(source.obj("hero"), id) else null,
+                hero = hero,
                 page = page(source.obj("page")),
+                pill = if (needsPill) CampaignPillParser.pill(source.obj("pill"), id) else null,
             )
         checkFiles(spec)
         return spec
@@ -131,6 +137,7 @@ object CampaignSpecParser {
             cta = CampaignSpecParts.text(source, "cta", HERO_CTA_LENGTH),
             position = CampaignHeroPosition.entries.firstOrNull { it.wire == positionRaw } ?: CampaignHeroPosition.FIRST,
             animation = source.optObj("animation")?.let { heroAnimation(it, id) },
+            rules = CampaignPillParser.heroRules(source),
         )
     }
 
@@ -153,7 +160,8 @@ object CampaignSpecParser {
 
     /** One size per hash, and all files together within [MAX_TOTAL_ASSET_BYTES]. */
     private fun checkFiles(spec: CampaignSpec) {
-        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.lottie)
+        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.lottie) +
+            spec.pill?.files.orEmpty()
         val bySha = all.groupBy { it.sha256 }
         require(bySha.values.all { same -> same.map { it.bytes to it.kind }.toSet().size == 1 }) { "one hash, two files" }
         require(spec.assets.sumOf { it.bytes.toLong() } <= MAX_TOTAL_ASSET_BYTES) { "files too big together" }

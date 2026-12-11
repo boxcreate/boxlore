@@ -14,12 +14,8 @@ import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,13 +63,14 @@ fun HeroCarousel(
     val sections = LocalHomeSectionsUiState.current
     // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
     // A slide still decoding (after the process is recreated) is coming, not gone: its place is kept.
-    if (!LocalHeroPromoPending.current) sections?.syncHeroPromo(pages.promoAt)
+    val pending = LocalHeroPromoPending.current
+    if (!pending) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
     if (style == HeroCardStyle.MARQUEE) {
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
     }
     key(pages.promoAt) {
-    val carouselState = rememberHeroCarouselState(pages, sections?.heroIndex)
+    val carouselState = rememberHeroCarouselState(pages, sections, pending)
 
     val rowMode = heroRowMode(LocalBoxloreWindowLayout.current)
     Column(modifier.fillMaxWidth()) {
@@ -91,14 +88,7 @@ fun HeroCarousel(
         // A peeking card shows its artwork or colour; its words and buttons fade in as it slides into place.
         ProvideHeroPeekReveal(carouselItemDrawInfo, cutByRowEdge = rowMode == HeroRowMode.Row) {
         if (promo != null && pages.isPromo(page)) {
-            // The carousel keeps some cards composed but unplaced (no size) or slid out of the row.
-            var onScreen by remember { mutableStateOf(false) }
-            val drawInfo = carouselItemDrawInfo
-            ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
-            val cue = remember(promo, drawInfo, carouselState) { carouselPromoCue(promo.plays, { onScreen }, drawInfo, carouselState) }
-            CompositionLocalProvider(LocalPromoMotionCue provides cue) {
-                PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
-            }
+            CarouselPromoSlide(style, promo, carouselState)
             return@ProvideHeroPeekReveal
         }
         val i = pages.itemIndex(page)

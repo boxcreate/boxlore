@@ -64,10 +64,13 @@ import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroType
+import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.StableHeroList
+import cx.aswin.boxlore.feature.home.campaign.CloseCircle
+import cx.aswin.boxlore.feature.home.campaign.CloseTarget
 import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
 import kotlinx.coroutines.delay
@@ -75,6 +78,9 @@ import kotlinx.coroutines.launch
 
 /** How much room Marquee's hero leaves at its top for Home's floating top bar; 0 anywhere else. */
 val LocalHeroTopInset = compositionLocalOf { 0.dp }
+
+/** The slide's × target starts this far below the bar, so its 32dp circle starts where the bar's frost ends. */
+internal val MarqueeCloseBelowFrost = MarqueeBarFrostReach - (CloseTarget - CloseCircle) / 2
 
 /** Your shows' sheet starts this far up over Marquee's hero, with rounded top corners. */
 internal val MarqueeSheetOverlap = 24.dp
@@ -221,8 +227,19 @@ internal fun MarqueeHero(
                 val cue = remember(promo, pager, page, scroll, halfHeight) {
                     PromoMotionCue(promo.plays, onScreen = { pager.settledPage == page && onScreen }, settled = { !pager.isScrollInProgress })
                 }
+                ReportPromoSeen(promo) { cue.onScreen() && cue.settled() }
                 CompositionLocalProvider(LocalPromoMotionCue provides cue) {
-                    MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                    Box(Modifier.fillMaxSize()) {
+                        MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                        // Below the floating top bar and the frost under it, so at rest it is never blurred or
+                        // tinted; as Home scrolls it under the bar it fades like the slide's words.
+                        PromoClose(
+                            promo,
+                            Modifier.align(Alignment.TopEnd).marqueeFadesUnderBar()
+                                .padding(top = LocalHeroTopInset.current + MarqueeCloseBelowFrost)
+                                .boxloreHorizontalSafePadding().padding(end = PromoCloseInset),
+                        )
+                    }
                 }
                 return@HorizontalPager
             }
@@ -269,10 +286,14 @@ internal fun MarqueeHero(
 /** The pager, starting on the card the listener is on, shared with the tablet carousel so folding or unfolding keeps it. */
 @Composable
 private fun rememberMarqueePagerState(pages: HeroPages): androidx.compose.foundation.pager.PagerState {
-    val heroIndex = LocalHomeSectionsUiState.current?.heroIndex
-    val pager = rememberPagerState(initialPage = (heroIndex?.intValue ?: 0).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) { pages.size }
-    if (heroIndex != null) {
-        LaunchedEffect(pager, heroIndex) { snapshotFlow { pager.settledPage }.collect { heroIndex.intValue = it } }
+    val sections = LocalHomeSectionsUiState.current
+    val pending = LocalHeroPromoPending.current
+    val pager = rememberPagerState(initialPage = sections?.heroPage(pages, pending) ?: 0) { pages.size }
+    if (sections != null) {
+        val current by rememberUpdatedState(pages to pending)
+        LaunchedEffect(pager, sections) {
+            snapshotFlow { pager.settledPage }.collect { sections.settleHeroPage(it, current.first, current.second) }
+        }
     }
     return pager
 }

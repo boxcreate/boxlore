@@ -3,6 +3,8 @@ package cx.aswin.boxlore.feature.home
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignListener
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRecord
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRejectReason
@@ -70,6 +72,16 @@ class DebugCampaignTest {
         assertEquals(1, readout.warnings.size)
         assertTrue(readout.warnings.single().contains(edited.take(8)))
         assertNull(readout.lastRejection)
+        assertTrue(readout.listeners.isEmpty())
+    }
+
+    @Test
+    fun `each campaign the listener acted on shows its sessions, open, hero place and pill`() {
+        val readout = campaignDebugReadout(
+            CampaignState(listeners = mapOf("ipl-2027" to CampaignListener(sessions = 2, opened = true, hero = CampaignHeroOutcome.END, pillHidden = true))),
+            nowMs = NOW_MS,
+        )
+        assertEquals(listOf("ipl-2027: hero end · 2 sessions · opened · pill hidden"), readout.listeners)
     }
 
     @Test

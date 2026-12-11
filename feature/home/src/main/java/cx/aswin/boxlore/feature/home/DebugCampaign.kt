@@ -43,6 +43,8 @@ internal data class CampaignDebugReadout(
     /** Specs whose content changed while id and rev stayed the same. */
     val warnings: List<String>,
     val lastRejection: String?,
+    /** One line per campaign id the listener acted on: sessions counted, opened, the hero's place, the pill's ×. */
+    val listeners: List<String> = emptyList(),
 )
 
 private const val SHORT_DIGEST = 8
@@ -56,6 +58,15 @@ internal fun campaignDebugReadout(state: CampaignState, nowMs: Long): CampaignDe
             .map { "${it.key.id} rev ${it.key.rev} (${it.key.digest.take(SHORT_DIGEST)}): content changed without a rev bump" },
         lastRejection =
         state.lastRejection?.let { "${it.reason.wire} · ${it.digest.take(SHORT_DIGEST)} · ${Instant.ofEpochMilli(it.atMs)}" },
+        listeners =
+        state.listeners.map { (id, listener) ->
+            listOfNotNull(
+                "$id: hero ${listener.hero.wire}",
+                "${listener.sessions} sessions",
+                "opened".takeIf { listener.opened },
+                "pill hidden".takeIf { listener.pillHidden },
+            ).joinToString(" · ")
+        },
     )
 
 private fun CampaignRecord.debugLine(nowMs: Long): String =
@@ -63,6 +74,7 @@ private fun CampaignRecord.debugLine(nowMs: Long): String =
         "${key.id} rev ${key.rev} · ${key.digest.take(SHORT_DIGEST)} · ${status.wire}",
         "art ${art?.wire ?: "unchecked"}",
         spec.hero?.animation?.let { "hero animation ${heroArt?.wire ?: "unchecked"}" },
+        spec.pill?.takeIf { it.animations.isNotEmpty() }?.let { "pill animation ${pillArt?.wire ?: "unchecked"}" },
         "probe ${probe?.let { if (it.passed) "passed" else "failed" } ?: "not run"}",
         "attempts $attempts",
         missingUntilMs.takeIf { it > nowMs }?.let { "missing until ${Instant.ofEpochMilli(it)}" },
@@ -84,6 +96,9 @@ internal fun CampaignDebugSection(
                 else -> readout.records
             }
         lines.forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        readout?.listeners?.forEach { line ->
             Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         readout?.warnings?.forEach { warning ->

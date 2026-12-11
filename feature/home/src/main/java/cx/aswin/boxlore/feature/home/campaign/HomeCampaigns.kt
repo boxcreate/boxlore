@@ -1,34 +1,80 @@
 package cx.aswin.boxlore.feature.home.campaign
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 
 /** What Home needs from the app's campaign repository; `:app` implements it. */
 interface HomeCampaigns {
     /** The latest presentation boundary and the campaign it shows; a new value at every boundary. */
     val boundaries: StateFlow<CampaignBoundary>
 
+    /** Where the active campaign's hero is and whether its pill shows; changes at boundaries and at once after a ×. */
+    val presence: StateFlow<CampaignPresence?>
+
     /** True the first time [entry] of the active campaign is shown at this id and rev. */
     suspend fun markShown(entry: CampaignEntry): Boolean
 
     /** Counts a tap hint or a tap; true when the hint may show ([CampaignHint.SHOWING] within the limit). */
     suspend fun noteHint(event: CampaignHint): Boolean
+
+    /**
+     * The hero of [key], shown at boundary number [boundary], was the main card on screen with Home
+     * resumed; counts this session toward its cap once, and nothing once a boundary came since.
+     */
+    suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int)
+
+    /**
+     * [surface]'s × on [key], shown at boundary number [boundary], applied at once; where it went, or
+     * null when nothing changed (a boundary came since the tap included).
+     */
+    suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome?
+
+    /** Reverses [surface]'s last ×, leaving the other element's; false when there is none to reverse. */
+    suspend fun undoClose(surface: CampaignSurface): Boolean
 }
 
 /**
  * True while something in the window covers Home: a detail page over its pane, the player filling the
- * window, or a feature announcement. The app shell provides it; the campaign logo neither counts as
- * shown, plays nor opens its hint while covered.
+ * window, or a feature announcement. The app shell provides it; while covered, the campaign logo,
+ * hero slide and pill neither count as shown nor play, the slide counts no session, and the logo
+ * opens no hint.
  */
 val LocalHomeCovered = compositionLocalOf { false }
+
+/**
+ * Whether a campaign element is in front of the listener: [visible] (read from snapshot state) with
+ * Home resumed and nothing covering it ([LocalHomeCovered]: the expanded player, a detail pane, a
+ * feature announcement).
+ */
+@Composable
+internal fun rememberHomeShowing(visible: () -> Boolean): Flow<Boolean> {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val covered by rememberUpdatedState(LocalHomeCovered.current)
+    val current by rememberUpdatedState(visible)
+    return remember(lifecycle) {
+        combine(lifecycle.currentStateFlow, snapshotFlow { current() && !covered }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
+    }
+}
 
 /** Where the logo's one-time tap hint is. */
 enum class CampaignHintStep {

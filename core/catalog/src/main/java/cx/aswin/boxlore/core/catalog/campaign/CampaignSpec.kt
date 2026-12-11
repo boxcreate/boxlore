@@ -19,6 +19,8 @@ data class CampaignSpec(
     val logo: CampaignLogo?,
     val hero: CampaignHero?,
     val page: CampaignPage,
+    /** The Home pill: read when [entries] lists it or a hero rule turns the hero into it. */
+    val pill: CampaignPill? = null,
 ) {
     /** Every file this spec needs on the phone, each once. */
     val assets: List<CampaignAsset>
@@ -32,6 +34,7 @@ data class CampaignSpec(
                     add(hero.artwork)
                     hero.animation?.let { add(it.lottie) }
                 }
+                pill?.let { addAll(it.files) }
             }.distinctBy { it.sha256 }
 }
 
@@ -39,6 +42,7 @@ data class CampaignSpec(
 enum class CampaignEntry(val wire: String) {
     LOGO("logo"),
     HERO("hero"),
+    PILL("pill"),
     ;
 
     companion object {
@@ -103,7 +107,55 @@ data class CampaignHero(
     val position: CampaignHeroPosition,
     /** Optional motion over [artwork]; the artwork stays the fallback and its first and last frame. */
     val animation: CampaignHeroAnimation? = null,
+    /** How long the hero stays and where it goes after an open, the session cap or its ×. */
+    val rules: CampaignHeroRules = CampaignHeroRules(),
 )
+
+/**
+ * The hero's limits. A session counts toward [maxSessions] only when the hero was the main card on
+ * screen in it. [afterOpen] and [afterCap] apply from the next presentation boundary; [onClose] (the
+ * hero's ×) applies at once.
+ */
+data class CampaignHeroRules(
+    /** 1 to 20. */
+    val maxSessions: Int = DEFAULT_MAX_SESSIONS,
+    val afterOpen: CampaignHeroOutcome = CampaignHeroOutcome.END,
+    val afterCap: CampaignHeroOutcome = CampaignHeroOutcome.HIDE,
+    val onClose: CampaignHeroOutcome = CampaignHeroOutcome.HIDE,
+) {
+    /** Whether a rule turns the hero into the pill, so the spec needs one. */
+    val usesPill: Boolean get() = CampaignHeroOutcome.PILL in setOf(afterOpen, afterCap, onClose)
+
+    companion object {
+        const val DEFAULT_MAX_SESSIONS = 5
+    }
+}
+
+/**
+ * Where the hero is for a listener, in order: a later value never gives way to an earlier one, so a
+ * new rev never brings a moved or hidden hero back. [wire] is the payload's and the stored name.
+ */
+enum class CampaignHeroOutcome(val wire: String) {
+    /** At its payload position. Never a rule's value. */
+    FIRST("first"),
+
+    /** The last card of the hero, still there to open. */
+    END("end"),
+
+    /** Gone from the hero; the pill shows in its place. */
+    PILL("pill"),
+
+    /** Gone for this campaign. */
+    HIDE("hide"),
+    ;
+
+    /** The hero is still one of the hero's cards. */
+    val inHero: Boolean get() = this == FIRST || this == END
+
+    companion object {
+        fun fromWire(value: String?): CampaignHeroOutcome? = entries.firstOrNull { it.wire == value }
+    }
+}
 
 /** A Lottie that plays over the hero artwork [loops] times (1 to 3), then rests on the artwork. */
 data class CampaignHeroAnimation(val lottie: CampaignAsset, val loops: Int)

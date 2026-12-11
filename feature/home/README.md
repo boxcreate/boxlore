@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey, review prompt and debug screen. It presents injected core data; settings, catalog, ranking and playback live elsewhere.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaigns, NPS survey, review prompt and debug screen. It presents injected core data; settings, catalog, ranking and playback live elsewhere.
 
 ## Public API
 
@@ -13,7 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- Campaign logo: the `HomeCampaigns` port, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignLogo` replaces the wordmark, plays its loops, rests on the still, changes only at boundaries and waits while Home is covered.
+- Campaigns: the `HomeCampaigns` port, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignLogo` replaces the wordmark, rests on the still after its loops, changes only at boundaries and waits while Home is covered. `CampaignPill` sits under Your shows or the import banner and plays once per run.
 
 ## Your shows
 
@@ -53,7 +53,7 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 Shared rules:
 
 - Styles share ordering, playback, details and analytics callbacks; colours follow `LocalHeroCoverShade`.
-- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload text and pre-decoded art (`HeroPromoArt`), first or after a leading Resume card (`HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Its animation plays once when settled, resting on the still (`PromoHeroMotion.kt`).
+- With a campaign hero, every style draws its slide (`PromoHeroCards.kt`) from payload text and pre-decoded art (`HeroPromoArt`) where `presence` puts it (first, after Resume, last or none; `HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Its animation plays once when settled, resting on the still (`PromoHeroMotion.kt`). Its × and the pill's apply at once with Undo.
 - Every style ships its own loading and slide skeletons (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
 - `homeHeroStyle` shows Cover for Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
 - `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, a row of whole cards on tablets and sideways phones, and one full-width card in narrow panes; a small end padding avoids a material3 crash (`HeroCarouselEndTest`).
@@ -99,20 +99,17 @@ src/main/java/cx/aswin/boxlore/feature/home/
   HomeScreen.kt                 # HomeRoute, HomeScreen, top bar and sheets
   HomeSectionsUiState.kt        # saved Your shows, Brief, menu and hero state above the grid
   HomeFeed*.kt                  # feed sections: Your shows, Brief, recommendations, editorial rows
-  HomeViewModel*.kt             # ViewModel split by concern: LoadData, Selected, Serial,
-                                #   Sections, BecauseYouLike, Briefing
+  HomeViewModel*.kt             # ViewModel split by concern
   HomeViewModelAssembler.kt
   HomeUiModels.kt, HomeDataModels.kt
   HomeCacheRestoreGate.kt, HomeRevealStage.kt, HomeSerialResolutionLimiter.kt
   NpsSurvey*.kt, ReviewPromptRecorder.kt
   UnfinishedTidyUp.kt, HomeUnfinishedTidyUp.kt
   TabletHomeLeadingSections.kt
-  campaign/                     # campaign logo, port, art check
+  campaign/                     # campaign logo, pill, port, art check
   Debug*.kt, AdaptiveLearnerDebugSection.kt
   components/                   # hero styles, Your shows, discovery, Brief card, sheets
-  logic/                        # pure helpers, e.g. HomeYourShowsRanker, HomeShowsOrderLogic,
-                                #   HomeUiAssemblyLogic, HomeHeroLogic, HomeSerialLogic,
-                                #   HomeShowEpisodesLogic, SeriesEpisodesLoader
+  logic/                        # pure helpers: ranking, order, assembly, hero, serials, episode lists
 ```
 
 ## Dependencies
@@ -144,14 +141,14 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 | Ranking budget and order | `HomeRankingBudgetTest`, `HomeShowsOrderLogicTest`, `HomeUiAssemblyLogicTest` |
 | Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
 | Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
-| Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest`, `PromoHeroCardsTest` |
-| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromoCarouselTest`, `HeroPagesTest`, `HeroPromoArtTest` |
-| Discovery and sections | `HomeDiscoverySectionsFeedTest`, `HomeDiscoveryFeedSpacingTest`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
-| Brief | `HomeViewModelBriefingTest`, `HomeBriefingRefreshTest`, `DailyBriefingCardTest` |
+| Hero styles | `*HeroCard*Test`, `BlockHeroColorsTest` |
+| Hero skeletons and carousel | `*HeroSkeleton*Test`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromo*Test`, `HeroPagesTest` |
+| Discovery and sections | `HomeDiscovery*Test`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
+| Brief | `*Briefing*Test` |
 | NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
 | Startup and loading | `HomeCacheRestoreGateTest`, `HomeRevealStageTest`, `HomeLoadingRevealTest` |
-| Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHomeLeadingSectionsTest`, `TabletHomeRefinementTest` |
-| Campaign logo | `HomeCampaignLogoTest` |
+| Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHome*Test` |
+| Campaigns | `HomeCampaign*Test`, `CampaignPillFitTest` |
 
 ```bash
 ./gradlew :feature:home:testDebugUnitTest

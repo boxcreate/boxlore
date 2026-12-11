@@ -13,7 +13,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalResources
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 
 /**
@@ -38,11 +41,21 @@ data class HeroPromoUi(
     val position: CampaignHeroPosition,
     /** How many times [HeroPromoArt.animation] plays before it rests on the still, 1 to 3. */
     val loops: Int = 1,
+    /** The listener's rules moved the slide to the hero's last page ([CampaignHeroOutcome.END]). */
+    val atEnd: Boolean = false,
+    /** Where the slide's × sends it; null draws no × (it would change nothing). */
+    val closesTo: CampaignHeroOutcome? = null,
 ) {
     companion object {
-        /** The hero slide of [campaign] drawn with [art], or null when it has no hero entry or its art is not decoded. */
-        fun from(campaign: ActiveCampaign?, art: HeroPromoArt?): HeroPromoUi? {
+        /**
+         * The hero slide of [campaign] drawn with [art] where [presence] puts it, or null when it has no
+         * hero entry, its art is not decoded, or the listener's rules took it out of the hero. Without a
+         * presence (previews, tests) it sits at its payload position with no ×.
+         */
+        fun from(campaign: ActiveCampaign?, art: HeroPromoArt?, presence: CampaignPresence? = null): HeroPromoUi? {
             val hero = campaign?.hero ?: return null
+            val shown = presence?.takeIf { it.key == campaign.key }
+            if (presence != null && shown?.heroShown != true) return null
             return HeroPromoUi(
                 key = campaign.key.digest,
                 art = art ?: return null,
@@ -55,17 +68,27 @@ data class HeroPromoUi(
                 cta = hero.cta,
                 position = hero.position,
                 loops = hero.loops,
+                atEnd = shown?.hero == CampaignHeroOutcome.END,
+                closesTo = shown?.heroOnClose?.takeIf { it != shown.hero },
             )
         }
     }
 }
 
 /**
- * The hero slide with what opening it ([onOpen]) and its first showing with Home resumed ([onShown])
- * do, and whether its animation has had its one play ([plays]).
+ * The hero slide with what opening it ([onOpen]), its first showing with Home resumed ([onShown]),
+ * becoming the main card with Home resumed ([onSeen]) and its × ([onClose]) do, and whether its
+ * animation has had its one play ([plays]).
  */
 @Stable
-class HeroPromo(val ui: HeroPromoUi, val onOpen: () -> Unit, val onShown: () -> Unit = {}, val plays: HeroPromoPlays = HeroPromoPlays())
+class HeroPromo(
+    val ui: HeroPromoUi,
+    val onOpen: () -> Unit,
+    val onShown: () -> Unit = {},
+    val plays: HeroPromoPlays = HeroPromoPlays(),
+    val onSeen: () -> Unit = {},
+    val onClose: () -> Unit = {},
+)
 
 /** The campaign slide Home's hero shows; null while no campaign with a hero entry is showing. */
 val LocalHeroPromo = staticCompositionLocalOf<HeroPromo?> { null }
@@ -77,21 +100,29 @@ val LocalHeroPromoPending = staticCompositionLocalOf { false }
 internal fun heroPromoPending(campaign: ActiveCampaign?): Boolean = HeroPromoArtCache.pending(campaign?.let(HeroPromoArtCache::keyOf))
 
 /**
- * The hero slide of the campaign shown since the last presentation boundary, opening its page and
- * reporting its showing for the hero entry. Null without a campaign hero, and until its art is
- * decoded at card size, so the slide never draws without it; art that fails to decode leaves the
+ * The hero slide of the campaign shown since the last presentation boundary ([boundary]), where
+ * [presence] puts it, opening its page, reporting its showing for the hero entry and its sessions, and taking its ×.
+ * Null without a campaign hero, once the listener's rules took it out of the hero, and until its art
+ * is decoded at card size, so the slide never draws without it; art that fails to decode leaves the
  * slide out.
  */
 @Composable
-internal fun rememberHeroPromo(campaign: ActiveCampaign?, onOpen: (CampaignEntry) -> Unit, onShown: (CampaignEntry) -> Unit): HeroPromo? {
-    val open by rememberUpdatedState(onOpen)
-    val shown by rememberUpdatedState(onShown)
+internal fun rememberHeroPromo(campaign: ActiveCampaign?, presence: CampaignPresence?, actions: HomeCampaignActions, boundary: Int = 0): HeroPromo? {
+    val current by rememberUpdatedState(actions)
     val key = campaign?.let(HeroPromoArtCache::keyOf)
     val art = rememberHeroPromoArt(campaign, key)
-    return remember(campaign, art) {
-        HeroPromoUi.from(campaign, art)?.let { ui ->
-            // The played mark outlives Home's screen, so coming back never plays the slide again.
-            HeroPromo(ui, onOpen = { open(CampaignEntry.HERO) }, onShown = { shown(CampaignEntry.HERO) }, plays = key?.let(HeroPromoArtCache::plays) ?: HeroPromoPlays())
+    // A new slide each boundary, so a hero that stays the main card across one still counts the new session.
+    return remember(campaign, art, presence, boundary) {
+        HeroPromoUi.from(campaign, art, presence)?.let { ui ->
+            HeroPromo(
+                ui,
+                onOpen = { current.onOpen(CampaignEntry.HERO) },
+                onShown = { current.onShown(CampaignEntry.HERO) },
+                // The played mark outlives Home's screen, so coming back never plays the slide again.
+                plays = key?.let(HeroPromoArtCache::plays) ?: HeroPromoPlays(),
+                onSeen = { current.onHeroSeen() },
+                onClose = { current.onClose(CampaignSurface.HERO) },
+            )
         }
     }
 }
