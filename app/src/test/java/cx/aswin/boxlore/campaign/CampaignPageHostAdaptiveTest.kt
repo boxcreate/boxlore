@@ -357,10 +357,12 @@ class CampaignPageHostAdaptiveTest {
     fun `a screen opened from a plain page keeps its own icons, and coming back gives the page its icons again`() {
         val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
         lateinit var nav: NavHostController
+        compose.runOnUiThread { systemBars().isAppearanceLightNavigationBars = true }
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 nav = rememberNavController()
-                NavHost(nav, startDestination = "campaign") {
+                NavHost(nav, startDestination = "home") {
+                    composable("home") {}
                     composable("campaign") { entry ->
                         CampaignPageHost(plain, RecordingCampaignHost(), isOnline = { true }, onClose = {}, isCovered = { nav.isCampaignPageCovered(entry) })
                     }
@@ -368,6 +370,7 @@ class CampaignPageHostAdaptiveTest {
                 }
             }
         }
+        compose.runOnIdle { nav.navigate("campaign") }
         compose.waitForIdle()
         val page = pages.created.single()
         compose.runOnIdle {
@@ -387,6 +390,10 @@ class CampaignPageHostAdaptiveTest {
         compose.waitForIdle()
         assertFalse(systemBars().isAppearanceLightStatusBars)
         assertFalse(systemBars().isAppearanceLightNavigationBars)
+        // Closing the page after that round trip gives back the navigation icons from before it opened.
+        compose.runOnIdle { nav.popBackStack() }
+        compose.waitForIdle()
+        assertTrue(systemBars().isAppearanceLightNavigationBars)
     }
 
     private fun systemBars() = WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
@@ -451,6 +458,14 @@ class CampaignPageHostAdaptiveTest {
         }
         compose.waitForIdle()
         assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+        // The window shrinks under the held page (split screen, a fold): the page no longer covers the
+        // navigation bar, so it gets the backdrop's icons; growing back gives the page's again.
+        window.value = BoxloreWindowLayout(360f, 100f)
+        compose.waitForIdle()
+        assertTrue(systemBars().isAppearanceLightNavigationBars)
+        window.value = BoxloreWindowLayout(360f, 740f)
+        compose.waitForIdle()
         assertFalse(systemBars().isAppearanceLightNavigationBars)
         compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { up() }
         compose.waitForIdle()

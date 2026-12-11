@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -231,7 +232,9 @@ internal fun grabberColorOn(background: Color): Color =
 internal class CampaignSwipe(private val scope: CoroutineScope, private val close: () -> Unit) {
     var offset by mutableFloatStateOf(0f)
         private set
-    var height = 0f
+
+    /** The frame's height; state, so the bar icons follow a resize while a finger holds the page. */
+    var height by mutableFloatStateOf(0f)
     private var settling: Job? = null
 
     /** Set once the page is closing, by a swipe or by TalkBack; nothing moves or closes it again. */
@@ -366,8 +369,9 @@ private fun CampaignPageSystemBars(icons: CampaignBarIcons, isCovered: () -> Boo
     val restoreStatus by rememberUpdatedState(!LocalEffectiveDarkTheme.current)
     val ownsNow by rememberUpdatedState(owns)
     val covered by rememberUpdatedState(isCovered)
-    // Read before this page sets them: what enableEdgeToEdge (or the screen below) chose.
-    val restoreNavigation = remember(controller, owns) { controller.isAppearanceLightNavigationBars }
+    // Read before this page sets them: what enableEdgeToEdge (or the screen below) chose. Saved with
+    // the entry, so coming back from a screen opened on top doesn't read the page's own icons instead.
+    val restoreNavigation = rememberSaveable(owns) { controller.isAppearanceLightNavigationBars }
     DisposableEffect(controller, owns) {
         onDispose {
             // A screen opened on top set its own icons as it entered; restoring now would undo them.

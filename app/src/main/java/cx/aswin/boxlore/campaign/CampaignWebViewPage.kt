@@ -132,8 +132,9 @@ private const val PAGE_COLOR_SCRIPT =
         "for(var i=0;i<m.length&&t===null;i++){var q=m[i].getAttribute('media');" +
         "if(!q||window.matchMedia(q).matches)t=m[i].getAttribute('content');}" +
         "function bg(e){return e?getComputedStyle(e).backgroundColor:null;}" +
-        // A named or other CSS colour is turned into rgb() by the browser itself.
-        "function norm(c){if(!c)return null;var d=document.createElement('i');d.style.color=c;if(!d.style.color)return null;" +
+        // A named or other CSS colour is turned into rgb() by the browser itself; inline !important keeps page styles off it.
+        "function norm(c){if(!c)return null;var d=document.createElement('i');d.style.setProperty('color',c,'important');" +
+        "if(!d.style.color)return null;" +
         "(document.body||document.documentElement).appendChild(d);var r=getComputedStyle(d).color;d.remove();return r;}" +
         "return [bg(document.body),bg(document.documentElement),norm(t)];})()"
 
