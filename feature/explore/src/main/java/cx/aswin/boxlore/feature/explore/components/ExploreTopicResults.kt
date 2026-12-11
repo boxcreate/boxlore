@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.explore.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,24 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
+import androidx.compose.material.icons.rounded.SportsBaseball
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -49,7 +68,10 @@ import cx.aswin.boxlore.feature.explore.orderedExploreItems
 
 /**
  * Topic destinations retain the catalog's ordering and card positions. A collection refused until
- * this phone passes the quick check ([check]) offers the check instead of Try again.
+ * this phone passes the quick check ([check]) offers the check instead of Try again. The heading
+ * shows [titleRes] in the app's language (else [title]) and looks its mood up by [vibeId] (its icon
+ * and translated subtitle); a server row's collection that isn't a mood shows its [iconName] and no
+ * subtitle.
  */
 @Suppress("LongParameterList") // The collection's answer and the actions for each of its states.
 internal fun LazyStaggeredGridScope.exploreTopicResults(
@@ -62,9 +84,12 @@ internal fun LazyStaggeredGridScope.exploreTopicResults(
     onRetry: () -> Unit = {},
     check: ExploreQuickCheck = ExploreQuickCheck(),
     onStartCheck: () -> Unit = {},
+    vibeId: String? = null,
+    iconName: String? = null,
+    @StringRes titleRes: Int? = null,
 ) {
     item(key = "topic_heading", span = StaggeredGridItemSpan.FullLine) {
-        ExploreTopicHeading(title)
+        ExploreTopicHeading(titleRes?.let { stringResource(it) } ?: title, vibeId, iconName)
     }
     when {
         loading && podcasts.isEmpty() -> items(6, key = { "topic_loading_$it" }) { index ->
@@ -118,9 +143,9 @@ internal fun LazyStaggeredGridScope.exploreTopicResults(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ExploreTopicHeading(title: String) {
-    val mood = remember(title) { CuratedMoods.all.find { it.title == title } }
-    val icon = remember(mood?.id) { moodIconForId(mood?.id.orEmpty()) }
+private fun ExploreTopicHeading(title: String, vibeId: String?, iconName: String?) {
+    val mood = remember(vibeId) { vibeId?.let(CuratedMoods::byId) }
+    val icon = remember(mood?.id, iconName) { mood?.let { moodIconForId(it.id) } ?: topicIconForName(iconName) }
     val shape = MaterialShapes.Cookie6Sided.toShape()
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
@@ -146,9 +171,7 @@ private fun ExploreTopicHeading(title: String) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
-            mood?.subtitle?.let { subtitle ->
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            mood?.let { Text(stringResource(it.subtitleRes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -186,3 +209,29 @@ internal fun ExploreTopicToolbar(onBack: () -> Unit, onSearch: () -> Unit, modif
         }
     }
 }
+
+/**
+ * The heading icon for a server row's collection by its icon name (the names Home's rows use),
+ * drawn from the same icon family as the mood chips; any other name draws the generic one.
+ */
+internal fun topicIconForName(name: String?): ImageVector = topicIcons[name?.lowercase()] ?: Icons.Rounded.AutoAwesome
+
+private val topicIcons: Map<String, ImageVector> =
+    mapOf(
+        "headlines" to Icons.Rounded.Newspaper,
+        "uplifting" to Icons.Rounded.Bolt,
+        "business" to Icons.Rounded.Work,
+        "science" to Icons.Rounded.Science,
+        "technology" to Icons.Rounded.Computer,
+        "creativity" to Icons.Rounded.Palette,
+        "comedy" to Icons.Rounded.SentimentVerySatisfied,
+        "screen" to Icons.Rounded.Movie,
+        "sports" to Icons.Rounded.SportsBaseball,
+        "true_crime" to Icons.Rounded.Fingerprint,
+        "history" to Icons.Rounded.AccountBalance,
+        "mystery" to Icons.Rounded.Visibility,
+        "commute" to Icons.Rounded.DirectionsCar,
+        "learning" to Icons.Rounded.Psychology,
+        "conversation" to Icons.Rounded.RecordVoiceOver,
+        "explore" to Icons.Rounded.Explore,
+    )

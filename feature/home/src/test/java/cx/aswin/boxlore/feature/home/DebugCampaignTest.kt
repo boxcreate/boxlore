@@ -1,16 +1,25 @@
 package cx.aswin.boxlore.feature.home
 
+import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
+import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRecord
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRejectReason
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRejection
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.catalog.campaign.CampaignState
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
+import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 /** The Flags tab shows each stored campaign record, warns about content changed without a rev bump and names the last refusal. */
 class DebugCampaignTest {
@@ -75,6 +84,38 @@ class DebugCampaignTest {
         val rejection = requireNotNull(readout.lastRejection)
         assertTrue(rejection.contains(CampaignRejectReason.ASSET_HASH.wire) && rejection.contains(digest.take(8)))
         assertTrue(readout.records.isEmpty())
+    }
+
+    @Test
+    fun `the readout follows what the repository learns later, and only an allowed Apply now runs`(@TempDir dir: File) = runBlocking {
+        val repository =
+            CampaignRepository(
+                store = CampaignStore(File(dir, CampaignStore.FILE_NAME)),
+                files = CampaignAssetStore(File(dir, "assets")),
+                source = { _, _ -> CampaignFetchResult.Failed("offline") },
+                artDecoder = null,
+                webViewProbe =
+                object : CampaignWebViewProbe {
+                    override fun currentVersion(): Long = 1L
+
+                    override fun probe(): CampaignProbe = CampaignProbe(true, 1L)
+                },
+                events = { _, _, _ -> },
+                versionCode = 1_000,
+                languageTag = { null },
+                clock = { NOW_MS },
+            )
+        var opened = 0
+        val denied = CampaignDebugAccess({ repository.also { opened++ } }, canApplyNow = false)
+        val allowed = CampaignDebugAccess({ repository }, canApplyNow = true)
+
+        assertTrue(allowed.readout(NOW_MS).records.isEmpty())
+        repository.onFlagsLoaded(valid)
+        assertEquals(1, allowed.readout(NOW_MS).records.size, "a later read shows the newly learned spec")
+
+        assertNull(denied.applyNow(NOW_MS))
+        assertEquals(0, opened, "a build without Apply now never touches the repository")
+        assertEquals(1, requireNotNull(allowed.applyNow(NOW_MS)).records.size)
     }
 
     private companion object {

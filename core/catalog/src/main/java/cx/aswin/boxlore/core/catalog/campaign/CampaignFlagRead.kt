@@ -82,7 +82,9 @@ sealed interface CampaignFlagRead {
             if (schema == null || schema.compareTo(CampaignSpecParser.SCHEMA.toBigDecimal()) != 0) return false
             val minVersion = candidate["minVersionCode"] as? JsonPrimitive ?: return true
             val needed = minVersion.takeUnless { it.isString }?.content?.toBigDecimalOrNull() ?: return true
-            return needed <= versionCode.toBigDecimal()
+            // Only a positive whole number in Int range may skip a candidate; anything else goes to strict validation.
+            val whole = runCatching { needed.intValueExact() }.getOrNull()?.takeIf { it >= 1 } ?: return true
+            return whole <= versionCode
         }
 
         private fun rawDigest(payload: Any?): String = CampaignJson.sha256Hex(payload?.toString() ?: "")

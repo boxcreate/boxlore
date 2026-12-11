@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_privacy_title">Privacidad</string>
+    <!-- Link at the end of the Privacy page; opens the full privacy policy on boxlore's website -->
+    <string name="settings_privacy_full_policy">Leer la política de privacidad completa</string>
 </resources>

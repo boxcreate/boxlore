@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.feature.player.v2
 
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -82,15 +81,11 @@ import cx.aswin.boxlore.feature.player.v2.logic.calculateAdaptivePlayerBounds
 import cx.aswin.boxlore.feature.player.v2.logic.calculateAdaptivePlayerCornerRadius
 import cx.aswin.boxlore.feature.player.v2.logic.calculatePlayerSheetGeometry
 import cx.aswin.boxlore.feature.player.v2.logic.isPlayerSheetInteractionActive
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 enum class PlayerSheetValue { Collapsed, Expanded }
 
@@ -217,7 +212,9 @@ fun PlayerSheetScaffold(
     val isExpanded = sheetState.currentValue == PlayerSheetValue.Expanded
     PlayerSheetSettledEffects(sheetState, haptics, episode, podcast)
     PlayerSheetExternalExpansion(sheetState, layout.expandTrigger, actions.onExpandRequestHandled)
+    PlayerSheetHostCollapse(sheetState, presentation)
     PlayerSheetPredictiveBack(
+        fullPlayerComposed = geometry.fullPlayerComposed,
         enabled = isExpanded && !isFullscreenVideo,
         sheetState = sheetState,
         collapsedTargetY = layout.collapsedTargetY,
@@ -294,7 +291,12 @@ private data class PlayerSheetGeometry(
     val compactFraction: Float = 0f,
     val cookieFraction: Float = 0f,
     val compactRotation: State<Float>? = null,
-)
+) {
+    /** The full player is composed from the first sliver of expansion, before its fade shows. */
+    val fullPlayerComposed: Boolean get() = expansionFraction > FULL_PLAYER_COMPOSED_FRACTION
+}
+
+private const val FULL_PLAYER_COMPOSED_FRACTION = 0.001f
 
 private data class PlayerSheetContentState(
     val playerState: cx.aswin.boxlore.core.playback.PlayerState,
@@ -544,7 +546,7 @@ private fun PlayerSheetLayers(
         )
         FullPlayerLayer(
             // Prepare the final-size content before its eased fade becomes visible.
-            visible = geometry.expansionFraction > 0.001f,
+            visible = geometry.fullPlayerComposed,
             geometry = geometry,
             content = content,
             resources = resources,
@@ -796,52 +798,6 @@ private fun updatePlayerSession(
     } else {
         cx.aswin.boxlore.core.analytics.PlayerSessionAggregator
             .endSession()
-    }
-}
-
-@Composable
-private fun PlayerSheetExternalExpansion(
-    sheetState: AnchoredDraggableState<PlayerSheetValue>,
-    expandTrigger: Long,
-    onHandled: (Long) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val currentOnHandled by rememberUpdatedState(onHandled)
-    LaunchedEffect(expandTrigger) {
-        if (expandTrigger > 0L) {
-            // The expansion runs in the sheet's own scope: clearing the request restarts this effect.
-            scope.launch {
-                try {
-                    sheetState.animateTo(PlayerSheetValue.Expanded)
-                } finally {
-                    // Handled once it settles or a drag takes over. A sheet that leaves composition
-                    // first keeps the request, so the sheet composed next opens the player instead.
-                    if (scope.isActive) currentOnHandled(expandTrigger)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerSheetPredictiveBack(
-    enabled: Boolean,
-    sheetState: AnchoredDraggableState<PlayerSheetValue>,
-    collapsedTargetY: Float,
-) {
-    PredictiveBackHandler(enabled = enabled) { progress ->
-        try {
-            progress.collect { backEvent ->
-                val target = collapsedTargetY * 0.2f * backEvent.progress
-                sheetState.dispatchRawDelta(target - sheetState.requireOffset())
-            }
-            sheetState.animateTo(PlayerSheetValue.Collapsed)
-        } catch (exception: CancellationException) {
-            withContext(NonCancellable) {
-                sheetState.animateTo(PlayerSheetValue.Expanded)
-            }
-            throw exception
-        }
     }
 }
 

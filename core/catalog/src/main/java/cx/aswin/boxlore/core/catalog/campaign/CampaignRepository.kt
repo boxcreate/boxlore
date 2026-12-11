@@ -61,8 +61,8 @@ class CampaignRepository(
     suspend fun onFlagsLoaded(read: CampaignFlagRead) {
         mutex.withLock {
             val change = CampaignLifecycle.learn(state(), read, clock()) { record -> canRearm(record) }
-            save(change.state)
-            change.report?.let { events.rejected(change.reportFor?.id, change.reportFor?.rev, it.reason) }
+            // Reported only once saved: an unsaved change is learned again, and reported, on the next read.
+            if (save(change.state)) change.report?.let { events.rejected(change.reportFor?.id, change.reportFor?.rev, it.reason) }
         }
     }
 
@@ -131,13 +131,14 @@ class CampaignRepository(
      */
     suspend fun runPendingWork(): Long? =
         mutex.withLock {
-            val decoder = artDecoder ?: return@withLock null
             val now = clock()
             var state = CampaignLifecycle.prune(state(), now)
             save(state)
             // The campaign on screen keeps its files until the next boundary, even when superseded.
             val onScreen = active.value?.files.orEmpty().map { it.name.substringBefore('.') }
             files.retainOnly(CampaignLifecycle.keptHashes(state) + onScreen)
+            // Clean-up runs on every build; preparing needs the art decoder.
+            val decoder = artDecoder ?: return@withLock null
             preparer.reprobeArmed(state)?.let { state = it }
             val pending = state.records.lastOrNull { it.status == CampaignStatus.PENDING && now < it.spec.endsAtMs }
             pending?.let { preparer.prepare(state, it, decoder, now, skipDelay) }
@@ -157,9 +158,11 @@ class CampaignRepository(
 
     private fun state(): CampaignState = loaded ?: store.read().also { loaded = it }
 
-    private fun save(state: CampaignState) {
-        loaded = state
-        store.write(state)
+    /** Saves [state] and makes it current; false when the write failed and the last saved state stays current. */
+    private fun save(state: CampaignState): Boolean {
+        val written = store.write(state)
+        if (written) loaded = state
+        return written
     }
 
     companion object {

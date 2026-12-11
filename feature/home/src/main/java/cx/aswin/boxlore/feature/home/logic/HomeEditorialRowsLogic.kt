@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.home.logic
 
+import androidx.annotation.StringRes
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
 import cx.aswin.boxlore.core.catalog.content.CuratedMood
 import cx.aswin.boxlore.core.catalog.content.CuratedMoods
@@ -9,9 +10,11 @@ import cx.aswin.boxlore.feature.home.HomeEditorialRow
 
 internal data class HomeEditorialRowDefinition(
     val providerId: String,
+    /** The mood's English title, which analytics records; listeners see [titleRes]. */
     val title: String,
     val subtitle: String,
     val icon: HomeEditorialIcon,
+    @StringRes val titleRes: Int,
 )
 
 internal fun editorialRowDefinitionsFor(daypart: ContentDaypart): List<HomeEditorialRowDefinition> = CuratedMoods.forDaypart(daypart).map { it.toHomeDefinition() }
@@ -51,6 +54,7 @@ internal fun buildHomeEditorialRows(
                 subtitle = definition.subtitle,
                 icon = definition.icon,
                 podcasts = podcasts,
+                titleRes = definition.titleRes,
             )
         }
     }
@@ -61,6 +65,7 @@ private fun CuratedMood.toHomeDefinition(): HomeEditorialRowDefinition = HomeEdi
     title = title,
     subtitle = subtitle,
     icon = homeEditorialIconForMood(id),
+    titleRes = titleRes,
 )
 
 private fun homeEditorialIconForMood(moodId: String): HomeEditorialIcon = when (moodId) {

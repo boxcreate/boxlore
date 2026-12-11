@@ -2,26 +2,26 @@
 
 ## Purpose
 
-Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), the Brief card, discovery sections, the NPS survey and review prompt, and the debug screen. It presents data from injected core dependencies and does not own settings, catalog engines, ranking models, playback services, download workers, preference storage or Room schemas.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, NPS survey and review prompt, and debug screen. It presents injected core data and does not own settings, catalog engines, ranking models, playback services, download workers, preference storage or Room schemas.
 
 ## Public API
 
-- `HomeRoute`: the Home destination on the app's `home` route. It calls `onInitialContentReady` once the first loaded feed has committed two frames.
+- `HomeRoute`: the Home destination on the app's `home` route; calls `onInitialContentReady` once the first loaded feed has committed two frames.
 - `HomeScreen`, `HomeScreenCallbacks`, `HomeFeedCallbacks`, `HomeUiState`, `HomePlaybackUi` and `HomeSheetUi`: the screen and its state, used by app shell tests.
 - `HomeViewModel`, built by `HomeViewModelAssembler` (`create` / `factory`) from `HomeViewModelDeps`.
 - `SmartHeroItem` and `HeroType`: hero items passed to the app's navigation.
-- `HeroStylePreview`: any hero style scaled into given bounds, for the Settings previews.
+- `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
 
 ## Your shows
 
-- The cover picker lists subscriptions. Up to five pinned shows lead in pin order, then the ranked order. With more than one show, Mix comes first; with one, that show is selected.
+- The cover picker lists subscriptions. Up to five pinned shows lead in pin order, then ranked order. With more than one show, Mix comes first; with one, that show is selected.
 - Long-pressing a cover opens a Pin / Unpin menu; a sixth pin is refused with a snackbar. Pins go through `UserPreferencesRepository.toggleHomePinnedPodcastId`.
-- The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update the covers at once without scoring.
+- The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update covers at once without scoring.
 - The mix heading defaults to **Daily Mix**. It becomes a Daily / Offline dropdown only with at least two subscriptions and one unfinished downloaded episode; the choice persists.
 - Offline lists unfinished downloads newest first, capped, and links to Library Downloads. The header play button queues the selected mix with `PlaybackEntryPoint.HOME_MIXTAPE`.
-- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished ones among the newest 50, or for a show heard in order, the one in progress and the unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left the latest show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
+- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest episodes show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
 - The selected show's episode list has one writer, the selected-show collector (`observeSelectedPodcast` in `HomeViewModelSelected.kt`). Base Home updates carry the list over (`withSelectedShowFrom`) instead of replacing it.
 - The selected list reloads in place when its feed refreshes (`HomeForegroundSyncLogic`).
 - Serial next-up and catch-up read listening under every ID of a show and episode (`Podcast.listenerShowIds`, `HomeSerialLogic.idInList`, `HomeCatchUpLogic.underEveryId`); see [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md).
@@ -40,7 +40,7 @@ Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes,
 
 ## Hero styles
 
-The carousel shows Resume, then new episodes (newest first, grouped into a collection card when there are several), then Spotlight chart or trending picks (`HomeHeroLogic`). The style comes from `HeroCardStyle` in `:core:prefs` through `LocalHeroCardStyle`; style settings are described in [`feature/settings/README.md`](../settings/README.md).
+The carousel shows Resume, then new episodes (newest first, grouped into a collection card when there are several), then Spotlight chart or trending picks (`HomeHeroLogic`). The style comes from `HeroCardStyle` in `:core:prefs` through `LocalHeroCardStyle`; style settings: [`feature/settings/README.md`](../settings/README.md).
 
 - **Block** (`HeroCard`, `HeroGridCard`): a solid colour card beside a square cover.
 - **Cover** (`CoverHeroCards.kt`), the default: the cover fills the card and fades into a shade behind the words.
@@ -60,9 +60,9 @@ Shared rules:
 ## Discovery and switchable sections
 
 - Below Your shows: **Because you like**, **Picked for you**, time-of-day picks under a daypart greeting, and **Explore shows** with genre chips.
-- The Brief, Picked for you, Because you like and the time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`). Hero, Your shows and Explore shows always stay.
-- Each switchable section loads through `collectDiscoverySection`, keyed on its region, languages or daypart; an off section clears with no request.
-- Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps the shown picks and saves nothing (`applyHomeRecommendations`).
+- The Brief, Picked for you, Because you like and time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`); the rest always stay.
+- Non-Brief switchable sections load through `collectDiscoverySection`, keyed on their region, languages or daypart; off clears it with no request. With `home_server_rows` on, one server answer gives the time-of-day header and rows when drawable, else the built-in section shows (`HomeSectionController` decides when to ask, `HomeSectionLogic` what to draw; [details](../../docs/recommendation-system.md)).
+- Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps shown picks and saves nothing (`applyHomeRecommendations`).
 - The Because you like seed rotates across morning, afternoon and night slots (`BecauseYouLikeRotationLogic`); a show picked in `ChangeRecommendationPodcastSheet` stays until reset.
 
 ## Brief
@@ -89,7 +89,7 @@ Shared rules:
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). Home-specific tablet behaviour: `TabletHomeLeadingSections` pairs Your shows with the Brief; on wide windows the Your shows picker becomes a sidebar beside its content, scrolling past four rows (`TabletYourShowsModule.kt`); recommendations become one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps rail and show-list scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; on wide windows the Your shows picker becomes a sidebar beside its content, scrolling past four rows (`TabletYourShowsModule.kt`); recommendations become one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps rail and show-list scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
 
 ## Internal structure
 
@@ -117,14 +117,14 @@ src/main/java/cx/aswin/boxlore/feature/home/
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
 - Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
-- Feature modules never depend on other features, and never call PostHog directly; analytics go through `:core:analytics`.
+- Feature modules never depend on other features or call PostHog directly; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
 ## Threading / lifecycle
 
 - `HomeViewModel` is scoped to the Home navigation entry; its dependencies are application-scoped instances from app wiring.
 - The Home pipeline, section loaders and recommendation parsing and scoring run on `Dispatchers.Default`; network and database work goes through injected suspend APIs.
-- UI state is exposed as flows that Compose collects on the main thread.
+- UI state is exposed as flows Compose collects on the main thread.
 - `collectDiscoverySection` collects with `collectLatest`, so switching a section off or changing its key cancels the request in flight.
 
 ## Persistence & identity
@@ -132,11 +132,11 @@ src/main/java/cx/aswin/boxlore/feature/home/
 - This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `home_pinned_podcast_ids` (pins), `home_mix_mode` (Daily / Offline) and `home_hero_card_style` (hero style).
 - Episode IDs, `rss:` IDs, ranking rows, download entries and media IDs are owned by core modules.
 - Stable Compose test tags: `home_settings_button` (used by Maestro), `nps_survey_sheet`, `nps_survey_answer`, `nps_score_0`…`nps_score_10`.
-- Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
+- Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events: [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
 ## Testing notes
 
-Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI.
+Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI.
 
 | Area | Tests |
 | :--- | :--- |

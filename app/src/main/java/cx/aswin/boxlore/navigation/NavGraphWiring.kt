@@ -23,9 +23,9 @@ private val TRANSITION_EASING = FastOutSlowInEasing
 // Navigation route constants
 // ---------------------------------------------------------------------------
 
-/** Nav graph route pattern for the Explore tab root. */
+/** Nav graph route pattern for the Explore tab root; a link's `query` opens it searching ([applyExploreLinkQuery]). */
 internal const val ExploreTabRoutePattern =
-    "explore?category={category}&entryPoint={entryPoint}&tab={tab}"
+    "explore?category={category}&entryPoint={entryPoint}&tab={tab}&query={query}"
 
 /** Concrete explore navigation target used by the bottom-nav tab. */
 internal const val ExploreBottomNavRoute = "explore?entryPoint=bottom_nav"
@@ -62,11 +62,7 @@ internal fun snapshotNavBackStack(navController: NavController): List<androidx.n
  */
 internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx.navigation.NavBackStackEntry>,): String {
     val route = currentRoute ?: return "home"
-    return when {
-        route == "home" -> "home"
-        route.startsWith("learn") -> "learn"
-        route.startsWith("explore") -> "explore"
-        route.startsWith("library") -> "library"
+    return ownerBottomNavTab(route) ?: when {
         route.startsWith("settings") ||
             route.startsWith("debug") ||
             route.startsWith("podcast") ||
@@ -81,14 +77,18 @@ internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx
 internal fun resolveBottomNavTabFromBackStack(backStack: List<androidx.navigation.NavBackStackEntry>,): String {
     for (i in backStack.size - 2 downTo 0) {
         val prior = backStack.getOrNull(i)?.destination?.route ?: continue
-        when {
-            prior.startsWith("learn") -> return "learn"
-            prior.startsWith("explore") -> return "explore"
-            prior.startsWith("library") -> return "library"
-            prior == "home" -> return "home"
-        }
+        ownerBottomNavTab(prior)?.let { return it }
     }
     return "home"
+}
+
+/** The tab whose own pages include [route], its first page or one inside it; null for a screen that opens over any tab. */
+internal fun ownerBottomNavTab(route: String): String? = when {
+    route == "home" -> "home"
+    route.startsWith("learn") -> "learn"
+    route.startsWith("explore") -> "explore"
+    route.startsWith("library") -> "library"
+    else -> null
 }
 
 /**
@@ -96,7 +96,7 @@ internal fun resolveBottomNavTabFromBackStack(backStack: List<androidx.navigatio
  *
  * Rules:
  * - Hidden if onboarding is not completed.
- * - Hidden while on the player or onboarding routes.
+ * - Hidden while on the player, onboarding or a full-window route ([isFullWindowRoute]).
  * - Hidden if the current destination was opened from onboarding (e.g. account setup).
  */
 internal fun shouldShowBottomNav(
@@ -108,8 +108,12 @@ internal fun shouldShowBottomNav(
     return onboardingCompleted &&
         !route.startsWith("player") &&
         route != "onboarding" &&
+        !isFullWindowRoute(route) &&
         !isFromOnboarding
 }
+
+/** A route that takes the whole window (a campaign page): no navigation bar, rail or player chrome over it. */
+internal fun isFullWindowRoute(route: String?): Boolean = route.isCampaignRoute()
 
 /** Restored playback may become available during sign-in; account UI still owns the viewport. */
 internal fun shouldShowPlayerChrome(isAccountActive: Boolean, isFromOnboarding: Boolean, isSupportActive: Boolean, isModeSwitching: Boolean): Boolean =

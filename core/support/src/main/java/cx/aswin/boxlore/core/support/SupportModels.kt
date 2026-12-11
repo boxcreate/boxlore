@@ -45,6 +45,8 @@ data class OutgoingFeedback(
     val photoIds: List<String> = emptyList(),
     /** The same key for a retry of the same message, so the API saves it once. */
     val requestId: String? = null,
+    /** The boxlore message whose link opened the form, when one did; not sent when null. */
+    val source: String? = null,
 )
 
 sealed interface SendResult {

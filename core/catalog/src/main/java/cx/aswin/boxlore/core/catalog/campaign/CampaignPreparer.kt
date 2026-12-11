@@ -21,7 +21,7 @@ internal class CampaignPreparer(
     private val events: CampaignEvents,
     private val random: Random,
     private val clock: () -> Long,
-    private val save: (CampaignState) -> Unit,
+    private val save: (CampaignState) -> Boolean,
 ) {
     /** Returns how long to wait before trying again in this process, or null when done or waiting for a later day. */
     suspend fun prepare(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder, nowMs: Long, skipDelay: Boolean): Long? {
@@ -30,13 +30,13 @@ internal class CampaignPreparer(
         val missing = record.spec.assets.filterNot(files::has)
         if (missing.isNotEmpty()) {
             val delayMs = state.downloadDelayMs ?: random.nextLong(CampaignLifecycle.MAX_DOWNLOAD_DELAY_MS + 1)
-            if (state.downloadDelayMs == null) state = state.copy(downloadDelayMs = delayMs).also(save)
+            if (state.downloadDelayMs == null) state = state.copy(downloadDelayMs = delayMs).also { save(it) }
             val readyAt = record.learnedAtMs + delayMs
             if (!skipDelay && nowMs < readyAt) return readyAt - nowMs
             val day = Instant.ofEpochMilli(nowMs).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
             if (!CampaignLifecycle.attemptsLeft(record, day)) return null
             record = CampaignLifecycle.countAttempt(record, day)
-            state = CampaignLifecycle.replace(state, record).also(save)
+            state = CampaignLifecycle.replace(state, record).also { save(it) }
             when (val failure = download(missing, record.spec.id)) {
                 null -> Unit
                 is CampaignFetchResult.Rejected -> return reject(state, record, failure.reason)
@@ -75,13 +75,12 @@ internal class CampaignPreparer(
     fun reprobeArmed(state: CampaignState): CampaignState? {
         val armed = state.armed ?: return null
         if (armed.probe?.webViewVersion == webViewProbe.currentVersion()) return null
-        return CampaignLifecycle.replace(state, armed.copy(probe = webViewProbe.probe())).also(save)
+        return CampaignLifecycle.replace(state, armed.copy(probe = webViewProbe.probe())).also { save(it) }
     }
 
     private fun reject(state: CampaignState, record: CampaignRecord, reason: CampaignRejectReason): Long? {
         val change = CampaignLifecycle.reject(state, record.key.digest, reason, clock(), record.key)
-        save(change.state)
-        change.report?.let { events.rejected(record.key.id, record.key.rev, it.reason) }
+        if (save(change.state)) change.report?.let { events.rejected(record.key.id, record.key.rev, it.reason) }
         return null
     }
 

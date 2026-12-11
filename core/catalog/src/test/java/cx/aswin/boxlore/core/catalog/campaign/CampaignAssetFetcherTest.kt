@@ -12,6 +12,7 @@ import okio.Buffer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -74,6 +75,8 @@ class CampaignAssetFetcherTest {
 
         assertInstanceOf(CampaignFetchResult.Stored::class.java, fetch())
         assertEquals(1, server.requestCount)
+        // The same hash and size asked for as another kind of file is not the stored image.
+        assertNull(store.fileFor(asset.copy(kind = CampaignAssetKind.LOTTIE)))
     }
 
     @Test

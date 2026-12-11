@@ -25,6 +25,38 @@ class FeedbackPanesTest {
         assertEquals(FeedbackPane.Thread(id), initialFeedbackPane(id, hasConversations = false))
         assertEquals(FeedbackPane.List, initialFeedbackPane("not-an-id", hasConversations = true))
         assertEquals(FeedbackPane.Compose, initialFeedbackPane(null, hasConversations = false))
+        // A link's topic opens the form over the list, but a named conversation still comes first.
+        assertEquals(FeedbackPane.Compose, initialFeedbackPane(null, hasConversations = true, hasTopic = true))
+        assertEquals(FeedbackPane.Compose, initialFeedbackPane("not-an-id", hasConversations = true, hasTopic = true))
+        assertEquals(FeedbackPane.Thread(id), initialFeedbackPane(id, hasConversations = true, hasTopic = true))
+    }
+
+    @Test fun `a link's topic keeps only the parts that pass their checks`() {
+        assertEquals(FeedbackTopic("bug", "What broke?", "news:2026-12.a"), FeedbackTopic.from(" bug ", "  What broke?  ", "news:2026-12.a"))
+        // Each bad part is dropped on its own.
+        assertEquals(FeedbackTopic(null, "Hi", null), FeedbackTopic.from("Bug Report", "Hi", "has space"))
+        assertEquals(FeedbackTopic("audio", null, null), FeedbackTopic.from("audio", " \n\t ", "x".repeat(65)))
+        assertNull(FeedbackTopic.from("../bug", "\u0000\u202E", "<script>"))
+        assertNull(FeedbackTopic.from(null, null, null))
+        // An id the app doesn't know yet is kept: the server may list it.
+        assertEquals("account_sync", FeedbackTopic.from("account_sync", null, null)?.category)
+    }
+
+    @Test fun `a link's prompt becomes one short line of plain text`() {
+        assertEquals("What broke? Tell us", cleanFeedbackPrompt("What broke?\r\n\n\tTell us\u0007"))
+        // Direction marks and invisible characters are removed, so the words read as sent; any space is a space.
+        assertEquals("abc", cleanFeedbackPrompt("\u202Eabc\u2066"))
+        assertEquals("a b c", cleanFeedbackPrompt("\u061Ca\u00A0\u200Bb\u3000c\uFEFF"))
+        val long = cleanFeedbackPrompt("word ".repeat(60))!!
+        assertTrue(long.length <= FEEDBACK_PROMPT_MAX)
+        assertTrue(long.endsWith("…"))
+        // A cut never splits an emoji in two.
+        val emoji = cleanFeedbackPrompt("a".repeat(FEEDBACK_PROMPT_MAX - 2) + "🎧" + "tail")!!
+        assertEquals("a".repeat(FEEDBACK_PROMPT_MAX - 2) + "…", emoji)
+        // Nor a flag, which is two characters that only read as one together.
+        val flag = cleanFeedbackPrompt("a".repeat(FEEDBACK_PROMPT_MAX - 3) + "\uD83C\uDDEE\uD83C\uDDF3" + "tail")!!
+        assertEquals("a".repeat(FEEDBACK_PROMPT_MAX - 3) + "…", flag)
+        assertEquals("x".repeat(FEEDBACK_PROMPT_MAX), cleanFeedbackPrompt("x".repeat(FEEDBACK_PROMPT_MAX)))
     }
 
     @Test fun `Back walks to the list one pane at a time, and leaves side by side`() {

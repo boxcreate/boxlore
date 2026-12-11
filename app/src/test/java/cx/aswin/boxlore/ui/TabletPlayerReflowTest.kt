@@ -1,20 +1,26 @@
 package cx.aswin.boxlore.ui
 
 import android.app.Application
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldState
@@ -25,6 +31,11 @@ import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.navigation.LinkOrigin
+import cx.aswin.boxlore.navigation.LocalTabletDetailNavigation
+import cx.aswin.boxlore.navigation.TabletDetailNavigation
+import cx.aswin.boxlore.navigation.openAppLink
+import cx.aswin.boxlore.navigation.tabletLinkTargets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -154,6 +165,45 @@ class TabletPlayerReflowTest {
     }
 
     @Test
+    fun `a link from full screen shows its page, and a narrower window then docks the player closed`() {
+        window.value = BoxloreWindowLayout(1_280f, 800f)
+        var pageBacks = 0
+        lateinit var navigation: TabletDetailNavigation
+        render {
+            navigation = requireNotNull(LocalTabletDetailNavigation.current)
+            NavHost(navigation.primary, "home") {
+                composable("home") { Text("Browsing") }
+                composable("settings?page={page}", arguments = listOf(navArgument("page") { defaultValue = "hub" })) {
+                    // Settings' own Back.
+                    BackHandler {
+                        pageBacks++
+                        navigation.primary.popBackStack()
+                    }
+                    Text("Settings page")
+                }
+            }
+        }
+        val pane = fixture.compose.onNodeWithTag("tablet_player_pane").fetchSemanticsNode().boundsInRoot
+        fixture.compose.onNodeWithContentDescription("Open full-screen player").performClick()
+        advance()
+        assertEquals(1_280f, fixture.compose.onNodeWithTag("tablet_player_pane").fetchSemanticsNode().boundsInRoot.width, 1f)
+        fixture.compose.runOnUiThread { assertTrue(openAppLink("settings?page=privacy", LinkOrigin.Trusted, tabletLinkTargets({ navigation }, { false }, {}))) }
+        advance()
+        // The page shows, and the docked player a narrower window brings stays closed over it.
+        assertTrue(!navigation.immersive)
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(840f, 1_280f) }
+        advance()
+        fixture.compose.onNodeWithTag("tablet_player_artwork_region", useUnmergedTree = true).assertDoesNotExist()
+        fixture.compose.onNodeWithText("Settings page").assertIsDisplayed()
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(1_280f, 800f) }
+        advance()
+        assertEquals(pane, fixture.compose.onNodeWithTag("tablet_player_pane").fetchSemanticsNode().boundsInRoot)
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        advance()
+        assertEquals(1, pageBacks)
+    }
+
+    @Test
     fun `the first player frame already shows the current episode`() {
         window.value = BoxloreWindowLayout(1_280f, 800f)
         fixture.compose.mainClock.autoAdvance = false
@@ -161,7 +211,7 @@ class TabletPlayerReflowTest {
         fixture.compose.onNodeWithText(episode.title, useUnmergedTree = true).assertExists()
     }
 
-    private fun render(advanceAfter: Boolean = true) {
+    private fun render(advanceAfter: Boolean = true, browsing: @Composable () -> Unit = { Text("Browsing") }) {
         fixture.prepare()
         fixture.setContent {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
@@ -171,7 +221,7 @@ class TabletPlayerReflowTest {
                             handled += handledId
                             handledRequest.longValue = handledId
                         }
-                        TabletShellCapture("home", episode, TestFixtures.podcast(imageUrl = PhoneGoldenRule.ARTWORK_URL), true, { Text("Browsing") }, request)
+                        TabletShellCapture("home", episode, TestFixtures.podcast(imageUrl = PhoneGoldenRule.ARTWORK_URL), true, browsing, request)
                     }
                 }
             }
