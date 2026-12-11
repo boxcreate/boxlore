@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, NPS survey and review prompt, and debug screen. It presents injected core data and does not own settings, catalog engines, ranking models, playback services, download workers, preference storage or Room schemas.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey, review prompt and debug screen. It presents injected core data; settings, catalog, ranking and playback live elsewhere.
 
 ## Public API
 
@@ -13,6 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
+- Campaign logo: the `HomeCampaigns` port, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignLogo` replaces the wordmark, plays its loops, rests on the still, changes only at boundaries and waits while Home is covered.
 
 ## Your shows
 
@@ -89,7 +90,7 @@ Shared rules:
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; on wide windows the Your shows picker becomes a sidebar beside its content, scrolling past four rows (`TabletYourShowsModule.kt`); recommendations become one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps rail and show-list scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; wide windows turn the Your shows picker into a sidebar scrolling past four rows (`TabletYourShowsModule.kt`) and recommendations into one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
 
 ## Internal structure
 
@@ -106,6 +107,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
   NpsSurvey*.kt, ReviewPromptRecorder.kt
   UnfinishedTidyUp.kt, HomeUnfinishedTidyUp.kt
   TabletHomeLeadingSections.kt
+  campaign/                     # campaign logo, port, art check
   Debug*.kt, AdaptiveLearnerDebugSection.kt
   components/                   # hero styles, Your shows, discovery, Brief card, sheets
   logic/                        # pure helpers, e.g. HomeYourShowsRanker, HomeShowsOrderLogic,
@@ -116,7 +118,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Dependencies
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
-- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
+- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaigns), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi, Mockito.
 - Feature modules never depend on other features or call PostHog directly; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
@@ -130,7 +132,6 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Persistence & identity
 
 - This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `home_pinned_podcast_ids` (pins), `home_mix_mode` (Daily / Offline) and `home_hero_card_style` (hero style).
-- Episode IDs, `rss:` IDs, ranking rows, download entries and media IDs are owned by core modules.
 - Stable Compose test tags: `home_settings_button` (used by Maestro), `nps_survey_sheet`, `nps_survey_answer`, `nps_score_0`…`nps_score_10`.
 - Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events: [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
@@ -150,6 +151,7 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 | NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
 | Startup and loading | `HomeCacheRestoreGateTest`, `HomeRevealStageTest`, `HomeLoadingRevealTest` |
 | Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHomeLeadingSectionsTest`, `TabletHomeRefinementTest` |
+| Campaign logo | `HomeCampaignLogoTest` |
 
 ```bash
 ./gradlew :feature:home:testDebugUnitTest
@@ -157,7 +159,6 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 
 ## CI relevance
 
-- `unit-tests.yml` runs Home JVM tests in the features shard and includes the module in merged coverage verification.
 - `scripts/ci/check-feature-no-boxlore-database.sh` guards direct database use in Home ViewModels and assemblers.
 
 ## See also

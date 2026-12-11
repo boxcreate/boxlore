@@ -230,11 +230,11 @@ class CampaignTransitionTest {
                                         CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
                                     }
                                 }
-                                val close = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() }
+                                val close = { nav.closeCampaignPage(entry) }
                                 val state by model.state.collectAsState()
                                 CampaignRouteBody(state, onClose = { close() }) { session ->
                                     val host = CampaignRouteHost(session.campaign, navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
-                                    CampaignPageHost(session, host, miniPlayerVisible = false, isOnline = { true }, onClose = { close() })
+                                    CampaignPageHost(session, host, isOnline = { true }, onClose = { close() })
                                 }
                             }
                             composable(

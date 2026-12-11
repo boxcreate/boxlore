@@ -1,23 +1,43 @@
 package cx.aswin.boxlore.campaign
 
+import android.app.Activity
 import android.app.Application
+import android.os.Looper
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
@@ -26,6 +46,7 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +64,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -52,7 +74,8 @@ import org.robolectric.annotation.GraphicsMode
  * and flat, in both directions. The page is created once, never before its entry is resumed, and a
  * preloaded page attaches without another creation. Each change pushes a new environment; Try
  * again loads once, on a new page after a renderer crash; an offline open loads only the cache and
- * shows the offline state at once.
+ * shows the offline state at once. A plain page has no bar, a grabber and its own colour on the
+ * system bars, and closes once on a swipe down at its top or TalkBack's Close.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1300dp-mdpi", application = Application::class)
@@ -68,6 +91,7 @@ class CampaignPageHostAdaptiveTest {
         override val lifecycle: Lifecycle get() = registry
     }
     private var closes = 0
+    private val shown = mutableStateOf(true)
 
     private val fold = BoxloreFold(BoxloreFoldState.HalfOpened, BoxloreFoldOrientation.Horizontal, BoxloreLayoutBounds(0f, 410f, 673f, 431f), true, true)
 
@@ -97,7 +121,7 @@ class CampaignPageHostAdaptiveTest {
                 val layout = window.value
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalLifecycleOwner provides lifecycle) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
-                        CampaignPageHost(session, RecordingCampaignHost(), miniPlayerVisible = false, isOnline = { online }, onClose = { closes++ })
+                        if (shown.value) CampaignPageHost(session, RecordingCampaignHost(), isOnline = { online }, onClose = { closes++ })
                     }
                 }
             }
@@ -123,6 +147,10 @@ class CampaignPageHostAdaptiveTest {
         compose.runOnIdle { page.handshake() }
         compose.waitForIdle()
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
+        // A bridged page offers its own way out and reads the insets: the app frames it with nothing.
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).assertDoesNotExist()
 
         (transitions + transitions.reversed()).forEach { layout ->
             window.value = layout
@@ -286,4 +314,209 @@ class CampaignPageHostAdaptiveTest {
         assertEquals(0, touches)
         assertEquals(1, closes)
     }
+
+    private fun showPlainPage(color: Int? = INK): Pair<CampaignPageSession, FakeCampaignPage> {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        resume()
+        render(plain)
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle {
+            page.url = PLAIN_PAGE
+            page.declaredUrl = PLAIN_PAGE
+            page.pageColor = color
+            page.listener.onMainFrameFinished()
+        }
+        compose.waitForIdle()
+        assertEquals(CampaignPageStatus.READY, plain.state.value)
+        return plain to page
+    }
+
+    private fun passPageColorInterval() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CampaignPageSession.PAGE_COLOR_INTERVAL_MS + 1))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a screen opened from a plain page keeps its own icons, and coming back gives the page its icons again`() {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        lateinit var nav: NavHostController
+        compose.setContent {
+            BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                nav = rememberNavController()
+                NavHost(nav, startDestination = "campaign") {
+                    composable("campaign") { entry ->
+                        CampaignPageHost(plain, RecordingCampaignHost(), isOnline = { true }, onClose = {}, isCovered = { nav.isCampaignPageCovered(entry) })
+                    }
+                    composable("show") { DarkHeaderBars() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle {
+            page.url = PLAIN_PAGE
+            page.declaredUrl = PLAIN_PAGE
+            page.pageColor = INK
+            page.listener.onMainFrameFinished()
+        }
+        compose.waitForIdle()
+        assertEquals(CampaignPageStatus.READY, plain.state.value)
+
+        // Neither leaving for the show nor the show leaving puts back the light theme's dark icons.
+        compose.runOnIdle { nav.navigate("show") }
+        compose.waitForIdle()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        compose.runOnIdle { nav.popBackStack() }
+        compose.waitForIdle()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+    }
+
+    private fun systemBars() = WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
+
+    /** Each touch action the page's own view received, in order. */
+    private fun recordTouches(page: FakeCampaignPage): MutableList<Int> {
+        val actions = mutableListOf<Int>()
+        compose.runOnIdle {
+            page.view.setOnTouchListener { _, event ->
+                actions += event.actionMasked
+                true
+            }
+        }
+        return actions
+    }
+
+    @Test
+    fun `a plain page has no bar or close icon but a grabber, and its colour sets the system bar icons until it leaves`() {
+        val navigationBefore = systemBars().isAppearanceLightNavigationBars
+        val (session, _) = showPlainPage(color = INK)
+        compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
+        (transitions + transitions.reversed()).forEach { layout ->
+            window.value = layout
+            compose.waitForIdle()
+            compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+            compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertExists()
+            assertTrue(pages.created.single().view.isAttachedToWindow)
+        }
+        // A dark page gets light icons, over a light theme.
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+
+        // The page changes its own colour as it plays (a light scene, then a dark one); the frame follows.
+        val page = pages.created.single()
+        page.pageColor = PAPER
+        passPageColorInterval()
+        assertEquals(PAPER, session.pageColor.value)
+        assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertTrue(systemBars().isAppearanceLightNavigationBars)
+        page.pageColor = INK
+        passPageColorInterval()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+
+        shown.value = false
+        compose.waitForIdle()
+        assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertEquals(navigationBefore, systemBars().isAppearanceLightNavigationBars)
+        assertEquals(1, pages.created.single().loads.size)
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun `a swipe down closes a plain page once and the page never sees it as a tap, a short one springs back`() {
+        val (_, page) = showPlainPage()
+        val touches = recordTouches(page)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.1f), durationMillis = 1_000) }
+        compose.waitForIdle()
+        assertEquals(0, closes)
+        assertEquals(MotionEvent.ACTION_CANCEL, touches.last())
+        assertFalse(MotionEvent.ACTION_UP in touches)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(1, closes)
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(1, closes)
+        assertFalse(page.destroyed)
+    }
+
+    @Test
+    fun `sideways swipes, taps and a page that still scrolls up keep their touches, and nothing closes`() {
+        val (_, page) = showPlainPage()
+        val touches = recordTouches(page)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { click(center) }
+        compose.runOnIdle { page.scrollsUp = true }
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.4f), durationMillis = 100) }
+        compose.waitForIdle()
+
+        assertEquals(0, closes)
+        assertFalse(MotionEvent.ACTION_CANCEL in touches)
+        assertEquals(3, touches.count { it == MotionEvent.ACTION_UP })
+    }
+
+    @Test
+    fun `TalkBack's Close, on the frame or the grabber, closes a plain page in a native state once`() {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        resume()
+        render(plain)
+        compose.waitForIdle()
+        compose.runOnIdle { pages.created.single().listener.onMainFrameFailed(CampaignFailure.HTTP_ERROR) }
+        compose.onNodeWithText("Try again").assertExists()
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertExists()
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+
+        val close = compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        assertEquals("Close", close.label)
+        compose.runOnIdle { close.action() }
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { close.action() }
+
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun `a swipe closes past a quarter or on a downward fling, only when mostly down and the page can't scroll up`() {
+        val slop = 8f
+        assertEquals(CampaignSwipeIntent.UNDECIDED, campaignSwipeIntent(3f, 6f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.CLOSE, campaignSwipeIntent(4f, 9f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(4f, 9f, slop, canScrollUp = true))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(5f, 9f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(20f, 2f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(0f, -20f, slop, canScrollUp = false))
+
+        val fling = 1_000f
+        assertTrue(campaignSwipeCloses(offset = 200f, height = 800f, velocityY = 0f, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 199f, height = 800f, velocityY = 0f, flingVelocity = fling))
+        assertTrue(campaignSwipeCloses(offset = 20f, height = 800f, velocityY = fling, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 600f, height = 800f, velocityY = -fling, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 0f, height = 0f, velocityY = 0f, flingVelocity = fling))
+
+        val surface = Color(0xFFFFFBFE)
+        assertEquals(Color(INK), plainFrameColor(CampaignPageStatus.READY, INK, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.READY, null, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.LOADING, INK, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.ERROR, INK, surface))
+        assertTrue(pageWantsDarkIcons(Color(0xFFEEEAE1)))
+        assertFalse(pageWantsDarkIcons(Color(INK)))
+        assertNotEquals(grabberColorOn(Color(INK)), grabberColorOn(Color(0xFFEEEAE1)))
+    }
+
+    private companion object {
+        const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
+        const val INK = 0xFF101418.toInt()
+        const val PAPER = 0xFFEEEAE1.toInt()
+    }
+}
+
+/** Like a show's dark header: light status bar icons while shown, the light theme's dark ones again as it leaves. */
+@Composable
+private fun DarkHeaderBars() {
+    val view = LocalView.current
+    val controller = remember(view) { WindowCompat.getInsetsController((view.context as Activity).window, view) }
+    DisposableEffect(controller) { onDispose { controller.isAppearanceLightStatusBars = true } }
+    SideEffect { controller.isAppearanceLightStatusBars = false }
 }

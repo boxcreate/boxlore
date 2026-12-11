@@ -8,11 +8,11 @@ on:
         required: true
         default: 'boxlore Update'
       body:
-        description: 'Notification Body'
-        required: true
+        description: 'Notification Body (for a poll, an optional line under the question; clear it for none)'
+        required: false
         default: 'Check out the new features!'
       type:
-        description: 'Where to show this message?'
+        description: 'Where to show this message? A poll is in-app only, with its question as the title'
         required: true
         default: 'both'
         type: choice
@@ -20,6 +20,7 @@ on:
         - push
         - in-app
         - both
+        - poll
       route:
         description: 'Deep Link Route (Optional - e.g. podcast/123 or https://link)'
         required: false
@@ -135,7 +136,7 @@ on:
         type: string
         default: ''
       schedule:
-        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it'
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}'
         type: string
         default: ''
   workflow_call:
@@ -145,11 +146,12 @@ on:
         required: true
         type: string
       body:
-        description: 'Notification body'
-        required: true
+        description: 'Notification body (optional for a poll)'
+        required: false
+        default: ''
         type: string
       type:
-        description: 'Where to show this message'
+        description: 'Where to show this message: push, in-app, both or poll'
         required: true
         type: string
       route:
@@ -239,7 +241,7 @@ on:
         type: string
         default: ''
       schedule:
-        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it'
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it. A poll uses a JSON object with message_id, survey_id, question_id and choices (plus any queue keys), e.g. {"message_id":"poll-1","survey_id":"…","question_id":"…","choices":["Search","Friends"]}'
         type: string
         default: ''
     secrets:

@@ -43,11 +43,17 @@ internal class AnnouncementPreferences(
         /** The session the slot's message last counted a view in. */
         val SLOT_SHOWN_SESSION = stringPreferencesKey("announcement_shown_session")
 
+        /** The session the slot's message was set aside in; it comes back in the next one. */
+        val SLOT_ASIDE_SESSION = stringPreferencesKey("announcement_aside_session")
+
         /** Messages with an id, oldest first ([AnnouncementQueueJson]). */
         val QUEUE = stringPreferencesKey("announcement_queue")
 
         /** Ids dismissed, acted on or shown out, so a resent copy stays away. */
         val DONE_IDS = stringPreferencesKey("announcement_done_ids")
+
+        /** Questions this phone answered in a poll ([AnnouncementPoll.questionKey]), so a poll sent again under a new id never asks again. */
+        val ANSWERED_QUESTIONS = stringPreferencesKey("announcement_answered_questions")
 
         /** Ids whose notification went up, so a resend never posts a second one. */
         val NOTIFIED_IDS = stringPreferencesKey("announcement_notified_ids")
@@ -72,9 +78,11 @@ internal class AnnouncementPreferences(
             if (announcement.schedule == null) {
                 writeSlot(pref, announcement)
                 pref.remove(AnnouncementKeys.SLOT_SHOWN_SESSION)
+                pref.remove(AnnouncementKeys.SLOT_ASIDE_SESSION)
             } else {
+                val answered = AnnouncementQueueJson.decodeIds(pref[AnnouncementKeys.ANSWERED_QUESTIONS])
                 val queued = readQueued(pref)
-                val after = AnnouncementQueue.enqueue(queued, announcement, readDone(pref), nowMs)
+                val after = AnnouncementQueue.enqueue(queued, announcement, readDone(pref), nowMs, answered)
                 writeQueued(pref, after)
                 // Messages that ended and left with this arrival stay away if resent, as pruning keeps them.
                 val left = queued.mapNotNull { it.schedule?.messageId } - after.mapNotNull { it.schedule?.messageId }.toSet()
@@ -106,15 +114,22 @@ internal class AnnouncementPreferences(
         return counted
     }
 
-    /** The listener dismissed [announcement] or acted on it: it leaves the queue, and its id is remembered. */
-    suspend fun finish(announcement: Announcement) {
+    /**
+     * The listener left [announcement] as [outcome]. Dismissed or acted on, it leaves the queue; an
+     * answered poll stays for its thank-you; either way its id is remembered, so a resent copy stays
+     * away. An answered poll's question is remembered too, so the same question sent under another id
+     * never asks again. A message or poll set aside stays for a later session, the slot's message too.
+     */
+    suspend fun finish(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) {
         dataStore.edit { pref ->
             val messageId = announcement.schedule?.messageId
             if (messageId == null) {
-                if (readSlot(pref)?.timestamp == announcement.timestamp) clearSlot(pref)
+                if (readSlot(pref)?.timestamp != announcement.timestamp) return@edit
+                if (outcome is AnnouncementOutcome.SetAside) pref[AnnouncementKeys.SLOT_ASIDE_SESSION] = outcome.session else clearSlot(pref)
             } else {
-                writeQueued(pref, readQueued(pref).filterNot { it.schedule?.messageId == messageId })
-                rememberDone(pref, listOf(messageId))
+                writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
+                if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
+                if (outcome is AnnouncementOutcome.Answered) pref.addAnsweredQuestion(AnnouncementKeys.ANSWERED_QUESTIONS, outcome.questionKey ?: announcement.poll?.questionKey)
             }
         }
     }
@@ -165,6 +180,7 @@ internal class AnnouncementPreferences(
             releaseVersionCode = pref[AnnouncementKeys.RELEASE_CODE] ?: 0,
             releaseUrl = pref[AnnouncementKeys.RELEASE_URL],
             style = pref[AnnouncementKeys.STYLE],
+            slotAsideSession = pref[AnnouncementKeys.SLOT_ASIDE_SESSION],
         )
     }
 
@@ -217,6 +233,14 @@ internal class AnnouncementPreferences(
             AnnouncementKeys.TIMESTAMP, AnnouncementKeys.PRESENTATION, AnnouncementKeys.TONE, AnnouncementKeys.IMAGE_STYLE,
             AnnouncementKeys.RELEASE, AnnouncementKeys.INCLUDE_PLAY, AnnouncementKeys.TEST_ONLY, AnnouncementKeys.RELEASE_CODE,
             AnnouncementKeys.RELEASE_URL, AnnouncementKeys.STYLE, AnnouncementKeys.SLOT_SHOWN_SESSION,
+            AnnouncementKeys.SLOT_ASIDE_SESSION,
         ).forEach { pref.remove(it) }
     }
+}
+
+/** Adds an answered poll's [question] to the list under [key], so it never asks again under another id. */
+private fun MutablePreferences.addAnsweredQuestion(key: Preferences.Key<String>, question: String?) {
+    if (question == null) return
+    val answered = AnnouncementQueueJson.decodeIds(this[key])
+    this[key] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question), keep = AnnouncementQueue.MAX_ANSWERED_QUESTIONS))
 }

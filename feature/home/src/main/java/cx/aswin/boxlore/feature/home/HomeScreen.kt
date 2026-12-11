@@ -51,6 +51,10 @@ import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.DiscoverySections
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.feature.home.campaign.CampaignLogoSlot
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
 import cx.aswin.boxlore.feature.home.components.ChangeRecommendationPodcastSheet
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroCoverShade
@@ -158,6 +162,7 @@ data class HomeScreenCallbacks(
     val onNavigateToDebug: () -> Unit = {},
     val onOverrideRecommendationPodcast: (String?) -> Unit = {},
     val onNavigateToLatestEpisodes: (() -> Unit)? = null,
+    val campaign: HomeCampaignCallbacks = HomeCampaignCallbacks(),
 )
 
 @Composable
@@ -189,8 +194,12 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
+    /** The campaign shown since the last boundary (the hero slide); null shows none. */
     campaign: ActiveCampaign? = null,
-    onOpenCampaign: (CampaignEntry) -> Unit = {},
+    /** The app's campaigns (the logo); null shows the wordmark. */
+    campaigns: HomeCampaigns? = null,
+    /** Opens [ActiveCampaign]'s page from an entry on Home. */
+    onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit = { _, _ -> },
     onCampaignShown: (CampaignEntry) -> Unit = {},
     navController: NavController? = null,
     modifier: Modifier = Modifier,
@@ -212,6 +221,7 @@ fun HomeRoute(
                     adaptiveScorer = adaptiveCandidateScorer,
                     localCatalog = localCatalog,
                     userPreferencesRepository = userPreferencesRepository,
+                    campaigns = campaigns,
                 ),
             ),
         )
@@ -297,6 +307,7 @@ fun HomeRoute(
     val completedDownloadItems by viewModel.completedDownloadItems.collectAsState(initial = emptyList())
     val homeMixMode by viewModel.homeMixMode.collectAsState()
     val lastSeenEpisodes by viewModel.lastSeenEpisodes.collectAsState()
+    val campaignLogo by viewModel.campaignLogo.logo.collectAsState()
 
     val callbacks =
         remember(
@@ -317,6 +328,7 @@ fun HomeRoute(
             onBriefingClick,
             onFeedbackClick,
             onNavigateToLatestEpisodes,
+            onOpenCampaign,
         ) {
             HomeScreenCallbacks(
                 feed =
@@ -367,11 +379,18 @@ fun HomeRoute(
                 onNavigateToDebug = onNavigateToDebug,
                 onOverrideRecommendationPodcast = viewModel::setOverriddenRecPodcast,
                 onNavigateToLatestEpisodes = onNavigateToLatestEpisodes,
+                campaign = HomeCampaignCallbacks(
+                    onLogoShown = viewModel.campaignLogo::onLogoShown,
+                    onHintReady = viewModel.campaignLogo::onHintReady,
+                    onLogoClick = { logo ->
+                        viewModel.campaignLogo.onLogoClick(logo)?.let { onOpenCampaign(it, CampaignEntry.LOGO) }
+                    },
+                ),
             )
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
-    val heroPromo = rememberHeroPromo(campaign, onOpenCampaign, onCampaignShown)
+    val heroPromo = rememberHeroPromo(campaign, { entry -> campaign?.let { onOpenCampaign(it, entry) } }, onCampaignShown)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -405,6 +424,7 @@ fun HomeRoute(
             callbacks = callbacks,
             snackbarHostState = snackbarHostState,
             modifier = modifier,
+            campaignLogo = campaignLogo,
         )
         NpsSurveyHost(viewModel.npsSurvey, isPlaying = isPlaying)
         UnfinishedTidyUpHost(viewModel.unfinishedTidyUp, tidyUp, snackbarHostState)
@@ -615,6 +635,7 @@ private fun HomeTopBar(
     callbacks: HomeScreenCallbacks,
     overArtwork: (() -> Float)? = null,
     artworkTone: MarqueeTopTone? = null,
+    campaignLogo: HomeCampaignLogo? = null,
     modifier: Modifier = Modifier,
 ) {
     TopControlBar(
@@ -623,6 +644,7 @@ private fun HomeTopBar(
         showUtilityIcons = showTopBarShortcuts,
         overArtwork = overArtwork,
         artworkContent = artworkTone?.content ?: androidx.compose.ui.graphics.Color.Unspecified,
+        logo = { color, overCover -> CampaignLogoSlot(campaignLogo, color, overCover, callbacks.campaign) },
         onFeedbackClick = {
             cx.aswin.boxlore.core.analytics.AnalyticsHelper
                 .trackTopControlbarInteraction("feedback_clicked", "home")
@@ -646,8 +668,13 @@ private fun HomeTopBar(
     )
 }
 
+/**
+ * Home. [campaignLogo] replaces the wordmark in the top bar while a campaign with a logo is shown;
+ * it changes only at presentation boundaries.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
+@Suppress("LongParameterList")
 fun HomeScreen(
     uiState: HomeUiState,
     playback: HomePlaybackUi,
@@ -656,6 +683,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = SnackbarHostState(),
     showTopBarShortcuts: Boolean = true,
+    campaignLogo: HomeCampaignLogo? = null,
 ) {
     TrackScreenView("home", send = {}) // visits are app opens and Home tab taps
     // Track scroll state for collapsing top bar
@@ -700,13 +728,14 @@ fun HomeScreen(
                         callbacks = callbacks,
                         overArtwork = overArtwork,
                         artworkTone = tone,
+                        campaignLogo = campaignLogo,
                         modifier = barModifier,
                     )
                 },
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                HomeTopBar({ scrollFraction }, showTopBarShortcuts, callbacks)
+                HomeTopBar({ scrollFraction }, showTopBarShortcuts, callbacks, campaignLogo = campaignLogo)
                 movableFeed()
             }
         }

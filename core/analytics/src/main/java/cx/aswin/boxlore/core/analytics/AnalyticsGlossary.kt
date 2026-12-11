@@ -129,6 +129,8 @@ object AnalyticsGlossary {
             "own_ids_upgrade_completed",
             // Home's tidy-up of unfinished episodes: listener actions and automatic clean-up runs
             "unfinished_tidy_up",
+            // The update prompt or page boxlore's server asked for: shown, and each choice on it
+            "app_update_ask_action",
             // Campaign logo and hero promos: shown, page opened or failed, payload rejected
             "campaign_action",
         )

@@ -21,7 +21,8 @@ import kotlinx.coroutines.sync.withLock
  * - [runPendingWork] downloads, checks and arms after startup; the caller runs it after the startup
  *   gate. Nothing downloads or arms without an [artDecoder].
  * - Boundaries ([onActivityCreated], [onAppStarted] after [AWAY_BOUNDARY_MS], [applyNow]) are the
- *   only moments [activeCampaign] changes.
+ *   only moments [activeCampaign] changes. Each one is also a new [boundaries] value, even when it
+ *   keeps the same campaign.
  *
  * Every call is suspending and serialized; call it off the main thread.
  */
@@ -40,22 +41,24 @@ class CampaignRepository(
 ) {
     private val mutex = Mutex()
     private var loaded: CampaignState? = null
-    private var boundaries = 0
     private var stoppedAtMs: Long? = null
     private var skipDelay = false
     private val active = MutableStateFlow<ActiveCampaign?>(null)
-    private val presented = MutableStateFlow(false)
+    private val boundary = MutableStateFlow(CampaignBoundary(0, null))
     private val preparer = CampaignPreparer(files, source, webViewProbe, events, random, clock, ::save)
 
     /** The campaign shown since the last presentation boundary; null shows the normal wordmark and hero. */
     val activeCampaign: StateFlow<ActiveCampaign?> = active.asStateFlow()
+
+    /** The latest presentation boundary of this process; number 0 until the first one. */
+    val boundaries: StateFlow<CampaignBoundary> = boundary.asStateFlow()
 
     /**
      * [activeCampaign], from this process's first presentation boundary on. Before that boundary
      * [activeCampaign] is null whatever the last launch armed, so a route restored after process
      * death takes its first value from here instead.
      */
-    val presentedCampaign: Flow<ActiveCampaign?> = presented.filter { it }.map { active.value }
+    val presentedCampaign: Flow<ActiveCampaign?> = boundary.filter { it.number > 0 }.map { active.value }
 
     /** Applies one flag read; see [CampaignFlagRead.interpret]. */
     suspend fun onFlagsLoaded(read: CampaignFlagRead) {
@@ -71,7 +74,7 @@ class CampaignRepository(
      * Activity of this process.
      */
     suspend fun onActivityCreated(restoredState: Boolean) {
-        mutex.withLock { if (!restoredState || boundaries == 0) present() }
+        mutex.withLock { if (!restoredState || boundary.value.number == 0) present() }
     }
 
     /** The app went to the background. */
@@ -111,14 +114,20 @@ class CampaignRepository(
             true
         }
 
-    /** Counts one tap-hint showing for the active campaign's digest and returns the new count. */
-    suspend fun noteHintShown(): Int =
+    /**
+     * The active campaign's tap hint: [CampaignHint.SHOWING] counts one showing and returns true
+     * while fewer than [HINT_LIMIT] were shown for its digest; [CampaignHint.TAPPED] uses up the rest
+     * (the listener found the logo) and returns false.
+     */
+    suspend fun noteHint(event: CampaignHint): Boolean =
         mutex.withLock {
-            val digest = active.value?.key?.digest ?: return@withLock 0
+            val digest = active.value?.key?.digest ?: return@withLock false
             val state = state()
-            val count = (state.hintsShown[digest] ?: 0) + 1
-            save(state.copy(hintsShown = state.hintsShown + (digest to count)))
-            count
+            val count = state.hintsShown[digest] ?: 0
+            val next = if (event == CampaignHint.TAPPED) HINT_LIMIT else count + 1
+            if (count >= HINT_LIMIT) return@withLock false
+            save(state.copy(hintsShown = state.hintsShown + (digest to next)))
+            event == CampaignHint.SHOWING
         }
 
     /** The stored state, for the Debug tab. */
@@ -146,10 +155,10 @@ class CampaignRepository(
 
     /** Sets [activeCampaign] from the stored state; the only place it changes. */
     private fun present() {
-        boundaries++
         val record = state().armed?.takeIf { CampaignLifecycle.showable(it, clock(), versionCode) }
-        active.value = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
-        presented.value = true
+        val campaign = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
+        active.value = campaign
+        boundary.value = CampaignBoundary(boundary.value.number + 1, campaign)
     }
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */
@@ -168,5 +177,17 @@ class CampaignRepository(
     companion object {
         /** A return after this long in the background is a presentation boundary. */
         val AWAY_BOUNDARY_MS: Long = TimeUnit.MINUTES.toMillis(30)
+
+        /** The logo's tap hint shows at most this many times per campaign digest. */
+        const val HINT_LIMIT: Int = 2
     }
 }
+
+/**
+ * One presentation boundary: its [number] in this process and the [campaign] it shows. A boundary
+ * that keeps the same campaign is still a new value, so entries get their next chance to show.
+ */
+data class CampaignBoundary(val number: Int, val campaign: ActiveCampaign?)
+
+/** What happened to the logo's tap hint; see [CampaignRepository.noteHint]. */
+enum class CampaignHint { SHOWING, TAPPED }

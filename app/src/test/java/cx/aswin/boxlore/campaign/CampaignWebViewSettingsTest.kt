@@ -117,6 +117,29 @@ class CampaignWebViewSettingsTest {
     }
 
     @Test
+    fun `the page colour is the first opaque one of body, html and theme-color, read from any CSS form`() {
+        val paper = 0xFFEEEAE1.toInt()
+        // A wide window keeps a page's own body colour around it, whatever theme-color says.
+        assertEquals(0xFFDCD6C9.toInt(), pageColorFrom("""["rgb(220, 214, 201)","rgba(0, 0, 0, 0)","#eeeae1"]"""))
+        assertEquals(paper, pageColorFrom("""["rgb(238, 234, 225)","rgb(0, 0, 0)","#ffffff"]"""))
+        assertEquals(paper, pageColorFrom("""["rgba(0, 0, 0, 0)","rgb(238, 234, 225)","#ffffff"]"""))
+        assertEquals(paper, pageColorFrom("""["rgba(0, 0, 0, 0)","rgba(0, 0, 0, 0)","#eeeae1"]"""))
+        assertEquals(paper, pageColorFrom("""["transparent","rgba(0, 0, 0, 0)","rgba(238, 234, 225, 1)"]"""))
+        listOf(null, "", "null", "[]", "[null,null,null]", "[42,{}]", "not json", """["rgba(0, 0, 0, 0)","#0000","transparent"]""")
+            .forEach { assertNull(it, pageColorFrom(it)) }
+
+        assertEquals(0xFFAABBCC.toInt(), cssColor("#ABC"))
+        assertEquals(0xFFAABBCC.toInt(), cssColor(" #aabbcc "))
+        assertEquals(0xFFAABBCC.toInt(), cssColor("#aabbccff"))
+        assertEquals(0xFF112233.toInt(), cssColor("rgb(17 34 51 / 50%)"))
+        assertEquals(0xFF112233.toInt(), cssColor("rgba(17,34,51,.5)"))
+        assertEquals(0xFFFF0000.toInt(), cssColor("rgb(100%, 0%, 0%)"))
+        assertEquals(0xFFFF0000.toInt(), cssColor("rgb(300, -4, 0)"))
+        listOf("#abcd0", "#ggg", "rgb(1, 2)", "rgb(1, 2, x)", "rgba(1, 2, 3, 0)", "hsl(0, 0%, 0%)", "white", "rgb(1, 2, 3, 4, 5)", "#abc0")
+            .forEach { assertNull(it, cssColor(it)) }
+    }
+
+    @Test
     fun `the container counts taps and confirm keys, never drags, long presses or accessibility events`() {
         var activations = 0
         val container = CampaignActivationContainer(context) { activations++ }
@@ -130,6 +153,11 @@ class CampaignWebViewSettingsTest {
         assertEquals(1, activations)
         tap(container, down, 100f, 100f, down + 50, 300f, 100f)
         tap(container, down, 100f, 100f, down + 5_000, 100f, 100f)
+        assertEquals(1, activations)
+        // Out past the slop and back before lifting is still a drag.
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 100f, 100f, 0))
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down + 20, MotionEvent.ACTION_MOVE, 300f, 100f, 0))
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, 101f, 100f, 0))
         assertEquals(1, activations)
 
         container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))

@@ -10,7 +10,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.campaign.markCampaignShown
-import cx.aswin.boxlore.campaign.openActiveCampaignPage
+import cx.aswin.boxlore.campaign.openCampaignPage
 import cx.aswin.boxlore.core.playback.hasNonLoreQueue
 import cx.aswin.boxlore.feature.briefing.BriefingRoute
 import cx.aswin.boxlore.feature.home.HomeRoute
@@ -131,7 +131,8 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
                 w.navigate("briefing?region=$region")
             },
             campaign = campaign,
-            onOpenCampaign = { entry -> w.openActiveCampaignPage(entry) },
+            campaigns = container.homeCampaigns,
+            onOpenCampaign = { active, entry -> w.openCampaignPage(active, entry) },
             onCampaignShown = { entry -> w.markCampaignShown(entry) },
         )
     }

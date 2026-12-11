@@ -3,6 +3,7 @@ package cx.aswin.boxlore.updates
 import android.app.Activity
 import android.app.Application
 import android.os.Looper
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.test.core.app.ApplicationProvider
+import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
@@ -61,6 +64,8 @@ class AppUpdatesPanelTest {
         override suspend fun prepare(manifest: UpdateManifest, onState: (ApkInstallState) -> Unit): File = onPrepare(onState)
         override suspend fun launch(activity: Activity, manifest: UpdateManifest, file: File): Boolean = error("This test never installs")
     }
+
+    private fun text(@StringRes id: Int): String = ApplicationProvider.getApplicationContext<Application>().getString(id)
 
     private fun showPanel(updates: AppUpdates) {
         composeRule.setContent {
@@ -232,15 +237,18 @@ class AppUpdatesPanelTest {
         }
     }
 
-    @Test fun `a failed Play check leads to Google Play and can still try again, across window sizes`() {
+    @Test fun `a failed or blocked Play check leads to Google Play and can still try again, across window sizes`() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
             var lookups = 0
-            // Play refuses to answer for a Play build it didn't install (or is unavailable).
+            var blocked = false
+            // Play refuses to answer for a Play build it didn't install (or is unavailable); later it
+            // lists an update it won't install right now (low storage), which is never about Android.
             val checker = UpdateChecker(
                 UpdateSource {
                 lookups++
-                error("app not owned")
+                if (!blocked) error("app not owned")
+                UpdateLookup(incompatible = true)
             },
                 MemoryUpdateStore(),
                 28,
@@ -269,9 +277,19 @@ class AppUpdatesPanelTest {
             composeRule.onNodeWithText("Open Google Play").performClick()
             assertEquals(1, opens)
             val before = lookups
+            blocked = true
             composeRule.onNodeWithText("Try again").performScrollTo().performClick()
             composeRule.waitForIdle()
             assertEquals(before + 1, lookups)
+
+            for (size in listOf(DpSize(600.dp, 900.dp), DpSize(599.dp, 900.dp), DpSize(840.dp, 479.dp), DpSize(360.dp, 740.dp))) {
+                composeRule.runOnIdle { window.value = size }
+                composeRule.onNodeWithText(text(R.string.updates_play_blocked)).assertIsDisplayed()
+                composeRule.onNodeWithText(text(R.string.updates_incompatible)).assertDoesNotExist()
+                composeRule.onNodeWithText("Open Google Play").performScrollTo().assertIsDisplayed()
+            }
+            composeRule.onNodeWithText("Open Google Play").performClick()
+            assertEquals(2, opens)
         } finally {
             scope.cancel()
         }

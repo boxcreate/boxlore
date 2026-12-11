@@ -13,6 +13,11 @@ internal class CampaignGestureGate(private val clock: () -> Long) {
         activatedAtMs = clock()
     }
 
+    /** Drops an unused activation: a new document never inherits a tap made on the last one. */
+    fun clear() {
+        activatedAtMs = null
+    }
+
     /** Whether a recent activation is still unused; using it spends it. */
     fun consume(): Boolean {
         val at = activatedAtMs ?: return false

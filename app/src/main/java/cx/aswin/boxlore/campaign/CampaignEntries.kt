@@ -7,12 +7,6 @@ import cx.aswin.boxlore.navigation.NavGraphWiring
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Home's [entry] (the logo or the hero slide) opened the page of the campaign shown now. */
-internal fun NavGraphWiring.openActiveCampaignPage(entry: CampaignEntry) {
-    val campaign = container.campaigns.activeCampaign.value ?: return
-    openCampaignPage(campaign, entry)
-}
-
 /** Home showed [entry] of the active campaign with Home resumed; see [reportCampaignShown]. */
 internal fun NavGraphWiring.markCampaignShown(entry: CampaignEntry) {
     val campaigns = container.campaigns
