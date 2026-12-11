@@ -190,9 +190,11 @@ class AnalyticsGlossaryAllowlistTest {
         assertTrue(AnalyticsGlossary.isAllowedEvent("watch_changes_merged"))
         // Plus Home's tidy-up of unfinished episodes.
         assertTrue(AnalyticsGlossary.isAllowedEvent("unfinished_tidy_up"))
+        // Plus the update prompt and page boxlore's server asks for.
+        assertTrue(AnalyticsGlossary.isAllowedEvent("app_update_ask_action"))
         // Plus campaign logo and hero promos.
         assertTrue(AnalyticsGlossary.isAllowedEvent("campaign_action"))
-        assertEquals(20, AnalyticsGlossary.PHASE_C.size)
+        assertEquals(21, AnalyticsGlossary.PHASE_C.size)
     }
 
     @Test

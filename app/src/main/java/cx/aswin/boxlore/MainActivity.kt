@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
 
     private fun resumeForegroundPrompts() {
         appUpdates.foreground()
+        (application as BoxLoreApplication).container.serverUpdateAsks.foreground()
         if (appUpdates.usesPlay) playAppUpdateHelper.resumeInProgressUpdate()
     }
 

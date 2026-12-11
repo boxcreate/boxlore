@@ -168,6 +168,7 @@ class PairedSessionTest {
         assertEquals(PairedSessionResult.SessionRefused(ApiErrorCodes.SESSION_EXPIRED), OkHttpPairedSessionTrader.resultOf(401, ApiErrorCodes.SESSION_EXPIRED, null))
         assertEquals(PairedSessionResult.Failed("http_503_sign_in_unavailable", 60), OkHttpPairedSessionTrader.resultOf(503, "sign_in_unavailable", 60))
         assertEquals(PairedSessionResult.Failed("http_429_too_many_attempts", 60), OkHttpPairedSessionTrader.resultOf(429, "too_many_attempts", 60))
+        assertEquals(PairedSessionResult.Failed("http_426_app_update_required", null), OkHttpPairedSessionTrader.resultOf(426, ApiErrorCodes.APP_UPDATE_REQUIRED, null), "an old app keeps its sign-in")
         assertEquals(PairedSessionResult.SessionRefused(ApiErrorCodes.DEVICE_KEY_REQUIRED), OkHttpPairedSessionTrader.resultOf(400, ApiErrorCodes.DEVICE_KEY_REQUIRED, null))
         assertEquals(PairedSessionResult.SessionRefused(ApiErrorCodes.PROOF_REQUIRED), OkHttpPairedSessionTrader.resultOf(401, ApiErrorCodes.PROOF_REQUIRED, null))
 

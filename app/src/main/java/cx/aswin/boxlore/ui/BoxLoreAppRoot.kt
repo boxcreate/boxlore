@@ -476,6 +476,8 @@ fun BoxLoreAppRoot(
     }
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
+    // The update page always wins: nothing else of boxlore's opens over it.
+    val updatePageUp by container.serverUpdateAsks.messagesWait.collectAsStateWithLifecycle()
 
     val isPlaying by remember(playbackRepository) {
         playbackRepository.playerState.map { it.isPlaying }.distinctUntilChanged()
@@ -586,9 +588,10 @@ fun BoxLoreAppRoot(
         val feedbackReplyWaiting by application.container.supportRepository.replyWaiting.collectAsState()
         CompositionLocalProvider(
             cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate provides promptSheets,
-            // Until the queue loads a recreated screen's card may be on its way back, so Home's prompts wait too.
+            // Until the queue loads a recreated screen's card may be on its way back, so Home's prompts wait too,
+            // as they do behind the update page.
             cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp provides
-                (onboardingCompleted && cx.aswin.boxlore.ui.announcement.messageSheetMayBeUp(announcementQueue, activeAnnouncement)),
+                (updatePageUp || onboardingCompleted && cx.aswin.boxlore.ui.announcement.messageSheetMayBeUp(announcementQueue, activeAnnouncement)),
         ) {
         CompositionLocalProvider(cx.aswin.boxlore.core.designsystem.components.LocalFeedbackReplyWaiting provides feedbackReplyWaiting, LocalBoxloreWindowLayout provides windowLayout, cx.aswin.boxlore.core.designsystem.components.LocalArtworkRecoveryGeneration provides artworkRecoveryGeneration, LocalNavigationStyle provides navigationStyle, cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors provides artworkNavigation) {
             // The API session's Turnstile check runs here (sign-in and step-ups), on any screen; invisible unless Turnstile asks for a tap.
@@ -600,6 +603,8 @@ fun BoxLoreAppRoot(
                 queueLoreEpisode(episode)
             }
 
+            // The update page always wins: messages and polls wait behind it.
+            cx.aswin.boxlore.updates.UpdatePageGate(application.container.serverUpdateAsks) {
             if (onboardingCompleted && activeAnnouncement != null) {
                 cx.aswin.boxlore.ui.announcement.InAppMessageHost(
                     announcement = activeAnnouncement,
@@ -617,8 +622,19 @@ fun BoxLoreAppRoot(
                     onActionEnded = { messageActedInSession = announcementSession },
                 )
             }
+            }
 
-            if (showFeatureDialog) {
+            // A release message asks for the update itself; the prompt then waits for the next session.
+            val releaseMessage = remember(activeAnnouncement) { activeAnnouncement?.let { cx.aswin.boxlore.updates.showsReleaseMessage(activity, it) } == true }
+            cx.aswin.boxlore.updates.ServerUpdateAskHost(
+                asks = application.container.serverUpdateAsks,
+                updates = application.container.appUpdates,
+                promptAllowed = onboardingCompleted && activeAnnouncement == null && !showFeatureDialog,
+                session = announcementSession,
+                releaseMessageUp = onboardingCompleted && !updatePageUp && releaseMessage,
+            )
+
+            if (showFeatureDialog && !updatePageUp) {
                 FeatureAnnouncementOverlay(
                     featureAnnouncementId = featureAnnouncementId,
                     userPrefs = userPrefs,

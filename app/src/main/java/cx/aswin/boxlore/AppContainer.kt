@@ -119,6 +119,7 @@ import kotlinx.coroutines.launch
  * [cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder] and
  * [cx.aswin.boxlore.core.downloads.DownloadsDependenciesHolder].
  */
+@Suppress("LargeClass") // The composition root wires every app-scoped object; splitting it is an architecture change.
 class AppContainer(
     context: Context,
     apiBaseUrl: String,
@@ -160,6 +161,11 @@ class AppContainer(
         AndroidConnectivityObserver(appContext).also { it.start() }
 
     val connectivityStatus: ConnectivityStatusPort get() = connectivityObserver
+
+    /** What boxlore's server asks of this version: an update prompt, or the page once this version no longer works. */
+    val serverUpdateAsks by lazy {
+        cx.aswin.boxlore.updates.createServerUpdateAsks(appContext, cx.aswin.boxlore.core.network.NetworkModule.appUpdateSignal.ask, connectivityObserver.isOnlineFlow, syncScope)
+    }
 
     override val database: BoxLoreDatabase by lazy {
         BoxLoreDatabase.getDatabase(appContext)

@@ -74,6 +74,16 @@ class ApiSessionAppTest {
         )
         assertEquals("phone", saved, "the measured form is kept for work that runs before the next screen opens")
         assertEquals(1, PHONE_CAPS)
+
+        // The other way round: measured as a tablet first, it stays a tablet when the window shrinks.
+        var savedTablet: String? = "phone"
+        val tabletPublished = mutableListOf<ClientIdentity>()
+        val tablet = PhoneClientIdentity(BuildConfig.VERSION_CODE, { savedTablet }, { savedTablet = it }) { tabletPublished += it }
+        tablet.start()
+        tablet.onDisplayMeasured(840f)
+        tablet.onDisplayMeasured(412f)
+        assertEquals(ClientIdentity(ClientForm.Tablet, BuildConfig.VERSION_CODE, 1), tabletPublished.last())
+        assertEquals("tablet", savedTablet)
     }
 
     @Test

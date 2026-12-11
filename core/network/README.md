@@ -18,6 +18,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 - `NetworkModule.createSessionExchangeClient()`: the plain client for session exchanges (no session interceptor, no authenticator, no cache).
 - `NetworkModule.appVersion`, `appChannel` and `clientIdentity` are sent as `X-App-Version`, `X-App-Channel` and `X-App-Client`, each when its value is set, on every request through the cached client. The session exchange client adds none: `OkHttpSessionExchanger` and `OkHttpPairedSessionTrader` send the same headers from the providers their callers pass, so every caller must pass them. `sessionManager`, `authenticator` and `accountToken` are set by the app at startup.
 - `ClientIdentity`: the `X-App-Client` value, `[form=…;]build=…;caps=…` (device form, absent until the phone app has measured its display; the release number the phone, TV and watch share; feature level).
+- `NetworkModule.appUpdateSignal` (`AppUpdateSignal`): the server's latest update ask in this process (`AppUpdateAsk`: none, soft with an optional date, or required), read from the `X-App-Update` header (`soft` or `required`, optionally `;until=YYYY-MM-DD`) and from a 426 `app_update_required` on any answer through these clients. It fails open: it starts at none in every launch, a successful answer without the header clears it, and cached or on-device answers, error answers without the header and unreadable values change nothing.
 - Debug logging redacts every credential, App Check, session and proof header, and a watch's or TV's renewed account token; release builds log nothing.
 - `StreamingJsonConverterFactory`: decodes responses straight from the body stream, without buffering a whole string, and ignores unknown fields on every route.
 - A null in a non-nullable field with a default takes the default (nullable fields keep the null), except on `@StrictJson` routes (every cloud sync route must carry it), which fail instead.
@@ -31,7 +32,7 @@ It does not own repositories ([`:core:catalog`](../catalog/README.md)), RSS pars
 - `ApiSessionInterceptor`: the OkHttp side of the session; it removes the bundled app key from every request.
 - `ApiSessionPorts.kt`: the ports for attestation tokens, the device key (`DeviceKeySigner`), storage (`ApiSessionStore`), the exchange (`SessionExchanger`), a watch's or TV's account and trade (`PairedSessionAccount`, `PairedSessionTrader`) and outcomes (`ApiSessionListener`, which the app forwards to [`:core:analytics`](../analytics/README.md)).
 - `OkHttpSessionExchanger`, `OkHttpPairedSessionTrader`, `AndroidKeystoreDeviceKey` (non-exportable Keystore key) and `DataStoreApiSessionStore`: the production adapters for those ports.
-- `ApiErrorCodes`: reads the API's error codes; callers branch on its constants instead of string literals. `needsCheck` marks a read refused until the phone passes the quick check, so its screen can offer `checkNow` instead of showing nothing.
+- `ApiErrorCodes`: reads the API's error codes; callers branch on its constants instead of string literals. `needsCheck` marks a read refused until the phone passes the quick check, so its screen can offer `checkNow` instead of showing nothing. `asksForUpdate` reads a 426 `app_update_required`, which is never a sign-out, a refused session or a missing show, episode or address.
 - `RequestProofSigner` and `RequestProofInterceptor`: prove that support requests for an install's private data come from that install.
 
 ### `/v2` models (`model/V2Models.kt`)
@@ -64,6 +65,7 @@ src/main/java/cx/aswin/boxlore/core/network/
   SupportApi.kt                  # support conversation routes
   NetworkModule.kt               # clients, cache, service factories
   ClientIdentity.kt              # X-App-Client value
+  AppUpdateSignal.kt             # X-App-Update and 426 update asks
   EnglishOffInterceptor.kt
   AccountTokenInterceptor.kt
   FirebaseAuthAuthenticator.kt
@@ -120,6 +122,7 @@ Never rename these:
 - The install ID inside the session store is random and separate from the analytics and sync device IDs.
 - Recipe IDs, show IDs and legacy episode IDs on the wire follow [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md); negative `rss:` IDs are never sent.
 - Header `X-App-Client`, its keys `form`, `build`, `caps` and forms `phone`, `tablet`, `tv`, `watch`; `caps` is counted per app (phone and tablet, TV, watch; no form means the phone) and only ever rises.
+- Response header `X-App-Update`, its values `soft` and `required` and parameter `until`; status 426 with error `app_update_required`.
 - No other user data is stored here. Base URL, app version, attestation tokens and device identifiers come from app wiring at runtime.
 
 ## Testing notes
@@ -138,6 +141,7 @@ Tests live in `core/network/src/test` (JUnit 5, MockWebServer, virtual time); re
 | Turnstile checks taking turns, a Skip, waits for a check on screen | `session/ApiSessionCheckTurnsTest`, `ApiSessionCheckGateTest` |
 | Lending a watch or TV the sign-in: step up first, never from a limited session | `session/ApiSessionLendingTest` |
 | Client limits and headers, redacted debug logs | `NetworkModuleTest` |
+| Update asks: header, 426, what never changes them | `AppUpdateSignalTest` |
 
 ```bash
 ./gradlew :core:network:testDebugUnitTest

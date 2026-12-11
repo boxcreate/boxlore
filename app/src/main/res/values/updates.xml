@@ -12,6 +12,8 @@
     <string name="updates_play">Update with Google Play</string>
     <string name="updates_play_failed">Couldn’t open the update. Try again.</string>
     <string name="updates_play_check_failed">Couldn’t check Google Play for updates</string>
+    <!-- On Google Play installs, when Play lists an update but won't install it now (low storage, or not allowed in the device's current state). -->
+    <string name="updates_play_blocked">Google Play can’t install the update right now</string>
     <string name="updates_open_play">Open Google Play</string>
     <string name="updates_try_again">Try again</string>
     <string name="updates_play_unavailable">This update is no longer available. Check for updates again.</string>
@@ -27,4 +29,21 @@
     <string name="updates_read_notes">Read release notes</string>
     <string name="updates_upcoming">Coming next</string>
     <string name="updates_unreleased">Not released yet</string>
+    <!-- Shown when boxlore's server asks for a newer version. The prompt's body; %1$s is the day to update by, such as "January 12, 2027", named up to and including that day. -->
+    <string name="update_ask_prompt_body_until">A newer version of boxlore is ready. Update by %1$s to keep everything working.</string>
+    <string name="update_ask_prompt_body">A newer version of boxlore is ready. Update to keep everything working.</string>
+    <string name="update_ask_not_now">Not now</string>
+    <!-- The update button on Google Play installs: it opens boxlore's updater, which offers Google Play's update. -->
+    <string name="update_ask_update">Update boxlore</string>
+    <!-- The page shown once this version no longer works with boxlore's servers. Followed shows (read from their own feeds) and downloads keep playing under it. -->
+    <string name="update_ask_required_title">Time to update boxlore</string>
+    <string name="update_ask_required_body">This version no longer works with boxlore’s servers, so search, Explore and sync won’t work until you update. Shows you follow and your downloads still play.</string>
+    <!-- When the updater found no update in this store yet. -->
+    <string name="update_ask_required_body_no_update">This version no longer works with boxlore’s servers, and there’s no update you can install yet. Shows you follow and your downloads still play. Check again later.</string>
+    <!-- On direct installs, when the latest update needs a newer Android than this device has. -->
+    <string name="update_ask_required_body_incompatible">This version no longer works with boxlore’s servers, and the latest update needs a newer Android version. Shows you follow and your downloads still play.</string>
+    <!-- On Google Play installs, when Play lists an update but won't install it now. -->
+    <string name="update_ask_required_body_play_blocked">This version no longer works with boxlore’s servers, and Google Play can’t install the update right now. Shows you follow and your downloads still play.</string>
+    <!-- Closes the page until boxlore is opened again. -->
+    <string name="update_ask_continue">Continue without updating</string>
 </resources>
