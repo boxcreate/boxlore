@@ -55,6 +55,13 @@ class TargetedMessageDeliveryTest {
         assertNull("Listed and excluded: never shown", receive(payload(mode = "exclude", shownAs = "push"), LISTED_ID))
         assertNotNull("Not listed and excluded: shown", receive(payload(mode = "exclude", shownAs = "push"), OTHER_ID))
         assertTrue("Nothing waits once the id is known", waiting().isEmpty())
+
+        // A copy that starts later waits for its start; a corrected list that leaves this phone out drops it.
+        val later = payload(shownAs = "push") + ("starts_at" to "2026-12-12T00:00:00Z")
+        assertNull(receive(later, LISTED_ID))
+        assertEquals(listOf(false), scheduled().map { it.state.isFinished })
+        assertNull(receive(later + ("audience_mode" to "exclude"), LISTED_ID))
+        assertTrue("The scheduled notification is cancelled", scheduled().all { it.state == WorkInfo.State.CANCELLED })
     }
 
     @Test
@@ -144,6 +151,8 @@ class TargetedMessageDeliveryTest {
     private fun receive(data: Map<String, String>, id: String?): android.app.Notification? {
         val service = Robolectric.buildService(BoxLoreFcmService::class.java).create().get()
         service.distinctId = { id }
+        // The message's own clock, so its fixed dates never expire under the test.
+        service.nowMs = { arrivedAt }
         queued.clear()
         service.queueInApp = { queued += it }
         // Each delivery is this message's first on the phone.
@@ -168,6 +177,8 @@ class TargetedMessageDeliveryTest {
     private fun ordinary(data: Map<String, String>) = TargetedMessages.ordinary(data, TargetedMessages.audience(data)!!)
 
     private fun parse(data: Map<String, String>): ParsedFcmNotification = FcmPayloadParser.parse(ordinary(data), PushTextFallbacks.from(context))
+
+    private fun scheduled(): List<WorkInfo> = WorkManager.getInstance(context).getWorkInfosForUniqueWork(MessageNotificationWorker.workName("winter-tip")).get()
 
     private fun waiting(): List<WorkInfo> = WorkManager.getInstance(context).getWorkInfosForUniqueWork(TargetedMessageWorker.workName("winter-tip")).get()
 

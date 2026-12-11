@@ -96,6 +96,10 @@ class BoxLoreFcmService : FirebaseMessagingService() {
                 WorkManager.getInstance(applicationContext).cancelUniqueWork(TargetedMessageWorker.workName(audience.messageId))
             }
         }
+        // A phone a corrected list leaves out drops a notification an earlier copy scheduled for its start.
+        if (decision == TargetedMessages.Decision.SKIP) {
+            commitWork { WorkManager.getInstance(applicationContext).cancelUniqueWork(MessageNotificationWorker.workName(audience.messageId)) }
+        }
         if (decision == TargetedMessages.Decision.SHOW) handleAnnouncement(parsed, audience.shownAs, TargetedMessages.ordinary(data, audience))
     }
 
