@@ -138,6 +138,13 @@ object PillContrast {
 
     fun needsEdgeStroke(edge: Int, page: Int): Boolean = ratio(edge, page) < EDGE_STROKE_BELOW
 
+    /**
+     * The pill's edge colour: [dark] only when the dark theme draws the dark art ([hasDarkArt]), since
+     * each art fades to its own edge colour; the light art keeps [light] in either theme.
+     */
+    fun edgeColor(light: Int?, dark: Int?, darkTheme: Boolean, hasDarkArt: Boolean): Int? =
+        if (darkTheme && hasDarkArt) dark ?: light else light
+
     /** [requested] when it reads on [edge], else white or black, whichever reads better. */
     fun textColor(edge: Int, requested: Int?): Int =
         requested?.takeIf { ratio(it, edge) >= TEXT_MIN } ?: if (ratio(WHITE, edge) >= ratio(BLACK, edge)) WHITE else BLACK

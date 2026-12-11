@@ -53,18 +53,33 @@ internal data class HeroPages(val itemCount: Int, val promoAt: Int?) {
          * The page [index] becomes when the slide moves from [from] to [to] (null: none), so the
          * listener stays on the same card: removing the slide moves every later page back one (the
          * slide's own page then shows the card after it), and adding it moves every page from its
-         * slot on forward one. A listener on the slide when it moves stays on it, unless it moved to
-         * the hero's end ([endSlot], its × or rules sending it there): then, as when it goes, its
+         * slot on forward one. A listener on the slide when it moves stays on it, unless it was sent
+         * away ([leaveSlide]: its × or rules sending it to the hero's end): then, as when it goes, its
          * page shows the card after it.
          */
-        fun shiftIndex(index: Int, from: Int?, to: Int?, endSlot: Int? = null): Int {
-            if (from != null && to != null && index == from) return if (to == endSlot) from else to
+        fun shiftIndex(index: Int, from: Int?, to: Int?, leaveSlide: Boolean = false): Int {
+            if (from != null && to != null && index == from) return if (leaveSlide) from else to
             var page = index
             if (from != null && page > from) page -= 1
             if (to != null && page >= to) page += 1
             return page.coerceAtLeast(0)
         }
     }
+}
+
+/**
+ * The campaign slide moving from page [from] (at the hero's end when [wasAtEnd]) to [to] (at its end when
+ * [atEnd]); null is no slide.
+ */
+internal data class HeroSlideMove(val from: Int?, val wasAtEnd: Boolean, val to: Int?, val atEnd: Boolean) {
+    /** The listener on page [index] is on the slide and it leaves them: it goes, or is sent to the hero's end. */
+    fun sendsAway(index: Int): Boolean = index == from && (to == null || (atEnd && !wasAtEnd))
+
+    /** It comes back where the listener had it: from nowhere, or from the end (Undo). */
+    val returns: Boolean get() = to != null && (from == null || (wasAtEnd && !atEnd))
+
+    /** The page [index] becomes ([HeroPages.shiftIndex]). */
+    fun shift(index: Int): Int = HeroPages.shiftIndex(index, from, to, leaveSlide = sendsAway(index))
 }
 
 /**

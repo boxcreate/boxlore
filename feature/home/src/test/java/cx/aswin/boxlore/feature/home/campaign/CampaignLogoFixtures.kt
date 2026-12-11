@@ -68,7 +68,7 @@ internal class FakeHomeCampaigns : HomeCampaigns {
     override val presence = MutableStateFlow<CampaignPresence?>(null)
     var heroSeen = 0
     val closes = mutableListOf<CampaignSurface>()
-    var undos = 0
+    val undos = mutableListOf<CampaignSurface>()
 
     override suspend fun noteHeroSeen() {
         heroSeen++
@@ -82,8 +82,8 @@ internal class FakeHomeCampaigns : HomeCampaigns {
         return outcome
     }
 
-    override suspend fun undoClose(): Boolean {
-        undos++
+    override suspend fun undoClose(surface: CampaignSurface): Boolean {
+        undos += surface
         return true
     }
     val shownMarks = mutableListOf<String>()

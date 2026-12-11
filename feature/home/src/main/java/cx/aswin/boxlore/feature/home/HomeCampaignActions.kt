@@ -74,7 +74,7 @@ internal fun rememberHomeCampaignActions(
                             actionLabel = resources.getString(R.string.home_campaign_undo),
                             duration = SnackbarDuration.Short,
                         )
-                        if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { source.undoClose() }
+                        if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { source.undoClose(surface) }
                     }
                 }
             },

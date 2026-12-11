@@ -15,10 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -42,8 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkShade
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
@@ -53,7 +48,7 @@ import cx.aswin.boxlore.feature.home.HeroPromoUi
 import cx.aswin.boxlore.feature.home.campaign.CampaignCloseButton
 import cx.aswin.boxlore.feature.home.campaign.CampaignCloseTags
 import cx.aswin.boxlore.feature.home.campaign.closeLabelRes
-import kotlinx.coroutines.flow.combine
+import cx.aswin.boxlore.feature.home.campaign.rememberHomeShowing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -219,32 +214,28 @@ internal fun promoCtaHeight(): Dp {
 }
 
 /**
- * Sends [HeroPromo.onShown] once the slide is on screen ([onScreen], read from snapshot state) with
- * Home resumed; never for a slide its hero keeps composed but unplaced or scrolled away. The app counts
- * it once per campaign.
+ * Sends [HeroPromo.onShown] once the slide is on screen ([onScreen]) in front of the listener
+ * ([rememberHomeShowing]); never for a slide its hero keeps composed but unplaced or scrolled away.
+ * The app counts it once per campaign.
  */
 @Composable
 internal fun ReportPromoShown(promo: HeroPromo, onScreen: () -> Boolean) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val visible by rememberUpdatedState(onScreen)
-    LaunchedEffect(promo.ui.key, lifecycle) {
-        combine(lifecycle.currentStateFlow, snapshotFlow { visible() }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
-            .first { it }
+    val showing = rememberHomeShowing(onScreen)
+    LaunchedEffect(promo.ui.key, showing) {
+        showing.first { it }
         promo.onShown()
     }
 }
 
 /**
- * Sends [HeroPromo.onSeen] each time the slide becomes the main card ([mainCard], read from snapshot
- * state: settled and in front) with Home resumed. The app counts one per session toward its cap.
+ * Sends [HeroPromo.onSeen] each time the slide becomes the main card ([mainCard]: settled and in
+ * front) in front of the listener ([rememberHomeShowing]). The app counts one per session toward its cap.
  */
 @Composable
 internal fun ReportPromoSeen(promo: HeroPromo, mainCard: () -> Boolean) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val main by rememberUpdatedState(mainCard)
-    LaunchedEffect(promo, lifecycle) {
-        combine(lifecycle.currentStateFlow, snapshotFlow { main() }) { state, front -> front && state.isAtLeast(Lifecycle.State.RESUMED) }
-            .distinctUntilChanged()
+    val showing = rememberHomeShowing(mainCard)
+    LaunchedEffect(promo, showing) {
+        showing.distinctUntilChanged()
             .filter { it }
             .collect { promo.onSeen() }
     }

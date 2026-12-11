@@ -30,6 +30,7 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import kotlinx.coroutines.flow.first
 
 /**
@@ -136,7 +137,9 @@ internal fun AnimatedStill(
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val onScreen = cue.onScreen()
-    val playing = PromoMotionRules.plays(onScreen, cue.settled(), lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    // Covered (the expanded player, a detail pane) pauses it like a screen over Home, never ending its play.
+    val inFront = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !LocalHomeCovered.current
+    val playing = PromoMotionRules.plays(onScreen, cue.settled(), inFront)
     var started by remember(cue.plays) { mutableStateOf(false) }
     var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
     val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played)

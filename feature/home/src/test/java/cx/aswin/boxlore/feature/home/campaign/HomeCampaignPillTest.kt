@@ -92,6 +92,7 @@ class HomeCampaignPillTest {
     private var opened = 0
     private var shown = 0
     private var closed = 0
+    private val covered = mutableStateOf(false)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -129,7 +130,11 @@ class HomeCampaignPillTest {
 
     @Test fun `the pill opens its page and its own × hides it, each a node for screen readers`() {
         val pill = mutableStateOf<HomePill?>(pill())
+        covered.value = true
         renderPill(pill)
+        assertEquals("on screen, but the player covers Home", 0, shown)
+        covered.value = false
+        composeRule.waitForIdle()
         val node = composeRule.onNodeWithTag(PillTags.PILL).fetchSemanticsNode()
         assertTrue("shown once on screen with Home resumed", shown == 1)
         assertEquals("72dp tall", 72, node.size.height)
@@ -152,7 +157,13 @@ class HomeCampaignPillTest {
         frames(5)
         assertTrue("waiting on its first frame until Home resumes", exists(PillTags.ANIMATION))
         assertFalse(plays.played)
+        covered.value = true
         lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        frames(90)
+        assertTrue("resumed under the expanded player: still waiting", exists(PillTags.ANIMATION))
+        assertFalse(plays.played)
+        covered.value = false
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         frames(5)
         window.value = BoxloreTestWindows.TABLET
         frames(3)
@@ -217,12 +228,18 @@ class HomeCampaignPillTest {
         composeRule.runOnIdle { actions!!.onClose(CampaignSurface.HERO) }
         waitForText("Moved to the end")
         assertEquals(CampaignHeroOutcome.END, campaigns.presence.value?.hero)
-        composeRule.onNodeWithText("Undo").performClick()
-        composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos == 1 }
-
+        // The pill's × while the hero's snackbar shows: its own snackbar waits behind it.
         composeRule.runOnIdle { actions!!.onClose(CampaignSurface.PILL) }
-        waitForText("Hidden from Home")
+        composeRule.waitForIdle()
         assertFalse(campaigns.presence.value!!.pill)
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos.isNotEmpty() }
+        assertEquals("the first snackbar's Undo reverses its own ×", listOf(CampaignSurface.HERO), campaigns.undos)
+
+        waitForText("Hidden from Home")
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos.size == 2 }
+        assertEquals(listOf(CampaignSurface.HERO, CampaignSurface.PILL), campaigns.undos)
         assertEquals(listOf(CampaignSurface.HERO, CampaignSurface.PILL), campaigns.closes)
     }
 
@@ -283,7 +300,7 @@ class HomeCampaignPillTest {
         if (!resumed) lifecycleOwner.registry.currentState = Lifecycle.State.STARTED
         composeRule.setContent {
             val layout: BoxloreWindowLayout = window.value
-            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner, LocalBoxloreWindowLayout provides layout) {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner, LocalBoxloreWindowLayout provides layout, LocalHomeCovered provides covered.value) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) { HomePillSlot(pill.value) }
                 }

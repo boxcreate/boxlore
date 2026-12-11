@@ -68,12 +68,17 @@ import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.StableHeroList
+import cx.aswin.boxlore.feature.home.campaign.CloseCircle
+import cx.aswin.boxlore.feature.home.campaign.CloseTarget
 import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How much room Marquee's hero leaves at its top for Home's floating top bar; 0 anywhere else. */
 val LocalHeroTopInset = compositionLocalOf { 0.dp }
+
+/** The slide's × target starts this far below the bar, so its 32dp circle starts where the bar's frost ends. */
+internal val MarqueeCloseBelowFrost = MarqueeBarFrostReach - (CloseTarget - CloseCircle) / 2
 
 /** Your shows' sheet starts this far up over Marquee's hero, with rounded top corners. */
 internal val MarqueeSheetOverlap = 24.dp
@@ -230,10 +235,13 @@ internal fun MarqueeHero(
                 CompositionLocalProvider(LocalPromoMotionCue provides cue) {
                     Box(Modifier.fillMaxSize()) {
                         MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
-                        // Below the floating top bar, so it never sits under the bar's frost or its buttons.
+                        // Below the floating top bar and the frost under it, so at rest it is never blurred or
+                        // tinted; as Home scrolls it under the bar it fades like the slide's words.
                         PromoClose(
                             promo,
-                            Modifier.align(Alignment.TopEnd).padding(top = LocalHeroTopInset.current).boxloreHorizontalSafePadding().padding(PromoCloseInset),
+                            Modifier.align(Alignment.TopEnd).marqueeFadesUnderBar()
+                                .padding(top = LocalHeroTopInset.current + MarqueeCloseBelowFrost)
+                                .boxloreHorizontalSafePadding().padding(end = PromoCloseInset),
                         )
                     }
                 }

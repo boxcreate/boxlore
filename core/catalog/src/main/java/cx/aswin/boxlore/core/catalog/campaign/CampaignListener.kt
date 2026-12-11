@@ -50,7 +50,7 @@ internal object CampaignListenerRules {
     }
 
     fun presence(key: CampaignSpecKey, spec: CampaignSpec, listener: CampaignListener): CampaignPresence =
-        CampaignPresence(key, heroOf(spec, listener), pillShows(spec, listener), closedHero(spec, heroOf(spec, listener)))
+        CampaignPresence(key, heroOf(spec, listener), pillShows(spec, listener), if (spec.hero != null) closedHero(spec, listener) else CampaignHeroOutcome.HIDE)
 
     private fun heroOf(spec: CampaignSpec, listener: CampaignListener): CampaignHeroOutcome =
         if (spec.hero != null) listener.hero else CampaignHeroOutcome.HIDE
@@ -61,15 +61,22 @@ internal object CampaignListenerRules {
         return spec.pill != null && wanted && !listener.pillHidden
     }
 
-    /** Where the hero's × sends it from [current]; the same place when the × would change nothing. */
-    fun closedHero(spec: CampaignSpec, current: CampaignHeroOutcome): CampaignHeroOutcome =
-        spec.hero?.rules?.onClose?.let { later(current, it) } ?: current
+    /**
+     * Where the hero's × sends it from where [listener] has it; the same place when the × would change
+     * nothing. `onClose` "pill" hides it instead once the pill can't show (its × was tapped), so the ×
+     * never promises a pill that isn't there.
+     */
+    fun closedHero(spec: CampaignSpec, listener: CampaignListener): CampaignHeroOutcome {
+        val next = spec.hero?.rules?.onClose?.let { later(listener.hero, it) } ?: return listener.hero
+        val noPill = next == CampaignHeroOutcome.PILL && next != listener.hero && !pillShows(spec, listener.copy(hero = next))
+        return if (noPill) CampaignHeroOutcome.HIDE else next
+    }
 
     /** [listener] after [surface]'s ×, or null when that element is not showing or the × changes nothing. */
     fun close(spec: CampaignSpec, listener: CampaignListener, surface: CampaignSurface): CampaignListener? =
         when (surface) {
             CampaignSurface.HERO -> {
-                val next = closedHero(spec, listener.hero)
+                val next = closedHero(spec, listener)
                 if (!heroOf(spec, listener).inHero || next == listener.hero) null else listener.copy(hero = next)
             }
             CampaignSurface.PILL -> if (pillShows(spec, listener)) listener.copy(pillHidden = true) else null

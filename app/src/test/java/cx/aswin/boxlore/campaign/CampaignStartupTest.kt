@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -152,7 +153,8 @@ class CampaignStartupTest {
         assertEquals("the hero stays until the next boundary", CampaignHeroOutcome.FIRST, home.presence.value?.hero)
         assertEquals(CampaignHeroOutcome.HIDE, home.close(CampaignSurface.HERO))
         assertEquals("the × applies at once", CampaignHeroOutcome.HIDE, home.presence.value?.hero)
-        assertTrue(home.undoClose())
+        assertFalse("the pill had no ×", home.undoClose(CampaignSurface.PILL))
+        assertTrue(home.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
         assertNull("no pill to close", home.close(CampaignSurface.PILL))
         assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide"), events)

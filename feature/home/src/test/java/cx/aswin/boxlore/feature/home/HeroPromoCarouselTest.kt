@@ -42,11 +42,15 @@ import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.home.campaign.CampaignCloseTags
+import cx.aswin.boxlore.feature.home.campaign.CloseCircle
+import cx.aswin.boxlore.feature.home.campaign.CloseTarget
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
 import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroTopInset
 import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
+import cx.aswin.boxlore.feature.home.components.MarqueeBarFrostReach
 import cx.aswin.boxlore.feature.home.components.PromoTags
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
 import org.junit.Assert.assertEquals
@@ -81,6 +85,7 @@ class HeroPromoCarouselTest {
     private var closed = 0
     private val topInset = mutableStateOf(0.dp)
     private val marqueeAutoAdvance = mutableStateOf(false)
+    private val covered = mutableStateOf(false)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -152,10 +157,14 @@ class HeroPromoCarouselTest {
 
     @Test fun `the slide reports shown once it is on screen with Home resumed, in the carousel and in Marquee`() {
         lifecycle.currentState = Lifecycle.State.STARTED
+        covered.value = true
         render()
         assertEquals("the slide is on screen in the compact peek", PROMO, shownInOrder().first())
         assertEquals("Home only started", 0, shown)
         lifecycle.currentState = Lifecycle.State.RESUMED
+        composeRule.waitForIdle()
+        assertEquals("resumed, but the player covers Home", 0, shown)
+        covered.value = false
         composeRule.waitForIdle()
         assertEquals("compact peek, resumed", 1, shown)
         composeRule.mainClock.advanceTimeBy(2_000)
@@ -199,8 +208,14 @@ class HeroPromoCarouselTest {
         frames(40)
         assertTrue("another screen over Home pauses it in place", exists(PromoTags.ANIMATION))
         assertFalse(slide.plays.played)
-
+        covered.value = true
         lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(90)
+        assertTrue("resumed under the expanded player: still paused", exists(PromoTags.ANIMATION))
+        assertFalse(slide.plays.played)
+
+        covered.value = false
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         frames(90)
         assertTrue("its loops are over", slide.plays.played)
         assertFalse("it rests on the still", exists(PromoTags.ANIMATION))
@@ -407,7 +422,10 @@ class HeroPromoCarouselTest {
             val close = composeRule.onNodeWithTag(CampaignCloseTags.HERO, useUnmergedTree = true)
             val bounds = close.fetchSemanticsNode().boundsInRoot
             assertTrue("$heroStyle: in the top end corner ($bounds)", bounds.right > 300f && bounds.top < 200f)
-            if (heroStyle == HeroCardStyle.MARQUEE) assertTrue("Marquee: below the floating bar", bounds.top >= 96f)
+            if (heroStyle == HeroCardStyle.MARQUEE) {
+                val circleTop = bounds.top + (CloseTarget.value - CloseCircle.value) / 2
+                assertTrue("Marquee: below the floating bar and its frost ($circleTop)", circleTop >= 96f + MarqueeBarFrostReach.value)
+            }
             assertEquals("$heroStyle: labelled with what it does", listOf("Hide $PROMO"), close.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription))
             close.performSemanticsAction(SemanticsActions.OnClick)
         }
@@ -436,9 +454,15 @@ class HeroPromoCarouselTest {
         lifecycle.currentState = Lifecycle.State.STARTED
         composeRule.waitForIdle()
         assertEquals("another screen over Home", before, seen)
+        // The player was expanded before Home resumed.
+        covered.value = true
+        composeRule.waitForIdle()
         lifecycle.currentState = Lifecycle.State.RESUMED
         composeRule.waitForIdle()
-        assertTrue("back with Home resumed", seen > before)
+        assertEquals("resumed with the player over Home", before, seen)
+        covered.value = false
+        composeRule.waitForIdle()
+        assertTrue("back with Home in front", seen > before)
         before = seen
         style.value = HeroCardStyle.COVER
         composeRule.waitForIdle()
@@ -454,6 +478,10 @@ class HeroPromoCarouselTest {
         assertEquals("the next card takes its place", listOf("Show 0", "Show 1", "Show 2"), shownInOrder().take(3))
         assertEquals(0, sections.heroIndex.intValue)
         assertEquals(items.size, HeroPages.of(items, promo.value!!.ui).promoAt)
+        promo.value = promo(CampaignHeroPosition.FIRST)
+        composeRule.waitForIdle()
+        assertEquals("Undo: back on the slide", PROMO, shownInOrder().first())
+        assertEquals(0, sections.heroIndex.intValue)
     }
 
     /**
@@ -488,6 +516,7 @@ class HeroPromoCarouselTest {
                 LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
                 LocalMarqueeAutoAdvance provides marqueeAutoAdvance.value,
                 LocalHeroTopInset provides topInset.value,
+                LocalHomeCovered provides covered.value,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {

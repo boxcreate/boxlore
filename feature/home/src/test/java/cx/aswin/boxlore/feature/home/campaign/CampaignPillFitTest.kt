@@ -66,6 +66,15 @@ class CampaignPillFitTest {
         assertBox(PillBox(76f, 0f, 244f, 72f), geometry.text)
     }
 
+    @Test fun `the dark edge colour goes only with the dark art`() {
+        val light = 0xF4E9D8
+        val dark = 0x120B18
+        assertEquals(dark, PillContrast.edgeColor(light, dark, darkTheme = true, hasDarkArt = true))
+        assertEquals("the light art in the dark theme keeps the colour it fades to", light, PillContrast.edgeColor(light, dark, darkTheme = true, hasDarkArt = false))
+        assertEquals(light, PillContrast.edgeColor(light, dark, darkTheme = false, hasDarkArt = true))
+        assertEquals("no dark colour given", light, PillContrast.edgeColor(light, null, darkTheme = true, hasDarkArt = true))
+    }
+
     @Test fun `a dark edge gets an outline on a dark page only, and words fall back to the better of white or black`() {
         val edge = 0x120B18
         assertTrue("dark page", PillContrast.needsEdgeStroke(edge, page = 0x141218))

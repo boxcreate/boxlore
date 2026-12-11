@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +53,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveMotion
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
@@ -63,7 +60,6 @@ import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.components.AnimatedStill
 import cx.aswin.boxlore.feature.home.components.PromoMotionCue
 import cx.aswin.boxlore.feature.home.components.onScreenChanged
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /** Test tags of the Home pill's parts. */
@@ -124,7 +120,7 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
         val cue = remember(pill) { PromoMotionCue(pill.plays, onScreen = { onScreen }, settled = { true }) }
         val dark = LocalEffectiveDarkTheme.current
         val compact = geometry.look == PillLook.COMPACT
-        val edge = (if (dark) model.edgeColorDark ?: model.edgeColor else model.edgeColor)?.takeUnless { compact }
+        val edge = PillContrast.edgeColor(model.edgeColor, model.edgeColorDark, dark, hasDarkArt = pill.art.art?.dark != null)?.takeUnless { compact }
         val background = edge?.let { Color(it or OPAQUE) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
         val page = MaterialTheme.colorScheme.background.toArgb() and RGB
         val stroke = edge != null && PillContrast.needsEdgeStroke(edge, page)
@@ -247,14 +243,12 @@ private fun PillImageBox(
     }
 }
 
-/** Sends [HomePill.onShown] once it is on screen ([onScreen]) with Home resumed; the app counts it once per campaign. */
+/** Sends [HomePill.onShown] once it is on screen ([onScreen]) in front of the listener ([rememberHomeShowing]); the app counts it once per campaign. */
 @Composable
 private fun ReportPillShown(pill: HomePill, onScreen: () -> Boolean) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val visible by rememberUpdatedState(onScreen)
-    LaunchedEffect(pill.key, lifecycle) {
-        combine(lifecycle.currentStateFlow, androidx.compose.runtime.snapshotFlow { visible() }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
-            .first { it }
+    val showing = rememberHomeShowing(onScreen)
+    LaunchedEffect(pill.key, showing) {
+        showing.first { it }
         pill.onShown()
     }
 }

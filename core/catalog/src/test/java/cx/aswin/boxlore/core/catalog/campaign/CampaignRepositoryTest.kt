@@ -556,21 +556,37 @@ class CampaignRepositoryTest {
         assertEquals(CampaignHeroOutcome.PILL, repository.close(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero, "at once")
         assertTrue(repository.presence.value!!.pill)
-        assertTrue(repository.undoClose())
+        assertTrue(repository.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
         assertFalse(repository.presence.value!!.pill)
-        assertFalse(repository.undoClose(), "one Undo per ×")
+        assertFalse(repository.undoClose(CampaignSurface.HERO), "one Undo per ×")
 
         repository.close(CampaignSurface.HERO)
         assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.PILL), "the pill's × hides it")
         assertFalse(repository.presence.value!!.pill)
         assertNull(repository.close(CampaignSurface.PILL), "nothing left to close")
+        // Each × has its own snackbar: the hero's Undo brings the hero back and leaves the pill's × standing.
+        assertTrue(repository.undoClose(CampaignSurface.HERO))
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
+        assertEquals(CampaignHeroOutcome.HIDE, repository.presence.value?.heroOnClose, "with the pill gone, the × hides the hero")
+        assertTrue(repository.undoClose(CampaignSurface.PILL), "the pill's own Undo still works")
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.heroOnClose)
+        repository.close(CampaignSurface.HERO)
+        repository.close(CampaignSurface.PILL)
         repository.boundary()
-        assertFalse(repository.undoClose(), "a boundary ends the Undo")
+        assertFalse(repository.undoClose(CampaignSurface.HERO), "a boundary ends the Undo")
+        assertFalse(repository.undoClose(CampaignSurface.PILL))
         assertFalse(repository.presence.value!!.pill, "hidden for good")
 
         val endsOnClose = valid(withPill(rules = mapOf("onClose" to "end"))).spec
         assertNull(CampaignListenerRules.close(endsOnClose, CampaignListener(hero = CampaignHeroOutcome.END), CampaignSurface.HERO), "a × that would change nothing")
+        // A listed pill already closed: the hero's × has no pill to move into, so it hides the hero and says so.
+        val toListedPill = valid(withPill(rules = mapOf("onClose" to "pill")))
+        val pillClosed = CampaignListener(pillHidden = true)
+        assertEquals(CampaignHeroOutcome.HIDE, CampaignListenerRules.close(toListedPill.spec, pillClosed, CampaignSurface.HERO)?.hero)
+        val key = CampaignSpecKey(toListedPill.spec.id, toListedPill.spec.rev, toListedPill.digest)
+        assertEquals(CampaignHeroOutcome.HIDE, CampaignListenerRules.presence(key, toListedPill.spec, pillClosed).heroOnClose)
+        assertEquals(CampaignHeroOutcome.PILL, CampaignListenerRules.presence(key, toListedPill.spec, CampaignListener()).heroOnClose)
     }
 
     @Test

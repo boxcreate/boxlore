@@ -56,8 +56,11 @@ class CampaignRepository(
     /** The boundary whose session already counted toward the hero's `maxSessions`. */
     private var heroCountedAt = 0
 
-    /** The active campaign's id and its listener state before the last ×, until Undo or the next boundary. */
-    private var undo: Pair<String, CampaignListener>? = null
+    /**
+     * Per element, the active campaign's id and its listener state before that element's last ×, until
+     * its Undo or the next boundary. Each × has its own snackbar, so each keeps its own Undo.
+     */
+    private var undo: Map<CampaignSurface, Pair<String, CampaignListener>> = emptyMap()
     private val preparer = CampaignPreparer(files, source, webViewProbe, events, random, clock, ::save)
 
     /** The campaign shown since the last presentation boundary; null shows the normal wordmark and hero. */
@@ -176,7 +179,7 @@ class CampaignRepository(
     /**
      * [surface]'s × on the active campaign, applied at once: the hero goes where its `onClose` says, the
      * pill hides for good. Returns where the element went (the pill's is [CampaignHeroOutcome.HIDE]), or
-     * null when it isn't showing or the × changes nothing. [undoClose] reverses it.
+     * null when it isn't showing or the × changes nothing. [undoClose] with the same [surface] reverses it.
      */
     suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? =
         mutex.withLock {
@@ -184,18 +187,25 @@ class CampaignRepository(
             val before = listenerOf(record)
             val after = CampaignListenerRules.close(record.spec, before, surface) ?: return@withLock null
             saveListener(record, after)
-            undo = record.key.id to before
+            undo = undo + (surface to (record.key.id to before))
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, after)
             if (surface == CampaignSurface.HERO) after.hero else CampaignHeroOutcome.HIDE
         }
 
-    /** Reverses the last [close] of this boundary; false when there is none. */
-    suspend fun undoClose(): Boolean =
+    /**
+     * Reverses [surface]'s last [close] of this boundary, and only what that × changed, so the other
+     * element's × stands; false when there is none.
+     */
+    suspend fun undoClose(surface: CampaignSurface): Boolean =
         mutex.withLock {
             val record = activeRecord ?: return@withLock false
-            val before = undo?.takeIf { it.first == record.key.id }?.second ?: return@withLock false
-            undo = null
-            val restored = listenerOf(record).copy(hero = before.hero, pillHidden = before.pillHidden)
+            val before = undo[surface]?.takeIf { it.first == record.key.id }?.second ?: return@withLock false
+            undo = undo - surface
+            val current = listenerOf(record)
+            val restored = when (surface) {
+                CampaignSurface.HERO -> current.copy(hero = before.hero)
+                CampaignSurface.PILL -> current.copy(pillHidden = before.pillHidden)
+            }
             saveListener(record, restored)
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, restored)
             true
@@ -233,7 +243,7 @@ class CampaignRepository(
         val campaign = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
         val shown = record?.takeIf { campaign != null }
         activeRecord = shown
-        undo = null
+        undo = emptyMap()
         shownPresence.value =
             shown?.let { current ->
                 val listener = CampaignListenerRules.atBoundary(current.spec, listenerOf(current))

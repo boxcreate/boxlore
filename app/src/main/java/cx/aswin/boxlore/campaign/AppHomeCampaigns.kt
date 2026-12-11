@@ -40,5 +40,5 @@ internal class AppHomeCampaigns(
         return campaigns.close(surface)?.also { outcome -> onHidden(key.id, key.rev, surface.wire, outcome.wire) }
     }
 
-    override suspend fun undoClose(): Boolean = campaigns.undoClose()
+    override suspend fun undoClose(surface: CampaignSurface): Boolean = campaigns.undoClose(surface)
 }
