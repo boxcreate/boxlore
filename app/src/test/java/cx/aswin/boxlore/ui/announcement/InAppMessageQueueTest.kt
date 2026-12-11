@@ -581,7 +581,7 @@ class InAppMessageQueueTest {
     }
 
     @Test
-    fun `a storage failure still sends one view, never breaks the screen, never holds up the next message and never sends an unsaved answer`() {
+    fun `a storage failure still sends one view, never breaks the screen, never holds up the next message and keeps an unsaved answer retryable`() {
         val failing = object : InAppMessageStore {
             override suspend fun recordView(announcement: Announcement, session: String): Boolean = throw IOException("disk full")
 
@@ -596,14 +596,16 @@ class InAppMessageQueueTest {
         compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
 
-        // The poll comes up next; its answer is thanked but not sent, since it couldn't be saved.
+        // The poll comes up next; an answer that couldn't be saved is not sent and never hides behind a
+        // thank-you: the question stays so it can be answered again.
         compose.onNodeWithText("Message first").assertDoesNotExist()
         compose.onNodeWithText("Search").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Thanks, that helps").assertExists()
+        compose.onNodeWithText("Thanks, that helps").assertDoesNotExist()
+        compose.onNodeWithText("Search").assertExists()
         assertEquals(1, survey("shown", "poll-1"))
         assertEquals(0, survey("sent", "poll-1"))
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag(ANNOUNCEMENT_CLOSE_TAG).performClick()
         compose.waitForIdle()
         compose.walkWindows(window, BoxloreTestWindows.PHONE) { assertShowing("next", hidden = "first") }
         compose.onNodeWithText("Thanks, that helps").assertDoesNotExist()
