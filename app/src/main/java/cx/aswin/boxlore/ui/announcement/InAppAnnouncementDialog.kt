@@ -66,11 +66,12 @@ fun InAppAnnouncementDialog(
     // Closing hides the message at once and counts once, however many close taps land before the
     // caller takes it away.
     var closed by remember(announcement) { mutableStateOf(false) }
-    // Not now, Back or a swipe set it aside; the close icon and Got it end it. Both count as dismissed.
-    val close = { then: () -> Unit ->
+    // Not now, Back or a swipe set it aside; the close icon and Got it end it. Both count as dismissed,
+    // with [closedBy] saying which the listener chose.
+    val close = { then: () -> Unit, closedBy: String ->
         if (!closed) {
             closed = true
-            AnalyticsHelper.trackInAppAnnouncementDismissed(announcement.category, hasImage, hasAction, ref)
+            AnalyticsHelper.trackInAppAnnouncementDismissed(announcement.category, hasImage, hasAction, ref, closedBy)
             then()
         }
     }
@@ -90,11 +91,17 @@ fun InAppAnnouncementDialog(
     // A sheet, or the whole screen for `fullscreen` ones ([AnnouncementHost]).
     if (closed) return
     MaterialTheme(colorScheme = colors) {
-        AnnouncementHost(announcement, fullscreen, actions, bodyScroll, { close(onDismiss) }, { close(onSetAside) }, act)
+        AnnouncementHost(announcement, fullscreen, actions, bodyScroll, { close(onDismiss, CLOSED_BY_ENDED) }, { close(onSetAside, CLOSED_BY_SET_ASIDE) }, act)
     }
 }
 
 internal const val ANNOUNCEMENT_PANEL_TAG = "announcement_panel"
+
+/** `closed_by` of a dismissed message: the close icon or Got it ended it. */
+internal const val CLOSED_BY_ENDED = "ended"
+
+/** `closed_by` of a dismissed message: Not now, Back or a swipe put it aside, whether or not it can come back. */
+internal const val CLOSED_BY_SET_ASIDE = "set_aside"
 
 /** One of a message's action buttons; a label too long for one line wraps onto centred lines. */
 @Composable

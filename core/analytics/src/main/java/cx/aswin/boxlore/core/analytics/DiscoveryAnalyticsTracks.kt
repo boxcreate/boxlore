@@ -23,10 +23,10 @@ internal object DiscoveryAnalyticsTracks {
         )
     }
 
-    fun trackInAppAnnouncementDismissed(category: String, hasImage: Boolean, hasAction: Boolean, announcement: AnnouncementRef? = null,) {
+    fun trackInAppAnnouncementDismissed(category: String, hasImage: Boolean, hasAction: Boolean, announcement: AnnouncementRef? = null, closedBy: String? = null,) {
         AnalyticsEmit.event(
             "feature_announcement_action",
-            announcementProps("dismissed", category, hasImage, announcement) + ("has_action" to hasAction),
+            announcementProps("dismissed", category, hasImage, announcement) + ("has_action" to hasAction) + listOfNotNull(closedBy?.let { "closed_by" to it }),
         )
     }
 

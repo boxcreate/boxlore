@@ -3,6 +3,7 @@ package cx.aswin.boxlore.fcm
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.ui.announcement.AnnouncementActionKind
 import cx.aswin.boxlore.ui.announcement.announcementActions
+import cx.aswin.boxlore.ui.announcement.feedbackRouteFromMessage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -154,5 +155,15 @@ class AnnouncementPolicyTest {
         assertTrue(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = true))
         assertFalse(clearsAnnouncementAfterAction(release, "boxlore://updates/download", opened = false))
         assertFalse(clearsAnnouncementAfterAction(release, releaseAnnouncementUrl(release), opened = true))
+    }
+
+    @Test fun `a message's Feedback button names the message as its source, never over one it names`() {
+        assertEquals("feedback?category=bug&source=news.42", feedbackRouteFromMessage("feedback?category=bug", "news.42"))
+        assertEquals("feedback?source=news.42", feedbackRouteFromMessage("feedback", "news.42"))
+        assertEquals("boxlore://feedback?source=news.42", feedbackRouteFromMessage("boxlore://feedback", "news.42"))
+        assertEquals("feedback?source=other", feedbackRouteFromMessage("feedback?source=other", "news.42"))
+        assertEquals("podcast/7", feedbackRouteFromMessage("podcast/7", "news.42"))
+        assertEquals("feedback", feedbackRouteFromMessage("feedback", null))
+        assertEquals("feedback", feedbackRouteFromMessage("feedback", "not allowed!"))
     }
 }

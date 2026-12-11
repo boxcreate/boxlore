@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.firebase.messaging.RemoteMessage
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.prefs.AnnouncementPushState
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.LISTED_ID
@@ -20,7 +21,9 @@ import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.payload
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -44,9 +47,24 @@ class TargetedMessageDeliveryTest {
     private val arrivedAt = Instant.parse("2026-12-10T00:00:00Z").toEpochMilli()
     private val queued = mutableListOf<UserPreferencesRepository.Announcement>()
 
+    private val events = mutableListOf<Pair<String, Map<String, Any>>>()
+    private var restoreAnalytics: () -> Unit = {}
+
     /** Work is recorded but never run here: the worker is tested on its own below. */
     @Before
-    fun setUp() = WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor {}.build())
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor {}.build())
+        restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
+    }
+
+    @After
+    fun tearDown() = restoreAnalytics()
+
+    /** Each `notification_received` sent so far, as its properties. */
+    private fun received() = events.filter { it.first == "notification_received" }.map { it.second }
+
+    /** What a phone that shows a list message sends: its ordinary type, the list's id and `targeted`. */
+    private fun listReceived(shownAs: String) = mapOf("notification_type" to shownAs, "message_id" to "winter-tip", "targeted" to true)
 
     @Test
     fun theServicePostsAListedPushAndNothingForOtherPhones() {
@@ -55,6 +73,14 @@ class TargetedMessageDeliveryTest {
         assertNull("Listed and excluded: never shown", receive(payload(mode = "exclude", shownAs = "push"), LISTED_ID))
         assertNotNull("Not listed and excluded: shown", receive(payload(mode = "exclude", shownAs = "push"), OTHER_ID))
         assertTrue("Nothing waits once the id is known", waiting().isEmpty())
+        assertEquals("Only the two phones that show it count it as received", List(2) { listReceived("push") }, received())
+
+        // An ordinary message still counts on every phone that gets it.
+        events.clear()
+        receive(ordinary(payload(shownAs = "push")), OTHER_ID)
+        assertEquals(listOf("push"), received().map { it["notification_type"] })
+        assertNull(received().single()["targeted"])
+        events.clear()
 
         // A copy that starts later waits for its start; a corrected list that leaves this phone out drops it.
         val later = payload(shownAs = "push") + ("starts_at" to "2026-12-12T00:00:00Z")
@@ -72,6 +98,7 @@ class TargetedMessageDeliveryTest {
         assertTrue("Not listed: never queued", queued.isEmpty())
         assertNotNull(receive(payload(shownAs = "both"), LISTED_ID))
         assertEquals("both: queued and posted", 1, queued.size)
+        assertEquals(listOf(listReceived("in-app"), listReceived("both")), received())
     }
 
     @Test
@@ -86,6 +113,7 @@ class TargetedMessageDeliveryTest {
         // A corrected copy that leaves this phone out arrives once its id is known: the old list never shows it later.
         assertNull(receive(payload(shownAs = "push", hashes = "AAAAAAAAAAA"), LISTED_ID))
         assertTrue("The waiting copy is dropped", waiting().all { it.state.isFinished })
+        assertTrue("Waiting, broken and skipped copies count as nothing", received().isEmpty())
     }
 
     @Test
@@ -95,6 +123,7 @@ class TargetedMessageDeliveryTest {
             assertEquals(mode, ListenableWorker.Result.retry(), worker(payload(mode), deps).doWork())
             assertTrue(mode, deps.delivered.isEmpty())
         }
+        assertTrue("A copy that waits counts as nothing yet", received().isEmpty())
     }
 
     @Test
@@ -111,6 +140,11 @@ class TargetedMessageDeliveryTest {
         val other = FakeDependencies(id = OTHER_ID)
         assertEquals(ListenableWorker.Result.success(), worker(payload(), other).doWork())
         assertTrue(other.delivered.isEmpty())
+
+        // A listed phone whose release rules hold the copy back shows nothing, as the FCM service's would.
+        val heldBack = FakeDependencies(id = LISTED_ID, shows = false)
+        assertEquals(ListenableWorker.Result.success(), worker(payload(), heldBack).doWork())
+        assertEquals("Received once, by the phone that shows it", listOf(listReceived("in-app")), received())
     }
 
     @Test
@@ -138,11 +172,11 @@ class TargetedMessageDeliveryTest {
         val open = payload(shownAs = "both") - "ends_at"
 
         val release = open + mapOf("release_alert" to "true", "release_version_code" to "1")
-        deliver.deliver(parse(release), ordinary(release), now)
+        assertFalse("An old release: held back", deliver.deliver(parse(release), ordinary(release), now))
         assertTrue("An old release: not queued", prefs.announcementQueueStream.first().isEmpty())
         assertNull("An old release: not posted", posted())
 
-        deliver.deliver(parse(open), ordinary(open), now)
+        assertTrue(deliver.deliver(parse(open), ordinary(open), now))
         assertEquals(listOf("winter-tip"), prefs.announcementQueueStream.first().map { it.schedule?.messageId })
         assertNotNull(posted())
     }
@@ -195,7 +229,8 @@ class TargetedMessageDeliveryTest {
                 this.nowMs = { nowMs }
             }
 
-    private class FakeDependencies(private val id: String?) : TargetedMessageWorker.Dependencies {
+    /** A phone with PostHog id [id]; with [shows] false the release rules hold every copy back. */
+    private class FakeDependencies(private val id: String?, private val shows: Boolean = true) : TargetedMessageWorker.Dependencies {
         val delivered = mutableListOf<Pair<ParsedFcmNotification, Long>>()
         val data = mutableListOf<Map<String, String>>()
         var idReads = 0
@@ -205,9 +240,11 @@ class TargetedMessageDeliveryTest {
             return id
         }
 
-        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long) {
+        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long): Boolean {
+            if (!shows) return false
             delivered += parsed to receivedAtMs
             this.data += data
+            return true
         }
     }
 }

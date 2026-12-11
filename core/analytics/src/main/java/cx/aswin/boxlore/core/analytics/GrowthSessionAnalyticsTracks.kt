@@ -30,6 +30,7 @@ internal object GrowthSessionAnalyticsTracks {
         )
     }
 
+    @Suppress("LongParameterList", "kotlin:S107") // One parameter per glossary property.
     fun trackDeepLinkOpened(
         linkScheme: String,
         isFirstOpen: Boolean,
@@ -38,6 +39,7 @@ internal object GrowthSessionAnalyticsTracks {
         podcastId: String? = null,
         episodeId: String? = null,
         coldStart: Boolean? = null,
+        opened: Boolean? = null,
     ) {
         AnalyticsEmit.event(
             "deep_link_opened",
@@ -49,6 +51,7 @@ internal object GrowthSessionAnalyticsTracks {
                 podcastId?.let { put("podcast_id", it) }
                 episodeId?.let { put("episode_id", it) }
                 coldStart?.let { put("cold_start", it) }
+                opened?.let { put("opened", it) }
             },
         )
     }

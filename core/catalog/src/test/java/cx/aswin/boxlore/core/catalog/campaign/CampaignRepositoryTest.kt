@@ -616,26 +616,26 @@ class CampaignRepositoryTest {
         assertEquals(CampaignClosed(repository.activeCampaign.value!!.key, CampaignHeroOutcome.PILL), repository.close(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero, "at once")
         assertTrue(repository.presence.value!!.pill)
-        assertTrue(repository.undoClose(CampaignSurface.HERO))
+        assertEquals(repository.shownKey, repository.undoClose(CampaignSurface.HERO), "names the campaign it restored")
         assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
         assertFalse(repository.presence.value!!.pill)
-        assertFalse(repository.undoClose(CampaignSurface.HERO), "one Undo per ×")
+        assertNull(repository.undoClose(CampaignSurface.HERO), "one Undo per ×")
 
         repository.close(CampaignSurface.HERO)
         assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.PILL)?.outcome, "the pill's × hides it")
         assertFalse(repository.presence.value!!.pill)
         assertNull(repository.close(CampaignSurface.PILL), "nothing left to close")
         // Each × has its own snackbar: the hero's Undo brings the hero back and leaves the pill's × standing.
-        assertTrue(repository.undoClose(CampaignSurface.HERO))
+        assertNotNull(repository.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
         assertEquals(CampaignHeroOutcome.HIDE, repository.presence.value?.heroOnClose, "with the pill gone, the × hides the hero")
-        assertTrue(repository.undoClose(CampaignSurface.PILL), "the pill's own Undo still works")
+        assertNotNull(repository.undoClose(CampaignSurface.PILL), "the pill's own Undo still works")
         assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.heroOnClose)
         repository.close(CampaignSurface.HERO)
         repository.close(CampaignSurface.PILL)
         repository.boundary()
-        assertFalse(repository.undoClose(CampaignSurface.HERO), "a boundary ends the Undo")
-        assertFalse(repository.undoClose(CampaignSurface.PILL))
+        assertNull(repository.undoClose(CampaignSurface.HERO), "a boundary ends the Undo")
+        assertNull(repository.undoClose(CampaignSurface.PILL))
         assertFalse(repository.presence.value!!.pill, "hidden for good")
 
         val endsOnClose = valid(withPill(rules = mapOf("onClose" to "end"))).spec
@@ -664,10 +664,10 @@ class CampaignRepositoryTest {
         assertEquals(repository.shownKey, repository.noteHeroSeen(), "the session counts once saving works")
         assertEquals(CampaignHeroOutcome.END, repository.close(CampaignSurface.HERO)?.outcome)
         blockWrites()
-        assertFalse(repository.undoClose(CampaignSurface.HERO))
+        assertNull(repository.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.END, repository.presence.value?.hero)
         allowWrites()
-        assertTrue(repository.undoClose(CampaignSurface.HERO), "its Undo stays for another try")
+        assertEquals(repository.shownKey, repository.undoClose(CampaignSurface.HERO), "its Undo stays for another try")
         assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
     }
 
@@ -683,7 +683,7 @@ class CampaignRepositoryTest {
         assertNull(repository.noteHeroSeen(first, firstBoundary), "the campaign Home showed is gone")
         assertNull(repository.close(CampaignSurface.HERO, first, firstBoundary))
         assertNull(repository.close(CampaignSurface.PILL, second, firstBoundary), "a tap from before this boundary")
-        assertEquals(CampaignPresence(second, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.HIDE), repository.presence.value)
+        assertEquals(CampaignPresence(second, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.HIDE, pillListed = true), repository.presence.value)
         val untouched = CampaignListener()
         assertEquals(untouched, repository.snapshot().listeners[OTHER_ID] ?: untouched, "nothing counted or closed for the new campaign")
 
@@ -703,7 +703,11 @@ class CampaignRepositoryTest {
 
         repository.armAndShow(withPill(spec(rev = 2, title = "New title"), rules = mapOf("onClose" to "end")))
         assertEquals(2, repository.activeCampaign.value?.key?.rev)
-        assertEquals(CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.HIDE, pill = false), repository.presence.value, "a new rev brings nothing back")
+        assertEquals(
+            CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.HIDE, pill = false, pillListed = true),
+            repository.presence.value,
+            "a new rev brings nothing back; the spec still lists the pill",
+        )
         repository.markOpened()
         val stored = repository().snapshot().listeners[CampaignFixtures.ID]
         assertEquals(CampaignListener(sessions = 1, opened = true, hero = CampaignHeroOutcome.HIDE, pillHidden = true), stored, "as the next launch reads it")

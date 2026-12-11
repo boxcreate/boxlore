@@ -49,6 +49,25 @@ class AnalyticsHelperStateTest {
     }
 
     @Test
+    fun onlyThisInstallsFirstLaunchMarksTheProcessAsItsFirst() {
+        try {
+            AnalyticsLocalState.noteFirstLaunch(first = false) { error("a later launch records nothing") }
+            assertFalse(AnalyticsHelper.isFirstLaunchProcess)
+            assertFalse(FirstLaunch.claim(), "a later launch's screen is never a first open")
+            var marked = 0
+            AnalyticsLocalState.noteFirstLaunch(first = true) { marked++ }
+            assertEquals(1, marked)
+            assertTrue(AnalyticsHelper.isFirstLaunchProcess, "the rest of the first launch's process counts as its first open")
+            // Only the first screen of that launch claims it; a screen opened later in the same process doesn't.
+            assertTrue(FirstLaunch.claim())
+            assertFalse(FirstLaunch.claim())
+        } finally {
+            AnalyticsLocalState.firstLaunchProcess = false
+            AnalyticsLocalState.resetFirstLaunchClaim()
+        }
+    }
+
+    @Test
     fun deriveGenrePersonaDelegatesToLogic() {
         val persona = AnalyticsHelper.deriveGenrePersona(setOf("News", "Government", "History"))
         assertEquals("civic_junkie", persona["listener_profile"])

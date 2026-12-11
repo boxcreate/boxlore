@@ -218,7 +218,7 @@ internal object LibraryAnalyticsTracks {
         )
     }
 
-    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null,) {
+    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null, targeted: Boolean? = null,) {
         AnalyticsEmit.event(
             "notification_received",
             buildMap {
@@ -226,6 +226,7 @@ internal object LibraryAnalyticsTracks {
                 podcastId?.let { put("podcast_id", it) }
                 episodeId?.let { put("episode_id", it) }
                 messageId?.let { put("message_id", it) }
+                targeted?.let { put("targeted", it) }
             },
         )
     }

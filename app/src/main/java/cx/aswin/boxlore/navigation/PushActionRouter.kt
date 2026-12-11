@@ -102,22 +102,29 @@ internal fun LinkOrigin.normalizeRoute(route: String): String {
     return if (kept.isEmpty()) path else "$path?" + kept.joinToString("&")
 }
 
-/** Carries out [action]; false when nothing opened, so a caller can keep what led to it. */
-internal fun dispatchAppAction(action: AppAction, targets: AppLinkTargets): Boolean = when (action) {
-    is AppAction.Updater -> {
-        targets.openUpdater(action.download)
-        true
+/**
+ * Carries out [action]; false when nothing opened, so a caller can keep what led to it. [settled] hears
+ * once whether it opened: later than this returns for a player link that waits for the last session.
+ */
+internal fun dispatchAppAction(action: AppAction, targets: AppLinkTargets, settled: (Boolean) -> Unit = {}): Boolean {
+    val opened = when (action) {
+        is AppAction.Updater -> {
+            targets.openUpdater(action.download)
+            true
+        }
+        is AppAction.Navigate -> navigateIfKnown(action.route, targets)
+        is AppAction.OpenPlayer -> return targets.player.openThen(settled)
+        AppAction.Echo -> return targets.echo.openThen(settled)
+        is AppAction.Link -> when {
+            // The Intent carries the URI alone: never a caller's extras, flags or Navigation's own keys.
+            targets.handleDeepLink(Intent(Intent.ACTION_VIEW, action.uri)) -> true
+            action.fallbackRoute != null -> navigateIfKnown(action.fallbackRoute, targets)
+            action.uri.isWebLink() -> targets.openExternal(action.uri)
+            else -> false
+        }
     }
-    is AppAction.Navigate -> navigateIfKnown(action.route, targets)
-    is AppAction.OpenPlayer -> targets.player.open()
-    AppAction.Echo -> targets.echo.open()
-    is AppAction.Link -> when {
-        // The Intent carries the URI alone: never a caller's extras, flags or Navigation's own keys.
-        targets.handleDeepLink(Intent(Intent.ACTION_VIEW, action.uri)) -> true
-        action.fallbackRoute != null -> navigateIfKnown(action.fallbackRoute, targets)
-        action.uri.isWebLink() -> targets.openExternal(action.uri)
-        else -> false
-    }
+    settled(opened)
+    return opened
 }
 
 /** Opens [raw] the way [dispatchAppAction] would; false when boxlore can't open it. */

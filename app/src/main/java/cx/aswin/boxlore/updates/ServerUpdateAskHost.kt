@@ -59,11 +59,12 @@ internal interface UpdateAskActions {
 
     fun pageShown()
 
-    fun pageUpdate()
+    /** The page's choices carry the [check] it showed when tapped. */
+    fun pageUpdate(check: UpdateCheckState)
 
-    fun pageCheck()
+    fun pageCheck(check: UpdateCheckState)
 
-    fun continueWithoutUpdating()
+    fun continueWithoutUpdating(check: UpdateCheckState)
 }
 
 /**
@@ -99,17 +100,17 @@ fun ServerUpdateAskHost(asks: ServerUpdateAsks, updates: AppUpdates, promptAllow
 
             override fun pageShown() = asks.pageShown()
 
-            override fun pageUpdate() {
-                asks.pageUpdate()
+            override fun pageUpdate(check: UpdateCheckState) {
+                asks.pageUpdate(check)
                 openUpdater()
             }
 
-            override fun pageCheck() {
-                asks.pageCheck()
+            override fun pageCheck(check: UpdateCheckState) {
+                asks.pageCheck(check)
                 updates.open(checkNow = true)
             }
 
-            override fun continueWithoutUpdating() = asks.continueWithoutUpdating()
+            override fun continueWithoutUpdating(check: UpdateCheckState) = asks.continueWithoutUpdating(check)
         }
     }
     ServerUpdateAskContent(screen, updates.usesPlay, promptAllowed, updaterOpen, check, actions)
@@ -224,10 +225,10 @@ private fun UpdateRequiredPage(usesPlay: Boolean, check: UpdateCheckState, scrol
                         )
                     }
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = if (noUpdate) actions::pageCheck else actions::pageUpdate, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Button(onClick = { if (noUpdate) actions.pageCheck(check) else actions.pageUpdate(check) }, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                             Text(stringResource(if (noUpdate) R.string.updates_check else updateLabel(usesPlay)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         }
-                        TextButton(onClick = actions::continueWithoutUpdating, modifier = Modifier.heightIn(min = 48.dp)) {
+                        TextButton(onClick = { actions.continueWithoutUpdating(check) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.update_ask_continue), textAlign = TextAlign.Center)
                         }
                     }

@@ -17,6 +17,11 @@ internal class LinkedScreen(
     val canOpen: () -> Boolean,
     /** Opens the screen; false when it can't open now. */
     val open: () -> Boolean,
+    /**
+     * Opens the screen as [open] does and tells `settled` once whether it opened. A screen that waits
+     * before it opens ([playerLinkTarget] on a cold start) tells it later than [open] returns.
+     */
+    val openThen: (settled: (Boolean) -> Unit) -> Boolean = { settled -> open().also(settled) },
 ) {
     companion object {
         /** A screen this host can't open from a link. */
@@ -51,21 +56,38 @@ internal fun playerLinkTarget(
     timeoutMillis: Long = PLAYER_LINK_RESTORE_WAIT_MILLIS,
 ) = LinkedScreen(
     canOpen = { state().canOpenNow() },
-    open = open@{
-        val player = state()
-        if (player.hasEpisode()) {
-            if (!player.canOpenNow()) return@open false
-            player.requestOpen()
-            return@open true
-        }
-        if (player.sessionRestored.isCompleted) return@open false
-        scope.launch {
-            withTimeoutOrNull(timeoutMillis) { player.sessionRestored.await() }
-            state().takeIf { it.canOpenNow() }?.requestOpen()
-        }
-        true
-    },
+    open = { openPlayerFromLink(state, scope, timeoutMillis) {} },
+    openThen = { settled -> openPlayerFromLink(state, scope, timeoutMillis, settled) },
 )
+
+/** [playerLinkTarget]'s open: true while it waits for the last session, and [settled] hears the outcome. */
+private fun openPlayerFromLink(
+    state: () -> PlayerLinkState,
+    scope: CoroutineScope,
+    timeoutMillis: Long,
+    settled: (Boolean) -> Unit,
+): Boolean {
+    val player = state()
+    if (player.hasEpisode() || player.sessionRestored.isCompleted) {
+        val opens = player.canOpenNow()
+        if (opens) player.requestOpen()
+        settled(opens)
+        return opens
+    }
+    scope.launch {
+        var opened = false
+        try {
+            withTimeoutOrNull(timeoutMillis) { player.sessionRestored.await() }
+            state().takeIf { it.canOpenNow() }?.let {
+                it.requestOpen()
+                opened = true
+            }
+        } finally {
+            settled(opened)
+        }
+    }
+    return true
+}
 
 /**
  * Echo from a link: only once onboarding is done, and never while Echo is showing, since starting it
@@ -79,14 +101,17 @@ internal fun echoLinkTarget(
     navigate: (String) -> Unit,
 ): LinkedScreen {
     val canOpen = { canStartEchoFromLink(onboardingCompleted(), currentRoute()) }
-    return LinkedScreen(canOpen) {
-        canOpen().also { allowed ->
-            if (allowed) {
-                start()
-                navigate(ECHO_ROUTE)
+    return LinkedScreen(
+        canOpen = canOpen,
+        open = {
+            canOpen().also { allowed ->
+                if (allowed) {
+                    start()
+                    navigate(ECHO_ROUTE)
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 /** Whether a link may start Echo: after onboarding, and not while Echo is the screen showing. */

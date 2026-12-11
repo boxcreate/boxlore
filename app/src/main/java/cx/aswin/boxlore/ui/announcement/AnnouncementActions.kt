@@ -31,8 +31,26 @@ internal fun announcementActions(value: Announcement, canOpen: (String) -> Boole
 internal fun canOpenAnnouncementAction(route: String, targets: AppLinkTargets): Boolean = canOpenAppLink(route, LinkOrigin.Trusted, targets)
 
 /** Opens a card button's [route] through the shared link router; true when the card should then close. */
-internal fun openAnnouncementAction(announcement: Announcement, route: String, targets: AppLinkTargets): Boolean =
-    clearsAnnouncementAfterAction(announcement, route, openAppLink(route, LinkOrigin.Trusted, targets))
+internal fun openAnnouncementAction(announcement: Announcement, route: String, targets: AppLinkTargets): Boolean {
+    val opened = openAppLink(feedbackRouteFromMessage(route, announcement.schedule?.messageId), LinkOrigin.Trusted, targets)
+    return clearsAnnouncementAfterAction(announcement, route, opened)
+}
+
+/**
+ * A message button that opens Feedback names that message as the form's source, so `feedback_sent`
+ * says which message it came from; a route that already names a source keeps it, and any other route
+ * or an id the form wouldn't accept is left as it is.
+ */
+internal fun feedbackRouteFromMessage(route: String, messageId: String?): String {
+    val path = route.substringBefore('?')
+    if (messageId == null || !MESSAGE_SOURCE.matches(messageId) || path.removePrefix("boxlore://") != "feedback") return route
+    val query = route.substringAfter('?', "")
+    if (query.split('&').any { it.substringBefore('=') == "source" }) return route
+    return if (query.isEmpty()) "$path?source=$messageId" else "$route&source=$messageId"
+}
+
+/** The ids the Feedback form takes as a source (FeedbackTopic): plain, short, nothing to escape. */
+private val MESSAGE_SOURCE = Regex("[A-Za-z0-9._:-]{1,64}")
 
 /** Retain the previous HTTPS-only image policy without accepting file/content URLs. */
 internal fun announcementImageUrl(value: String?): String? {

@@ -13,6 +13,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
@@ -69,6 +70,17 @@ class CampaignStartupTest {
         "label":{"en":"Cricket season"},"title":{"en":"Podcasts for cricket season"},"cta":{"en":"See the picks"},"maxSessions":1},
         "page":{"url":"https://boxlore.in/c/ipl-2027/","title":{"en":"Best podcasts for this IPL"}}}
         """.trimIndent()
+
+    /** [payload] at [rev] with a pill the hero turns into once its page opened; [listed] also puts the pill in its entries. */
+    private fun pillPayload(rev: Int, listed: Boolean) =
+        payload
+            .replace("\"rev\":1", "\"rev\":$rev")
+            .let { if (listed) it.replace("\"entries\":[\"hero\"]", "\"entries\":[\"hero\",\"pill\"]") else it }
+            .replace(
+                "\"maxSessions\":1},",
+                """"maxSessions":5,"afterOpen":"pill"},"pill":{"layout":"art","label":{"en":"Cricket season"},"edgeColor":"#120B18",
+                "art":{"still":{"url":"https://boxlore.in/c/ipl-2027/pill.webp","sha256":"$artSha","bytes":${art.size}},"aspectRatio":5.0}},""",
+            )
 
     private fun TestScope.startup(): Pair<CampaignStartup, CampaignRepository> {
         val files = CampaignAssetStore(File(dir, "assets"))
@@ -144,8 +156,49 @@ class CampaignStartupTest {
         assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
 
         val shown = mutableListOf<String>()
-        repeat(2) { reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry, surface -> shown += "$id|$rev|$entry|$surface" } }
-        assertEquals(listOf("ipl-2027|1|hero|null"), shown)
+        suspend fun reportHero() = reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
+        // The placement is the one Home showed it in, even if the presence moves before the report runs.
+        val shownIn = repository.presence.value
+        val captured = mutableListOf<String?>()
+        reportCampaignShown(repository, CampaignEntry.HERO, presence = { shownIn?.copy(hero = CampaignHeroOutcome.END) }) { _, _, _, _, placement -> captured += placement }
+        assertEquals("the captured presence, not the repository's", listOf<String?>("end"), captured)
+        repeat(2) { reportHero() }
+        assertEquals("marked once, by the report above", emptyList<String>(), shown)
+
+        // The page opened, so the next boundary moves the hero to the end; a new rev keeps it there.
+        repository.markOpened(requireNotNull(repository.activeCampaign.value).key)
+        startup.onFlagsLoaded(flag = true, payload = payload.replace("\"rev\":1", "\"rev\":2"))
+        runCurrent()
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+        reportHero()
+        assertEquals("rev 2's first showing is at the end", "ipl-2027|2|hero|null|end", shown.last())
+    }
+
+    @Test
+    fun thePillsShownSaysWhetherTheSpecListsItOrTheHeroTurnedIntoIt() = runTest {
+        gate.complete(Unit)
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        val shown = mutableListOf<String>()
+        suspend fun reportPill() = reportCampaignShown(repository, CampaignEntry.PILL) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
+        suspend fun boundaryWith(payload: String) {
+            startup.onFlagsLoaded(flag = true, payload = payload)
+            runCurrent()
+            startup.onActivityCreated(restoredState = false)
+            runCurrent()
+        }
+
+        boundaryWith(pillPayload(rev = 1, listed = false))
+        repository.markOpened(requireNotNull(repository.activeCampaign.value).key)
+        boundaryWith(pillPayload(rev = 1, listed = false))
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero)
+        reportPill()
+        // Rev 2 lists the pill: it is there from the start, though this listener's hero also went into it.
+        boundaryWith(pillPayload(rev = 2, listed = true))
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero)
+        reportPill()
+        assertEquals(listOf("ipl-2027|1|pill|pill|$PLACEMENT_FROM_HERO", "ipl-2027|2|pill|pill|$PLACEMENT_LISTED"), shown)
     }
 
     @Test
@@ -158,7 +211,12 @@ class CampaignStartupTest {
         startup.onActivityCreated(restoredState = false)
         runCurrent()
         val events = mutableListOf<String>()
-        val home = AppHomeCampaigns({ repository }, onHidden = { id, rev, surface, outcome -> events += "hidden|$id|$rev|$surface|$outcome" }, onCapped = { id, rev -> events += "capped|$id|$rev" })
+        val home = AppHomeCampaigns(
+            { repository },
+            onHidden = { id, rev, surface, outcome -> events += "hidden|$id|$rev|$surface|$outcome" },
+            onCapped = { id, rev -> events += "capped|$id|$rev" },
+            onUnhidden = { id, rev, surface -> events += "unhidden|$id|$rev|$surface" },
+        )
         val shown = requireNotNull(repository.activeCampaign.value)
         val at = repository.boundaries.value.number
 
@@ -170,7 +228,8 @@ class CampaignStartupTest {
         assertTrue(home.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
         assertNull("no pill to close", home.close(CampaignSurface.PILL, shown.key, at))
-        assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide"), events)
+        assertFalse("one Undo per ×", home.undoClose(CampaignSurface.HERO))
+        assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide", "unhidden|ipl-2027|1|hero"), events)
 
         // A boundary brings another campaign while a count, a × and a page open from the first one wait
         // for the repository: none of them acts on the new campaign, and the open marks the first.
@@ -181,13 +240,21 @@ class CampaignStartupTest {
         runCurrent()
         backgroundScope.launch { home.noteHeroSeen(shown.key, at) }
         backgroundScope.launch { home.close(CampaignSurface.HERO, shown.key, at) }
-        openCampaign(shown, hasWebView = { true }, openBrowser = { false }, navigate = {}, markOpened = { key -> backgroundScope.launch { repository.markOpened(key) } })
+        openCampaign(
+            shown,
+            CampaignEntry.LOGO,
+            presence = { repository.presence.value },
+            hasWebView = { true },
+            openBrowser = { false },
+            navigate = {},
+            markOpened = { key -> backgroundScope.launch { repository.markOpened(key) } },
+        )
         runCurrent()
         held.complete(Unit)
         runCurrent()
         val next = requireNotNull(repository.activeCampaign.value)
         assertEquals("wpl-2027", next.key.id)
-        assertEquals("nothing counted or closed for the new campaign", 2, events.size)
+        assertEquals("nothing counted or closed for the new campaign", 3, events.size)
         assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
         val listeners = repository.snapshot().listeners
         assertTrue("the open marks the campaign whose page opened", listeners.getValue("ipl-2027").opened)
@@ -197,26 +264,46 @@ class CampaignStartupTest {
     }
 
     @Test
-    fun aCampaignPageOpensInTheAppOrTheBrowserAndOnlyAnOpenThatHappenedIsNoted() {
+    fun aCampaignPageOpensInTheAppOrTheBrowserWithWhereTheTapWasAndOnlyAnOpenThatHappenedIsNoted() {
         val campaign = testCampaign()
         val steps = mutableListOf<String>()
-        fun open(webView: Boolean, browserOpens: Boolean) =
+        fun open(webView: Boolean, browserOpens: Boolean, entry: CampaignEntry = CampaignEntry.LOGO, hero: CampaignHeroOutcome = CampaignHeroOutcome.FIRST) =
             openCampaign(
                 campaign,
+                entry,
+                presence = { CampaignPresence(campaign.key, hero, pill = true) },
                 hasWebView = { webView },
-                openBrowser = { browserOpens.also { steps += "browser" } },
-                navigate = { steps += "route" },
+                openBrowser = { open -> browserOpens.also { steps += "browser|${open.entry}|${open.placement}" } },
+                navigate = { open -> steps += "route|${open.entry}|${open.placement}" },
                 markOpened = { key -> steps += "opened|${key.id}" },
             )
 
-        open(webView = true, browserOpens = false)
-        assertEquals(listOf("route", "opened|ipl-2027"), steps)
+        open(webView = true, browserOpens = false, CampaignEntry.PILL, CampaignHeroOutcome.PILL)
+        assertEquals(listOf("route|pill|$PLACEMENT_FROM_HERO", "opened|ipl-2027"), steps)
         steps.clear()
         open(webView = false, browserOpens = false)
-        assertEquals("no app could open it: nothing to note", listOf("browser"), steps)
+        assertEquals("no app could open it: nothing to note", listOf("browser|logo|null"), steps)
         steps.clear()
-        open(webView = false, browserOpens = true)
-        assertEquals(listOf("browser", "opened|ipl-2027"), steps)
+        open(webView = false, browserOpens = true, CampaignEntry.HERO, CampaignHeroOutcome.END)
+        assertEquals(listOf("browser|hero|end", "opened|ipl-2027"), steps)
+    }
+
+    @Test
+    fun anOpenOrShowingSaysWhereTheHeroOrPillWasAtThatMoment() {
+        val key = testCampaign().key
+        fun at(hero: CampaignHeroOutcome, pill: Boolean = true) = CampaignPresence(key, hero, pill)
+        fun placement(entry: CampaignEntry, presence: CampaignPresence?) = campaignPlacement(entry, key) { presence }
+
+        assertEquals("first", placement(CampaignEntry.HERO, at(CampaignHeroOutcome.FIRST)))
+        assertEquals("end", placement(CampaignEntry.HERO, at(CampaignHeroOutcome.END)))
+        assertEquals(PLACEMENT_LISTED, placement(CampaignEntry.PILL, at(CampaignHeroOutcome.FIRST)))
+        assertEquals(PLACEMENT_LISTED, placement(CampaignEntry.PILL, at(CampaignHeroOutcome.HIDE)))
+        assertEquals("the hero's rules moved it into the pill", PLACEMENT_FROM_HERO, placement(CampaignEntry.PILL, at(CampaignHeroOutcome.PILL)))
+        val listedToo = CampaignPresence(key, CampaignHeroOutcome.PILL, pill = true, pillListed = true)
+        assertEquals("a listed pill stays listed once the hero went into it", PLACEMENT_LISTED, placement(CampaignEntry.PILL, listedToo))
+        assertNull("the logo has no place", campaignPlacement(CampaignEntry.LOGO, key) { error("the logo never reads presence") })
+        assertNull("another campaign's presence", placement(CampaignEntry.HERO, CampaignPresence(key.copy(id = "wpl-2027"), CampaignHeroOutcome.FIRST, pill = false)))
+        assertNull(placement(CampaignEntry.PILL, presence = null))
     }
 
     @Test

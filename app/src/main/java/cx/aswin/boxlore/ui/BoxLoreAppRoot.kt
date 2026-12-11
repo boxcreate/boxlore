@@ -239,21 +239,12 @@ fun BoxLoreAppRoot(
     }
     val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates, playerLink, onboardingViewModel)
     val currentWarmIntent = warmStartIntent.value
+    // MainActivity knows which link the screen was created with; a link that reached the pending slot
+    // later (while the tablet notice held the first frame, say) is a warm one.
+    val linkOpener = remember { cx.aswin.boxlore.navigation.IntentLinkOpener.forLaunch(activity as? cx.aswin.boxlore.MainActivity) }
     LaunchedEffect(currentWarmIntent) {
         val intent = currentWarmIntent ?: return@LaunchedEffect
-        val trackedLinks = appLinks.copy(
-            handleDeepLink = { link ->
-                val uri = link.data
-                AnalyticsHelper.trackDeepLinkOpened(
-                    linkScheme = uri?.scheme ?: "unknown",
-                    isFirstOpen = false,
-                    linkHost = uri?.host,
-                    coldStart = false,
-                )
-                appLinks.handleDeepLink(link)
-            },
-        )
-        runCatching { cx.aswin.boxlore.navigation.openIntentLink(intent, trackedLinks) }
+        runCatching { linkOpener.open(intent, appLinks) }
             .onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
         intent.removeExtra(cx.aswin.boxlore.navigation.TARGET_ROUTE_EXTRA)
         warmStartIntent.value = null

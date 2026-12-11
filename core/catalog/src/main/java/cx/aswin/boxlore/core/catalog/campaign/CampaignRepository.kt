@@ -203,22 +203,22 @@ class CampaignRepository(
 
     /**
      * Reverses [surface]'s last [close] of this boundary, and only what that × changed, so the other
-     * element's × stands; false when there is none, or when the reversal can't be saved (its Undo
-     * stays for another try).
+     * element's × stands. Returns the campaign it restored, or null when there is none, or when the
+     * reversal can't be saved (its Undo stays for another try).
      */
-    suspend fun undoClose(surface: CampaignSurface): Boolean =
+    suspend fun undoClose(surface: CampaignSurface): CampaignSpecKey? =
         mutex.withLock {
-            val record = activeRecord ?: return@withLock false
-            val before = undo[surface]?.takeIf { it.first == record.key.id }?.second ?: return@withLock false
+            val record = activeRecord ?: return@withLock null
+            val before = undo[surface]?.takeIf { it.first == record.key.id }?.second ?: return@withLock null
             val current = listenerOf(record)
             val restored = when (surface) {
                 CampaignSurface.HERO -> current.copy(hero = before.hero)
                 CampaignSurface.PILL -> current.copy(pillHidden = before.pillHidden)
             }
-            if (!saveListener(record.key, restored)) return@withLock false
+            if (!saveListener(record.key, restored)) return@withLock null
             undo = undo - surface
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, restored)
-            true
+            record.key
         }
 
     /** The stored state, for the Debug tab. */

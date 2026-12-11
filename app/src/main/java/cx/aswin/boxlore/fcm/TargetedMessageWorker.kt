@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Holds a delivery-list message ([TargetedMessages]) that arrived before this phone's PostHog id was
  * known, whether its list includes or excludes phones. Each run waits briefly for PostHog to finish
- * setting up, then shows the message as an ordinary one if this phone is one it is for, drops it if
- * not, and tries again later while the id is still unknown, until the message ends (its `ends_at`,
- * at most 30 days after its start or arrival).
+ * setting up, then shows the message as an ordinary one if this phone is one it is for (counting it
+ * as received then), drops it if not, and tries again later while the id is still unknown, until the
+ * message ends (its `ends_at`, at most 30 days after its start or arrival).
  */
 class TargetedMessageWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     internal interface Dependencies {
@@ -29,9 +29,9 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
 
         /**
          * Shows [parsed], read from the ordinary message [data], as a message that arrived at [receivedAtMs],
-         * unless the release rules hold it back.
+         * unless the release rules hold it back. Returns false when they do and nothing shows.
          */
-        suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long)
+        suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long): Boolean
     }
 
     internal var dependencies: Dependencies = AppDependencies(context)
@@ -48,7 +48,8 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
         if (endsAtMs != null && nowMs() >= endsAtMs) return Result.success()
         return when (TargetedMessages.decide(audience, dependencies.distinctId())) {
             TargetedMessages.Decision.SHOW -> {
-                dependencies.deliver(parsed, ordinary, receivedAtMs)
+                // As in the FCM service, a copy the release rules hold back counts as nothing.
+                if (dependencies.deliver(parsed, ordinary, receivedAtMs)) TargetedMessages.trackReceived(audience)
                 Result.success()
             }
             TargetedMessages.Decision.SKIP -> Result.success()
@@ -65,15 +66,16 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
     ) : Dependencies {
         override suspend fun distinctId(): String? = DistinctIdMemory.await(ID_WAIT_MS)
 
-        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long) {
+        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long): Boolean {
             val announcement = parsed.toAnnouncement(receivedAtMs)
-            if (context.shouldSuppressAnnouncement(announcement)) return
+            if (context.shouldSuppressAnnouncement(announcement)) return false
             if (parsed.showsInApp) userPreferences().setAnnouncement(announcement)
             if (parsed.showsAsPush) {
                 // Its notification keeps to its dates and posts once per id, as the FCM service's does.
                 runCatching { MessagePushes.deliver(context, parsed, data, userPreferences().messagePushMemory(), System.currentTimeMillis()) }
                     .onFailure { android.util.Log.e("TargetedMessageWorker", "Failed to show push notification", it) }
             }
+            return true
         }
     }
 

@@ -15,8 +15,10 @@ import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.MainActivity
 import cx.aswin.boxlore.feature.settings.feedback.FeedbackTopic
+import cx.aswin.boxlore.navigation.pendingLinkWasWarm
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -142,19 +144,22 @@ class PushActionRouterTest {
         var loaded = false
         var shown = true
         var opens = 0
+        val outcomes = mutableListOf<Boolean>()
         fun link(restored: CompletableDeferred<Unit>) = playerLinkTarget({ PlayerLinkState({ loaded }, { shown }, restored, { opens++ }) }, scope)
 
         // The tap comes before the last session is back; the episode returns within the wait.
         val restoring = CompletableDeferred<Unit>()
-        assertTrue(link(restoring).open())
+        assertTrue(link(restoring).openThen { outcomes += it })
         scope.advanceTimeBy(1_000)
         assertEquals(0, opens)
+        assertTrue("Its outcome waits too", outcomes.isEmpty())
         loaded = true
         restoring.complete(Unit)
         scope.runCurrent()
         assertEquals("The player opens once the episode is back", 1, opens)
         scope.advanceTimeBy(10_000)
         assertEquals(1, opens)
+        assertEquals(listOf(true), outcomes)
 
         // Nothing to bring back: no request is left for an episode played later.
         loaded = false
@@ -183,8 +188,9 @@ class PushActionRouterTest {
 
         // A restore slower than the wait: the link gives up, and the late episode doesn't open the player.
         val slow = CompletableDeferred<Unit>()
-        assertTrue(link(slow).open())
+        assertTrue(link(slow).openThen { outcomes += it })
         scope.advanceTimeBy(PLAYER_LINK_RESTORE_WAIT_MILLIS + 1)
+        assertEquals("A link that gives up opened nothing", listOf(true, false), outcomes)
         loaded = true
         slow.complete(Unit)
         scope.advanceTimeBy(10_000)
@@ -324,13 +330,51 @@ class PushActionRouterTest {
 
     @Test fun `a notification's route and an outside link's data both open through the router`() {
         render()
-        val targets = targets()
-        assertTrue(openIntentLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=account&fromOnboarding=true"), targets))
-        assertEquals(SETTINGS, route())
-        assertFalse(navController.currentBackStackEntry?.arguments?.getBoolean("fromOnboarding") ?: true)
-        assertTrue(openIntentLink(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")), targets))
-        assertEquals("podcast/{id}", route())
-        assertFalse(openIntentLink(Intent(), targets))
+        // The screen was created with a player link, on this install's first launch, before the last session is back.
+        val restoring = CompletableDeferred<Unit>()
+        val targets = targets(restoring)
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        val restore = cx.aswin.boxlore.core.analytics.AnalyticsHelper.installRecordingSink(events)
+        fun links() = events.filter { it.first == "deep_link_opened" }.map { it.second }
+        try {
+            val launch = Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://player?panel=queue"))
+            val opener = IntentLinkOpener(launchLink = launch, launchFirstOpen = true)
+            assertTrue("It waits for the last session", opener.open(launch, targets))
+            assertTrue("Whether it opened isn't known yet", links().isEmpty())
+            // No episode comes back, so the player link opened nothing, and says so.
+            restoring.complete(Unit)
+            assertEquals(0, playerOpens)
+
+            assertTrue(opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=account&fromOnboarding=true"), targets))
+            assertEquals(SETTINGS, route())
+            assertFalse(navController.currentBackStackEntry?.arguments?.getBoolean("fromOnboarding") ?: true)
+            assertTrue(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")), targets))
+            assertEquals("podcast/{id}", route())
+            assertFalse(opener.open(Intent(), targets))
+            assertFalse(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://player")), targets))
+            assertTrue(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://updates")), targets))
+            assertTrue(opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "boxlore://podcast/8"), targets))
+            // A notification's player or updater link counts as its tap.
+            opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "boxlore://updates"), targets)
+            // An outside link boxlore won't open (Echo only starts from boxlore's own links) counts as not opened.
+            assertFalse(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://echo")), targets))
+
+            // Every outside link counts, the screens it names included; a notification's plain route counts as its tap.
+            val links = links()
+            assertEquals(listOf("player", "podcast", "player", "updates", "podcast", "echo"), links.map { it["link_host"] })
+            assertEquals(listOf(false, true, false, true, true, false), links.map { it["opened"] })
+            assertEquals("Only the link the screen was created with is a cold start", listOf(true, false, false, false, false, false), links.map { it["cold_start"] })
+            assertEquals("Later links in the first launch's process are not its first open", listOf(true, false, false, false, false, false), links.map { it["is_first_open"] })
+
+            // A screen created without a link (from the launcher, or behind the tablet notice) treats its first link as warm.
+            IntentLinkOpener(launchLink = null, launchFirstOpen = true).open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/9")), targets)
+            assertEquals(false, links().last()["cold_start"])
+            assertEquals(false, links().last()["is_first_open"])
+            assertTrue(links.all { it["link_scheme"] == "boxlore" })
+            assertTrue("Never the path or query", links.none { link -> link.values.any { "7" in it.toString() || "queue" in it.toString() } })
+        } finally {
+            restore()
+        }
     }
 
     @Test fun `an outside link's extras never reach Navigation, so they can't open Debug`() {
@@ -408,6 +452,11 @@ class PushActionRouterTest {
         assertNull(launchLinkOnCreate(Intent(link), saved = android.os.Bundle()) {})
         val saved = android.os.Bundle().apply { putPendingLaunchLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=privacy")) }
         assertEquals("settings?page=privacy", launchLinkOnCreate(Intent(link), saved) {}?.getStringExtra(TARGET_ROUTE_EXTRA))
+        assertFalse("a launch link kept for recreation stays the cold start's", saved.pendingLinkWasWarm())
+        // A link that reached the screen later (behind the tablet notice, say) stays warm through a recreation.
+        val warm = android.os.Bundle().apply { putPendingLaunchLink(Intent(link), warm = true) }
+        assertTrue(warm.pendingLinkWasWarm())
+        assertFalse((null as android.os.Bundle?).pendingLinkWasWarm())
     }
 
     @Test fun `a notification button names only a screen boxlore has`() {
@@ -474,7 +523,8 @@ class PushActionRouterTest {
 
     private fun route() = navController.currentDestination?.route
 
-    private fun targets() = AppLinkTargets(
+    /** Link targets over the test graph; a player link waits for [restored], the last session coming back. */
+    private fun targets(restored: Deferred<Unit> = CompletableDeferred(Unit)) = AppLinkTargets(
         handleDeepLink = { intent ->
             deepLinkIntents += intent
             navController.handleDeepLink(intent)
@@ -484,8 +534,7 @@ class PushActionRouterTest {
         navigate = { navController.navigate(it) },
         openExternal = { external.add(it) },
         openUpdater = { updates += it },
-        // The session is already back, so a player link decides at once.
-        player = playerLinkTarget({ PlayerLinkState({ episodeLoaded }, { playerShown }, CompletableDeferred(Unit), { playerOpens++ }) }, CoroutineScope(Dispatchers.Unconfined)),
+        player = playerLinkTarget({ PlayerLinkState({ episodeLoaded }, { playerShown }, restored, { playerOpens++ }) }, CoroutineScope(Dispatchers.Unconfined)),
         echo = echoLinkTarget({ onboardingCompleted }, ::route, { echoStarts++ }, { navController.navigate(it) }),
     )
 

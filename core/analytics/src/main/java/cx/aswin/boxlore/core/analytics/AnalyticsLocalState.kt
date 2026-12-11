@@ -65,17 +65,35 @@ internal object AnalyticsLocalState {
         policyPayload = { PostHog.getFeatureFlagPayload(AnalyticsPolicy.FLAG_KEY, null) }
     }
 
+    /** True for the rest of the process once [noteFirstLaunch] found this install's first launch. */
+    @Volatile
+    var firstLaunchProcess = false
+
+    private val firstLaunchClaimed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** True once per process, for the first screen of the install's first launch; false for every later one. */
+    fun claimFirstLaunch(): Boolean = firstLaunchProcess && firstLaunchClaimed.compareAndSet(false, true)
+
+    /** Tests only: forget the claim. */
+    internal fun resetFirstLaunchClaim() = firstLaunchClaimed.set(false)
+
     /** Sets the first-seen person properties on the very first launch, once. */
     fun noteFirstLaunch(context: Context) {
         val prefs = prefs(context)
-        if (!prefs.getBoolean(KEY_FIRST_LAUNCH, true)) return
+        noteFirstLaunch(prefs.getBoolean(KEY_FIRST_LAUNCH, true)) { prefs.edit().putBoolean(KEY_FIRST_LAUNCH, false).apply() }
+    }
+
+    /** [noteFirstLaunch] once the mark is read: [first] is this install's first launch, and [markSeen] records it. */
+    internal fun noteFirstLaunch(first: Boolean, markSeen: () -> Unit) {
+        if (!first) return
+        firstLaunchProcess = true
         AnalyticsEmit.personSet(
             mapOf(
                 "first_seen_at" to Instant.now().toString(),
                 "onboarding_status" to "pending",
             ),
         )
-        prefs.edit().putBoolean(KEY_FIRST_LAUNCH, false).apply()
+        markSeen()
     }
 
     private class PrefsPolicyStore(private val prefs: SharedPreferences) : AnalyticsPolicy.Store {

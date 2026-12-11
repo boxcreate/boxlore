@@ -47,13 +47,17 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         if (data.isEmpty()) return
 
         val type = data["type"] ?: "push"
-        cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackNotificationReceived(
-            notificationType = type,
-            podcastId = FcmPayloadParser.podcastId(data),
-            episodeId = FcmPayloadParser.episodeId(data),
-            messageId = FcmPayloadParser.messageId(data),
-        )
-        when (val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))) {
+        val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))
+        // A list message counts as received only on a phone that shows it ([handleTargeted]).
+        if (route !is FcmRoute.Targeted) {
+            cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackNotificationReceived(
+                notificationType = type,
+                podcastId = FcmPayloadParser.podcastId(data),
+                episodeId = FcmPayloadParser.episodeId(data),
+                messageId = FcmPayloadParser.messageId(data),
+            )
+        }
+        when (route) {
             FcmRoute.NewEpisode -> handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
             FcmRoute.SupportReply -> handleSupportReply(data)
             is FcmRoute.Poll -> route.poll?.let(::handlePoll)
@@ -100,7 +104,10 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         if (decision == TargetedMessages.Decision.SKIP) {
             commitWork { WorkManager.getInstance(applicationContext).cancelUniqueWork(MessageNotificationWorker.workName(audience.messageId)) }
         }
-        if (decision == TargetedMessages.Decision.SHOW) handleAnnouncement(parsed, audience.shownAs, TargetedMessages.ordinary(data, audience))
+        if (decision == TargetedMessages.Decision.SHOW) {
+            TargetedMessages.trackReceived(audience)
+            handleAnnouncement(parsed, audience.shownAs, TargetedMessages.ordinary(data, audience))
+        }
     }
 
     private fun commitWork(operation: () -> Operation?) {

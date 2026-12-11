@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.feature.onboarding.OnboardingViewModel
 import cx.aswin.boxlore.updates.AppUpdates
 
@@ -100,14 +101,58 @@ internal fun tabletLinkTargets(
 )
 
 /**
+ * A link [openIntentLink] handled: its [scheme], its [host] (never its path or query) and whether it
+ * [opened], known only once a player link has waited for the last session.
+ */
+internal data class IntentLinkOpened(val scheme: String, val host: String?, val opened: Boolean)
+
+/**
  * Opens what a launch or notification Intent points to. Its data URI is an outside link; a
  * [TARGET_ROUTE_EXTRA] comes from boxlore's own notifications. Returns false when nothing opened.
+ * [onLink] hears, once its outcome is known, every outside link boxlore reads, whatever it asks for,
+ * and a notification's link to a page or a website. A notification's player, updater or Echo link, or
+ * plain route, is counted as its tap instead.
  */
-internal fun openIntentLink(intent: Intent, targets: AppLinkTargets): Boolean {
+internal fun openIntentLink(intent: Intent, targets: AppLinkTargets, onLink: (IntentLinkOpened) -> Unit = {}): Boolean {
     val data = intent.data
-    return if (data != null) {
-        openAppLink(data.toString(), LinkOrigin.External, targets)
-    } else {
-        openAppLink(intent.getStringExtra(TARGET_ROUTE_EXTRA), LinkOrigin.Trusted, targets)
+    val origin = if (data != null) LinkOrigin.External else LinkOrigin.Trusted
+    val action = parseAppAction(data?.toString() ?: intent.getStringExtra(TARGET_ROUTE_EXTRA), origin)
+    if (action == null) {
+        // An outside link boxlore won't open (an Echo link from outside, say) still counts, as not opened.
+        if (data != null) onLink(IntentLinkOpened(data.scheme ?: "unknown", data.host, opened = false))
+        return false
+    }
+    // boxlore://player and boxlore://updates name their screen as the host, as a link's own URI does.
+    val uri = (action as? AppAction.Link)?.uri ?: data
+    return dispatchAppAction(action, targets) { opened ->
+        if (uri != null) onLink(IntentLinkOpened(uri.scheme ?: "unknown", uri.host, opened))
+    }
+}
+
+/**
+ * Opens each link MainActivity hands the router ([openIntentLink]) and sends it as `deep_link_opened`.
+ * [launchLink] is the link MainActivity.onCreate was created with, so it is the one that counts as a
+ * cold start; [launchFirstOpen] says that creation was this install's first launch (claimed once per
+ * process, so a later screen in the same process never counts again).
+ */
+internal class IntentLinkOpener(
+    private val launchLink: Intent?,
+    private val launchFirstOpen: Boolean,
+) {
+    companion object {
+        /** The opener for [activity]'s screen, from what it knew when it was created. */
+        fun forLaunch(activity: cx.aswin.boxlore.MainActivity?) =
+            IntentLinkOpener(launchLink = activity?.launchLink, launchFirstOpen = activity?.launchFirstOpen == true)
+    }
+
+    fun open(intent: Intent, targets: AppLinkTargets): Boolean = openIntentLink(intent, targets) { link ->
+        AnalyticsHelper.trackDeepLinkOpened(
+            linkScheme = link.scheme,
+            // A later link in the same process, a widget tap included, never opened boxlore for the first time.
+            isFirstOpen = intent === launchLink && launchFirstOpen,
+            linkHost = link.host,
+            coldStart = intent === launchLink,
+            opened = link.opened,
+        )
     }
 }
