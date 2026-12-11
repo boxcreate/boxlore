@@ -198,7 +198,9 @@ internal fun MarqueeHero(
     val onScreen by remember(scroll, halfHeight) { derivedStateOf { scroll() < halfHeight } }
     val settled = pager.settledPage.coerceIn(0, pages.size - 1)
     val rotate = marqueeShouldRotate(pages.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), holding || dragged, onScreen)
-    val dwell = marqueePageDwellMillis(items, pages, settled, promoPlayMillis(promo))
+    // The slide's play length is fixed as the pager settles (or is touched), so its play ending does not restart the wait.
+    val playMillis = remember(settled, touches, promo?.plays) { promoPlayMillis(promo) }
+    val dwell = marqueePageDwellMillis(items, pages, settled, playMillis)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(rotate, touches, settled, dwell, lifecycle) {
         if (!rotate) return@LaunchedEffect

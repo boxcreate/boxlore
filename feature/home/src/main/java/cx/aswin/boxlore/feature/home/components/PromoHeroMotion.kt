@@ -2,6 +2,9 @@ package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
+import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,8 +58,16 @@ internal object PromoMotionRules {
     fun drawsAnimation(hasAnimation: Boolean, motionAllowed: Boolean, played: Boolean, started: Boolean, playing: Boolean): Boolean =
         hasAnimation && motionAllowed && !played && (started || playing)
 
-    /** In a carousel, the slide counts as on screen while it is at least nearly the row's full card size, not while it peeks. */
+    /** In a carousel, the slide is the main card while it is at least nearly the row's full card size, not while it peeks. */
     fun isMainCard(size: Float, maxSize: Float): Boolean = maxSize > 0f && size >= maxSize * MAIN_CARD_SHARE
+
+    /**
+     * In a carousel, the slide stays on screen while it is laid out and either the row is still moving
+     * (a swipe may snap back to it, shrinking it on the way) or it is the main card. It has left once the
+     * row settles with another card in front, or once it slides out of the row.
+     */
+    fun onScreenInCarousel(size: Float, maxSize: Float, rowMoving: Boolean): Boolean =
+        size > 0f && (rowMoving || isMainCard(size, maxSize))
 
     /** A play that leaves the screen is over: the slide rests on its still. Pausing mid-swipe or in the background is not leaving. */
     fun ends(started: Boolean, onScreen: Boolean): Boolean = started && !onScreen
@@ -72,10 +83,24 @@ internal fun promoPlayMillis(promo: HeroPromo?): Long {
 }
 
 /**
- * What the hero around the slide knows: whether it has played ([plays]), whether it is on screen as
- * the main card, and whether its hero has settled. Both are read from snapshot state.
+ * What the hero around the slide knows: whether it has played ([plays]), whether it is still on screen,
+ * and whether its hero has settled with the slide as the main card, the only time it may move. Both are
+ * read from snapshot state.
  */
 internal class PromoMotionCue(val plays: HeroPromoPlays, val onScreen: () -> Boolean, val settled: () -> Boolean)
+
+/**
+ * The slide's cue in a carousel row: it animates as the main card, not while it peeks, and pauses while
+ * the row moves. A swipe that shrinks it and snaps back only pauses it; settling on another card, or
+ * the slide leaving the row ([attached] false), ends its play.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun carouselPromoCue(plays: HeroPromoPlays, attached: () -> Boolean, drawInfo: CarouselItemDrawInfo, state: CarouselState) =
+    PromoMotionCue(
+        plays,
+        onScreen = { attached() && PromoMotionRules.onScreenInCarousel(drawInfo.size, drawInfo.maxSize, state.isScrollInProgress) },
+        settled = { !state.isScrollInProgress && PromoMotionRules.isMainCard(drawInfo.size, drawInfo.maxSize) },
+    )
 
 /** Provided by the hero around a slide that may animate; without it (previews, skeletons) the still is drawn. */
 internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { null }
@@ -94,7 +119,10 @@ internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieCompositi
     var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
     val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played, started, playing)
     LaunchedEffect(cue.plays, started, onScreen) {
-        if (PromoMotionRules.ends(started, onScreen)) cue.plays.finish()
+        if (!PromoMotionRules.ends(started, onScreen)) return@LaunchedEffect
+        // A swipe hands over to its snap between frames; only a slide still gone a frame later has left.
+        withFrameNanos { }
+        if (PromoMotionRules.ends(started, cue.onScreen())) cue.plays.finish()
     }
     val hideStill = draws && animationDrawn
     Box(modifier.testTag(PromoTags.ARTWORK), propagateMinConstraints = true) {

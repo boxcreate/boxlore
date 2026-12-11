@@ -93,10 +93,7 @@ fun HeroCarousel(
             var onScreen by remember { mutableStateOf(false) }
             val drawInfo = carouselItemDrawInfo
             ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
-            // It animates as the main card, not while it peeks, and pauses while the row is moving.
-            val cue = remember(promo, drawInfo, carouselState) {
-                PromoMotionCue(promo.plays, onScreen = { onScreen && PromoMotionRules.isMainCard(drawInfo.size, drawInfo.maxSize) }, settled = { !carouselState.isScrollInProgress })
-            }
+            val cue = remember(promo, drawInfo, carouselState) { carouselPromoCue(promo.plays, { onScreen }, drawInfo, carouselState) }
             CompositionLocalProvider(LocalPromoMotionCue provides cue) {
                 PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
             }

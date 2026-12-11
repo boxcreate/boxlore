@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+val mockitoAgent: Configuration by configurations.creating
+
 kover {
     currentProject {
         createVariant("merged") {
@@ -48,6 +50,10 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
+            // Mockito's inline mock maker loads as an agent at start-up: attaching it mid-run can fail
+            // once Robolectric's native graphics threads are up.
+            val agent: FileCollection = mockitoAgent
+            it.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${agent.singleFile.absolutePath}") })
         }
     }
 
@@ -109,6 +115,7 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.androidx.ui.test.junit4)
     testImplementation("org.mockito:mockito-core:5.14.2")
+    mockitoAgent("org.mockito:mockito-core:5.14.2") { isTransitive = false }
     // Roborazzi / Compose preview host for JVM screenshot tests.
     debugImplementation(libs.androidx.ui.test.manifest)
 }

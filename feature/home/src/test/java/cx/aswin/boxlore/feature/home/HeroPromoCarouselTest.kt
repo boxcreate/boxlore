@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -72,6 +73,7 @@ class HeroPromoCarouselTest {
     private val details = mutableListOf<Int>()
     private var opened = 0
     private var shown = 0
+    private val marqueeAutoAdvance = mutableStateOf(false)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -195,6 +197,65 @@ class HeroPromoCarouselTest {
         composeRule.waitForIdle()
         assertEquals("back on the slide", 0, sections.heroIndex.intValue)
         assertFalse("coming back never replays it", exists(PromoTags.ANIMATION))
+    }
+
+    @Test fun `a swipe that snaps back to a playing slide pauses it, and it plays on`() {
+        val slide = animatedPromo()
+        promo.value = slide
+        lifecycle.currentState = Lifecycle.State.STARTED
+        render()
+        composeRule.mainClock.autoAdvance = false
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(3)
+        assertTrue("it plays", exists(PromoTags.ANIMATION))
+
+        val row = composeRule.onNodeWithTag("home_hero_row")
+        // About a quarter of the card: it shrinks well below a main card's size, then snaps back.
+        row.performTouchInput { down(center) }
+        repeat(8) {
+            row.performTouchInput { moveBy(Offset(-10.dp.toPx(), 0f)) }
+            frames(1)
+        }
+        frames(2)
+        assertTrue("mid-swipe it pauses in place", exists(PromoTags.ANIMATION))
+        row.performTouchInput {
+            advanceEventTime(200)
+            up()
+        }
+        frames(60)
+        assertEquals("the row snapped back to the slide", 0, sections.heroIndex.intValue)
+        assertFalse("the swipe did not end the play", slide.plays.played)
+        assertTrue(exists(PromoTags.ANIMATION))
+        frames(90)
+        assertTrue("it plays on to its end", slide.plays.played)
+    }
+
+    @Test fun `Marquee waits on an animated slide for its play from the last touch, not a card's time more once it ends`() {
+        val slide = animatedPromo(loops = 8)
+        promo.value = slide
+        style.value = HeroCardStyle.MARQUEE
+        lifecycle.currentState = Lifecycle.State.STARTED
+        render()
+        composeRule.mainClock.autoAdvance = false
+        marqueeAutoAdvance.value = true
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(3)
+        assertTrue("it plays", exists(PromoTags.ANIMATION))
+        // Time jumps in big steps; the frames that matter (the touch, the play's end, the page turn) are drawn.
+        jump(2_000)
+        val hero = composeRule.onNodeWithTag("home_hero_marquee_hero")
+        hero.performTouchInput { down(center) }
+        frames(1)
+        hero.performTouchInput { up() }
+        frames(1)
+        jump(5_000)
+        assertEquals("the 8 s play goes on past a card's 6 s", 0, sections.heroIndex.intValue)
+        assertFalse(slide.plays.played)
+        jump(1_500)
+        assertTrue("the play is over", slide.plays.played)
+        jump(1_500)
+        frames(30)
+        assertEquals("the next card a play's length after the touch", 1, sections.heroIndex.intValue)
     }
 
     @Test fun `a slide that starts playing and changes window rests on its still there, and one off screen waits`() {
@@ -351,7 +412,7 @@ class HeroPromoCarouselTest {
                 LocalBoxloreWindowLayout provides layout,
                 LocalHomeSectionsUiState provides sections,
                 LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
-                LocalMarqueeAutoAdvance provides false,
+                LocalMarqueeAutoAdvance provides marqueeAutoAdvance.value,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
@@ -396,16 +457,22 @@ class HeroPromoCarouselTest {
 
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    /** Moves the clock [millis] on in one step, then draws two frames. */
+    private fun jump(millis: Long) {
+        composeRule.mainClock.advanceTimeBy(millis, ignoreFrameDuration = true)
+        frames(2)
+    }
+
     private fun frames(count: Int) {
         repeat(count) { composeRule.mainClock.advanceTimeByFrame() }
         composeRule.waitForIdle()
     }
 
-    /** A slide whose art plays a 1 s animation once. */
-    private fun animatedPromo(): HeroPromo {
+    /** A slide whose art plays a 1 s animation [loops] times. */
+    private fun animatedPromo(loops: Int = 1): HeroPromo {
         val animation = LottieCompositionFactory.fromJsonStringSync("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":160,"h":90,"layers":[]}""", null).value!!
         val still = promo(CampaignHeroPosition.FIRST).ui
-        return HeroPromo(still.copy(key = "animated", art = HeroPromoArt(still.art.image, null, animation), loops = 1), onOpen = { opened++ }, onShown = { shown++ })
+        return HeroPromo(still.copy(key = "animated", art = HeroPromoArt(still.art.image, null, animation), loops = loops), onOpen = { opened++ }, onShown = { shown++ })
     }
 
     private fun promo(position: CampaignHeroPosition) = HeroPromo(

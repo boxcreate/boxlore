@@ -22,13 +22,16 @@ class PromoHeroMotionTest {
         assertFalse("no animation", PromoMotionRules.drawsAnimation(hasAnimation = false, motionAllowed = true, played = false, started = false, playing = true))
     }
 
-    @Test fun `a started play that leaves the screen is over, and a peeking card is not on screen`() {
+    @Test fun `a started play that leaves the screen is over, a settled peek has left and a swiped card has not`() {
         assertTrue(PromoMotionRules.ends(started = true, onScreen = false))
         assertFalse("pausing in place", PromoMotionRules.ends(started = true, onScreen = true))
         assertFalse("never started", PromoMotionRules.ends(started = false, onScreen = false))
         assertTrue(PromoMotionRules.isMainCard(size = 300f, maxSize = 300f))
         assertFalse("peeking", PromoMotionRules.isMainCard(size = 60f, maxSize = 300f))
         assertFalse("not laid out", PromoMotionRules.isMainCard(size = 0f, maxSize = 0f))
+        assertTrue("shrunk mid-swipe: still on screen", PromoMotionRules.onScreenInCarousel(size = 200f, maxSize = 300f, rowMoving = true))
+        assertFalse("settled as a peek: left", PromoMotionRules.onScreenInCarousel(size = 60f, maxSize = 300f, rowMoving = false))
+        assertFalse("slid out of the row", PromoMotionRules.onScreenInCarousel(size = 0f, maxSize = 300f, rowMoving = true))
     }
 
     @Test fun `a finished play stays finished`() {
