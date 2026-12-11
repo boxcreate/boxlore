@@ -174,8 +174,16 @@ class HeroPromoCarouselTest {
         lifecycle.currentState = Lifecycle.State.STARTED
         render()
         composeRule.mainClock.autoAdvance = false
-        assertTrue("the still shows first", exists(PromoTags.ARTWORK))
-        assertFalse("Home only started: no animation", exists(PromoTags.ANIMATION))
+        assertTrue(exists(PromoTags.ARTWORK))
+        // Holding the first frame, not the still, keeps the play from jumping off the still when it starts.
+        assertTrue("Home only started: the animation waits on its first frame", exists(PromoTags.ANIMATION))
+        for (layout in listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)) {
+            window.value = layout
+            composeRule.waitForIdle()
+            frames(10)
+            assertTrue("${layout.widthDp}dp: still waiting on its first frame", exists(PromoTags.ANIMATION))
+            assertFalse("${layout.widthDp}dp: nothing played yet", slide.plays.played)
+        }
 
         lifecycle.currentState = Lifecycle.State.RESUMED
         frames(3)
@@ -268,13 +276,13 @@ class HeroPromoCarouselTest {
         composeRule.mainClock.autoAdvance = false
         lifecycle.currentState = Lifecycle.State.RESUMED
         frames(10)
-        assertFalse("Marquee is on another card: nothing plays", exists(PromoTags.ANIMATION))
-        assertFalse(slide.plays.played)
+        assertFalse("Marquee is on another card: nothing plays", slide.plays.played)
 
         sections.heroIndex.intValue = 0
         style.value = HeroCardStyle.COVER
-        // The new carousel lays out and settles on the slide over a few frames.
-        repeat(60) { if (!exists(PromoTags.ANIMATION)) frames(1) }
+        // The new carousel lays out and settles on the slide over a few frames, and the play starts.
+        composeRule.waitForIdle()
+        frames(20)
         assertTrue("on the slide it plays", exists(PromoTags.ANIMATION))
         assertFalse(slide.plays.played)
         for (layout in listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)) {

@@ -52,11 +52,11 @@ internal object PromoMotionRules {
     fun plays(onScreen: Boolean, settled: Boolean, resumed: Boolean): Boolean = onScreen && settled && resumed
 
     /**
-     * The animation draws only for a slide that has one, with motion allowed, that has not had its play,
-     * from the moment it may play until it ends; before and after, and with motion off, the still is drawn.
+     * The animation draws for a slide that has one, with motion allowed, while its play is still to come
+     * or under way: waiting, it holds its first frame, so the play starts from the frame on screen rather
+     * than jumping from the still to the first frame. Once played, and with motion off, the still is drawn.
      */
-    fun drawsAnimation(hasAnimation: Boolean, motionAllowed: Boolean, played: Boolean, started: Boolean, playing: Boolean): Boolean =
-        hasAnimation && motionAllowed && !played && (started || playing)
+    fun drawsAnimation(hasAnimation: Boolean, motionAllowed: Boolean, played: Boolean): Boolean = hasAnimation && motionAllowed && !played
 
     /** In a carousel, the slide is the main card while it is at least nearly the row's full card size, not while it peeks. */
     fun isMainCard(size: Float, maxSize: Float): Boolean = maxSize > 0f && size >= maxSize * MAIN_CARD_SHARE
@@ -106,9 +106,10 @@ internal fun carouselPromoCue(plays: HeroPromoPlays, attached: () -> Boolean, dr
 internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { null }
 
 /**
- * The slide's artwork with its [animation] over it. The still is drawn until the animation's first
- * frame is, and again once it has played, so there is never a blank frame; both crop around the same
- * focus ([alignment]) at the same size. Nothing moves, and no animation is drawn, while it may not play.
+ * The slide's artwork with its [animation] over it. While its play is to come, the animation holds its
+ * first frame from the card's first appearance, and it moves only while it may play. The still is drawn
+ * under it until that first frame is, so there is never a blank frame, and alone once it has played;
+ * both crop around the same focus ([alignment]) at the same size.
  */
 @Composable
 internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieComposition, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
@@ -117,7 +118,7 @@ internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieCompositi
     val playing = PromoMotionRules.plays(onScreen, cue.settled(), lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
     var started by remember(cue.plays) { mutableStateOf(false) }
     var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
-    val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played, started, playing)
+    val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played)
     LaunchedEffect(cue.plays, started, onScreen) {
         if (!PromoMotionRules.ends(started, onScreen)) return@LaunchedEffect
         // A swipe hands over to its snap between frames; only a slide still gone a frame later has left.

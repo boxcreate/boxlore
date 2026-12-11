@@ -13,13 +13,11 @@ class PromoHeroMotionTest {
         assertFalse("in the background or under another screen", PromoMotionRules.plays(onScreen = true, settled = true, resumed = false))
     }
 
-    @Test fun `the animation draws from its first play to its end, never with motion off or once played`() {
-        assertFalse("waiting: the still", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = false, started = false, playing = false))
-        assertTrue("playing", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = false, started = false, playing = true))
-        assertTrue("paused mid-swipe after starting", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = false, started = true, playing = false))
-        assertFalse("played: the still", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = true, started = true, playing = true))
-        assertFalse("animations off", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = false, played = false, started = false, playing = true))
-        assertFalse("no animation", PromoMotionRules.drawsAnimation(hasAnimation = false, motionAllowed = true, played = false, started = false, playing = true))
+    @Test fun `the animation holds its first frame until its play and draws to its end, never with motion off or once played`() {
+        assertTrue("waiting: its first frame, not the still", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = false))
+        assertFalse("played: the still", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = true, played = true))
+        assertFalse("animations off", PromoMotionRules.drawsAnimation(hasAnimation = true, motionAllowed = false, played = false))
+        assertFalse("no animation", PromoMotionRules.drawsAnimation(hasAnimation = false, motionAllowed = true, played = false))
     }
 
     @Test fun `a started play that leaves the screen is over, a settled peek has left and a swiped card has not`() {
