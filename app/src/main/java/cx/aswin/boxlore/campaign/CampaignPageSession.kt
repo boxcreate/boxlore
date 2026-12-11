@@ -36,7 +36,7 @@ internal enum class CampaignPageStatus {
 }
 
 /** Where page actions go: the campaign route while it is resumed. */
-internal interface CampaignHost {
+internal fun interface CampaignHost {
     fun perform(effect: CampaignEffect)
 }
 

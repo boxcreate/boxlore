@@ -14,15 +14,15 @@
   var TIMEOUT_MS = 5000;
 
   function px(value) {
-    return (typeof value === 'number' && isFinite(value) ? value : 0) + 'px';
+    return (typeof value === 'number' && Number.isFinite(value) ? value : 0) + 'px';
   }
 
   function apply(env) {
     if (!env || typeof env !== 'object') return;
     var theme = env.theme || {};
-    root.setAttribute('data-theme', theme.dark ? 'dark' : 'light');
-    if (theme.look === 'pure') root.setAttribute('data-look', 'pure');
-    else root.removeAttribute('data-look');
+    root.dataset.theme = theme.dark ? 'dark' : 'light';
+    if (theme.look === 'pure') root.dataset.look = 'pure';
+    else delete root.dataset.look;
     var colors = theme.colors || {};
     Object.keys(colors).forEach(function (role) {
       if (/^[a-z-]+$/.test(role) && /^#[0-9a-fA-F]{6}$/.test(colors[role])) root.style.setProperty('--' + role, colors[role]);
@@ -36,13 +36,13 @@
     ['top', 'right', 'bottom', 'left'].forEach(function (side) {
       root.style.setProperty('--app-inset-' + side, px(insets[side]));
     });
-    var fold = env.fold && env.fold.rect;
+    var fold = env.fold?.rect;
     root.style.setProperty('--app-fold-x', px(fold ? fold.x : 0));
     root.style.setProperty('--app-fold-y', px(fold ? fold.y : 0));
     root.style.setProperty('--app-fold-width', px(fold ? fold.width : 0));
     root.style.setProperty('--app-fold-height', px(fold ? fold.height : 0));
-    root.setAttribute('data-posture', typeof env.posture === 'string' ? env.posture : 'flat');
-    root.setAttribute('data-motion', env.motion && env.motion.reduced ? 'reduced' : 'full');
+    root.dataset.posture = typeof env.posture === 'string' ? env.posture : 'flat';
+    root.dataset.motion = env.motion?.reduced ? 'reduced' : 'full';
   }
 
   function call(type, args) {
@@ -69,7 +69,7 @@
     } catch (e) {
       return;
     }
-    if (!message || message.v !== 1) return;
+    if (message?.v !== 1) return;
     if (message.event === 'environment') {
       environment = message.data;
       apply(environment);
