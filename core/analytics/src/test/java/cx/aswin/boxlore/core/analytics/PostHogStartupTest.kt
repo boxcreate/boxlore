@@ -1,8 +1,12 @@
 package cx.aswin.boxlore.core.analytics
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -13,10 +17,16 @@ import org.junit.jupiter.api.Test
  */
 class PostHogStartupTest {
     @BeforeEach
-    fun setUp() = PostHogStartup.resetForTest()
+    fun setUp() {
+        PostHogStartup.resetForTest()
+        DistinctIdMemory.resetForTest()
+    }
 
     @AfterEach
-    fun tearDown() = PostHogStartup.resetForTest()
+    fun tearDown() {
+        PostHogStartup.resetForTest()
+        DistinctIdMemory.resetForTest()
+    }
 
     @Test
     fun `calls before setup replay in order once ready`() {
@@ -51,6 +61,66 @@ class PostHogStartupTest {
     @Test
     fun `distinct id is blank before setup so callers use their fallback`() {
         assertEquals("", AnalyticsHelper.getDistinctId())
+    }
+
+    @Test
+    fun `the last distinct id is known before setup, saved once ready and replaced by a reset`() = runBlocking {
+        val store = MemoryStore()
+        var live: String? = "first-id"
+        DistinctIdMemory.postHogId = { live }
+        DistinctIdMemory.install(store)
+        assertNull(DistinctIdMemory.known(), "Never set up: no id")
+        assertNull(DistinctIdMemory.await(timeoutMs = 10), "Waiting gives up when setup doesn't finish")
+
+        PostHogStartup.markReady()
+        assertEquals("first-id", store.id)
+        assertEquals("first-id", DistinctIdMemory.known())
+
+        // A later launch: PostHog not set up yet, so the kept id answers, and waiting returns it at once.
+        PostHogStartup.resetForTest()
+        live = null
+        assertEquals("first-id", DistinctIdMemory.known())
+        assertEquals("first-id", DistinctIdMemory.await(timeoutMs = 10))
+
+        PostHogStartup.markReady()
+        live = "after-reset"
+        val restore = AnalyticsHelper.installRecordingSink(mutableListOf())
+        try {
+            AnalyticsHelper.resetIdentity()
+        } finally {
+            restore()
+        }
+        assertEquals("after-reset", store.id, "A reset keeps the new id at once")
+        assertEquals("after-reset", DistinctIdMemory.known())
+    }
+
+    @Test
+    fun `waiting for a distinct id returns once setup finishes`() = runBlocking {
+        val store = MemoryStore()
+        DistinctIdMemory.postHogId = { "fresh-id" }
+        DistinctIdMemory.install(store)
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { DistinctIdMemory.await(timeoutMs = 5_000) }
+        assertFalse(waiting.isCompleted, "No id yet: it waits for setup")
+        PostHogStartup.markReady()
+        assertEquals("fresh-id", waiting.await())
+        assertEquals("fresh-id", store.id)
+    }
+
+    @Test
+    fun `failed setup gives no distinct id without waiting`() = runBlocking {
+        DistinctIdMemory.install(MemoryStore())
+        PostHogStartup.finishSetup(setup = { error("setup failed") }, onFailure = {})
+        assertNull(DistinctIdMemory.await(timeoutMs = 60_000))
+    }
+
+    private class MemoryStore : DistinctIdMemory.Store {
+        var id: String? = null
+
+        override fun load() = id
+
+        override fun save(id: String) {
+            this.id = id
+        }
     }
 
     @Test

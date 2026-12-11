@@ -18,8 +18,9 @@ import cx.aswin.boxlore.navigation.isOpenableLink
 internal fun announcementTag(messageId: String): String = "message:$messageId"
 
 /**
- * Posts an announcement's system notification, from the FCM service or from a message that waited
- * for its start ([MessageNotificationWorker]). A message with a `message_id` has its own notification,
+ * Posts an announcement's system notification, from the FCM service, from a message that waited
+ * for its start ([MessageNotificationWorker]) or from a delivery-list message that waited for this
+ * phone's id ([TargetedMessageWorker]). A message with a `message_id` has its own notification,
  * tagged with its id ([announcementTag]), so two messages never replace each other,
  * a resend replaces its own without alerting again, and its taps carry the id. One without an id keeps
  * the four shared slots older builds used.

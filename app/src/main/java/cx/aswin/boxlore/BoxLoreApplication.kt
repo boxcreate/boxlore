@@ -454,6 +454,8 @@ class BoxLoreApplication :
     private fun startPostHog() {
         // Event levels: this install's sample bucket and the last remote switch, before any capture.
         cx.aswin.boxlore.core.analytics.AnalyticsHelper.initPolicy(this, BuildConfig.VERSION_NAME)
+        // The last distinct id, for delivery-list messages that arrive before setup finishes.
+        cx.aswin.boxlore.core.analytics.DistinctIdMemory.remember(this)
         val buildEnvironment = PostHogWiring.environment(debug = BuildConfig.DEBUG, isolatedTests = BuildConfig.BOXLORE_ISOLATED_TESTS)
         // Off the main thread: setup and the install source read package info over binder (startup ANR).
         // Calls made before it finishes are queued by PostHogStartup and replayed in order.

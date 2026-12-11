@@ -204,6 +204,11 @@ class FcmPayloadParserTest {
         assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "survey_id", FALLBACKS), "A broken poll is dropped, not shown as an announcement")
         assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "choices" + ("fallback_type" to "push"), FALLBACKS))
 
+        // A delivery-list message is never read as an announcement before its list is checked; a broken list drops it.
+        val targeted = TargetedMessagesTest.payload()
+        assertEquals(FcmRoute.Targeted(TargetedMessages.audience(targeted)!!), FcmPayloadParser.route(targeted, FALLBACKS))
+        assertEquals(FcmRoute.Targeted(null), FcmPayloadParser.route(targeted - "audience_salt" + ("fallback_type" to "both"), FALLBACKS))
+
         assertEquals(FcmRoute.NewEpisode, FcmPayloadParser.route(mapOf("type" to "new_episode"), FALLBACKS))
         assertEquals(FcmRoute.SupportReply, FcmPayloadParser.route(mapOf("type" to "support_reply"), FALLBACKS))
         listOf("push", "in-app", "both").forEach { type ->
@@ -229,6 +234,11 @@ class FcmPayloadParserTest {
         )
         assertEquals(listOf("Search", "Friends"), previewMessage(poll, FALLBACKS)?.poll?.choices)
         assertNull(previewMessage(poll - "survey_id", FALLBACKS))
+        // A list message previews as the ordinary message its phones show, whoever is on the list.
+        val listed = previewMessage(TargetedMessagesTest.payload(mode = "exclude"), FALLBACKS)
+        assertEquals("A tip for you", listed?.title)
+        assertEquals("winter-tip", listed?.schedule?.messageId)
+        assertNull(previewMessage(TargetedMessagesTest.payload() - "audience_salt", FALLBACKS))
         // A type this build doesn't know and that names no fallback previews nothing, never a release card.
         assertNull(previewMessage(mapOf("type" to "quiz", "title" to "Quiz", "body" to "Body"), FALLBACKS))
         val fallback = previewMessage(mapOf("type" to "quiz", "fallback_type" to "in-app", "title" to "Quiz", "body" to "Body"), FALLBACKS)

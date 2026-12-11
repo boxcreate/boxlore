@@ -2,6 +2,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
+        <!-- boxlore_analytics_prefs keeps the last PostHog id on purpose: PostHog's own files restore too, so a restored phone answers delivery lists with the id PostHog reports. -->
         <include domain="sharedpref" path="." />
         <include domain="file" path="datastore/" />
         <exclude domain="file" path="datastore/auto_download_background.preferences_pb" />
@@ -29,6 +30,7 @@
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
+        <!-- boxlore_analytics_prefs keeps the last PostHog id on purpose: PostHog's own files restore too, so a restored phone answers delivery lists with the id PostHog reports. -->
         <include domain="sharedpref" path="." />
         <include domain="file" path="datastore/" />
         <exclude domain="file" path="datastore/auto_download_background.preferences_pb" />
