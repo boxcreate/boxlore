@@ -15,6 +15,7 @@ import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.MainActivity
 import cx.aswin.boxlore.feature.settings.feedback.FeedbackTopic
+import cx.aswin.boxlore.navigation.pendingLinkWasWarm
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -451,6 +452,11 @@ class PushActionRouterTest {
         assertNull(launchLinkOnCreate(Intent(link), saved = android.os.Bundle()) {})
         val saved = android.os.Bundle().apply { putPendingLaunchLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=privacy")) }
         assertEquals("settings?page=privacy", launchLinkOnCreate(Intent(link), saved) {}?.getStringExtra(TARGET_ROUTE_EXTRA))
+        assertFalse("a launch link kept for recreation stays the cold start's", saved.pendingLinkWasWarm())
+        // A link that reached the screen later (behind the tablet notice, say) stays warm through a recreation.
+        val warm = android.os.Bundle().apply { putPendingLaunchLink(Intent(link), warm = true) }
+        assertTrue(warm.pendingLinkWasWarm())
+        assertFalse((null as android.os.Bundle?).pendingLinkWasWarm())
     }
 
     @Test fun `a notification button names only a screen boxlore has`() {

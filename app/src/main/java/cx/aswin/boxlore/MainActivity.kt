@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.posthog.PostHog
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.playback.PlaybackRepository
+import cx.aswin.boxlore.navigation.pendingLinkWasWarm
 import cx.aswin.boxlore.navigation.putPendingLaunchLink
 import cx.aswin.boxlore.ui.BoxLoreAppRoot
 import cx.aswin.boxlore.updates.PlayAppUpdateHelper
@@ -200,7 +201,8 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_TABLET_ALPHA_NOTICE_PENDING, tabletAlphaNoticePending)
         outState.putPlayerOpenRequest(expandPlayerTrigger)
         // A link still waiting for the router, behind the tablet notice say, opens after recreation.
-        outState.putPendingLaunchLink(warmStartIntent.value)
+        val pending = warmStartIntent.value
+        outState.putPendingLaunchLink(pending, warm = pending != null && pending !== launchLink)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -228,8 +230,7 @@ class MainActivity : ComponentActivity() {
         if (link != null) warmStartIntent.value = link
         // Known here, before any later link can reach the pending slot (one through onNewIntent while the
         // tablet notice holds the first frame, say), and claimed once per process for the first open.
-        launchLink = link
-        launchFirstOpen = savedInstanceState == null && cx.aswin.boxlore.core.analytics.AnalyticsHelper.claimFirstLaunch()
+        launchLink = link.takeUnless { savedInstanceState.pendingLinkWasWarm() }
 
         try {
             enableEdgeToEdge()
@@ -242,6 +243,8 @@ class MainActivity : ComponentActivity() {
         }
 
         AnalyticsHelper.trackFirstLaunchIfNecessary(this)
+        // After the first launch is recorded, so this screen can claim it (once per process) for its link.
+        launchFirstOpen = savedInstanceState == null && cx.aswin.boxlore.core.analytics.FirstLaunch.claim()
 
         setContent {
             val windowLayout = cx.aswin.boxlore.ui.rememberBoxloreWindowLayout()

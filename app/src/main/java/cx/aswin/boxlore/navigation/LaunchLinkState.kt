@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.core.os.BundleCompat
 
 private const val PENDING_LAUNCH_LINK = "cx.aswin.boxlore.pending_launch_link"
+private const val PENDING_LINK_WARM = "cx.aswin.boxlore.pending_link_warm"
 
 /**
  * The link MainActivity's router still has to open after MainActivity.onCreate: the launch Intent's own link
@@ -15,7 +16,16 @@ internal fun launchLinkOnCreate(intent: Intent, saved: Bundle?, handle: (Intent)
     takeLaunchIntent(intent, restored = saved != null, handle = handle)
         ?: saved?.let { BundleCompat.getParcelable(it, PENDING_LAUNCH_LINK, Intent::class.java) }
 
-/** Keeps [link], one the router hasn't opened yet, for [launchLinkOnCreate] after recreation. */
-internal fun Bundle.putPendingLaunchLink(link: Intent?) {
-    if (link != null) putParcelable(PENDING_LAUNCH_LINK, link)
+/**
+ * Keeps [link], one the router hasn't opened yet, for [launchLinkOnCreate] after recreation, and whether
+ * it was [warm] (it reached the screen after its creation, through onNewIntent), so a recreation doesn't
+ * turn it into the cold start's link.
+ */
+internal fun Bundle.putPendingLaunchLink(link: Intent?, warm: Boolean = false) {
+    if (link == null) return
+    putParcelable(PENDING_LAUNCH_LINK, link)
+    putBoolean(PENDING_LINK_WARM, warm)
 }
+
+/** Whether the link [putPendingLaunchLink] kept arrived warm. */
+internal fun Bundle?.pendingLinkWasWarm(): Boolean = this?.getBoolean(PENDING_LINK_WARM, false) == true

@@ -224,11 +224,11 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
     val close = remember(backStackEntry) { { navController.closeCampaignPage(backStackEntry) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isCovered = remember(backStackEntry) { { navController.isCampaignPageCovered(backStackEntry) } }
-    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, open, close, isCovered) }
+    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRouteSessionContent(w, session, open, close, isCovered) }
 }
 
 @Composable
-private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, open: CampaignOpen, close: () -> Unit, isCovered: () -> Boolean) {
+private fun CampaignRouteSessionContent(w: NavGraphWiring, session: CampaignPageSession, open: CampaignOpen, close: () -> Unit, isCovered: () -> Boolean) {
     val navController = w.navController
     val campaign = session.campaign
     TrackCampaignPageOpened(campaign, open)

@@ -13,22 +13,25 @@ import kotlinx.coroutines.launch
 /** Home showed [entry] of the active campaign with Home resumed; see [reportCampaignShown]. */
 internal fun NavGraphWiring.markCampaignShown(entry: CampaignEntry) {
     val campaigns = container.campaigns
-    scope.launch(Dispatchers.IO) { reportCampaignShown(campaigns, entry) }
+    // Where it was when Home showed it: a × right after can't change that before the work runs.
+    val shown = campaigns.presence.value
+    scope.launch(Dispatchers.IO) { reportCampaignShown(campaigns, entry, presence = { shown }) }
 }
 
 /**
  * Sends `campaign_action` `shown` for [entry] of the active campaign once per campaign id, rev and
  * entry on this install ([CampaignRepository.markShown]); [track] is the event, with the pill's
- * [campaignSurface] and the hero's or pill's [campaignPlacement] as the repository's presence says
- * now. A later rev keeps where the listener's hero went, so its first `shown` can come from the end.
+ * [campaignSurface] and the hero's or pill's [campaignPlacement] from [presence], the presence Home
+ * showed it in. A later rev keeps where the listener's hero went, so its first `shown` can come from the end.
  */
 internal suspend fun reportCampaignShown(
     campaigns: CampaignRepository,
     entry: CampaignEntry,
+    presence: () -> CampaignPresence? = { campaigns.presence.value },
     track: (id: String, rev: Int, entry: String, surface: String?, placement: String?) -> Unit = CampaignAnalyticsTracks::trackShown,
 ) {
     val key = campaigns.markShown(entry) ?: return
-    track(key.id, key.rev, entry.wire, campaignSurface(entry.wire), campaignPlacement(entry, key) { campaigns.presence.value })
+    track(key.id, key.rev, entry.wire, campaignSurface(entry.wire), campaignPlacement(entry, key, presence))
 }
 
 /** The `surface` analytics adds for an [entry] wire name: `pill` for the pill, none for the others. */

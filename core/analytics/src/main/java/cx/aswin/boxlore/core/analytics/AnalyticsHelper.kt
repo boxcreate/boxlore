@@ -85,9 +85,6 @@ object AnalyticsHelper : Analytics {
     /** True for the rest of the process once [trackFirstLaunchIfNecessary] found this install's first launch. */
     val isFirstLaunchProcess: Boolean get() = AnalyticsLocalState.firstLaunchProcess
 
-    /** True once per process, for the screen created on the install's first launch ([AnalyticsLocalState.claimFirstLaunch]). */
-    fun claimFirstLaunch(): Boolean = AnalyticsLocalState.claimFirstLaunch()
-
     /** Person `$set_once` install_channel only — never emit install_attributed volume event. */
     fun trackInstallChannelAttributed(
         installChannel: String,
