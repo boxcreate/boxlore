@@ -36,6 +36,9 @@ internal class FakeCampaignPage(override val view: View, val listener: CampaignP
     val rebinds = mutableListOf<Context>()
     val sent = mutableListOf<String>()
     var url: String? = null
+
+    /** What the loaded document names as its own address (`og:url`); null when it names none. */
+    var declaredUrl: String? = null
     var imagesAllowed = false
     var destroyed = false
 
@@ -45,6 +48,8 @@ internal class FakeCampaignPage(override val view: View, val listener: CampaignP
     }
 
     override fun currentUrl(): String? = url
+
+    override fun readDeclaredUrl(onResult: (String?) -> Unit) = onResult(declaredUrl)
 
     override fun allowImages() {
         imagesAllowed = true
