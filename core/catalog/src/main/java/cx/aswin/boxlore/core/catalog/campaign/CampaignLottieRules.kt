@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.core.catalog.campaign
 
 import java.io.File
+import kotlin.math.abs
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -18,6 +19,9 @@ import kotlinx.serialization.json.doubleOrNull
 object CampaignLottieRules {
     /** The hero's canvas, at most this long on its longer side (hero art is about 16:9). */
     const val MAX_HERO_CANVAS_PX = 2048
+
+    /** A pill animation's canvas, at most this long on either side. */
+    const val MAX_PILL_CANVAS_PX = 2048
     const val MAX_LOOP_MS = 5_000.0
     const val MAX_FRAME_RATE = 60.0
 
@@ -27,6 +31,7 @@ object CampaignLottieRules {
     private const val CAMERA_LAYER = 13
     private const val MERGE_PATHS = "mm"
     private const val THREE_D = 1
+    private const val ASPECT_TOLERANCE = 0.01
 
     private val json = Json { isLenient = false }
 
@@ -36,10 +41,65 @@ object CampaignLottieRules {
         return if (accepts(text, MAX_HERO_CANVAS_PX)) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
     }
 
+    /**
+     * [CampaignArtCheck.FULL] when every Lottie of [pill] keeps the rules ([acceptsPill]), else
+     * [CampaignArtCheck.STILL_ONLY] (the pill draws its stills); null for a pill without animation.
+     * [files] maps each asset's hash to its stored file.
+     */
+    fun checkPill(pill: CampaignPill, files: Map<String, File>): CampaignArtCheck? {
+        val animations = pill.animations.takeIf { it.isNotEmpty() } ?: return null
+        val all = animations.all { (asset, aspect) -> files[asset.sha256]?.let { stored -> guarded { stored.readText() } }?.let { acceptsPill(it, aspect) } == true }
+        return if (all) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
+    }
+
     /** Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way. */
     fun accepts(text: String, maxCanvasPx: Int): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
-        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
+        return accepts(root, maxCanvasPx)
+    }
+
+    private fun accepts(root: JsonObject, maxCanvasPx: Int): Boolean =
+        timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
+
+    /**
+     * A pill animation: the hero's rules on a canvas of at most [MAX_PILL_CANVAS_PX] a side, the
+     * width over height of its still ([aspectRatio], within 1%), and every animated value's last
+     * keyframe kept ([lastKeyframesKept]).
+     */
+    fun acceptsPill(text: String, aspectRatio: Double): Boolean {
+        val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
+        val width = root.int("w") ?: return false
+        val height = root.int("h") ?: return false
+        val ratio = width.toDouble() / height
+        return accepts(root, MAX_PILL_CANVAS_PX) && abs(ratio - aspectRatio) <= aspectRatio * ASPECT_TOLERANCE && lastKeyframesKept(root)
+    }
+
+    /**
+     * Whether Android draws every animated value's last keyframe. It drops a last keyframe that has a
+     * start value (`s`) but neither an end value (`e`) nor a hold (`h: 1`), so its value would show only
+     * when the keyframe before it happens to end there; holding it keeps the final frame the still.
+     */
+    internal fun lastKeyframesKept(root: JsonElement): Boolean {
+        val pending = ArrayDeque<JsonElement>().apply { add(root) }
+        while (pending.isNotEmpty()) {
+            when (val element = pending.removeLast()) {
+                is JsonArray -> pending.addAll(element)
+                is JsonObject -> {
+                    if (dropsLastKeyframe(element)) return false
+                    pending.addAll(element.values)
+                }
+                else -> Unit
+            }
+        }
+        return true
+    }
+
+    private fun dropsLastKeyframe(property: JsonObject): Boolean {
+        if (property.int("a") != 1) return false
+        val keyframes = property["k"] as? JsonArray ?: return false
+        val last = keyframes.lastOrNull() as? JsonObject ?: return false
+        if (keyframes.size < 2 || last["t"] == null || last["s"] == null) return false
+        return last.int("h") != 1 && last["e"] == null
     }
 
     private fun timingAndCanvasFit(root: JsonObject, maxCanvasPx: Int): Boolean {

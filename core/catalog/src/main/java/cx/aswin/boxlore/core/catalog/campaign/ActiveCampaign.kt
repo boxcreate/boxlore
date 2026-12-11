@@ -14,10 +14,38 @@ data class ActiveCampaign(
     /** How the page opens in this build (always full screen for now). */
     val presentation: CampaignPresentation,
     val pageTitle: String,
+    /** The Home pill; whether it shows now is [CampaignPresence.pill]. */
+    val pill: Pill? = null,
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
-        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation)
+        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation) + pill?.files.orEmpty()
+
+    /** A still and, when the art check kept it, its Lottie; a dark version of both when the payload has one. */
+    data class PillFiles(val still: File, val lottie: File?, val darkStill: File?, val darkLottie: File?) {
+        val files: List<File> get() = listOfNotNull(still, lottie, darkStill, darkLottie)
+    }
+
+    /** The pill in the App language; colours are `0xRRGGBB`. See [CampaignPill]. */
+    data class Pill(
+        val layout: CampaignPillLayout,
+        val label: String,
+        /** Null uses the app's own click label. */
+        val actionLabel: String?,
+        val title: String?,
+        val subtitle: String?,
+        val edgeColor: Int?,
+        val edgeColorDark: Int?,
+        val textColor: Int?,
+        val art: PillFiles?,
+        val aspectRatio: Double,
+        val safeStart: Double,
+        val safeEnd: Double,
+        val thumbnail: PillFiles?,
+        val loops: Int,
+    ) {
+        val files: List<File> get() = art?.files.orEmpty() + thumbnail?.files.orEmpty()
+    }
 
     data class Logo(
         val still: File,
@@ -92,6 +120,34 @@ data class ActiveCampaign(
                 pageUrl = spec.page.url,
                 presentation = spec.page.opensAs,
                 pageTitle = spec.page.title.resolve(languageTag),
+                pill = spec.pill?.let { pill -> pill(pill, languageTag, animate = record.pillArt == CampaignArtCheck.FULL, fileFor) ?: return null },
+            )
+        }
+
+        private fun pill(pill: CampaignPill, languageTag: String?, animate: Boolean, fileFor: (CampaignAsset) -> File?): Pill? {
+            fun files(light: CampaignLogoArt, dark: CampaignLogoArt?): PillFiles? =
+                PillFiles(
+                    still = fileFor(light.still) ?: return null,
+                    lottie = light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                    darkStill = dark?.let { fileFor(it.still) ?: return null },
+                    darkLottie = dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                )
+            val art = pill.art
+            return Pill(
+                layout = pill.layout,
+                label = pill.label.resolve(languageTag),
+                actionLabel = pill.actionLabel?.resolve(languageTag),
+                title = pill.title?.resolve(languageTag),
+                subtitle = pill.subtitle?.resolve(languageTag),
+                edgeColor = pill.edgeColor,
+                edgeColorDark = pill.edgeColorDark,
+                textColor = pill.textColor,
+                art = art?.let { files(it.light, it.dark) ?: return null },
+                aspectRatio = art?.aspectRatio ?: 1.0,
+                safeStart = art?.safeStart ?: 0.0,
+                safeEnd = art?.safeEnd ?: 1.0,
+                thumbnail = pill.thumbnail?.let { files(it.light, it.dark) ?: return null },
+                loops = pill.loops,
             )
         }
     }

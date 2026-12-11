@@ -71,6 +71,11 @@ data class CampaignRecord(
      * else draws the hero's still. Null when the hero has no animation or it is not checked yet.
      */
     val heroArt: CampaignArtCheck? = null,
+    /**
+     * The pill animations' own check ([CampaignLottieRules.checkPill]): [CampaignArtCheck.FULL] plays
+     * them, anything else draws the pill's stills. Null when the pill has no animation or it is not checked yet.
+     */
+    val pillArt: CampaignArtCheck? = null,
     val probe: CampaignProbe? = null,
     /** The digest changed while id and rev stayed the same (the Debug tab warns). */
     val changedWithoutRev: Boolean = false,
@@ -91,6 +96,8 @@ data class CampaignState(
     val shown: Set<String> = emptySet(),
     /** Tap-hint showings per digest. */
     val hintsShown: Map<String, Int> = emptyMap(),
+    /** What each listener did with a campaign, by campaign id (not rev); pruned with its records. */
+    val listeners: Map<String, CampaignListener> = emptyMap(),
 ) {
     val armed: CampaignRecord? get() = records.firstOrNull { it.status == CampaignStatus.ARMED }
 }

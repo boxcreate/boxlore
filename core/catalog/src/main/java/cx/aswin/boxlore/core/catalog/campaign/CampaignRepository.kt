@@ -23,6 +23,8 @@ import kotlinx.coroutines.sync.withLock
  * - Boundaries ([onActivityCreated], [onAppStarted] after [AWAY_BOUNDARY_MS], [applyNow]) are the
  *   only moments [activeCampaign] changes. Each one is also a new [boundaries] value, even when it
  *   keeps the same campaign.
+ * - [presence] says where the hero is and whether the pill shows, from the listener's state kept by
+ *   campaign id ([CampaignListener]): it changes at boundaries and at once after a × ([close]).
  *
  * Every call is suspending and serialized; call it off the main thread.
  */
@@ -44,11 +46,27 @@ class CampaignRepository(
     private var stoppedAtMs: Long? = null
     private var skipDelay = false
     private val active = MutableStateFlow<ActiveCampaign?>(null)
+    private val shownPresence = MutableStateFlow<CampaignPresence?>(null)
     private val boundary = MutableStateFlow(CampaignBoundary(0, null))
+
+    /** The record behind [activeCampaign]; its spec holds the hero's rules. */
+    private var activeRecord: CampaignRecord? = null
+
+    /** The boundary whose session already counted toward the hero's `maxSessions`. */
+    private var heroCountedAt = 0
+
+    /** The active campaign's id and its listener state before the last ×, until Undo or the next boundary. */
+    private var undo: Pair<String, CampaignListener>? = null
     private val preparer = CampaignPreparer(files, source, webViewProbe, events, random, clock, ::save)
 
     /** The campaign shown since the last presentation boundary; null shows the normal wordmark and hero. */
     val activeCampaign: StateFlow<ActiveCampaign?> = active.asStateFlow()
+
+    /**
+     * Where [activeCampaign]'s hero is and whether its pill shows; null without a campaign. Set with
+     * each boundary, and at once by [close] and [undoClose].
+     */
+    val presence: StateFlow<CampaignPresence?> = shownPresence.asStateFlow()
 
     /** The latest presentation boundary of this process; number 0 until the first one. */
     val boundaries: StateFlow<CampaignBoundary> = boundary.asStateFlow()
@@ -130,6 +148,58 @@ class CampaignRepository(
             event == CampaignHint.SHOWING
         }
 
+    /**
+     * The active campaign's hero was the main card on screen. Counts this session toward its
+     * `maxSessions` once; true only for the count that reaches it (the cap applies from the next boundary).
+     */
+    suspend fun noteHeroSeen(): Boolean =
+        mutex.withLock {
+            val record = activeRecord ?: return@withLock false
+            val number = boundary.value.number
+            if (number == heroCountedAt || shownPresence.value?.heroShown != true) return@withLock false
+            heroCountedAt = number
+            val seen = CampaignListenerRules.seen(record.spec, listenerOf(record))
+            saveListener(record, seen.listener)
+            seen.capped
+        }
+
+    /** The active campaign's page was opened (from any entry); its hero's `afterOpen` applies from the next boundary. */
+    suspend fun markOpened() {
+        mutex.withLock {
+            val record = activeRecord ?: return@withLock
+            val listener = listenerOf(record)
+            if (!listener.opened) saveListener(record, listener.copy(opened = true))
+        }
+    }
+
+    /**
+     * [surface]'s × on the active campaign, applied at once: the hero goes where its `onClose` says, the
+     * pill hides for good. Returns where the element went (the pill's is [CampaignHeroOutcome.HIDE]), or
+     * null when it isn't showing or the × changes nothing. [undoClose] reverses it.
+     */
+    suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? =
+        mutex.withLock {
+            val record = activeRecord ?: return@withLock null
+            val before = listenerOf(record)
+            val after = CampaignListenerRules.close(record.spec, before, surface) ?: return@withLock null
+            saveListener(record, after)
+            undo = record.key.id to before
+            shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, after)
+            if (surface == CampaignSurface.HERO) after.hero else CampaignHeroOutcome.HIDE
+        }
+
+    /** Reverses the last [close] of this boundary; false when there is none. */
+    suspend fun undoClose(): Boolean =
+        mutex.withLock {
+            val record = activeRecord ?: return@withLock false
+            val before = undo?.takeIf { it.first == record.key.id }?.second ?: return@withLock false
+            undo = null
+            val restored = listenerOf(record).copy(hero = before.hero, pillHidden = before.pillHidden)
+            saveListener(record, restored)
+            shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, restored)
+            true
+        }
+
     /** The stored state, for the Debug tab. */
     suspend fun snapshot(): CampaignState = mutex.withLock { state() }
 
@@ -153,12 +223,31 @@ class CampaignRepository(
             pending?.let { preparer.prepare(state, it, decoder, now, skipDelay) }
         }
 
-    /** Sets [activeCampaign] from the stored state; the only place it changes. */
+    /**
+     * Sets [activeCampaign] from the stored state; the only place it changes. The hero's rules whose
+     * facts were met since the last boundary (an open, the session cap) apply here.
+     */
     private fun present() {
         val record = state().armed?.takeIf { CampaignLifecycle.showable(it, clock(), versionCode) }
         val campaign = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
+        val shown = record?.takeIf { campaign != null }
+        activeRecord = shown
+        undo = null
+        shownPresence.value =
+            shown?.let { current ->
+                val listener = CampaignListenerRules.atBoundary(current.spec, listenerOf(current))
+                if (listener != state().listeners[current.key.id]) saveListener(current, listener)
+                CampaignListenerRules.presence(current.key, current.spec, listener)
+            }
         active.value = campaign
         boundary.value = CampaignBoundary(boundary.value.number + 1, campaign)
+    }
+
+    private fun listenerOf(record: CampaignRecord): CampaignListener = state().listeners[record.key.id] ?: CampaignListener()
+
+    private fun saveListener(record: CampaignRecord, listener: CampaignListener) {
+        val state = state()
+        save(state.copy(listeners = state.listeners + (record.key.id to listener)))
     }
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */

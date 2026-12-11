@@ -135,7 +135,7 @@ internal object CampaignLifecycle {
             },
         )
 
-    /** Drops records [AFTER_END_KEEP_MS] past their end, keeps the newest few, and the marks of the rest. */
+    /** Drops records [AFTER_END_KEEP_MS] past their end, keeps the newest few, and the marks and listener state of the rest. */
     fun prune(state: CampaignState, nowMs: Long): CampaignState {
         val current = state.records.filter { nowMs < it.spec.endsAtMs + AFTER_END_KEEP_MS }
         val armed = current.filter { it.status == CampaignStatus.ARMED }
@@ -147,6 +147,7 @@ internal object CampaignLifecycle {
             records = kept,
             shown = state.shown.filterTo(mutableSetOf()) { it.substringBefore('|') in ids },
             hintsShown = state.hintsShown.filterKeys { it in digests },
+            listeners = state.listeners.filterKeys { it in ids },
         )
     }
 

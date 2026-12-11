@@ -56,15 +56,16 @@ internal class CampaignPreparer(
     }
 
     /**
-     * Runs the art check and the web view probe; arms [record] when both pass. The hero animation has a
-     * check of its own: breaking it draws the hero's still and never refuses the spec.
+     * Runs the art check and the web view probe; arms [record] when both pass. The hero and pill
+     * animations have checks of their own: breaking them draws the stills and never refuses the spec.
      */
     private suspend fun arm(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder): Long? {
         val stored = storedFiles(pending.spec)
         val art = decoder.validate(pending.spec, stored)
         if (art == CampaignArtCheck.BROKEN) return reject(start, pending, CampaignRejectReason.ART_LIMITS)
         val heroArt = pending.spec.hero?.animation?.let { CampaignLottieRules.checkHero(stored[it.lottie.sha256]) }
-        val record = pending.copy(heroArt = heroArt)
+        val pillArt = pending.spec.pill?.let { CampaignLottieRules.checkPill(it, stored) }
+        val record = pending.copy(heroArt = heroArt, pillArt = pillArt)
         val known = record.probe
         val probe = if (known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion()) known else webViewProbe.probe()
         val state =

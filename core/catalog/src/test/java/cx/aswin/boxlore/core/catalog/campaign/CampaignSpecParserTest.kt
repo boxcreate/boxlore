@@ -5,6 +5,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.section
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withHeroAnimation
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withPill
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -329,6 +330,94 @@ class CampaignSpecParserTest {
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["url"] = "https://boxlore.in/c/other-one/motion.json" })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["sha256"] = CampaignFixtures.HERO.sha256 })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(spec().apply { section("hero")["animation"] = "yes" }))
+    }
+
+    @Test
+    fun thePillAndTheHeroRulesReadWithTheirDefaultsAndThePillOnlyWhenSomethingShowsIt() {
+        with(valid(withPill()).spec) {
+            assertEquals(setOf(CampaignEntry.LOGO, CampaignEntry.HERO, CampaignEntry.PILL), entries)
+            assertEquals(CampaignHeroRules(maxSessions = 5, afterOpen = CampaignHeroOutcome.END, afterCap = CampaignHeroOutcome.HIDE, onClose = CampaignHeroOutcome.HIDE), hero!!.rules)
+            val pill = pill!!
+            assertEquals(CampaignPillLayout.ART, pill.layout)
+            assertEquals(0x120B18, pill.edgeColor)
+            assertEquals(listOf(0.10, 0.90, 5.0), listOf(pill.art!!.safeStart, pill.art!!.safeEnd, pill.art!!.aspectRatio))
+            assertEquals(1, pill.loops)
+            assertTrue(assets.map { it.sha256 }.containsAll(listOf(CampaignFixtures.PILL_STILL, CampaignFixtures.PILL_LOTTIE, CampaignFixtures.PILL_THUMB).map { it.sha256 }))
+        }
+        val rules = mapOf("maxSessions" to 3.0, "afterOpen" to "pill", "afterCap" to "end", "onClose" to "pill")
+        assertEquals(
+            CampaignHeroRules(3, CampaignHeroOutcome.PILL, CampaignHeroOutcome.END, CampaignHeroOutcome.PILL),
+            valid(withPill(listed = false, rules = rules)).spec.hero!!.rules,
+        )
+        assertTrue(valid(withPill(listed = false, rules = mapOf("onClose" to "pill"))).spec.pill != null, "a hero rule that turns into the pill reads it")
+        with(valid(withPill(listed = false)).spec) {
+            assertNull(pill, "a pill nothing shows is not read")
+            assertTrue(assets.none { it.sha256 == CampaignFixtures.PILL_STILL.sha256 }, "nor downloaded")
+        }
+        val pillOnly = valid(withPill().apply {
+            put("entries", listOf("pill"))
+            remove("hero")
+            remove("logo")
+        }).spec
+        assertEquals(setOf(CampaignEntry.PILL), pillOnly.entries)
+        val compact = valid(withPill().apply {
+            section("pill").putAll(mapOf("layout" to "compact", "title" to mapOf("en" to "boxlore's year one"), "subtitle" to mapOf("en" to "A two-minute story")))
+            section("pill").remove("art")
+            section("pill").remove("edgeColor")
+        }).spec.pill!!
+        assertEquals(CampaignPillLayout.COMPACT, compact.layout)
+        assertNull(compact.art)
+    }
+
+    @Test
+    fun everyBrokenPillOrHeroRuleRejectsTheWholeSpec() {
+        fun pill(change: MutableMap<String, Any?>.() -> Unit): MutableMap<String, Any?>.() -> Unit = { section("pill").change() }
+        listOf<MutableMap<String, Any?>.() -> Unit>(
+            { section("hero")["maxSessions"] = 0.0 },
+            { section("hero")["maxSessions"] = 21.0 },
+            { section("hero")["maxSessions"] = 2.5 },
+            { section("hero")["afterOpen"] = "first" },
+            { section("hero")["afterCap"] = "hidden" },
+            { section("hero")["onClose"] = 1.0 },
+            pill { put("layout", "wide") },
+            pill { remove("label") },
+            pill { put("label", mapOf("en" to "x".repeat(81))) },
+            pill { put("actionLabel", mapOf("en" to "x".repeat(25))) },
+            pill { put("title", mapOf("en" to "boxlore's\nyear one")) },
+            pill { put("subtitle", mapOf("en" to "x".repeat(49))) },
+            pill { remove("edgeColor") },
+            pill { put("edgeColor", "#FFF") },
+            pill { put("textColor", "white") },
+            pill { remove("art") },
+            pill { section("art")["aspectRatio"] = 1.9 },
+            pill { section("art")["safeStart"] = 0.04 },
+            pill { section("art")["safeEnd"] = 0.05 },
+            pill { section("art")["safeEnd"] = 1.1 },
+            pill { section("art").section("still")["bytes"] = (40 * 1024 + 1).toDouble() },
+            pill { section("art").section("lottie")["bytes"] = (100 * 1024 + 1).toDouble() },
+            pill { section("thumbnail").section("still")["bytes"] = (20 * 1024 + 1).toDouble() },
+            pill { section("thumbnail")["lottie"] = CampaignFixtures.file("thumb-motion").asset().apply { put("bytes", (60 * 1024 + 1).toDouble()) } },
+            pill { put("loops", 4.0) },
+            pill {
+                put("layout", "compact")
+                remove("thumbnail")
+                put("title", mapOf("en" to "boxlore's year one"))
+            },
+            pill { put("layout", "compact") },
+        ).forEachIndexed { index, change ->
+            assertInstanceOf(CampaignFlagRead.Invalid::class.java, read(withPill().apply(change)), "change $index")
+        }
+        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withPill().apply { section("pill").section("art")["safeStart"] = 0.05 }), "a safe area exactly 0.85 wide")
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withPill(listed = false, rules = mapOf("afterCap" to "pill")).apply { remove("pill") }), "a pill rule needs a pill")
+        // The pill's files count toward the 400 KB of all files together.
+        fun withPillStill(bytes: Int) = withHeroAnimation(withPill()).apply {
+            section("hero").section("artwork")["bytes"] = CampaignSpecParser.MAX_HERO_ART_BYTES.toDouble()
+            section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
+            section("logo").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
+            section("pill").section("art").section("still")["bytes"] = bytes.toDouble()
+        }
+        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withPillStill(1024)))
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withPillStill(40 * 1024)))
     }
 
     @Test

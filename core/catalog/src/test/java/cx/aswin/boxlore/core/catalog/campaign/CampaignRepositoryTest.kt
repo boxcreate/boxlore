@@ -6,6 +6,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withHeroAnimation
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withPill
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -504,6 +505,95 @@ class CampaignRepositoryTest {
         repository.runPendingWork()
         assertTrue(repository.snapshot().records.isEmpty())
         assertEquals(0, assetDir.list()?.size)
+    }
+
+    @Test
+    fun theHeroCountsOnlySessionsItWasTheMainCardInAndItsCapAppliesFromTheNextBoundary() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(listed = false, rules = mapOf("maxSessions" to 2.0, "afterCap" to "pill")))
+        val pill = requireNotNull(repository.activeCampaign.value?.pill)
+        assertNotNull(pill.art?.lottie, "a pill animation that keeps the rules plays")
+        assertEquals(CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.FIRST, pill = false, heroOnClose = CampaignHeroOutcome.HIDE), repository.presence.value)
+
+        assertFalse(repository.noteHeroSeen(), "session 1 of 2")
+        assertFalse(repository.noteHeroSeen(), "once per session")
+        repository.boundary()
+        repository.boundary()
+        assertEquals(1, repository.snapshot().listeners.getValue(CampaignFixtures.ID).sessions, "sessions without the hero on screen don't count")
+
+        assertTrue(repository.noteHeroSeen(), "session 2 reaches the cap")
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero, "the cap waits for the next boundary")
+        repository.boundary()
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero)
+        assertTrue(repository.presence.value!!.pill, "the hero left for the pill")
+        assertFalse(repository.noteHeroSeen(), "a hero off the carousel counts nothing")
+
+        val nextProcess = repository()
+        nextProcess.boundary()
+        assertEquals(CampaignHeroOutcome.PILL, nextProcess.presence.value?.hero, "kept in the next launch")
+    }
+
+    @Test
+    fun anOpenMovesTheHeroAtTheNextBoundaryAndItNeverMovesBack() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(rules = mapOf("maxSessions" to 1.0, "afterCap" to "hide")))
+        assertTrue(repository.presence.value!!.pill, "a listed pill shows from the start, beside the hero")
+        repository.markOpened()
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
+        repository.boundary()
+        assertEquals(CampaignHeroOutcome.END, repository.presence.value?.hero, "afterOpen: the end of the hero")
+        assertTrue(repository.noteHeroSeen(), "still replayable at the end, so its sessions count")
+        repository.boundary()
+        assertEquals(CampaignHeroOutcome.HIDE, repository.presence.value?.hero, "afterCap")
+        assertTrue(repository.presence.value!!.pill, "the listed pill stays")
+    }
+
+    @Test
+    fun aCloseAppliesAtOnceUndoReversesItAndTheBoundaryEndsTheUndo() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(listed = false, rules = mapOf("onClose" to "pill")))
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.heroOnClose, "Home knows where the × sends the hero")
+        assertEquals(CampaignHeroOutcome.PILL, repository.close(CampaignSurface.HERO))
+        assertEquals(CampaignHeroOutcome.PILL, repository.presence.value?.hero, "at once")
+        assertTrue(repository.presence.value!!.pill)
+        assertTrue(repository.undoClose())
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
+        assertFalse(repository.presence.value!!.pill)
+        assertFalse(repository.undoClose(), "one Undo per ×")
+
+        repository.close(CampaignSurface.HERO)
+        assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.PILL), "the pill's × hides it")
+        assertFalse(repository.presence.value!!.pill)
+        assertNull(repository.close(CampaignSurface.PILL), "nothing left to close")
+        repository.boundary()
+        assertFalse(repository.undoClose(), "a boundary ends the Undo")
+        assertFalse(repository.presence.value!!.pill, "hidden for good")
+
+        val endsOnClose = valid(withPill(rules = mapOf("onClose" to "end"))).spec
+        assertNull(CampaignListenerRules.close(endsOnClose, CampaignListener(hero = CampaignHeroOutcome.END), CampaignSurface.HERO), "a × that would change nothing")
+    }
+
+    @Test
+    fun listenerStateFollowsTheCampaignIdAcrossRevsAndGoesWithItsRecords() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill())
+        repository.noteHeroSeen()
+        repository.close(CampaignSurface.HERO)
+        repository.close(CampaignSurface.PILL)
+
+        repository.armAndShow(withPill(spec(rev = 2, title = "New title"), rules = mapOf("onClose" to "end")))
+        assertEquals(2, repository.activeCampaign.value?.key?.rev)
+        assertEquals(CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.HIDE, pill = false), repository.presence.value, "a new rev brings nothing back")
+        repository.markOpened()
+        val stored = repository().snapshot().listeners[CampaignFixtures.ID]
+        assertEquals(CampaignListener(sessions = 1, opened = true, hero = CampaignHeroOutcome.HIDE, pillHidden = true), stored, "as the next launch reads it")
+
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        now = ENDS_AT_MS + TimeUnit.DAYS.toMillis(7)
+        repository.boundary()
+        assertNull(repository.presence.value)
+        repository.runPendingWork()
+        assertTrue(repository.snapshot().listeners.isEmpty(), "pruned with the campaign")
     }
 
     private companion object {
