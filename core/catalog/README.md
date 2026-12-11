@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns `PodcastRepository`, subscriptions, feed addresses, show-page sources, episode links and shares, cloud sync, backup and import, notification registration, content slates, cross-promotion, chapters, transcripts, install referrals, campaigns and app-scoped worker and service bridges.
+Owns `PodcastRepository`, subscriptions, feed addresses, show-page sources, episode links, shares, cloud sync, backup, import, notification registration, content slates, cross-promotion, chapters, transcripts, install referrals, campaigns and app-scoped bridges.
 
 It does not own playback, downloads, Compose UI, Room schema ([`:core:database`](../database/README.md)), feed parsing and copies ([`:core:rss`](../rss/README.md)), network DTOs ([`:core:network`](../network/README.md)) or ranking storage ([`:core:ranking`](../ranking/README.md)).
 
@@ -23,7 +23,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - Failed `/v2` requests never fall back to v1: they keep the last good answer (`V2DiscoveryLastGood`, not for Lore's new-card check; `RecommendationsLastGood` per country, `fromLastGood`), else mark Home results `failed`, keeping what's shown. Quick-check refusals set `needsCheck`; `/v2` answers cache under separate `v2|` keys.
 - `DiscoveryRouting` shares the ID translation; `BriefingLinks` builds Brief chapters and transcript links.
 - `RolloutSwitches`: feed-first show pages, Home's server section (off, fixed per process); upgrade repair, daily address check (on). Off pauses without marking done.
-- `homeSection(key, allowNetwork)` (`homesection/`): Home's time-of-day section (`/v2/home/section`), reused request-free until expiry (server `Date`, ≤6 h) while `HomeSectionKey` (zone, offset, region, languages, English-off) holds. Failures and session 401s back off; other 4xx and offset mismatches (after a whole-hour `Etc/GMT∓H` retry) are refused a day ([rules](../../docs/recommendation-system.md)). `cachedHomeSection(key)` never fetches; `HomeSection.drawableRows()`: Home and Explore's row rule.
+- `homeSection(key, allowNetwork)` (`homesection/`): Home's time-of-day section (`/v2/home/section`), reused request-free until expiry (server `Date`, ≤6 h) while its `HomeSectionKey` holds. Failures and session 401s back off; other 4xx and offset mismatches are refused a day ([rules](../../docs/recommendation-system.md)). `cachedHomeSection(key)` never fetches; `HomeSection.drawableRows()`: Home and Explore's row rule.
 - `content.SectionRowStrings`: row title keys (`mood_<vibe>_title`) to mood strings, by explicit table only.
 - `ChapterRepository`, `TranscriptRepository` and their offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; a bounded `TimedLruCache` holds results untranslated, so each return translates related-episode IDs.
 - `shownotes.ShowNotesParser`: publisher HTML links, handles and description chapters, without fetching pages.
@@ -85,17 +85,13 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - RSS notifications need per-feed-URL consent (`DeviceRssNotificationConsent`); `DeviceRssNotificationRegistrations` journals them, `RssNotificationReconciler` publishes and cleans up; no journal, no activation.
 - `canPresentEpisodeNotification` checks saved URL, follow, toggle and consent before showing a notification.
 
-### Content and cross-promotion
+### Content, cross-promotion, campaigns
 
-- `content.ContentOrchestrator`, `ContentContextEngine` and `ServerGroupedSectionProvider` assemble slates from content catalog v3; `content.CuratedMoods` lists curated-mood IDs.
-- `crosspromo.CrossPromotionDetector` finds episodes promoting another show; `CrossPromotionResolver` resolves it.
-- `EngagementPromptCoordinator`: at most one proactive prompt per session, only at a finish moment.
+- `content.ContentOrchestrator`, `ContentContextEngine` and `ServerGroupedSectionProvider` assemble slates from content catalog v3; `content.CuratedMoods`: curated-mood IDs.
+- `crosspromo.CrossPromotionDetector` finds episodes promoting another show, `CrossPromotionResolver` resolves it.
+- `EngagementPromptCoordinator`: at most one proactive prompt per session, at a finish moment.
 - `privacy.ConsentManager`: crash-reporting and analytics consent.
-
-### Campaigns
-
-- `campaign.CampaignRepository` keeps the `campaign` flag's spec across launches, changing `activeCampaign` only at presentation boundaries; `runPendingWork` downloads, checks art and web view, arms.
-- `CampaignFlagRead`: null keeps state; false or broken payloads: off (reported once). `CampaignSpecParser` rejects whole specs, allows any `boxlore.in` page; schema 1 only grows (optional fields, enum fallbacks, breaking changes first in `alternates`).
+- `campaign.CampaignRepository`: the `campaign` flag's checked spec and files across launches, changing at presentation boundaries.
 
 ### Shared wiring and ports
 
@@ -139,7 +135,7 @@ src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawab
 Never rename these:
 
 - SharedPreferences: `boxlore_discovery_last_good` (keys `v2_recommendations|<personal or home>|<country>`, each with `|fallback`), `boxlore_feed_reports`, `boxlore_notification_reregistrations`, `boxlore_pending_opml_imports` (feed address, `#misses:`, `#first_miss:` and `#last_miss:` keys), `boxlore_upgrade_repair_report`, `content_catalog_cache`, and `boxlore_player` / `boxlore_referrer_prefs`.
-- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), RSS consent and registration journals (URL fingerprints only).
+- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), `campaign/`, RSS consent and registration journals (URL fingerprints only).
 - `FeedUrlSources` values: `feed_move`, `podcast_lookup`, `cloud_sync`, `feed_report`, `backup_restore`, `registry`, or a `registry:` source.
 - RTDB `tracked_podcasts/<show ID>` holds only `title`, `imageUrl` and optional HTTPS `feedUrl`; RSS rows use per-device keys. FCM topics: `new_ep_<show ID>`; `rss:` becomes `rss_` plus feed fingerprint.
 - Sync metadata version 3 (`IDENTITY_SYNC_METADATA_VERSION`) marks identity catch-up done.
@@ -159,7 +155,7 @@ Never rename these:
 
 ## Testing notes
 
-Tests in `src/test` use JUnit 5, Robolectric Room and MockWebServer (no MockK); recorded `/v2` answers: `src/test/resources/fixtures/v2`.
+Tests in `src/test` use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `src/test/resources/fixtures/v2`.
 
 | Area | Test classes |
 | :--- | :--- |
@@ -172,7 +168,6 @@ Tests in `src/test` use JUnit 5, Robolectric Room and MockWebServer (no MockK); 
 | Backup | `LibraryBackupExportTest`, `LibraryBackupIdentityRoomTest`, `LibraryBackupListeningRoomTest` |
 | Notifications | `PodcastNotificationRegistrarTest`, `RssNotificationReconcilerTest` |
 | Content, cross-promotion, genre names | `content/*Test`, `crosspromo/*Test`, `ShowNotesParserTest`, `GenreLabelsTest` |
-| Campaigns | `campaign/*Test` |
 
 ```bash
 ./gradlew :core:catalog:testDebugUnitTest
