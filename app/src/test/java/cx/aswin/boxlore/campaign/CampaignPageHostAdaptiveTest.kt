@@ -3,6 +3,7 @@ package cx.aswin.boxlore.campaign
 import android.app.Activity
 import android.app.Application
 import android.os.Looper
+import android.provider.Settings
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -185,6 +187,19 @@ class CampaignPageHostAdaptiveTest {
         val split = environments(page).last()["window"]!!.jsonObject
         assertEquals("true", split["split"]?.jsonPrimitive?.content)
         assertTrue(environments(page).size >= before + 2)
+        assertEquals(1, page.loads.size)
+
+        // The page has the whole window: no app chrome is added below it, only the system's own bar.
+        assertEquals(0f, environments(page).last()["insets"]!!.jsonObject["bottom"]!!.jsonPrimitive.float, 0f)
+
+        // Animations turned off while away are read again on return, without a new page or load.
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        compose.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.STARTED }
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        assertEquals("true", environments(page).last()["motion"]!!.jsonObject["reduced"]!!.jsonPrimitive.content)
+        assertSame(page, pages.created.single())
         assertEquals(1, page.loads.size)
     }
 
@@ -494,6 +509,14 @@ class CampaignPageHostAdaptiveTest {
         assertTrue(campaignSwipeCloses(offset = 20f, height = 800f, velocityY = fling, flingVelocity = fling))
         assertFalse(campaignSwipeCloses(offset = 600f, height = 800f, velocityY = -fling, flingVelocity = fling))
         assertFalse(campaignSwipeCloses(offset = 0f, height = 0f, velocityY = 0f, flingVelocity = fling))
+
+        // A drag that starts while the frame springs back picks it up where it is, never from the top.
+        val swipe = CampaignSwipe(scope) {}
+        swipe.height = 800f
+        swipe.drag(60f)
+        swipe.release(velocityY = 0f, flingVelocity = fling)
+        swipe.drag(swipe.grab() + 5f)
+        assertEquals(65f, swipe.offset, 0.01f)
 
         val surface = Color(0xFFFFFBFE)
         assertEquals(Color(INK), plainFrameColor(CampaignPageStatus.READY, INK, surface))

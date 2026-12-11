@@ -196,6 +196,12 @@ internal class CampaignSwipe(private val scope: CoroutineScope, private val clos
     /** How far the frame has gone, 0 at rest and 1 off the bottom. */
     val progress: Float get() = if (height > 0f) (offset / height).coerceIn(0f, 1f) else 0f
 
+    /** A new drag takes the frame where it is now, stopping a spring-back; returns that offset. */
+    fun grab(): Float {
+        settling?.cancel()
+        return offset
+    }
+
     fun drag(to: Float) {
         if (isClosing) return
         settling?.cancel()
@@ -272,6 +278,7 @@ private suspend fun AwaitPointerEventScope.awaitCloseIntent(down: PointerInputCh
 /** Moves the frame with finger [id] from [start] until it lifts, then closes or springs back. */
 private suspend fun AwaitPointerEventScope.followSwipe(id: PointerId, start: Offset, swipe: CampaignSwipe, fling: Float) {
     val velocity = VelocityTracker()
+    val base = swipe.grab()
     var lifted = false
     try {
         while (!lifted) {
@@ -280,7 +287,7 @@ private suspend fun AwaitPointerEventScope.followSwipe(id: PointerId, start: Off
             event.changes.forEach { it.consume() }
             change?.let {
                 velocity.addPointerInputChange(it)
-                swipe.drag(it.position.y - start.y)
+                swipe.drag(base + it.position.y - start.y)
             }
             lifted = change == null || !change.pressed
         }

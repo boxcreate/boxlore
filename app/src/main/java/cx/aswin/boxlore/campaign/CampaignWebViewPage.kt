@@ -19,6 +19,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ScriptHandler
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import cx.aswin.boxlore.BuildConfig
@@ -58,6 +59,8 @@ internal object CampaignWebViewPage : CampaignPageFactory {
         webView.webChromeClient = CampaignChromeClient
         if (bridged) {
             WebViewCompat.addWebMessageListener(webView, CampaignBridgeProtocol.BRIDGE_NAME, setOf(CampaignBridgeProtocol.ORIGIN)) { _, message, origin, isMainFrame, reply ->
+                // Only text messages: reading data from a binary one throws, and the bridge speaks JSON text.
+                if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
                 listener.onMessage(message.data, origin.toString(), isMainFrame) { reply.postMessage(it) }
             }
         }
@@ -72,7 +75,7 @@ internal object CampaignWebViewPage : CampaignPageFactory {
             listener.shouldCancelNavigation(request.url.toString(), request.isForMainFrame)
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            fonts.respond(request.method, request.url.toString())
+            fonts.respond(request.method, request.url.toString(), request.isForMainFrame)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = listener.onMainFrameStarted()
 
@@ -129,7 +132,10 @@ private const val PAGE_COLOR_SCRIPT =
         "for(var i=0;i<m.length&&t===null;i++){var q=m[i].getAttribute('media');" +
         "if(!q||window.matchMedia(q).matches)t=m[i].getAttribute('content');}" +
         "function bg(e){return e?getComputedStyle(e).backgroundColor:null;}" +
-        "return [bg(document.body),bg(document.documentElement),t];})()"
+        // A named or other CSS colour is turned into rgb() by the browser itself.
+        "function norm(c){if(!c)return null;var d=document.createElement('i');d.style.color=c;if(!d.style.color)return null;" +
+        "(document.body||document.documentElement).appendChild(d);var r=getComputedStyle(d).color;d.remove();return r;}" +
+        "return [bg(document.body),bg(document.documentElement),norm(t)];})()"
 
 /** The page's colour from an `evaluateJavascript` [result] (a JSON array): the first candidate that is an opaque colour. */
 internal fun pageColorFrom(result: String?): Int? {
