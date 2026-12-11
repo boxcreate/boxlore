@@ -5,7 +5,8 @@ import org.junit.Test
 
 /** Where links on a campaign page go, for every scheme and host. */
 class CampaignNavigationPolicyTest {
-    private fun decide(url: String, mainFrame: Boolean = true) = CampaignNavigationPolicy.decide(url, "ipl-2027", mainFrame)
+    private fun decide(url: String, mainFrame: Boolean = true, page: String = "https://boxlore.in/c/ipl-2027/") =
+        CampaignNavigationPolicy.decide(url, "ipl-2027", page, mainFrame)
 
     @Test
     fun `the campaign's own pages load in the web view`() {
@@ -14,6 +15,22 @@ class CampaignNavigationPolicyTest {
         assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/#picks"))
         assertEquals(CampaignNavigation.Allow, decide("about:blank"))
         assertEquals(CampaignNavigation.Allow, decide("about:blank", mainFrame = false))
+    }
+
+    @Test
+    fun `a plain page keeps its own # links, other links follow the same rules`() {
+        val page = "https://boxlore.in/yearinreview/"
+        assertEquals(CampaignNavigation.Allow, decide(page, page = page))
+        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/yearinreview/#slide-3", page = page))
+        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/", page = page))
+        listOf(
+            "https://boxlore.in/",
+            "https://boxlore.in/yearinreview/?ref=app",
+            "https://boxlore.in/yearinreview/more/",
+            "https://boxlore.in/yearinreview",
+        ).forEach { url -> assertEquals(url, CampaignNavigation.Gated(CampaignEffect.OpenExternal(url)), decide(url, page = page)) }
+        assertEquals(CampaignNavigation.Block, decide("https://user@boxlore.in/yearinreview/", page = page))
+        assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/yearinreview/#x", mainFrame = false, page = page))
     }
 
     @Test

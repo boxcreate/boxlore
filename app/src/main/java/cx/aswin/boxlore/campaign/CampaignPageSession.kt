@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** What the campaign route shows over (or instead of) the page. */
 internal enum class CampaignPageStatus {
-    /** The native placeholder, until the page says hello and ready. */
+    /** The native placeholder, until a bridged page says hello and ready, or a plain page has loaded. */
     LOADING,
 
     /** The page itself. */
@@ -25,7 +25,7 @@ internal enum class CampaignPageStatus {
     /** Offline with no cached copy: Try again and Close. */
     OFFLINE,
 
-    /** It couldn't load, or never said hello: Try again and Close. */
+    /** It couldn't load, or never showed itself: Try again and Close. */
     ERROR,
 
     /** The page says the campaign ended: Close. */
@@ -55,8 +55,10 @@ internal interface CampaignSessionEvents {
  *
  * - The page is created on the first [attach] (the route calls it once its entry is resumed, after
  *   the enter transition) or by a preload, and loaded once ([start]); [retry] loads it again.
- * - Online loads give up after [LOAD_TIMEOUT_MS]; a page that finished loading but sent no matching
- *   `hello` and `ready` within [HANDSHAKE_TIMEOUT_MS] shows the error state. It is never revealed anyway.
+ * - A page under `/c/<id>/` is bridged: it shows once it says `hello` and `ready`. Any other boxlore.in
+ *   page is plain: it never gets the bridge and shows once its main frame has loaded.
+ * - Online loads give up after [LOAD_TIMEOUT_MS]; a page that finished loading but didn't show itself
+ *   (no matching `hello` and `ready`) within [HANDSHAKE_TIMEOUT_MS] shows the error state. It is never revealed anyway.
  * - Page actions reach the [CampaignHost] bound while the route is resumed; without one they are dropped.
  */
 internal class CampaignPageSession(
@@ -70,6 +72,9 @@ internal class CampaignPageSession(
     private val generation = MutableStateFlow(0)
     private var environment = JsonObject(emptyMap())
     private val bridge = CampaignBridge(campaign.key.id, clock) { environment }
+
+    /** Under `/c/<id>/`: the page gets the bridge and must say hello and ready. */
+    private val bridged = isUnderCampaignPath(campaign.pageUrl, campaign.key.id)
     private var page: CampaignPage? = null
     private var host: CampaignHost? = null
     private var sendEvent: ((String) -> Unit)? = null
@@ -143,7 +148,7 @@ internal class CampaignPageSession(
     }
 
     private fun create(context: Context): CampaignPage? {
-        val created = runCatching { factory.create(context, listener) }.getOrNull()
+        val created = runCatching { factory.create(context, listener, bridged) }.getOrNull()
         if (created == null) fail(CampaignFailure.WEBVIEW_UNAVAILABLE)
         page = created
         return created
@@ -192,12 +197,14 @@ internal class CampaignPageSession(
     private fun handle(effect: CampaignEffect) {
         when (effect) {
             is CampaignEffect.Hello -> hello(effect.kind)
-            CampaignEffect.Ready -> {
-                timeout?.cancel()
-                if (status.value == CampaignPageStatus.LOADING) status.value = CampaignPageStatus.READY
-            }
+            CampaignEffect.Ready -> reveal()
             else -> host?.perform(effect)
         }
+    }
+
+    private fun reveal() {
+        timeout?.cancel()
+        if (status.value == CampaignPageStatus.LOADING) status.value = CampaignPageStatus.READY
     }
 
     private fun hello(kind: CampaignPageKind) {
@@ -217,6 +224,8 @@ internal class CampaignPageSession(
     private val listener =
         object : CampaignPageListener {
             override fun onMessage(data: String?, sourceOrigin: String, isMainFrame: Boolean, reply: (String) -> Unit) {
+                // A plain page is never offered the bridge; anything that still arrives is dropped unanswered.
+                if (!bridged) return
                 val inbound = CampaignInbound(data, sourceOrigin, isMainFrame, page?.currentUrl(), hostResumed = host != null)
                 val result = bridge.receive(inbound)
                 if (result.effect is CampaignEffect.Hello) sendEvent = reply
@@ -225,7 +234,7 @@ internal class CampaignPageSession(
             }
 
             override fun shouldCancelNavigation(url: String, isMainFrame: Boolean): Boolean =
-                when (val decision = CampaignNavigationPolicy.decide(url, campaign.key.id, isMainFrame)) {
+                when (val decision = CampaignNavigationPolicy.decide(url, campaign.key.id, campaign.pageUrl, isMainFrame)) {
                     CampaignNavigation.Allow -> false
                     CampaignNavigation.Block -> true
                     is CampaignNavigation.Gated -> {
@@ -241,8 +250,11 @@ internal class CampaignPageSession(
             }
 
             override fun onMainFrameFinished() {
-                // Still waiting for hello and ready: the page gets a short while longer, then the error state.
-                if (status.value == CampaignPageStatus.LOADING) schedule(HANDSHAKE_TIMEOUT_MS, CampaignFailure.NO_HANDSHAKE)
+                if (status.value != CampaignPageStatus.LOADING) return
+                val loadedItself = page?.currentUrl()?.let { isSamePage(it, campaign.pageUrl) } == true
+                // A plain page shows once it has loaded; a bridged one (or a plain one that went elsewhere)
+                // gets a short while longer to show itself, then the error state.
+                if (!bridged && loadedItself) reveal() else schedule(HANDSHAKE_TIMEOUT_MS, CampaignFailure.NO_HANDSHAKE)
             }
 
             override fun onMainFrameFailed(failure: CampaignFailure) {
