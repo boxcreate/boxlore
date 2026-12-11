@@ -13,7 +13,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `ThemePresets`: the sixteen light and dark themes, keyed by stable `preset:*` keys.
 - `CustomThemeSeeds`, `generatePersonalColorScheme`: custom accent seeds and their tonal scheme.
 - `ClassicBrandColors`, `BrandSeeds`, `SurfaceStyles`: the boxlore classic palette, named seeds and surface-style keys, including Pure.
-- `extractArtworkPalette`, `loadArtworkPalette`: the one cover-colour picker for show and episode pages, the player and Home heroes; colourless covers keep the listener's theme.
+- `extractArtworkPalette`, `loadArtworkPalette`, `artworkPaletteOf`: the one cover-colour picker for pages, the player and Home heroes; colourless covers keep the listener's theme.
 - `artworkColorScheme`, `artworkPlayerColorScheme`: page and player schemes from a cover's seed.
 - `ArtworkShade`, `ArtworkDuotone`, `artworkDeepShade`: readable text colours, two-tone covers and deep grounds from a seed.
 - `ArtworkNavigationColors`, `ArtworkNavigationTheme`: artwork colours per navigation entry, so a leaving page never recolours the active one.

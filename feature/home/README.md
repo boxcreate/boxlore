@@ -51,10 +51,10 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 
 Shared rules:
 
-- Every style shares ordering, playback, details and analytics callbacks. Colours follow the listener's choice (`LocalHeroCoverShade`).
-- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload art and text, first or after a leading Resume card (`HeroPages`); analytics positions skip it and `HomeSectionsUiState` keeps the listener's card.
-- Every hero style ships its own loading skeleton and slide skeleton (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
-- `homeHeroStyle` shows Cover instead of Marquee on tablets without changing the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
+- Styles share ordering, playback, details and analytics callbacks; colours follow `LocalHeroCoverShade`.
+- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload text and art pre-decoded at card size (`HeroPromoArt`; else none), first or after a leading Resume card (`HeroPages`); analytics positions skip it and `HomeSectionsUiState` keeps the listener's card.
+- Every style ships its own loading skeleton and slide skeleton (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
+- `homeHeroStyle` shows Cover instead of Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
 - `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, a row of whole cards on tablets and sideways phones, and one full-width card in narrow panes; a small end padding avoids a material3 crash (`HeroCarouselEndTest`).
 
 ## Discovery and switchable sections
@@ -144,7 +144,7 @@ Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:tes
 | Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
 | Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
 | Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest`, `PromoHeroCardsTest` |
-| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromoCarouselTest`, `HeroPagesTest` |
+| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromoCarouselTest`, `HeroPagesTest`, `HeroPromoArtTest` |
 | Discovery and sections | `HomeDiscoverySectionsFeedTest`, `HomeDiscoveryFeedSpacingTest`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
 | Brief | `HomeViewModelBriefingTest`, `HomeBriefingRefreshTest`, `DailyBriefingCardTest` |
 | NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
