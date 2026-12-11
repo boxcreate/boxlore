@@ -63,13 +63,16 @@ internal class FeedbackDetailCallbacks(
     val sent: (repliesInApp: Boolean) -> Unit,
 )
 
+/** Which new-message form shows: each [id] is a fresh form, and [topic] is what a link asked it to be about. */
+internal data class FeedbackComposeSession(val id: Int, val topic: FeedbackTopic?)
+
 /** A conversation or a new message; without its own Back arrow (side by side) the compose arrow leaves Feedback. */
 @Composable
 internal fun FeedbackDetailPane(
     supportRepository: SupportRepository,
     boxcastPrefs: BoxcastPrefs,
     detail: FeedbackPane,
-    composeSession: Int,
+    composeSession: FeedbackComposeSession,
     bottomContentPadding: Dp,
     callbacks: FeedbackDetailCallbacks,
     showBack: Boolean,
@@ -94,7 +97,7 @@ internal const val FEEDBACK_GITHUB_NEW_ISSUE_URL = "https://github.com/boxcreate
 private fun FeedbackComposeRoute(
     supportRepository: SupportRepository,
     boxcastPrefs: BoxcastPrefs,
-    session: Int,
+    session: FeedbackComposeSession,
     bottomContentPadding: Dp,
     onBack: () -> Unit,
     onDone: (repliesInApp: Boolean) -> Unit,
@@ -102,8 +105,8 @@ private fun FeedbackComposeRoute(
     val context = LocalContext.current
     // A new key per "Send feedback": a fresh form each time (the saved draft still comes back).
     val feedbackViewModel: FeedbackViewModel = viewModel(
-        key = "feedback-compose-$session",
-        factory = FeedbackViewModel.Factory(supportRepository, boxcastPrefs, context),
+        key = "feedback-compose-${session.id}",
+        factory = FeedbackViewModel.Factory(supportRepository, boxcastPrefs, context, session.topic),
     )
     val uiState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
     FeedbackContent(

@@ -5,6 +5,7 @@ import cx.aswin.boxlore.ui.announcement.AnnouncementActionKind
 import cx.aswin.boxlore.ui.announcement.announcementActions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -42,8 +43,12 @@ class AnnouncementPolicyTest {
     @Test fun `legacy payload defaults to compact and new payload preserves exact presentation`() {
         val old = FcmPayloadParser.parse(mapOf("title" to "News", "body" to "Exact text"), PushTextFallbacks("", "", ""))
         assertEquals("compact", old.presentation)
-        val current = FcmPayloadParser.parse(mapOf("presentation" to "fullscreen", "tone" to "tertiary", "release_alert" to "false", "include_play" to "true", "test_mode" to "true"), PushTextFallbacks("", "", ""))
+        assertNull(old.style, "Without a style the type comes from the category")
+        val current = FcmPayloadParser.parse(mapOf("presentation" to "fullscreen", "tone" to "tertiary", "release_alert" to "false", "include_play" to "true", "test_mode" to "true", "style" to " Question "), PushTextFallbacks("", "", ""))
         assertEquals("fullscreen", current.presentation)
+        assertEquals("question", current.style)
+        assertEquals("question", current.toAnnouncement().style)
+        assertNull(FcmPayloadParser.parse(mapOf("style" to "poll"), PushTextFallbacks("", "", "")).style, "An unknown style is ignored")
         assertFalse(current.releaseAlert!!)
         assertTrue(current.includePlay)
         assertTrue(current.testOnly)
@@ -67,6 +72,68 @@ class AnnouncementPolicyTest {
         assertEquals(listOf(AnnouncementActionKind.CUSTOM), announcementActions(card) { true }.map { it.kind })
         assertTrue(announcementAllowed(card, play = true, testBuild = false, installedVersion = 28))
         assertFalse(announcementAllowed(fallback(payload + ("test_mode" to "true")), play = false, testBuild = false, installedVersion = 28))
+    }
+
+    @Test fun `message keys give a schedule only with a valid id, read the window and cap it at 30 days`() {
+        val none = PushTextFallbacks("", "", "")
+        val keys = mapOf("message_id" to "tip:2026-12.a_b", "starts_at" to "2026-12-20T00:00:00Z", "ends_at" to "2027-03-01T00:00:00Z", "max_shows" to "3")
+        val parsed = FcmPayloadParser.parse(keys, none)
+        val start = java.time.Instant.parse("2026-12-20T00:00:00Z").toEpochMilli()
+        val schedule = parsed.toAnnouncement(nowMs = 5L).schedule!!
+        assertEquals("tip:2026-12.a_b", schedule.messageId)
+        assertEquals(start, schedule.startsAtMs)
+        assertEquals(start + MAX_MESSAGE_WINDOW_MS, schedule.endsAtMs, "ends_at past 30 days from the start is cut back")
+        assertEquals(3, schedule.maxShows)
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(keys - "starts_at", none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
+        val openEnded = FcmPayloadParser.parse(keys - "ends_at", none).toAnnouncement(nowMs = 5L).schedule!!
+        assertEquals(start + MAX_MESSAGE_WINDOW_MS, openEnded.endsAtMs, "Without ends_at it ends 30 days after its start")
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(mapOf("message_id" to "a"), none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
+
+        // A malformed id leaves the message as it always was: the single slot, no window, no limit.
+        listOf("", "has space", "x".repeat(65), "emoji\u2728").forEach { id ->
+            val plain = FcmPayloadParser.parse(keys + ("message_id" to id), none)
+            assertNull(plain.toAnnouncement().schedule, id)
+            assertNull(plain.startsAtMs, id)
+        }
+        val loose = FcmPayloadParser.parse(mapOf("message_id" to "a", "starts_at" to "soon", "max_shows" to "4"), none)
+        assertNull(loose.startsAtMs)
+        assertEquals(1, loose.maxShows)
+        assertNull(FcmPayloadParser.parse(keys - "message_id", none).toAnnouncement().schedule)
+    }
+
+    @Test fun `a poll needs its ids, question and two to five different answers, and is never a release card`() {
+        val keys = mapOf(
+            "type" to "poll", "message_id" to "poll-1", "survey_id" to "0190-abc", "question_id" to "q-1",
+            "title" to " How do you find new shows? ", "choices" to """[" Search ","Friends","Charts"]""", "max_shows" to "2",
+            "style" to "tip", "test_mode" to "true",
+        )
+        val poll = PollMessages.parse(keys, nowMs = 5L)!!
+        assertEquals("How do you find new shows?", poll.title)
+        assertEquals("", poll.body, "The line under the question is optional")
+        assertEquals(listOf("Search", "Friends", "Charts"), poll.poll!!.choices)
+        assertEquals("0190-abc" to "q-1", poll.poll!!.surveyId to poll.poll!!.questionId)
+        assertEquals(2, poll.schedule!!.maxShows)
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, poll.schedule!!.endsAtMs)
+        assertNull(poll.style, "Polls always draw the poll look")
+        assertTrue(poll.testOnly)
+        assertFalse(isReleaseAnnouncement(poll))
+        assertTrue(announcementAllowed(poll.copy(testOnly = false), play = true, testBuild = false, installedVersion = 28))
+        assertEquals("One line", PollMessages.parse(keys + ("body" to "One line"))!!.body)
+        // An emoji counts as one character, as the senders count it.
+        val mic = "\uD83C\uDF99"
+        val emojiPoll = keys + ("title" to mic.repeat(PollMessages.MAX_QUESTION_CHARS)) +
+            ("choices" to """["${mic.repeat(PollMessages.MAX_CHOICE_CHARS)}","Fine"]""")
+        assertEquals(PollMessages.MAX_CHOICE_CHARS * 2, PollMessages.parse(emojiPoll)!!.poll!!.choices.first().length)
+
+        listOf(
+            keys - "message_id", keys + ("message_id" to "has space"), keys - "survey_id", keys + ("question_id" to ""),
+            keys - "title", keys + ("title" to "x".repeat(PollMessages.MAX_QUESTION_CHARS + 1)),
+            keys + ("body" to "x".repeat(PollMessages.MAX_BODY_CHARS + 1)), keys + ("type" to "in-app"),
+            keys + ("choices" to """["Only one"]"""), keys + ("choices" to """["1","2","3","4","5","6"]"""),
+            keys + ("choices" to """["Same","Same "]"""), keys + ("choices" to """["Fine"," "]"""), keys + ("choices" to """["Fine",2]"""),
+            keys + ("choices" to """["Fine","${"x".repeat(PollMessages.MAX_CHOICE_CHARS + 1)}"]"""),
+            keys + ("choices" to "Search, Friends"), keys + ("choices" to """{"a":"b"}"""), keys - "choices",
+        ).forEach { broken -> assertNull(PollMessages.parse(broken), broken.toString()) }
     }
 
     @Test fun `release actions download internally and Github view preserves the announcement`() {

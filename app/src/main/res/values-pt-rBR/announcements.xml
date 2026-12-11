@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcement_open">Abrir</string>
-    <string name="announcement_close">Fechar comunicado</string>
-    <string name="announcement_dismiss">Dispensar</string>
+    <string name="announcement_close">Fechar mensagem</string>
+    <string name="announcement_dismiss">Agora não</string>
+    <string name="announcement_got_it">Entendi</string>
     <string name="announcement_download">Baixar atualização</string>
     <string name="announcement_github">Ver no GitHub</string>
+    <string name="announcement_poll_label">Enquete rápida</string>
+    <string name="announcement_poll_thanks">Obrigado, isso ajuda</string>
+    <string name="announcement_poll_done">Pronto</string>
     <string name="announcement_play">Atualizar no Google Play</string>
     <string name="updates_test_build">Atualização da versão de teste. As atualizações vêm do feed de teste local deste celular.</string>
     <!-- Android Auto tip for installs that didn't come from Google Play -->

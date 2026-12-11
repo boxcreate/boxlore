@@ -41,6 +41,7 @@ internal sealed interface AppAction {
 
 private val updaterLinks = setOf("boxlore://updates", "boxlore://updates/download", "boxcast://updates", "boxcast://updates/download")
 private val launchQueryFlags = setOf("fromOnboarding", "fromImport")
+private val trustedFeedbackQuery = setOf("prompt", "source")
 
 /**
  * Turns a raw link into the action it asks for, or null when boxlore must not open it. Push taps,
@@ -61,9 +62,9 @@ internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? {
         // A web page or another app must never start Echo: that would wipe a conversation in progress.
         return action.takeUnless { it == AppAction.Echo && origin != LinkOrigin.Trusted }
     }
-    if (uri == null) return AppAction.Navigate(normalizeRoute(route))
+    if (uri == null) return AppAction.Navigate(origin.normalizeRoute(route))
     val fallback = PushTargetRouteAllowlist.sanitize(appRoute)?.takeUnless(PushTargetRouteAllowlist::isAppOrWebUri)
-    return AppAction.Link(uri, fallback?.let(::normalizeRoute))
+    return AppAction.Link(uri, fallback?.let(origin::normalizeRoute))
 }
 
 /** The player and Echo, which open through app state rather than a route; null for any other route. */
@@ -82,14 +83,23 @@ private fun playerPanel(appRoute: String): String? = appRoute.substringAfter('?'
 
 /**
  * The route a link may open. Settings' `fromOnboarding` and `fromImport` belong to flows inside the app,
- * so a link never carries them: they would change what Back does and could finish onboarding.
+ * so a link never carries them: they would change what Back does and could finish onboarding. Feedback's
+ * `prompt` and `source` are dropped from an [LinkOrigin.External] link, so a web page's link can pick a
+ * topic but can't put its words in boxlore's form or claim to be one of boxlore's messages. A
+ * [TARGET_ROUTE_EXTRA] is kept whole, and an installed app can still forge one.
  */
-internal fun normalizeRoute(route: String): String {
-    if (!route.startsWith("settings?")) return route
-    val kept = route.substringAfter('?').split('&').filter { part ->
-        part.isNotEmpty() && part.substringBefore('=') !in launchQueryFlags
+internal fun LinkOrigin.normalizeRoute(route: String): String {
+    val path = route.substringBefore('?')
+    val dropped = when {
+        path == "settings" -> launchQueryFlags
+        path == "feedback" && this == LinkOrigin.External -> trustedFeedbackQuery
+        else -> return route
     }
-    return if (kept.isEmpty()) "settings" else "settings?" + kept.joinToString("&")
+    if ('?' !in route) return route
+    val kept = route.substringAfter('?').split('&').filter { part ->
+        part.isNotEmpty() && Uri.decode(part.substringBefore('=')).trim() !in dropped
+    }
+    return if (kept.isEmpty()) path else "$path?" + kept.joinToString("&")
 }
 
 /** Carries out [action]; false when nothing opened, so a caller can keep what led to it. */

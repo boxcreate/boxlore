@@ -66,6 +66,14 @@ class AnnouncementContractsTest(unittest.TestCase):
             self.assertEqual(data,json.loads(remote[-1]))
             runner.return_value=subprocess.CompletedProcess([],0,'Broadcast completed: result=0','')
             with self.assertRaisesRegex(ValueError,'isolated'):preview_announcement_on_device.preview(path,runner=runner)
+            # A poll without a line under its question previews too; another message without words doesn't.
+            poll={'type':'poll','title':'How do you find new shows?','choices':'["Search","Friends"]'}
+            path.write_text(json.dumps({'data':poll}))
+            runner.return_value=subprocess.CompletedProcess([],0,'Broadcast completed: result=-1','')
+            preview_announcement_on_device.preview(path,runner=runner)
+            self.assertEqual(poll,json.loads(shlex.split(runner.call_args.args[0][-1])[-1]))
+            path.write_text(json.dumps({'data':{'type':'both','title':'No words'}}))
+            with self.assertRaisesRegex(ValueError,'announcement-preview'):preview_announcement_on_device.preview(path,runner=runner)
     def test_loopback_fixture_is_explicitly_marked_test_only(self):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:

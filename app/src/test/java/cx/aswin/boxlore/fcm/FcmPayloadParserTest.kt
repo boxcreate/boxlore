@@ -186,14 +186,51 @@ class FcmPayloadParserTest {
     }
 
     @Test
+    fun aPollOnlyEverJoinsTheInAppQueueAndOneThatDoesNotReadIsDropped() {
+        val poll = mapOf(
+            "type" to "poll",
+            "message_id" to "poll-1",
+            "survey_id" to "survey-1",
+            "question_id" to "q-1",
+            "title" to "How do you find new shows?",
+            "choices" to """["Search","Friends"]""",
+        )
+        // Whatever else it carries, a poll never becomes an announcement, and so never a notification.
+        listOf(poll, poll + ("fallback_type" to "both"), poll + ("sound" to "default") + ("show_action_in_push" to "true")).forEach { payload ->
+            val route = FcmPayloadParser.route(payload, FALLBACKS, nowMs = 1L)
+            assertTrue(route is FcmRoute.Poll, payload.toString())
+            assertEquals("q-1", (route as FcmRoute.Poll).poll!!.poll!!.questionId)
+        }
+        assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "survey_id", FALLBACKS), "A broken poll is dropped, not shown as an announcement")
+        assertEquals(FcmRoute.Poll(null), FcmPayloadParser.route(poll - "choices" + ("fallback_type" to "push"), FALLBACKS))
+
+        assertEquals(FcmRoute.NewEpisode, FcmPayloadParser.route(mapOf("type" to "new_episode"), FALLBACKS))
+        assertEquals(FcmRoute.SupportReply, FcmPayloadParser.route(mapOf("type" to "support_reply"), FALLBACKS))
+        listOf("push", "in-app", "both").forEach { type ->
+            assertEquals(FcmRoute.Announcement(FcmPayloadParser.parse(mapOf("type" to type), FALLBACKS)), FcmPayloadParser.route(mapOf("type" to type), FALLBACKS))
+        }
+    }
+
+    @Test
     fun aPreviewTakesTheRouteADeliveredMessageTakes() {
         val message = mapOf("type" to "both", "title" to "Now on the web", "body" to "Try boxlore.in", "category" to "TIP")
         assertEquals("Now on the web", previewMessage(message, FALLBACKS)?.title)
         assertEquals("Now on the web", previewMessage(message + ("type" to "push"), FALLBACKS)?.title, "a push-only message still previews its card")
         assertNull(previewMessage(mapOf("type" to "new_episode", "title" to "Episode", "body" to "Body"), FALLBACKS))
         assertNull(previewMessage(mapOf("type" to "support_reply", "title" to "Reply", "body" to "Body"), FALLBACKS))
-        // A type this build doesn't know, such as a poll before polls, never previews as a release card.
-        assertNull(previewMessage(mapOf("type" to "poll", "title" to "How do you find new shows?", "body" to "One tap"), FALLBACKS))
+        // A poll previews as the poll a phone would queue, and one that doesn't read previews nothing.
+        val poll = mapOf(
+            "type" to "poll",
+            "message_id" to "poll-1",
+            "survey_id" to "survey-1",
+            "question_id" to "q-1",
+            "title" to "How do you find new shows?",
+            "choices" to """["Search","Friends"]""",
+        )
+        assertEquals(listOf("Search", "Friends"), previewMessage(poll, FALLBACKS)?.poll?.choices)
+        assertNull(previewMessage(poll - "survey_id", FALLBACKS))
+        // A type this build doesn't know and that names no fallback previews nothing, never a release card.
+        assertNull(previewMessage(mapOf("type" to "quiz", "title" to "Quiz", "body" to "Body"), FALLBACKS))
         val fallback = previewMessage(mapOf("type" to "quiz", "fallback_type" to "in-app", "title" to "Quiz", "body" to "Body"), FALLBACKS)
         assertEquals("Quiz", fallback?.title)
         assertEquals(false, fallback?.releaseAlert)

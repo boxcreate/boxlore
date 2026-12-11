@@ -392,6 +392,7 @@ class GlossaryAllEventsEmissionTest {
                 },
                 "unfinished_tidy_up" to { TidyUpAnalyticsTracks.trackUnfinishedTidyUp("mark_all", episodeCount = 6, source = "card") },
                 "app_update_ask_action" to { AppUpdateAskAnalyticsTracks.trackAppUpdateAskAction("required", "continue") },
+                "campaign_action" to { CampaignAnalyticsTracks.trackShown("ipl-2027", rev = 1, entry = "logo") },
                 "support_page_viewed" to {
                     AnalyticsHelper.trackSupportPageViewed()
                 },

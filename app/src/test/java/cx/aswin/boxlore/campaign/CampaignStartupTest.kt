@@ -1,0 +1,137 @@
+package cx.aswin.boxlore.campaign
+
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
+import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
+import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
+import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
+import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * The app's campaign wiring: flag reads, the startup gate and boundaries reach the repository in order.
+ * Its coroutines run in `backgroundScope`, so the steps use `runCurrent` (which runs background work).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CampaignStartupTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val dir: File get() = temp.root
+    private val art = "still".toByteArray()
+    private val artSha = MessageDigest.getInstance("SHA-256").digest(art).joinToString("") { "%02x".format(it) }
+    private var now = START_MS + TimeUnit.DAYS.toMillis(1)
+    private val gate = CompletableDeferred<Unit>()
+
+    private val payload =
+        """
+        {"schema":1,"id":"ipl-2027","rev":1,"startsAt":"2027-03-14T00:00:00+05:30","endsAt":"2027-06-01T00:00:00+05:30",
+        "entries":["hero"],"hero":{"artwork":{"url":"https://boxlore.in/c/ipl-2027/hero.webp","sha256":"$artSha","bytes":${art.size}},
+        "label":{"en":"Cricket season"},"title":{"en":"Podcasts for cricket season"},"cta":{"en":"See the picks"}},
+        "page":{"url":"https://boxlore.in/c/ipl-2027/","title":{"en":"Best podcasts for this IPL"}}}
+        """.trimIndent()
+
+    private fun TestScope.startup(): Pair<CampaignStartup, CampaignRepository> {
+        val files = CampaignAssetStore(File(dir, "assets"))
+        val repository =
+            CampaignRepository(
+                store = CampaignStore(File(dir, CampaignStore.FILE_NAME)),
+                files = files,
+                source = { asset, _ ->
+                    CampaignFetchResult.Stored(files.add(files.newTempFile().apply { writeBytes(art) }, asset.sha256, "image/webp"))
+                },
+                artDecoder = CampaignArtDecoder { _, _ -> CampaignArtCheck.FULL },
+                webViewProbe =
+                object : CampaignWebViewProbe {
+                    override fun currentVersion(): Long = 1L
+
+                    override fun probe() = CampaignProbe(passed = true, webViewVersion = 1L)
+                },
+                events = { _, _, _ -> },
+                versionCode = 40,
+                languageTag = { null },
+                clock = { now },
+                random = object : Random() {
+                    override fun nextBits(bitCount: Int): Int = 0
+                },
+            )
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        return CampaignStartup({ repository }, backgroundScope, 40, { gate.await() }, dispatcher) to repository
+    }
+
+    private val owner =
+        object : LifecycleOwner {
+            override val lifecycle: Lifecycle get() = error("unused")
+        }
+
+    @Test
+    fun aFlagReadArmsTheCampaignOnlyAfterTheStartupGateAndShowsItFromTheNextBoundary() = runTest {
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        startup.onActivityCreated(restoredState = false)
+
+        startup.onFlagsLoaded(flag = "ipl_2027_in", payload = payload)
+        runCurrent()
+        assertEquals(CampaignStatus.PENDING, repository.snapshot().records.single().status)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(CampaignStatus.ARMED, repository.snapshot().records.single().status)
+        assertNull(repository.activeCampaign.value)
+
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+        assertEquals("ipl-2027", repository.activeCampaign.value?.key?.id)
+    }
+
+    @Test
+    fun aLongTimeAwayIsABoundaryAndAnUnknownReadChangesNothing() = runTest {
+        gate.complete(Unit)
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        startup.onFlagsLoaded(flag = true, payload = payload)
+        startup.onFlagsLoaded(flag = null, payload = null)
+        runCurrent()
+
+        startup.onStop(owner)
+        runCurrent()
+        now += TimeUnit.MINUTES.toMillis(30)
+        startup.onStart(owner)
+        runCurrent()
+        assertNotNull(repository.activeCampaign.value)
+
+        startup.onFlagsLoaded(flag = false, payload = payload)
+        startup.onStop(owner)
+        runCurrent()
+        now += TimeUnit.MINUTES.toMillis(30)
+        startup.onStart(owner)
+        runCurrent()
+        assertNull(repository.activeCampaign.value)
+    }
+
+    private companion object {
+        /** 2027-03-14T00:00:00+05:30. */
+        const val START_MS = 1_804_962_600_000L
+    }
+}

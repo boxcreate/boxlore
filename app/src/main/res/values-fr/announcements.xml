@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="announcement_open">Ouvrir</string>
-    <string name="announcement_close">Fermer l’annonce</string>
-    <string name="announcement_dismiss">Ignorer</string>
+    <string name="announcement_close">Fermer le message</string>
+    <string name="announcement_dismiss">Pas maintenant</string>
+    <string name="announcement_got_it">Compris</string>
     <string name="announcement_download">Télécharger la mise à jour</string>
     <string name="announcement_github">Voir sur GitHub</string>
+    <string name="announcement_poll_label">Sondage rapide</string>
+    <string name="announcement_poll_thanks">Merci, ça nous aide</string>
+    <string name="announcement_poll_done">OK</string>
     <string name="announcement_play">Mettre à jour sur Google Play</string>
     <string name="updates_test_build">Mise à jour de la version de test. Les mises à jour proviennent du flux de test local de ce téléphone.</string>
     <string name="android_auto_tip_title">Utilisez boxlore en voiture</string>

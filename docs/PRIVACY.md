@@ -77,10 +77,14 @@ Here is the data collected by our application and API services, and exactly how 
 * **Good to know:** The check often runs without asking you anything. If you skip it, the app keeps working without those features, and they ask again after about half an hour.
 
 ### 10. Feedback and Replies
-* **What is sent:** What you write when you send feedback, the type you pick, and the app version. If you leave "Include device diagnostics" on, also your phone model, Android version, network type, audio output and language, and boxlore's own recent logs with keys, sign-in details and email addresses removed. Any photos or screenshots you attach.
+* **What is sent:** What you write when you send feedback, the type you pick, the app version, and, when you opened Feedback from a boxlore message, which message it was. If you leave "Include device diagnostics" on, also your phone model, Android version, network type, audio output and language, and boxlore's own recent logs with keys, sign-in details and email addresses removed. Any photos or screenshots you attach.
 * **Why:** So the boxlore team can read it, reply in the app, and fix what broke.
-* **Where it goes:** Your conversations are stored on our servers, tied to your phone through a coded form of boxlore's install ID and a key stored on your phone (and to your account, also coded, if you're signed in, so they show on your other devices). They aren't linked to your analytics ID; analytics only notes that feedback was sent and its type. The team reads and answers in Telegram, which receives your message, its type, your phone model, app version and any photos, but never your email address, your logs or your analytics ID. Reply notifications go through Firebase Cloud Messaging. Older versions of boxlore also email your feedback to the team, with your email address if you gave one.
+* **Where it goes:** Your conversations are stored on our servers, tied to your phone through a coded form of boxlore's install ID and a key stored on your phone (and to your account, also coded, if you're signed in, so they show on your other devices). They aren't linked to your analytics ID; analytics only notes that feedback was sent and its type. The team reads and answers in Telegram, which receives your message, its type, the boxlore message it came from, your phone model, app version and any photos, but never your email address, your logs or your analytics ID. Reply notifications go through Firebase Cloud Messaging. Older versions of boxlore also email your feedback to the team, with your email address if you gave one.
 * **Good to know:** Conversations are kept until you ask us to delete them; photos are deleted 60 days after a conversation is solved or closed. Deleting your account doesn't delete them: email privacy@aswin.cx, tell us roughly what you wrote and when, and we'll delete them from our servers and the team's Telegram chat.
+
+### 11. Quick Polls
+* **What is sent:** Your answer to a quick poll in the app and the poll it belongs to, plus whether a poll was shown or closed without an answer. It's tied to your anonymous analytics ID.
+* **Why:** So we can ask listeners a quick question, like what to build next.
 
 ---
 

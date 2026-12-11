@@ -1,9 +1,13 @@
 <resources>
     <string name="announcement_open">Abrir</string>
-    <string name="announcement_close">Cerrar anuncio</string>
-    <string name="announcement_dismiss">Descartar</string>
+    <string name="announcement_close">Cerrar mensaje</string>
+    <string name="announcement_dismiss">Ahora no</string>
+    <string name="announcement_got_it">Entendido</string>
     <string name="announcement_download">Descargar actualización</string>
     <string name="announcement_github">Ver en GitHub</string>
+    <string name="announcement_poll_label">Encuesta rápida</string>
+    <string name="announcement_poll_thanks">Gracias, nos ayuda</string>
+    <string name="announcement_poll_done">Listo</string>
     <string name="announcement_play">Actualizar en Google Play</string>
     <string name="updates_test_build">Actualizar versión de prueba. Las actualizaciones vienen del feed de prueba local de este teléfono.</string>
     <!-- Android Auto tip for installs that didn't come from Google Play -->

@@ -14,17 +14,24 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
+import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
+import cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate
+import cx.aswin.boxlore.core.designsystem.components.PromptSheetGate
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.feature.home.PostReviewHost
+import cx.aswin.boxlore.feature.home.ReviewPromptHost
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -50,6 +57,12 @@ class ReviewSheetAdaptiveTest {
     private val fontScale = mutableFloatStateOf(1f)
     private val thanks = mutableStateOf(false)
     private var dismissals = 0
+
+    /** Whether boxlore's message sheet is up, and the gate the prompt holds the next message with. */
+    private val messageUp = mutableStateOf(false)
+    private val gate = PromptSheetGate()
+    private val showPrompt = mutableStateOf(true)
+    private var displays = 0
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
     private lateinit var restore: () -> Unit
 
@@ -59,17 +72,28 @@ class ReviewSheetAdaptiveTest {
 
     @After fun tearDown() = restore()
 
+    private val restoration = StateRestorationTester(compose)
+
     private fun render() {
-        compose.setContent {
+        restoration.setContent {
             val layout = window.value
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale.floatValue), LocalBoxloreWindowLayout provides layout) {
                 run {
                     BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                         Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
-                            if (thanks.value) {
-                                PostReviewSheet(onDismissRequest = { dismissals++ }, onNavigateToFeedback = {})
-                            } else {
-                                ReviewPromptSheet(completedCount = 12, onDismissRequest = { dismissals++ }, onNavigateToReview = {}, onNavigateToFeedback = {})
+                            CompositionLocalProvider(LocalMessageSheetUp provides messageUp.value, LocalPromptSheetGate provides gate) {
+                                if (thanks.value) {
+                                    PostReviewHost(show = true, onDismissRequest = { dismissals++ }, onNavigateToFeedback = {})
+                                } else {
+                                    ReviewPromptHost(
+                                        show = showPrompt.value,
+                                        completedCount = 12,
+                                        onDisplayed = { displays++ },
+                                        onDismissRequest = { dismissals++ },
+                                        onNavigateToReview = {},
+                                        onNavigateToFeedback = {},
+                                    )
+                                }
                             }
                         }
                     }
@@ -77,6 +101,44 @@ class ReviewSheetAdaptiveTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    private fun promptShown() = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun `the rating prompt waits while a message is up, then counts once and holds the next message while it shows, through a recreated screen`() {
+        messageUp.value = true
+        render()
+        assertFalse(promptShown())
+        assertEquals(0, displays)
+        assertFalse(gate.promptUp)
+
+        compose.runOnIdle { messageUp.value = false }
+        compose.waitForIdle()
+        assertTrue(promptShown())
+        assertEquals(1, displays)
+        assertTrue("The next message waits for it", gate.promptUp)
+
+        // A recreated screen (a new text or display size) reports a message may be up while its queue
+        // loads; the prompt on screen keeps its place, keeps holding the next message and counts nothing more.
+        compose.runOnIdle { messageUp.value = true }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertTrue(promptShown())
+        assertTrue(gate.promptUp)
+        assertEquals(1, displays)
+
+        // Choosing Review swaps the prompt for its follow-up, which keeps holding the next message.
+        compose.runOnIdle { thanks.value = true }
+        compose.waitForIdle()
+        assertTrue("The follow-up holds the next message too", gate.promptUp)
+        compose.runOnIdle {
+            thanks.value = false
+            showPrompt.value = false
+        }
+        compose.waitForIdle()
+        assertFalse(gate.promptUp)
+        assertEquals(1, displays)
     }
 
     @Test

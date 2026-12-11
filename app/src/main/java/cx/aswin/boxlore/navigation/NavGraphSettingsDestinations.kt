@@ -487,23 +487,27 @@ private fun androidx.navigation.NavGraphBuilder.addFeedbackRoute(w: NavGraphWiri
     val navController = w.navController
     val container = w.container
 
-    // `feedback?thread=<id>` opens one conversation (a reply notification's tap); plain `feedback` still works.
+    // `feedback?thread=<id>` opens one conversation (a reply notification's tap); `category`, `prompt` and
+    // `source` open a new message on a topic. Plain `feedback` still works.
     composable(
-        route = "feedback?thread={thread}",
-        arguments = listOf(
-            navArgument("thread") {
+        route = FEEDBACK_ROUTE,
+        arguments = FEEDBACK_ROUTE_ARGUMENTS.map { name ->
+            navArgument(name) {
                 type = NavType.StringType
                 nullable = true
                 defaultValue = null
-            },
-        ),
+            }
+        },
     ) { entry ->
+        val arguments = entry.arguments
+        val topic = remember(entry) { feedbackTopicFrom(arguments) }
         cx.aswin.boxlore.feature.settings.feedback.FeedbackScreen(
             supportRepository = container.supportRepository,
             boxcastPrefs = container.boxcastPrefs,
             onBack = { navController.popBackStack() },
             bottomContentPadding = w.session.miniPlayerPadding,
-            openThreadId = entry.arguments?.getString("thread"),
+            openThreadId = arguments?.getString("thread"),
+            topic = topic,
         )
     }
 }

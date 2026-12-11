@@ -12,7 +12,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `SmartHeroItem` and `HeroType`: hero items passed to the app's navigation.
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
-- `DebugScreen` and `DebugViewModel`: learner, playback, flag and NPS diagnostics on the app's `debug` route, opened by long-pressing Settings on Home.
+- `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
 
 ## Your shows
 

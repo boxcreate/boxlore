@@ -1,9 +1,14 @@
 <resources>
     <string name="announcement_open">Open</string>
-    <string name="announcement_close">Close announcement</string>
-    <string name="announcement_dismiss">Dismiss</string>
+    <string name="announcement_close">Close message</string>
+    <string name="announcement_dismiss">Not now</string>
+    <string name="announcement_got_it">Got it</string>
     <string name="announcement_download">Download update</string>
     <string name="announcement_github">View on GitHub</string>
+    <!-- One-tap poll sent as an in-app message: the label on its header, the line after an answer, and the button that closes it. -->
+    <string name="announcement_poll_label">Quick poll</string>
+    <string name="announcement_poll_thanks">Thanks, that helps</string>
+    <string name="announcement_poll_done">Done</string>
     <string name="announcement_play">Update on Google Play</string>
     <string name="updates_test_build">Update test build. Updates come from this phone’s local test feed.</string>
     <!-- Android Auto tip for installs that didn't come from Google Play -->

@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
                 targetRoute =
                 intent.getStringExtra("target_route")
                     ?: intent.data?.toString(),
+                messageId = intent.getStringExtra("message_id"),
             )
         }
     }
@@ -200,6 +201,8 @@ class MainActivity : ComponentActivity() {
         (application as BoxLoreApplication).startupWorkGate.onUiCreated()
         installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
         super.onCreate(savedInstanceState)
+        // A presentation boundary: the campaign shown changes only here and after a long time away.
+        (application as BoxLoreApplication).campaignStartup.onActivityCreated(restoredState = savedInstanceState != null)
         val displayShortSide = displayShortSideDp()
         (application as BoxLoreApplication).clientIdentity.onDisplayMeasured(displayShortSide)
         restoreTabletAlphaNotice(savedInstanceState, displayShortSide)

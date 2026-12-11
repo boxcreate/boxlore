@@ -1,7 +1,9 @@
 package cx.aswin.boxlore
 
 import android.content.Context
+import cx.aswin.boxlore.campaign.AndroidCampaignWebViewProbe
 import cx.aswin.boxlore.connectivity.AndroidConnectivityObserver
+import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.analytics.EpisodeRecipeIdLookup
 import cx.aswin.boxlore.core.catalog.AddressCheckAnswer
 import cx.aswin.boxlore.core.catalog.DiscoveryEpisodeIds
@@ -38,6 +40,10 @@ import cx.aswin.boxlore.core.catalog.SubscriptionForegroundSync
 import cx.aswin.boxlore.core.catalog.SubscriptionRepository
 import cx.aswin.boxlore.core.catalog.UpgradeAddressRepair
 import cx.aswin.boxlore.core.catalog.UpgradeRepairPorts
+import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetFetcher
+import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.lookupFeedUrlWhenRoom
 import cx.aswin.boxlore.core.catalog.ports.SmartDownloadSyncPort
 import cx.aswin.boxlore.core.catalog.privacy.ConsentManager
@@ -94,6 +100,7 @@ import cx.aswin.boxlore.sync.ProcessRolloutSwitch
 import cx.aswin.boxlore.sync.RolloutFlagMemory
 import cx.aswin.boxlore.sync.SavedKillSwitch
 import cx.aswin.boxlore.util.installOrigin
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -370,6 +377,26 @@ class AppContainer(
             upgradeRepair = { upgradeRepairSwitch.isOn() },
             addressCheck = { addressCheckSwitch.isOn() },
             homeServerRows = { homeServerRowsSwitch.isOn() },
+        )
+    }
+
+    /**
+     * The campaign the `campaign` flag offers, kept in `noBackupFilesDir/campaign` so the next
+     * launch shows what this one armed. No art decoder is installed yet, so specs are learned and
+     * refused payloads reported, but nothing downloads, arms or shows.
+     */
+    val campaigns: CampaignRepository by lazy {
+        val root = File(appContext.noBackupFilesDir, CampaignStore.DIRECTORY)
+        val files = CampaignAssetStore(File(root, CampaignAssetStore.DIRECTORY))
+        CampaignRepository(
+            store = CampaignStore(File(root, CampaignStore.FILE_NAME)),
+            files = files,
+            source = CampaignAssetFetcher(files),
+            artDecoder = null,
+            webViewProbe = AndroidCampaignWebViewProbe(appContext),
+            events = { id, rev, reason -> CampaignAnalyticsTracks.trackRejected(id, rev, reason.wire) },
+            versionCode = BuildConfig.VERSION_CODE,
+            languageTag = { appLanguage.shownTranslationTag() },
         )
     }
 
