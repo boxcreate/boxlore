@@ -594,7 +594,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     t: Long?,
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
-    entryPointContext: android.os.Bundle? = null,
+    entryPoint: String? = null,
 ) {
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
@@ -603,6 +603,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
         start = start,
         success = success,
         currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id,
+        entryPoint = entryPoint,
     ) ?: return
     if (plan.startEpisode) {
         val podcast = resolveLocalOrFallbackPodcast(
@@ -611,16 +612,17 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
             podcastTitle = success.podcastTitle,
             fallbackImageUrl = success.episode.podcastImageUrl ?: "",
         )
-        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointContext)
+        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint))
     }
     plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
 }
 
 /**
  * What a deep link's `autoplay`, `t` and `start` do once its episode page has loaded: start the
- * page's episode unless the player already has it, then seek.
+ * page's episode unless the player already has it, then seek. [playEntryPoint] is the entry point
+ * the play is logged with (`campaign` from a campaign page), or null for the player's own.
  */
-internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean)
+internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean, val playEntryPoint: String? = null)
 
 /**
  * The [DeepLinkAutoplayPlan] for the link to [episodeId], or null when [success] belongs to another
@@ -634,6 +636,7 @@ internal fun deepLinkAutoplayPlan(
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
     currentEpisodeId: String?,
+    entryPoint: String? = null,
 ): DeepLinkAutoplayPlan? {
     if (success.requestedEpisodeId != episodeId) return null
     val play = autoplay == "true"
@@ -642,5 +645,7 @@ internal fun deepLinkAutoplayPlan(
         start != null && start > 0L -> start * 1000L
         else -> null
     }
-    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play)
+    // Plays started from a campaign page say so; other links keep the entry point the player gives them.
+    val playEntryPoint = entryPoint?.takeIf { it == cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks.ENTRY_POINT }
+    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -24,8 +25,19 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.navigation.CAMPAIGN_ROUTE_PREFIX
 import cx.aswin.boxlore.navigation.NavGraphWiring
 import cx.aswin.boxlore.navigation.externalPushActionIntent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long a restored route waits for the first presentation boundary before deciding without it. */
+private const val FIRST_BOUNDARY_WAIT_MS = 5_000L
 
 /**
  * The full-screen campaign route. It is not a deep link and not a push target: only
@@ -60,10 +72,48 @@ private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: Cam
     if (opened) CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry.wire, campaign.presentation.wire, "browser")
 }
 
-/** Owns the visit's page; clearing it (the route left the back stack) destroys the page. */
-internal class CampaignPageViewModel(val session: CampaignPageSession?) : ViewModel() {
+/** What the campaign route shows: the placeholder until its campaign is known, then the page or the ended state. */
+internal sealed interface CampaignRouteState {
+    data object Waiting : CampaignRouteState
+
+    data object Ended : CampaignRouteState
+
+    class Open(val session: CampaignPageSession) : CampaignRouteState
+}
+
+/**
+ * Owns the visit's page; clearing it (the route left the back stack) destroys the page. The page is
+ * picked once [presentedCampaign] answers with the campaign shown since this process's first
+ * presentation boundary, so a route restored after process death waits for that boundary instead of
+ * reading the empty value before it. Only a campaign that is no longer active shows the ended state.
+ */
+internal class CampaignPageViewModel(
+    campaignId: String,
+    presentedCampaign: suspend () -> ActiveCampaign?,
+    sessionFor: (ActiveCampaign) -> CampaignPageSession,
+) : ViewModel() {
+    private val current = MutableStateFlow<CampaignRouteState>(CampaignRouteState.Waiting)
+    val state: StateFlow<CampaignRouteState> = current.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val active = presentedCampaign()?.takeIf { it.key.id == campaignId }
+            current.value = active?.let { CampaignRouteState.Open(sessionFor(it)) } ?: CampaignRouteState.Ended
+        }
+    }
+
     override fun onCleared() {
-        session?.release()
+        (current.value as? CampaignRouteState.Open)?.session?.release()
+    }
+}
+
+/** The route's body for [state]: the placeholder while waiting, the ended state, or [page]. */
+@Composable
+internal fun CampaignRouteBody(state: CampaignRouteState, onClose: () -> Unit, page: @Composable (CampaignPageSession) -> Unit) {
+    when (state) {
+        CampaignRouteState.Waiting -> CampaignPagePlaceholder(title = null, onClose = onClose)
+        CampaignRouteState.Ended -> CampaignPageState(CampaignPageStatus.ENDED, onRetry = {}, onClose = onClose, bottomPadding = 0f)
+        is CampaignRouteState.Open -> page(state.session)
     }
 }
 
@@ -89,9 +139,15 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
         viewModel<CampaignPageViewModel>(
             factory = viewModelFactory {
                 initializer {
-                    // The campaign shown since the last boundary; after process death it may have ended.
-                    val active = container.campaigns.activeCampaign.value?.takeIf { it.key.id == campaignId }
-                    CampaignPageViewModel(active?.let(container.campaignPages::sessionFor))
+                    CampaignPageViewModel(
+                        campaignId = campaignId,
+                        presentedCampaign = {
+                            // Built off the main thread: the repository opens its files.
+                            val campaigns = withContext(Dispatchers.IO) { container.campaigns }
+                            withTimeoutOrNull(FIRST_BOUNDARY_WAIT_MS) { campaigns.presentedCampaign.first() } ?: campaigns.activeCampaign.value
+                        },
+                        sessionFor = { container.campaignPages.sessionFor(it) },
+                    )
                 }
             },
         )
@@ -99,20 +155,22 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
     val close = remember(backStackEntry) {
         { if (navController.currentBackStackEntry?.id == backStackEntry.id) navController.popBackStack() }
     }
-    val session = viewModel.session
-    if (session == null) {
-        CampaignPageState(CampaignPageStatus.ENDED, onRetry = {}, onClose = { close() }, bottomPadding = 0f)
-        return
-    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, entry, close) }
+}
+
+@Composable
+private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, entry: String, close: () -> Unit) {
+    val navController = w.navController
     val campaign = session.campaign
-    TrackScreenView(CampaignRoute.SCREEN, campaignId) {
+    TrackScreenView(CampaignRoute.SCREEN, campaign.key.id) {
         CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry, campaign.presentation.wire, "app")
     }
     val context = LocalContext.current
     val playerVisible by remember(w.playbackRepository) {
         w.playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
-    val host = remember(session, backStackEntry) {
+    val host = remember(session) {
         CampaignRouteHost(
             campaign = campaign,
             navigate = { route -> w.navigate(route) },

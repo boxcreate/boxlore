@@ -1,8 +1,9 @@
 package cx.aswin.boxlore.campaign
 
 /**
- * The listener's own activations of the page: a tap, a confirm key or an accessibility click,
- * recorded natively by [CampaignActivationContainer], so page script can't fake one. Each
+ * The listener's own activations of the page: a tap, a confirm key or an accessibility click a
+ * service performs, recorded natively by [CampaignActivationContainer] and [CampaignWebView], so page
+ * script can't fake one. Each
  * activation admits one gated call (open a screen, play, share, follow a link) within [WINDOW_MS].
  */
 internal class CampaignGestureGate(private val clock: () -> Long) {

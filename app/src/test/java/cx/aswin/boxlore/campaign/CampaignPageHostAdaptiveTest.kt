@@ -51,7 +51,8 @@ import org.robolectric.annotation.GraphicsMode
  * 600dp width and 480dp height gates, the 840dp split width, portrait and landscape, and tabletop
  * and flat, in both directions. The page is created once, never before its entry is resumed, and a
  * preloaded page attaches without another creation. Each change pushes a new environment; Try
- * again loads once; an offline open loads only the cache and shows the offline state at once.
+ * again loads once, on a new page after a renderer crash; an offline open loads only the cache and
+ * shows the offline state at once.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1300dp-mdpi", application = Application::class)
@@ -197,6 +198,33 @@ class CampaignPageHostAdaptiveTest {
         assertEquals(2, page.loads.size)
         assertEquals(listOf(CampaignFailure.OFFLINE), events.failures)
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertExists()
+    }
+
+    @Test
+    fun `after the renderer crashes, Try again attaches one new page, loaded once, kept through a resize`() {
+        val session = session()
+        resume()
+        render(session)
+        compose.waitForIdle()
+        val crashed = pages.created.single()
+        compose.runOnIdle { crashed.listener.onMainFrameFailed(CampaignFailure.RENDERER_GONE) }
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitForIdle()
+
+        val rebuilt = pages.created.last()
+        assertEquals(2, pages.created.size)
+        assertTrue(crashed.destroyed)
+        assertFalse(crashed.view.isAttachedToWindow)
+        assertTrue(rebuilt.view.isAttachedToWindow)
+        compose.runOnIdle { rebuilt.handshake() }
+        window.value = BoxloreWindowLayout(840f, 600f)
+        compose.waitForIdle()
+
+        assertSame(rebuilt, pages.created.last())
+        assertEquals(2, pages.created.size)
+        assertTrue(rebuilt.view.isAttachedToWindow)
+        assertEquals(1, rebuilt.loads.size)
+        assertEquals(CampaignPageStatus.READY, session.state.value)
     }
 
     @Test

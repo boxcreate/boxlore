@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -263,6 +264,42 @@ class CampaignBridgeTest {
         silent.retry(context, online = true)
         silentPages.created.single().listener.onMainFrameFailed(CampaignFailure.HTTP_ERROR)
         assertEquals(listOf(CampaignFailure.NO_HANDSHAKE), silentEvents.failures)
+    }
+
+    @Test
+    fun `an online load that stays silent times out, and a crashed renderer is rebuilt once on Try again`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val events = RecordingCampaignEvents()
+        val pages = FakeCampaignPages()
+        val session = CampaignPageSession(testCampaign(), pages, scope, events) { now }
+        session.attach(context)
+        session.start(online = true)
+        val first = pages.created.single()
+
+        scope.advanceTimeBy(CampaignPageSession.LOAD_TIMEOUT_MS - 1)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.LOADING, session.state.value)
+        scope.advanceTimeBy(2)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.ERROR, session.state.value)
+        assertEquals(listOf(CampaignFailure.TIMEOUT), events.failures)
+
+        session.retry(context, online = true)
+        first.listener.onMainFrameFailed(CampaignFailure.RENDERER_GONE)
+        assertTrue(first.destroyed)
+        assertFalse(session.hasPage)
+        assertEquals(0, session.pageGeneration.value)
+
+        session.retry(context, online = true)
+        val second = pages.created.last()
+        assertEquals(2, pages.created.size)
+        assertEquals(1, session.pageGeneration.value)
+        assertEquals(2, first.loads.size)
+        assertEquals(1, second.loads.size)
+        assertTrue(session.attach(context) === second.view)
+        second.handshake()
+        assertEquals(CampaignPageStatus.READY, session.state.value)
     }
 
     @Test

@@ -2,9 +2,12 @@ package cx.aswin.boxlore.core.catalog.campaign
 
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -49,6 +52,13 @@ class CampaignRepository(
 
     /** The latest presentation boundary of this process; number 0 until the first one. */
     val boundaries: StateFlow<CampaignBoundary> = boundary.asStateFlow()
+
+    /**
+     * [activeCampaign], from this process's first presentation boundary on. Before that boundary
+     * [activeCampaign] is null whatever the last launch armed, so a route restored after process
+     * death takes its first value from here instead.
+     */
+    val presentedCampaign: Flow<ActiveCampaign?> = boundary.filter { it.number > 0 }.map { active.value }
 
     /** Applies one flag read; see [CampaignFlagRead.interpret]. */
     suspend fun onFlagsLoaded(read: CampaignFlagRead) {

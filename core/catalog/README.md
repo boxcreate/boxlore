@@ -93,7 +93,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 
 ### Campaigns
 
-- `campaign.CampaignRepository` keeps the `campaign` flag's spec across launches; `activeCampaign` changes only at presentation boundaries, each a new `boundaries` value. `runPendingWork` downloads, checks and arms.
+- `campaign.CampaignRepository` keeps the `campaign` spec across launches; `activeCampaign` changes only at presentation boundaries (each a `boundaries` value; `presentedCampaign` from the first); `runPendingWork` downloads, checks, arms.
 - `CampaignFlagRead`: null keeps state; false or a broken payload is off (reported once). `CampaignSpecParser` rejects whole specs; schema 1 only grows (optional fields, enum fallbacks, breaking changes in `alternates`).
 
 ### Shared wiring and ports
