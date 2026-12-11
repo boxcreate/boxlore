@@ -22,11 +22,14 @@ object CampaignLottieRules {
     const val MAX_FRAME_RATE = 60.0
 
     private const val MILLIS_PER_SECOND = 1_000.0
+    private const val PRECOMP_LAYER = 0
     private const val IMAGE_LAYER = 2
     private const val TEXT_LAYER = 5
     private const val CAMERA_LAYER = 13
     private const val MERGE_PATHS = "mm"
     private const val THREE_D = 1
+    private const val GREY = 1
+    private const val BLACK = 2
 
     private val json = Json { isLenient = false }
 
@@ -39,8 +42,52 @@ object CampaignLottieRules {
     /** Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way. */
     fun accepts(text: String, maxCanvasPx: Int): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
-        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
+        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null && !precompsLoop(root)
     }
+
+    /**
+     * Whether a precomp reaches itself through its layers (directly or through other precomps).
+     * Lottie builds each referenced precomp's layers recursively, so a loop overflows the stack when
+     * the animation is drawn; such a file draws its still.
+     */
+    fun precompsLoop(text: String): Boolean = (guarded { json.parseToJsonElement(text) } as? JsonObject)?.let(::precompsLoop) ?: true
+
+    private fun precompsLoop(root: JsonObject): Boolean {
+        val precomps = (root["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .mapNotNull { asset -> (asset["id"] as? JsonPrimitive)?.content?.let { id -> id to refsOf(asset["layers"]) } }
+            .toMap()
+        // Depth-first with an explicit stack; GREY marks a precomp still being walked, so meeting it again is a loop.
+        val colour = HashMap<String, Int>()
+        val stack = ArrayDeque<Pair<String, Iterator<String>>>()
+        for (start in refsOf(root["layers"]) + precomps.keys) {
+            if (colour[start] != null) continue
+            colour[start] = GREY
+            stack.addLast(start to precomps[start].orEmpty().iterator())
+            while (stack.isNotEmpty()) {
+                val (id, next) = stack.last()
+                if (!next.hasNext()) {
+                    colour[id] = BLACK
+                    stack.removeLast()
+                    continue
+                }
+                val ref = next.next()
+                when (colour[ref]) {
+                    GREY -> return true
+                    null -> {
+                        colour[ref] = GREY
+                        stack.addLast(ref to precomps[ref].orEmpty().iterator())
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    /** The precomp ids that [layers] (a layers array) reference. */
+    private fun refsOf(layers: JsonElement?): List<String> =
+        (layers as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .filter { it.int("ty") == PRECOMP_LAYER }
+            .mapNotNull { (it["refId"] as? JsonPrimitive)?.content }
 
     private fun timingAndCanvasFit(root: JsonObject, maxCanvasPx: Int): Boolean {
         val width = root.int("w") ?: return false

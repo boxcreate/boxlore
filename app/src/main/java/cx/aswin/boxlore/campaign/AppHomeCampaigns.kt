@@ -13,7 +13,7 @@ internal class AppHomeCampaigns(repository: () -> CampaignRepository) : HomeCamp
 
     override val boundaries: StateFlow<CampaignBoundary> get() = campaigns.boundaries
 
-    override suspend fun markShown(entry: CampaignEntry): Boolean = campaigns.markShown(entry)
+    override suspend fun markShown(entry: CampaignEntry): Boolean = campaigns.markShown(entry) != null
 
     override suspend fun noteHint(event: CampaignHint): Boolean = campaigns.noteHint(event)
 }

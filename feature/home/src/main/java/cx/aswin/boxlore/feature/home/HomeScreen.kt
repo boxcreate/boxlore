@@ -399,6 +399,7 @@ fun HomeRoute(
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
         LocalHeroPromo provides heroPromo,
+        LocalHeroPromoPending provides heroPromoPending(campaign),
     ) {
         HomeScreen(
             uiState = uiState,

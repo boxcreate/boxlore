@@ -29,6 +29,7 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import kotlinx.coroutines.flow.first
 
 /**
@@ -76,6 +77,10 @@ internal object PromoMotionRules {
 }
 
 /** How long [promo]'s animation still has to play, so Marquee stays on it until then; 0 once played or without one. */
+/** Whether [settled] is the slide and its animation still has its play to finish. */
+internal fun promoPlayPending(pages: HeroPages, settled: Int, promo: HeroPromo?): Boolean =
+    promo != null && pages.isPromo(settled) && promo.ui.art.animation != null && !promo.plays.played
+
 internal fun promoPlayMillis(promo: HeroPromo?): Long {
     if (promo == null || promo.plays.played) return 0L
     val animation = promo.ui.art.animation ?: return 0L
@@ -115,7 +120,9 @@ internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { n
 internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieComposition, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val onScreen = cue.onScreen()
-    val playing = PromoMotionRules.plays(onScreen, cue.settled(), lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    // An expanded player or a message over Home leaves Home resumed; covered, the slide waits like it does off screen.
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !LocalHomeCovered.current
+    val playing = PromoMotionRules.plays(onScreen, cue.settled(), resumed)
     var started by remember(cue.plays) { mutableStateOf(false) }
     var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
     val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played)

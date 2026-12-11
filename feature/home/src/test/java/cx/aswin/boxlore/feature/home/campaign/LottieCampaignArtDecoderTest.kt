@@ -127,6 +127,11 @@ class LottieCampaignArtDecoderTest {
             ),
             "an embedded image over 24 KB" to withImage(embedded(EMBEDDED_LIMIT_CHARS + 4)),
             "an image referenced by file name" to withImage(""""u":"images/","p":"img_0.png","e":0"""),
+            // Lottie would build this precomp inside itself forever when drawing it.
+            "a precomp that holds itself" to CampaignLogoFixtures.lottieJson().replace(
+                "\"assets\":[]",
+                "\"assets\":[{\"id\":\"self\",\"layers\":[{\"ty\":0,\"refId\":\"self\",\"ks\":{},\"ip\":0,\"op\":30,\"st\":0}]}]",
+            ),
         )
         for ((label, json) in cases) {
             assertEquals(label, CampaignArtCheck.STILL_ONLY, check(spec(still, lottie("${label.hashCode()}.json", json))))

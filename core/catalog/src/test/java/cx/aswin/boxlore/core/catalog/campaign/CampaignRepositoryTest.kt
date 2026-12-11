@@ -301,19 +301,20 @@ class CampaignRepositoryTest {
     @Test
     fun eachEntryIsMarkedShownOncePerIdAndRev() = runTest {
         val repository = repository()
-        assertFalse(repository.markShown(CampaignEntry.LOGO), "nothing on screen")
+        assertNull(repository.markShown(CampaignEntry.LOGO), "nothing on screen")
         repository.armAndShow()
 
-        assertTrue(repository.markShown(CampaignEntry.LOGO))
-        assertFalse(repository.markShown(CampaignEntry.LOGO))
-        assertTrue(repository.markShown(CampaignEntry.HERO))
+        // The mark names the campaign it marked, so the shown event reports that same campaign.
+        assertEquals(repository.activeCampaign.value?.key, repository.markShown(CampaignEntry.LOGO))
+        assertNull(repository.markShown(CampaignEntry.LOGO))
+        assertNotNull(repository.markShown(CampaignEntry.HERO))
         assertTrue(repository.noteHint(CampaignHint.SHOWING))
         assertTrue(repository.noteHint(CampaignHint.SHOWING))
         assertFalse(repository.noteHint(CampaignHint.SHOWING), "the hint shows at most twice per digest")
 
         val nextProcess = repository()
         nextProcess.boundary()
-        assertFalse(nextProcess.markShown(CampaignEntry.LOGO))
+        assertNull(nextProcess.markShown(CampaignEntry.LOGO))
     }
 
     @Test

@@ -10,6 +10,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAsset
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLottieRules
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpec
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -70,6 +71,9 @@ object CampaignArtFiles : CampaignLogoDecoder {
         bounds.outWidth > 0 && bounds.outHeight > 0
     } == true
 
+    /** Whether [file]'s precomps reach themselves ([CampaignLottieRules.precompsLoop]); true when it can't be read. */
+    fun precompsLoop(file: File): Boolean = guarded { CampaignLottieRules.precompsLoop(file.readText()) } ?: true
+
     /**
      * The Lottie file parsed, or null when it doesn't parse. [cacheKey] keeps it in Lottie's memory
      * cache, so a later boundary with the same files doesn't parse it again; null skips the cache.
@@ -104,6 +108,8 @@ class LottieCampaignArtDecoder : CampaignArtDecoder {
         val animations = arts.mapNotNull { it.lottie }
         val animates = animations.all { asset ->
             val stored = file(asset) ?: return@all false
+            // A precomp that reaches itself would overflow the stack when drawn; check before Lottie parses it.
+            if (CampaignArtFiles.precompsLoop(stored)) return@all false
             CampaignArtFiles.readAnimation(stored, cacheKey = null)?.let(CampaignLottieLimits::accepts) == true
         }
         return if (animates) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY

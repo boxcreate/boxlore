@@ -49,6 +49,7 @@ import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
@@ -221,8 +222,10 @@ internal fun promoCtaHeight(): Dp {
 internal fun ReportPromoShown(promo: HeroPromo, onScreen: () -> Boolean) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val visible by rememberUpdatedState(onScreen)
+    // An expanded player or a message over Home leaves Home resumed; the slide is seen only once it is uncovered.
+    val covered by rememberUpdatedState(LocalHomeCovered.current)
     LaunchedEffect(promo.ui.key, lifecycle) {
-        combine(lifecycle.currentStateFlow, snapshotFlow { visible() }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
+        combine(lifecycle.currentStateFlow, snapshotFlow { visible() && !covered }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
             .first { it }
         promo.onShown()
     }

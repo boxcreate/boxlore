@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -182,17 +183,21 @@ internal fun MarqueePageDots(count: Int, current: Int, modifier: Modifier = Modi
 val LocalMarqueeAutoAdvance = staticCompositionLocalOf { true }
 
 /**
- * Whether this phone suits content that moves on its own: not with TalkBack exploring by touch, and
- * not with animations turned off in system settings.
+ * Whether this phone suits content that moves on its own: not with TalkBack exploring by touch (followed
+ * as it is turned on or off), and not with animations turned off in system settings.
  */
 @Composable
 internal fun rememberMotionAllowed(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        val accessibility = context.getSystemService(AccessibilityManager::class.java)
-        val animations = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        accessibility?.isTouchExplorationEnabled != true && animations > 0f
+    val accessibility = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var exploring by remember(accessibility) { mutableStateOf(accessibility?.isTouchExplorationEnabled == true) }
+    DisposableEffect(accessibility) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled -> exploring = enabled }
+        accessibility?.addTouchExplorationStateChangeListener(listener)
+        onDispose { accessibility?.removeTouchExplorationStateChangeListener(listener) }
     }
+    val animations = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+    return !exploring && animations > 0f
 }
 
 /**

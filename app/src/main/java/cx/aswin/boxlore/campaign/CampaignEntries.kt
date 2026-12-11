@@ -22,6 +22,6 @@ internal suspend fun reportCampaignShown(
     entry: CampaignEntry,
     track: (id: String, rev: Int, entry: String) -> Unit = CampaignAnalyticsTracks::trackShown,
 ) {
-    val campaign = campaigns.activeCampaign.value ?: return
-    if (campaigns.markShown(entry)) track(campaign.key.id, campaign.key.rev, entry.wire)
+    val key = campaigns.markShown(entry) ?: return
+    track(key.id, key.rev, entry.wire)
 }

@@ -100,6 +100,26 @@ class CampaignLottieRulesTest {
     }
 
     @Test
+    fun aPrecompThatReachesItselfLeavesTheStillButANestedChainPlays() {
+        fun precompLayer(ref: String) = buildJsonObject {
+            put("ty", 0)
+            put("refId", ref)
+            put("ks", buildJsonObject {})
+        }
+        fun precomp(id: String, vararg refs: String) = buildJsonObject {
+            put("id", id)
+            put("layers", buildJsonArray { refs.forEach { ref -> add(precompLayer(ref)) } })
+        }
+        fun withPrecomps(rootRef: String, vararg precomps: JsonObject) = with(
+            "assets" to buildJsonArray { precomps.forEach(::add) },
+            "layers" to buildJsonArray { add(precompLayer(rootRef)) },
+        )
+        assertFalse(accepts(withPrecomps("self", precomp("self", "self"))), "a precomp that holds itself")
+        assertFalse(accepts(withPrecomps("a", precomp("a", "b"), precomp("b", "a"))), "two precomps that hold each other")
+        assertTrue(accepts(withPrecomps("a", precomp("a", "b"), precomp("b"))), "a chain without a loop")
+    }
+
+    @Test
     fun aRuleBrokenInsideAPrecompStillCounts() {
         val precomp = buildJsonObject {
             put("id", "comp_0")

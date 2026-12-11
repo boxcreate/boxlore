@@ -43,6 +43,8 @@ class HeroPromoArtTest {
 
         val small = decodeHeroPromoArt(png(40, 60, GREEN), cardSidePx = 100)
         assertEquals("small art is never enlarged", 40, small?.image?.width)
+        val thin = decodeHeroPromoArt(png(9000, 60, GREEN), cardSidePx = 100)
+        assertTrue("a long, thin file is bounded on its longer side too", thin!!.image.width <= MAX_DECODED_SIDE_PX)
 
         assertNull("a broken file", decodeHeroPromoArt(temp.newFile("broken.webp").apply { writeText("not an image") }, cardSidePx = 100))
         assertNull("a missing file", decodeHeroPromoArt(File(temp.root, "gone.webp"), cardSidePx = 100))
@@ -93,6 +95,26 @@ class HeroPromoArtTest {
         composeRule.waitForIdle()
         assertTrue("back on Home, the slide draws from its first composition ($drawn)", drawn.first())
         assertSame("and keeps whether its animation has played", plays, slide?.plays)
+
+        // Another campaign in between (A, B, A): A still keeps whether it played.
+        campaign.value = this.campaign("other", png(64, 64, GREEN))
+        composeRule.waitForIdle()
+        repeat(100) {
+            if (slide?.ui?.key != "other") {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertEquals("other", slide?.ui?.key)
+        campaign.value = good
+        composeRule.waitForIdle()
+        repeat(100) {
+            if (slide?.ui?.key != "good") {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertSame("a campaign that comes back after another keeps whether it played", plays, slide?.plays)
         val animated = good.copy(hero = good.hero!!.copy(animation = lottie(64, 64), loops = 3))
         assertNotEquals("a new animation is new art", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(animated))
         assertEquals(3, HeroPromoUi.from(animated, slide?.ui?.art)?.loops)
