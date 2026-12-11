@@ -8,7 +8,8 @@ import org.junit.Test
 
 /**
  * Old autoplay share links (`autoplay=true`, `t=`) keep starting and seeking their episode when the
- * page shows it under the phone's own ID, and a page loaded for another link never plays.
+ * page shows it under the phone's own ID, a page loaded for another link never plays, and a play
+ * from a campaign page carries the `campaign` entry point.
  */
 class DeepLinkAutoplayPlanTest {
     private val page = EpisodeInfoUiState.Success(
@@ -37,6 +38,17 @@ class DeepLinkAutoplayPlanTest {
         val plan = deepLinkAutoplayPlan("5001", autoplay = "false", t = 30, start = 10, success = page, currentEpisodeId = null)
 
         assertEquals(DeepLinkAutoplayPlan(startEpisode = false, seekToMs = 30_000L, playAfterSeek = false), plan)
+    }
+
+    @Test
+    fun `a play from a campaign page is logged with the campaign entry point, other links with none`() {
+        val campaign = deepLinkAutoplayPlan("5001", autoplay = "true", t = null, start = null, success = page, currentEpisodeId = null, entryPoint = "campaign")
+        assertEquals(DeepLinkAutoplayPlan(startEpisode = true, seekToMs = null, playAfterSeek = true, playEntryPoint = "campaign"), campaign)
+
+        listOf(null, "share", "episode_info").forEach { entryPoint ->
+            val plan = deepLinkAutoplayPlan("5001", autoplay = "true", t = null, start = null, success = page, currentEpisodeId = null, entryPoint = entryPoint)
+            assertNull(entryPoint, plan?.playEntryPoint)
+        }
     }
 
     @Test

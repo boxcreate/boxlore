@@ -2,18 +2,20 @@ package cx.aswin.boxlore.campaign
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewConfiguration
-import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
+import android.webkit.WebView
 import android.widget.FrameLayout
 
 /**
  * Holds the campaign web view and reports the listener's own activations of it to [onActivation]:
- * a tap (lifted within the touch slop, before a long press), a confirm key (Enter, the d-pad centre,
- * Space), or an accessibility click (TalkBack, Switch Access and Voice Access send no touches).
- * It only watches: every event still reaches the page.
+ * a tap (lifted within the touch slop, before a long press) or a confirm key (Enter, the d-pad
+ * centre, Space). Accessibility clicks are counted by [CampaignWebView], never from accessibility
+ * events, which page script can cause. It only watches: every event still reaches the page.
  */
 @SuppressLint("ViewConstructor") // Built in code only, never inflated.
 internal class CampaignActivationContainer(context: Context, private val onActivation: () -> Unit) : FrameLayout(context) {
@@ -41,11 +43,6 @@ internal class CampaignActivationContainer(context: Context, private val onActiv
         return super.dispatchKeyEvent(event)
     }
 
-    override fun onRequestSendAccessibilityEvent(child: View, event: AccessibilityEvent): Boolean {
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) onActivation()
-        return super.onRequestSendAccessibilityEvent(child, event)
-    }
-
     override fun onDetachedFromWindow() {
         clearDown()
         super.onDetachedFromWindow()
@@ -66,5 +63,49 @@ internal class CampaignActivationContainer(context: Context, private val onActiv
             val held = up.eventTime - down.eventTime
             return dx * dx + dy * dy <= slop.toFloat() * slop && held < ViewConfiguration.getLongPressTimeout()
         }
+    }
+}
+
+/**
+ * The campaign web view. An accessibility click counts as an activation only when a service performs
+ * it (TalkBack's double tap, Switch Access, Voice Access send no touches): the click action on the
+ * page's node tree or on the view itself. Chromium also sends a click event after every script
+ * `element.click()`, so events never count.
+ */
+@SuppressLint("ViewConstructor") // Built in code only, never inflated.
+internal class CampaignWebView(context: Context, private val onActivation: () -> Unit) : WebView(context) {
+    private var source: AccessibilityNodeProvider? = null
+    private var wrapped: AccessibilityNodeProvider? = null
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? {
+        val provider = super.getAccessibilityNodeProvider() ?: return null
+        if (provider !== source) {
+            source = provider
+            wrapped = ActivatingNodeProvider(provider, onActivation)
+        }
+        return wrapped
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) onActivation()
+        return super.performAccessibilityAction(action, arguments)
+    }
+}
+
+/** [source], unchanged, except that a click a service performs on any of its nodes is reported first. */
+internal class ActivatingNodeProvider(private val source: AccessibilityNodeProvider, private val onActivation: () -> Unit) : AccessibilityNodeProvider() {
+    override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? = source.createAccessibilityNodeInfo(virtualViewId)
+
+    override fun addExtraDataToAccessibilityNodeInfo(virtualViewId: Int, info: AccessibilityNodeInfo, extraDataKey: String, arguments: Bundle?) =
+        source.addExtraDataToAccessibilityNodeInfo(virtualViewId, info, extraDataKey, arguments)
+
+    override fun findAccessibilityNodeInfosByText(text: String, virtualViewId: Int): MutableList<AccessibilityNodeInfo>? =
+        source.findAccessibilityNodeInfosByText(text, virtualViewId)
+
+    override fun findFocus(focus: Int): AccessibilityNodeInfo? = source.findFocus(focus)
+
+    override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) onActivation()
+        return source.performAction(virtualViewId, action, arguments)
     }
 }

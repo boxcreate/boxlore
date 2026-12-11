@@ -42,10 +42,11 @@ import cx.aswin.boxlore.core.designsystem.theme.SkeletonBlock
 
 /**
  * The page's stand-in while it loads: a header and two rows of cards in the app theme, shaped like
- * the campaign template, with Close. TalkBack hears the page title and that it is loading.
+ * the campaign template, with Close. TalkBack hears the page title (once the campaign is known) and
+ * that it is loading.
  */
 @Composable
-internal fun CampaignPagePlaceholder(title: String, onClose: () -> Unit) {
+internal fun CampaignPagePlaceholder(title: String?, onClose: () -> Unit) {
     val loading = stringResource(R.string.campaign_page_loading)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).blockTouches().testTag(CAMPAIGN_PLACEHOLDER_TAG)) {
         ShimmerScope(active = true) {
@@ -57,7 +58,7 @@ internal fun CampaignPagePlaceholder(title: String, onClose: () -> Unit) {
                     .boxlorePaneStatusBarsPadding()
                     .padding(start = 16.dp, top = 64.dp, end = 16.dp)
                     .semantics(mergeDescendants = true) {
-                        contentDescription = title
+                        title?.let { contentDescription = it }
                         stateDescription = loading
                         heading()
                     },
