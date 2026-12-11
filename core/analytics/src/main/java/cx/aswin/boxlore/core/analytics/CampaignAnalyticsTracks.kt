@@ -3,9 +3,10 @@ package cx.aswin.boxlore.core.analytics
 /**
  * Campaign logo, hero and pill promos: one `campaign_action` event for what no other event covers.
  * `shown` goes out once per campaign id, rev and entry per install; `page_failed` once per page
- * open; `rejected` once per payload or spec digest (callers dedupe); `hidden` per × tap; `capped`
- * once per campaign. Taps from the page are the usual detail and play events, with the `campaign`
- * entry point and screen. The pill's `shown` and `page_opened` also carry `surface` `pill`.
+ * open; `rejected` once per payload or spec digest (callers dedupe); `hidden` per × tap; `unhidden`
+ * per Undo that restored it; `capped` once per campaign. Taps from the page are the usual detail and
+ * play events, with the `campaign` entry point and screen. The pill's `shown` and `page_opened` also
+ * carry `surface` `pill`; `placement` says where the hero or pill was (see [trackPageOpened]).
  *
  * Called directly, not through [AnalyticsHelper]: that file is past the source-size limit.
  */
@@ -17,9 +18,9 @@ object CampaignAnalyticsTracks {
 
     /**
      * [entry] (`logo`, `hero` or `pill`) of campaign [id] at [rev] was on screen with Home resumed;
-     * [surface] is `pill` for the pill, left out otherwise.
+     * [surface] is `pill` for the pill, left out otherwise; [placement] is the pill's (`listed` or `from_hero`).
      */
-    fun trackShown(id: String, rev: Int, entry: String, surface: String? = null) =
+    fun trackShown(id: String, rev: Int, entry: String, surface: String? = null, placement: String? = null) =
         AnalyticsEmit.event(
             EVENT,
             buildMap {
@@ -28,15 +29,26 @@ object CampaignAnalyticsTracks {
                 put("campaign_rev", rev)
                 put("entry", entry)
                 surface?.let { put("surface", it) }
+                placement?.let { put("placement", it) }
             },
         )
 
     /**
      * The page opened from [entry] as [presentation] (`fullscreen`), [openedIn] `app` or `browser`
-     * (the fallback when the web view can't host it); [surface] is `pill` from the pill.
+     * (the fallback when the web view can't host it); [surface] is `pill` from the pill. [placement]
+     * is where the tapped element was: the hero `first` or at the `end`, the pill `listed` in the
+     * spec's entries or `from_hero` (the hero's rules turned it into the pill); left out for the logo.
      */
     @Suppress("LongParameterList") // One event, one property each.
-    fun trackPageOpened(id: String, rev: Int, entry: String, presentation: String, openedIn: String, surface: String? = null) =
+    fun trackPageOpened(
+        id: String,
+        rev: Int,
+        entry: String,
+        presentation: String,
+        openedIn: String,
+        surface: String? = null,
+        placement: String? = null,
+    ) =
         AnalyticsEmit.event(
             EVENT,
             buildMap {
@@ -47,18 +59,23 @@ object CampaignAnalyticsTracks {
                 put("presentation", presentation)
                 put("opened_in", openedIn)
                 surface?.let { put("surface", it) }
+                placement?.let { put("placement", it) }
             },
         )
 
     /**
      * The listener tapped [surface]'s × (`hero` or `pill`); [outcome] is where it went (`end`, `pill`
-     * or `hide`). An Undo sends nothing.
+     * or `hide`). An Undo that restores it sends [trackUnhidden].
      */
     fun trackHidden(id: String, rev: Int, surface: String, outcome: String) =
         AnalyticsEmit.event(
             EVENT,
             mapOf("action" to "hidden", "campaign_id" to id, "campaign_rev" to rev, "surface" to surface, "outcome" to outcome),
         )
+
+    /** The listener's Undo after [surface]'s × (`hero` or `pill`) restored it on campaign [id] at [rev]. */
+    fun trackUnhidden(id: String, rev: Int, surface: String) =
+        AnalyticsEmit.event(EVENT, mapOf("action" to "unhidden", "campaign_id" to id, "campaign_rev" to rev, "surface" to surface))
 
     /** The hero was the main card in its `maxSessions`th session; its `afterCap` rule applies from the next one. Once per campaign. */
     fun trackCapped(id: String, rev: Int) =

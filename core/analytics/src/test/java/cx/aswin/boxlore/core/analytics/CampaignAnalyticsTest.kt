@@ -27,9 +27,11 @@ class CampaignAnalyticsTest {
         CampaignAnalyticsTracks.trackPageOpened("ipl-2027", rev = 2, entry = "logo", presentation = "fullscreen", openedIn = "browser")
         CampaignAnalyticsTracks.trackPageFailed("ipl-2027", rev = 2, reason = "offline")
         CampaignAnalyticsTracks.trackRejected("ipl-2027", rev = 2, reason = "asset_hash")
-        CampaignAnalyticsTracks.trackShown("ipl-2027", rev = 2, entry = "pill", surface = "pill")
-        CampaignAnalyticsTracks.trackPageOpened("ipl-2027", rev = 2, entry = "pill", presentation = "fullscreen", openedIn = "app", surface = "pill")
+        CampaignAnalyticsTracks.trackShown("ipl-2027", rev = 2, entry = "pill", surface = "pill", placement = "from_hero")
+        CampaignAnalyticsTracks.trackPageOpened("ipl-2027", rev = 2, entry = "pill", presentation = "fullscreen", openedIn = "app", surface = "pill", placement = "listed")
+        CampaignAnalyticsTracks.trackPageOpened("ipl-2027", rev = 2, entry = "hero", presentation = "fullscreen", openedIn = "app", placement = "end")
         CampaignAnalyticsTracks.trackHidden("ipl-2027", rev = 2, surface = "hero", outcome = "end")
+        CampaignAnalyticsTracks.trackUnhidden("ipl-2027", rev = 2, surface = "hero")
         CampaignAnalyticsTracks.trackCapped("ipl-2027", rev = 2)
 
         val campaign = mapOf("campaign_id" to "ipl-2027", "campaign_rev" to 2)
@@ -40,10 +42,14 @@ class CampaignAnalyticsTest {
                     mapOf("action" to "page_opened", "entry" to "logo", "presentation" to "fullscreen", "opened_in" to "browser") + campaign,
                 "campaign_action" to mapOf("action" to "page_failed", "reason" to "offline") + campaign,
                 "campaign_action" to mapOf("action" to "rejected", "reason" to "asset_hash") + campaign,
-                "campaign_action" to mapOf("action" to "shown", "entry" to "pill", "surface" to "pill") + campaign,
+                "campaign_action" to mapOf("action" to "shown", "entry" to "pill", "surface" to "pill", "placement" to "from_hero") + campaign,
                 "campaign_action" to
-                    mapOf("action" to "page_opened", "entry" to "pill", "presentation" to "fullscreen", "opened_in" to "app", "surface" to "pill") + campaign,
+                    mapOf("action" to "page_opened", "entry" to "pill", "presentation" to "fullscreen", "opened_in" to "app", "surface" to "pill", "placement" to "listed") +
+                    campaign,
+                "campaign_action" to
+                    mapOf("action" to "page_opened", "entry" to "hero", "presentation" to "fullscreen", "opened_in" to "app", "placement" to "end") + campaign,
                 "campaign_action" to mapOf("action" to "hidden", "surface" to "hero", "outcome" to "end") + campaign,
+                "campaign_action" to mapOf("action" to "unhidden", "surface" to "hero") + campaign,
                 "campaign_action" to mapOf("action" to "capped", "surface" to "hero") + campaign,
             ),
             recorder,

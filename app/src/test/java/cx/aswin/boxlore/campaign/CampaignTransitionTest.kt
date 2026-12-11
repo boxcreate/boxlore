@@ -103,7 +103,7 @@ class CampaignTransitionTest {
     @Test
     fun `a show opened from the page and Back return to the same page across resizes and folds`() {
         render()
-        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.runOnIdle { nav.navigate(CampaignRoute.of("ipl-2027", CampaignEntry.PILL, PLACEMENT_FROM_HERO)) }
         compose.waitForIdle()
         val page = pages.created.single()
         compose.runOnIdle {
@@ -128,6 +128,7 @@ class CampaignTransitionTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(CAMPAIGN_PAGE_TAG).assertExists()
+        assertEquals("the route keeps where the tapped pill was", PLACEMENT_FROM_HERO, nav.currentBackStackEntry?.arguments?.getString("placement"))
         assertSame(page, pages.created.single())
         assertTrue(page.view.isAttachedToWindow)
         assertEquals(1, page.loads.size)

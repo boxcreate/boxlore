@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Home's view of [CampaignRepository]: its presentation boundaries and presence, shown marks, hint
- * counts, the hero's sessions and the ×s, sending `campaign_action` `hidden` and `capped` as they happen.
+ * counts, the hero's sessions and the ×s, sending `campaign_action` `hidden`, `unhidden` and `capped`
+ * as they happen.
  */
 internal class AppHomeCampaigns(
     repository: () -> CampaignRepository,
     private val onHidden: (id: String, rev: Int, surface: String, outcome: String) -> Unit = CampaignAnalyticsTracks::trackHidden,
     private val onCapped: (id: String, rev: Int) -> Unit = CampaignAnalyticsTracks::trackCapped,
+    private val onUnhidden: (id: String, rev: Int, surface: String) -> Unit = CampaignAnalyticsTracks::trackUnhidden,
 ) : HomeCampaigns {
     private val campaigns by lazy(repository)
 
@@ -42,5 +44,10 @@ internal class AppHomeCampaigns(
         return closed.outcome
     }
 
-    override suspend fun undoClose(surface: CampaignSurface): Boolean = campaigns.undoClose(surface)
+    // Names the campaign the repository restored, never whichever one is active by the time it answers.
+    override suspend fun undoClose(surface: CampaignSurface): Boolean {
+        val restored = campaigns.undoClose(surface) ?: return false
+        onUnhidden(restored.id, restored.rev, surface.wire)
+        return true
+    }
 }

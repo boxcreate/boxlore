@@ -42,26 +42,30 @@ import kotlinx.coroutines.withContext
  * from the route.
  */
 internal object CampaignRoute {
-    const val PATTERN = "${CAMPAIGN_ROUTE_PREFIX}{campaignId}?entry={entry}"
+    const val PATTERN = "${CAMPAIGN_ROUTE_PREFIX}{campaignId}?entry={entry}&placement={placement}"
 
     /** Also the screen name in the analytics trail (`previous_screen` on a show opened from the page). */
     const val SCREEN = "campaign"
 
-    fun of(campaignId: String, entry: CampaignEntry): String = "$CAMPAIGN_ROUTE_PREFIX${Uri.encode(campaignId)}?entry=${entry.wire}"
+    /** [placement] is where the tapped hero or pill was ([campaignPlacement]); kept in the route so a recreated page reports the tap's. */
+    fun of(campaignId: String, entry: CampaignEntry, placement: String? = null): String =
+        "$CAMPAIGN_ROUTE_PREFIX${Uri.encode(campaignId)}?entry=${entry.wire}" + placement?.let { "&placement=${Uri.encode(it)}" }.orEmpty()
 }
 
 /**
  * Opens [campaign]'s page from [entry] (the Home logo, hero or pill). The web view's features were
  * probed when the campaign armed; when no web view is installed now, the page opens in the browser
- * instead. The one way into the campaign route.
+ * instead. The one way into the campaign route. Where the hero or pill was is read at the tap.
  */
 internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: CampaignEntry) {
+    // Only the hero and pill read presence: Home already built the repository to show them.
+    val placement = campaignPlacement(entry, campaign.key) { container.campaigns.presence.value }
     openCampaign(
         campaign,
         // Reads the package only; loading the web view here would stall the tap.
         hasWebView = { AndroidCampaignWebViewProbe(context).currentVersion() != null },
-        openBrowser = { openInBrowser(context, campaign, entry) },
-        navigate = { navigate(CampaignRoute.of(campaign.key.id, entry)) { launchSingleTop = true } },
+        openBrowser = { openInBrowser(context, campaign, entry, placement) },
+        navigate = { navigate(CampaignRoute.of(campaign.key.id, entry, placement)) { launchSingleTop = true } },
         // Built and written off the main thread: the repository opens its files.
         markOpened = { key -> scope.launch(Dispatchers.IO) { container.campaigns.markOpened(key) } },
     )
@@ -90,9 +94,19 @@ internal fun openCampaign(
 }
 
 /** Opens [campaign]'s page in the browser; false when no app could open it. */
-private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: CampaignEntry): Boolean {
+private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: CampaignEntry, placement: String?): Boolean {
     val opened = runCatching { context.startActivity(externalPushActionIntent(campaign.pageUrl.toUri())) }.isSuccess
-    if (opened) CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry.wire, campaign.presentation.wire, "browser", campaignSurface(entry.wire))
+    if (opened) {
+        CampaignAnalyticsTracks.trackPageOpened(
+            campaign.key.id,
+            campaign.key.rev,
+            entry.wire,
+            campaign.presentation.wire,
+            "browser",
+            campaignSurface(entry.wire),
+            placement,
+        )
+    }
     return opened
 }
 
@@ -150,6 +164,11 @@ internal fun NavGraphBuilder.addCampaignDestination(w: NavGraphWiring) {
                 type = NavType.StringType
                 defaultValue = CampaignEntry.LOGO.wire
             },
+            navArgument("placement") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
         ),
     ) { backStackEntry -> CampaignRouteContent(w, backStackEntry) }
 }
@@ -158,6 +177,7 @@ internal fun NavGraphBuilder.addCampaignDestination(w: NavGraphWiring) {
 private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStackEntry) {
     val campaignId = backStackEntry.arguments?.getString("campaignId").orEmpty()
     val entry = backStackEntry.arguments?.getString("entry") ?: CampaignEntry.LOGO.wire
+    val placement = backStackEntry.arguments?.getString("placement")
     val container = w.container
     val viewModel =
         viewModel<CampaignPageViewModel>(
@@ -180,15 +200,26 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
     val close = remember(backStackEntry) { { navController.closeCampaignPage(backStackEntry) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isCovered = remember(backStackEntry) { { navController.isCampaignPageCovered(backStackEntry) } }
-    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, entry, close, isCovered) }
+    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, CampaignOpen(entry, placement), close, isCovered) }
 }
 
+/** The route's [entry] wire name and the [placement] the tap had, for `page_opened`. */
+private data class CampaignOpen(val entry: String, val placement: String?)
+
 @Composable
-private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, entry: String, close: () -> Unit, isCovered: () -> Boolean) {
+private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, open: CampaignOpen, close: () -> Unit, isCovered: () -> Boolean) {
     val navController = w.navController
     val campaign = session.campaign
     TrackScreenView(CampaignRoute.SCREEN, campaign.key.id) {
-        CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry, campaign.presentation.wire, "app", campaignSurface(entry))
+        CampaignAnalyticsTracks.trackPageOpened(
+            campaign.key.id,
+            campaign.key.rev,
+            open.entry,
+            campaign.presentation.wire,
+            "app",
+            campaignSurface(open.entry),
+            open.placement,
+        )
     }
     val context = LocalContext.current
     val host = remember(session) {
