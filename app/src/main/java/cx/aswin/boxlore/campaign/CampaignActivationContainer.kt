@@ -19,7 +19,7 @@ import android.widget.FrameLayout
  */
 @SuppressLint("ViewConstructor") // Built in code only, never inflated.
 internal class CampaignActivationContainer(context: Context, private val onActivation: () -> Unit) : FrameLayout(context) {
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val touchSlop = context.let(ViewConfiguration::get).scaledTouchSlop
     private var down: MotionEvent? = null
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
