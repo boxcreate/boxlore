@@ -155,6 +155,9 @@ class LottieCampaignArtDecoderTest {
         // A picture that doesn't decode leaves the still instead of a crash.
         val broken = withImage(""""u":"","p":"data:image/png;base64,${"A".repeat(64)}","e":1""")
         assertEquals(CampaignArtCheck.STILL_ONLY, check(spec(png("still2.png"), lottie("broken.json", broken))))
+        // So does a small picture that declares a huge size: nothing that big is ever allocated.
+        val huge = withImage(embedded(EMBEDDED_LIMIT_CHARS)).replace(""""w":10,"h":10""", """"w":16384,"h":16384""")
+        assertNull(CampaignArtFiles.readAnimation(folder.newFile("huge.json").apply { writeText(huge) }, cacheKey = null))
     }
 
     /** A data URI holding a real 10 x 10 PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
