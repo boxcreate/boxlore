@@ -1,7 +1,8 @@
 <resources>
     <string name="announcement_open">Open</string>
-    <string name="announcement_close">Close announcement</string>
-    <string name="announcement_dismiss">Dismiss</string>
+    <string name="announcement_close">Close message</string>
+    <string name="announcement_dismiss">Not now</string>
+    <string name="announcement_got_it">Got it</string>
     <string name="announcement_download">Download update</string>
     <string name="announcement_github">View on GitHub</string>
     <string name="announcement_play">Update on Google Play</string>

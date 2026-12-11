@@ -1,0 +1,1062 @@
+{
+	"schemaVersion": 1,
+	"status": "ok",
+	"sectionId": "default_evening",
+	"scheduleVersion": "<scheduleVersion>",
+	"validUntil": "2027-01-12T17:30:00Z",
+	"sectionEndsAt": "2027-01-12T17:30:00Z",
+	"utcOffsetMinutes": 330,
+	"header": {
+		"titleKey": "home_greeting_evening_title",
+		"titleFallback": "Evening Unwind",
+		"mark": "evening"
+	},
+	"maxRows": 3,
+	"rows": [
+		{
+			"id": "comedy_gold",
+			"vibe": "comedy_gold",
+			"titleKey": "mood_comedy_gold_title",
+			"titleFallback": "A good laugh",
+			"icon": {
+				"name": "comedy"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 105003,
+					"itunesId": null,
+					"title": "Studio Hours 4",
+					"author": "Example Network",
+					"image": "https://img.example/5/3.jpg",
+					"artwork": "https://img.example/5/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870526,
+						"title": "Studio Hours 4.1",
+						"datePublished": 1799321400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/3/0.mp3",
+						"image": "https://img.example/5/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105003,
+						"feedTitle": "Studio Hours 4",
+						"description": "Episode 1 of Studio Hours 4.",
+						"feedImage": "https://img.example/5/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105004,
+					"itunesId": null,
+					"title": "Studio Hours 5",
+					"author": "Example Network",
+					"image": "https://img.example/5/4.jpg",
+					"artwork": "https://img.example/5/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870536,
+						"title": "Studio Hours 5.1",
+						"datePublished": 1799175600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/4/0.mp3",
+						"image": "https://img.example/5/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105004,
+						"feedTitle": "Studio Hours 5",
+						"description": "Episode 1 of Studio Hours 5.",
+						"feedImage": "https://img.example/5/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106003,
+					"itunesId": null,
+					"title": "Laugh Track 4",
+					"author": "Example Network",
+					"image": "https://img.example/6/3.jpg",
+					"artwork": "https://img.example/6/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970526,
+						"title": "Laugh Track 4.1",
+						"datePublished": 1799321400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/3/0.mp3",
+						"image": "https://img.example/6/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106003,
+						"feedTitle": "Laugh Track 4",
+						"description": "Episode 1 of Laugh Track 4.",
+						"feedImage": "https://img.example/6/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106004,
+					"itunesId": null,
+					"title": "Laugh Track 5",
+					"author": "Example Network",
+					"image": "https://img.example/6/4.jpg",
+					"artwork": "https://img.example/6/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970536,
+						"title": "Laugh Track 5.1",
+						"datePublished": 1799175600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/4/0.mp3",
+						"image": "https://img.example/6/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106004,
+						"feedTitle": "Laugh Track 5",
+						"description": "Episode 1 of Laugh Track 5.",
+						"feedImage": "https://img.example/6/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106007,
+					"itunesId": null,
+					"title": "Laugh Track 8",
+					"author": "Example Network",
+					"image": "https://img.example/6/7.jpg",
+					"artwork": "https://img.example/6/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970566,
+						"title": "Laugh Track 8.1",
+						"datePublished": 1798738200,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/7/0.mp3",
+						"image": "https://img.example/6/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106007,
+						"feedTitle": "Laugh Track 8",
+						"description": "Episode 1 of Laugh Track 8.",
+						"feedImage": "https://img.example/6/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106009,
+					"itunesId": null,
+					"title": "Laugh Track 10",
+					"author": "Example Network",
+					"image": "https://img.example/6/9.jpg",
+					"artwork": "https://img.example/6/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970586,
+						"title": "Laugh Track 10.1",
+						"datePublished": 1798446600,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/9/0.mp3",
+						"image": "https://img.example/6/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106009,
+						"feedTitle": "Laugh Track 10",
+						"description": "Episode 1 of Laugh Track 10.",
+						"feedImage": "https://img.example/6/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106010,
+					"itunesId": null,
+					"title": "Laugh Track 11",
+					"author": "Example Network",
+					"image": "https://img.example/6/10.jpg",
+					"artwork": "https://img.example/6/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970596,
+						"title": "Laugh Track 11.1",
+						"datePublished": 1798300800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/10/0.mp3",
+						"image": "https://img.example/6/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106010,
+						"feedTitle": "Laugh Track 11",
+						"description": "Episode 1 of Laugh Track 11.",
+						"feedImage": "https://img.example/6/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106014,
+					"itunesId": null,
+					"title": "Laugh Track 15",
+					"author": "Example Network",
+					"image": "https://img.example/6/14.jpg",
+					"artwork": "https://img.example/6/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970636,
+						"title": "Laugh Track 15.1",
+						"datePublished": 1797717600,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/14/0.mp3",
+						"image": "https://img.example/6/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106014,
+						"feedTitle": "Laugh Track 15",
+						"description": "Episode 1 of Laugh Track 15.",
+						"feedImage": "https://img.example/6/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "tv_film_buff",
+			"vibe": "tv_film_buff",
+			"titleKey": "mood_tv_film_buff_title",
+			"titleFallback": "On screen",
+			"icon": {
+				"name": "screen"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 111003,
+					"itunesId": null,
+					"title": "Night Desk 4",
+					"author": "Example Network",
+					"image": "https://img.example/11/3.jpg",
+					"artwork": "https://img.example/11/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Fiction"
+					},
+					"latestEpisode": {
+						"id": 4503599628470526,
+						"title": "Night Desk 4.1",
+						"datePublished": 1799321400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/11/3/0.mp3",
+						"image": "https://img.example/11/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 111003,
+						"feedTitle": "Night Desk 4",
+						"description": "Episode 1 of Night Desk 4.",
+						"feedImage": "https://img.example/11/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 111004,
+					"itunesId": null,
+					"title": "Night Desk 5",
+					"author": "Example Network",
+					"image": "https://img.example/11/4.jpg",
+					"artwork": "https://img.example/11/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Fiction"
+					},
+					"latestEpisode": {
+						"id": 4503599628470536,
+						"title": "Night Desk 5.1",
+						"datePublished": 1799175600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/11/4/0.mp3",
+						"image": "https://img.example/11/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 111004,
+						"feedTitle": "Night Desk 5",
+						"description": "Episode 1 of Night Desk 5.",
+						"feedImage": "https://img.example/11/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112003,
+					"itunesId": null,
+					"title": "Reel Talk 4",
+					"author": "Example Network",
+					"image": "https://img.example/12/3.jpg",
+					"artwork": "https://img.example/12/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570526,
+						"title": "Reel Talk 4.1",
+						"datePublished": 1799321400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/3/0.mp3",
+						"image": "https://img.example/12/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112003,
+						"feedTitle": "Reel Talk 4",
+						"description": "Episode 1 of Reel Talk 4.",
+						"feedImage": "https://img.example/12/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112004,
+					"itunesId": null,
+					"title": "Reel Talk 5",
+					"author": "Example Network",
+					"image": "https://img.example/12/4.jpg",
+					"artwork": "https://img.example/12/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570536,
+						"title": "Reel Talk 5.1",
+						"datePublished": 1799175600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/4/0.mp3",
+						"image": "https://img.example/12/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112004,
+						"feedTitle": "Reel Talk 5",
+						"description": "Episode 1 of Reel Talk 5.",
+						"feedImage": "https://img.example/12/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112007,
+					"itunesId": null,
+					"title": "Reel Talk 8",
+					"author": "Example Network",
+					"image": "https://img.example/12/7.jpg",
+					"artwork": "https://img.example/12/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570566,
+						"title": "Reel Talk 8.1",
+						"datePublished": 1798738200,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/7/0.mp3",
+						"image": "https://img.example/12/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112007,
+						"feedTitle": "Reel Talk 8",
+						"description": "Episode 1 of Reel Talk 8.",
+						"feedImage": "https://img.example/12/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112009,
+					"itunesId": null,
+					"title": "Reel Talk 10",
+					"author": "Example Network",
+					"image": "https://img.example/12/9.jpg",
+					"artwork": "https://img.example/12/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570586,
+						"title": "Reel Talk 10.1",
+						"datePublished": 1798446600,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/9/0.mp3",
+						"image": "https://img.example/12/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112009,
+						"feedTitle": "Reel Talk 10",
+						"description": "Episode 1 of Reel Talk 10.",
+						"feedImage": "https://img.example/12/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112010,
+					"itunesId": null,
+					"title": "Reel Talk 11",
+					"author": "Example Network",
+					"image": "https://img.example/12/10.jpg",
+					"artwork": "https://img.example/12/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570596,
+						"title": "Reel Talk 11.1",
+						"datePublished": 1798300800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/10/0.mp3",
+						"image": "https://img.example/12/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112010,
+						"feedTitle": "Reel Talk 11",
+						"description": "Episode 1 of Reel Talk 11.",
+						"feedImage": "https://img.example/12/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 112014,
+					"itunesId": null,
+					"title": "Reel Talk 15",
+					"author": "Example Network",
+					"image": "https://img.example/12/14.jpg",
+					"artwork": "https://img.example/12/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "TV & Film"
+					},
+					"latestEpisode": {
+						"id": 4503599628570636,
+						"title": "Reel Talk 15.1",
+						"datePublished": 1797717600,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/12/14/0.mp3",
+						"image": "https://img.example/12/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 112014,
+						"feedTitle": "Reel Talk 15",
+						"description": "Episode 1 of Reel Talk 15.",
+						"feedImage": "https://img.example/12/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "sports_fan",
+			"vibe": "sports_fan",
+			"titleKey": "mood_sports_fan_title",
+			"titleFallback": "Game time",
+			"icon": {
+				"name": "sports"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 113003,
+					"itunesId": null,
+					"title": "Full Time 4",
+					"author": "Example Network",
+					"image": "https://img.example/13/3.jpg",
+					"artwork": "https://img.example/13/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670526,
+						"title": "Full Time 4.1",
+						"datePublished": 1799729640,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/3/0.mp3",
+						"image": "https://img.example/13/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113003,
+						"feedTitle": "Full Time 4",
+						"description": "Episode 1 of Full Time 4.",
+						"feedImage": "https://img.example/13/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113004,
+					"itunesId": null,
+					"title": "Full Time 5",
+					"author": "Example Network",
+					"image": "https://img.example/13/4.jpg",
+					"artwork": "https://img.example/13/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670536,
+						"title": "Full Time 5.1",
+						"datePublished": 1799719920,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/4/0.mp3",
+						"image": "https://img.example/13/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113004,
+						"feedTitle": "Full Time 5",
+						"description": "Episode 1 of Full Time 5.",
+						"feedImage": "https://img.example/13/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113007,
+					"itunesId": null,
+					"title": "Full Time 8",
+					"author": "Example Network",
+					"image": "https://img.example/13/7.jpg",
+					"artwork": "https://img.example/13/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670566,
+						"title": "Full Time 8.1",
+						"datePublished": 1799690760,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/7/0.mp3",
+						"image": "https://img.example/13/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113007,
+						"feedTitle": "Full Time 8",
+						"description": "Episode 1 of Full Time 8.",
+						"feedImage": "https://img.example/13/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113009,
+					"itunesId": null,
+					"title": "Full Time 10",
+					"author": "Example Network",
+					"image": "https://img.example/13/9.jpg",
+					"artwork": "https://img.example/13/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670586,
+						"title": "Full Time 10.1",
+						"datePublished": 1799671320,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/9/0.mp3",
+						"image": "https://img.example/13/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113009,
+						"feedTitle": "Full Time 10",
+						"description": "Episode 1 of Full Time 10.",
+						"feedImage": "https://img.example/13/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113010,
+					"itunesId": null,
+					"title": "Full Time 11",
+					"author": "Example Network",
+					"image": "https://img.example/13/10.jpg",
+					"artwork": "https://img.example/13/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670596,
+						"title": "Full Time 11.1",
+						"datePublished": 1799661600,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/10/0.mp3",
+						"image": "https://img.example/13/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113010,
+						"feedTitle": "Full Time 11",
+						"description": "Episode 1 of Full Time 11.",
+						"feedImage": "https://img.example/13/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113014,
+					"itunesId": null,
+					"title": "Full Time 15",
+					"author": "Example Network",
+					"image": "https://img.example/13/14.jpg",
+					"artwork": "https://img.example/13/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670636,
+						"title": "Full Time 15.1",
+						"datePublished": 1799622720,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/14/0.mp3",
+						"image": "https://img.example/13/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113014,
+						"feedTitle": "Full Time 15",
+						"description": "Episode 1 of Full Time 15.",
+						"feedImage": "https://img.example/13/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113015,
+					"itunesId": null,
+					"title": "Full Time 16",
+					"author": "Example Network",
+					"image": "https://img.example/13/15.jpg",
+					"artwork": "https://img.example/13/15.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670646,
+						"title": "Full Time 16.1",
+						"datePublished": 1799613000,
+						"duration": 840,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/15/0.mp3",
+						"image": "https://img.example/13/15.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113015,
+						"feedTitle": "Full Time 16",
+						"description": "Episode 1 of Full Time 16.",
+						"feedImage": "https://img.example/13/15.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 113016,
+					"itunesId": null,
+					"title": "Full Time 17",
+					"author": "Example Network",
+					"image": "https://img.example/13/16.jpg",
+					"artwork": "https://img.example/13/16.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Sports"
+					},
+					"latestEpisode": {
+						"id": 4503599628670656,
+						"title": "Full Time 17.1",
+						"datePublished": 1799603280,
+						"duration": 1260,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/13/16/0.mp3",
+						"image": "https://img.example/13/16.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 113016,
+						"feedTitle": "Full Time 17",
+						"description": "Episode 1 of Full Time 17.",
+						"feedImage": "https://img.example/13/16.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "history_buff",
+			"vibe": "history_buff",
+			"titleKey": "mood_history_buff_title",
+			"titleFallback": "Stories from history",
+			"icon": {
+				"name": "history"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 107003,
+					"itunesId": null,
+					"title": "Old Maps 4",
+					"author": "Example Network",
+					"image": "https://img.example/7/3.jpg",
+					"artwork": "https://img.example/7/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070526,
+						"title": "Old Maps 4.1",
+						"datePublished": 1799321400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/3/0.mp3",
+						"image": "https://img.example/7/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107003,
+						"feedTitle": "Old Maps 4",
+						"description": "Episode 1 of Old Maps 4.",
+						"feedImage": "https://img.example/7/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107004,
+					"itunesId": null,
+					"title": "Old Maps 5",
+					"author": "Example Network",
+					"image": "https://img.example/7/4.jpg",
+					"artwork": "https://img.example/7/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070536,
+						"title": "Old Maps 5.1",
+						"datePublished": 1799175600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/4/0.mp3",
+						"image": "https://img.example/7/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107004,
+						"feedTitle": "Old Maps 5",
+						"description": "Episode 1 of Old Maps 5.",
+						"feedImage": "https://img.example/7/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107006,
+					"itunesId": null,
+					"title": "Old Maps 7",
+					"author": "Example Network",
+					"image": "https://img.example/7/6.jpg",
+					"artwork": "https://img.example/7/6.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070556,
+						"title": "Old Maps 7.1",
+						"datePublished": 1768203000,
+						"duration": 2760,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/6/0.mp3",
+						"image": "https://img.example/7/6.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107006,
+						"feedTitle": "Old Maps 7",
+						"description": "Episode 1 of Old Maps 7.",
+						"feedImage": "https://img.example/7/6.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107007,
+					"itunesId": null,
+					"title": "Old Maps 8",
+					"author": "Example Network",
+					"image": "https://img.example/7/7.jpg",
+					"artwork": "https://img.example/7/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070566,
+						"title": "Old Maps 8.1",
+						"datePublished": 1798738200,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/7/0.mp3",
+						"image": "https://img.example/7/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107007,
+						"feedTitle": "Old Maps 8",
+						"description": "Episode 1 of Old Maps 8.",
+						"feedImage": "https://img.example/7/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107009,
+					"itunesId": null,
+					"title": "Old Maps 10",
+					"author": "Example Network",
+					"image": "https://img.example/7/9.jpg",
+					"artwork": "https://img.example/7/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070586,
+						"title": "Old Maps 10.1",
+						"datePublished": 1798446600,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/9/0.mp3",
+						"image": "https://img.example/7/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107009,
+						"feedTitle": "Old Maps 10",
+						"description": "Episode 1 of Old Maps 10.",
+						"feedImage": "https://img.example/7/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107010,
+					"itunesId": null,
+					"title": "Old Maps 11",
+					"author": "Example Network",
+					"image": "https://img.example/7/10.jpg",
+					"artwork": "https://img.example/7/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070596,
+						"title": "Old Maps 11.1",
+						"datePublished": 1798300800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/10/0.mp3",
+						"image": "https://img.example/7/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107010,
+						"feedTitle": "Old Maps 11",
+						"description": "Episode 1 of Old Maps 11.",
+						"feedImage": "https://img.example/7/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107013,
+					"itunesId": null,
+					"title": "Old Maps 14",
+					"author": "Example Network",
+					"image": "https://img.example/7/13.jpg",
+					"artwork": "https://img.example/7/13.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070626,
+						"title": "Old Maps 14.1",
+						"datePublished": 1768177800,
+						"duration": 5700,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/13/0.mp3",
+						"image": "https://img.example/7/13.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107013,
+						"feedTitle": "Old Maps 14",
+						"description": "Episode 1 of Old Maps 14.",
+						"feedImage": "https://img.example/7/13.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 107014,
+					"itunesId": null,
+					"title": "Old Maps 15",
+					"author": "Example Network",
+					"image": "https://img.example/7/14.jpg",
+					"artwork": "https://img.example/7/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "History"
+					},
+					"latestEpisode": {
+						"id": 4503599628070636,
+						"title": "Old Maps 15.1",
+						"datePublished": 1797717600,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/7/14/0.mp3",
+						"image": "https://img.example/7/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 107014,
+						"feedTitle": "Old Maps 15",
+						"description": "Episode 1 of Old Maps 15.",
+						"feedImage": "https://img.example/7/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			],
+			"reserve": true
+		}
+	]
+}

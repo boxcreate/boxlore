@@ -31,6 +31,7 @@ import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -93,7 +94,7 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
         // The Top hero has the long name, so the featured number is checked against a two-line title.
         val chart = shows.mapIndexed { index, show -> if (index == 0) show.copy(title = LONG_SHOW) else show }
         val longChart = List(CHART_100_SIZE) { index -> TestFixtures.podcast(id = "$index", title = "Curious world $index", imageUrl = PhoneGoldenRule.ARTWORK_URL, genre = GENRES[index % GENRES.size]) }
-        val moods = listOf("Learn something new" to "Learn something new", "Feel good" to "Feel good", "What's happening" to "What's happening")
+        val moods = listOf("Learn something new", "Feel good", "What's happening").map { ExploreMoodChip(it, null, it) }
         val search = ExploreUiState.Success(searchQuery = "space", isSearching = true, searchResults = shows, alsoFoundResults = shows.takeLast(3))
         val topic = ExploreUiState.Success(currentVibe = "What's happening", isSearching = true)
         val states = mapOf(

@@ -83,8 +83,9 @@ private val FEEDBACK_SHORT_MESSAGE_HEIGHT = 220.dp
 
 /**
  * Feedback: the conversation list once there are conversations, otherwise straight to "Share
- * your thoughts"; one conversation from the list or a reply notification ([openThreadId]). On a
- * landscape tablet the list and the conversation sit side by side.
+ * your thoughts"; one conversation from the list or a reply notification ([openThreadId]). A link's
+ * [topic] opens the form on it, unless the link also names a conversation. On a landscape tablet the
+ * list and the conversation sit side by side.
  */
 @Composable
 fun FeedbackScreen(
@@ -94,11 +95,12 @@ fun FeedbackScreen(
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
     openThreadId: String? = null,
+    topic: FeedbackTopic? = null,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    var pane by rememberSaveable(stateSaver = FeedbackPaneSaver) { mutableStateOf(initialFeedbackPane(openThreadId, supportRepository.hasConversations)) }
+    var pane by rememberSaveable(stateSaver = FeedbackPaneSaver) { mutableStateOf(initialFeedbackPane(openThreadId, supportRepository.hasConversations, topic != null)) }
     var composeSession by rememberSaveable { mutableIntStateOf(0) }
     var loadFailed by remember { mutableStateOf(false) }
     // Kept here, so the list's scroll position survives it being hidden behind a conversation on phones.
@@ -146,7 +148,11 @@ fun FeedbackScreen(
         pane = pane,
         threads = threads,
         list = { listModifier, selectedId -> FeedbackListScreen(threads, loadFailed, selectedId, bottomContentPadding, listActions, listModifier, listState) },
-        detail = { detail, showBack -> FeedbackDetailPane(supportRepository, boxcastPrefs, detail, composeSession, bottomContentPadding, callbacks, showBack) },
+        detail = { detail, showBack ->
+            // Only the first form is the link's: a later "New" starts blank.
+            val session = FeedbackComposeSession(composeSession, topic.takeIf { composeSession == 0 })
+            FeedbackDetailPane(supportRepository, boxcastPrefs, detail, session, bottomContentPadding, callbacks, showBack)
+        },
         modifier = modifier,
     )
 }
@@ -343,6 +349,11 @@ private fun Intro(state: FeedbackUiState) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // The link's own words, as plain text under the translated subtitle, never in place of it.
+        state.prompt?.let { prompt ->
+            Spacer(Modifier.height(12.dp))
+            Text(prompt, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag(FEEDBACK_PROMPT_TAG))
+        }
         state.shownNotice?.let { notice ->
             Spacer(Modifier.height(12.dp))
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
@@ -437,6 +448,7 @@ private fun TopRow(state: FeedbackUiState, actions: FeedbackComposeActions) {
 }
 
 internal const val FEEDBACK_TYPING_HEADER_TAG = "feedback_typing_header"
+internal const val FEEDBACK_PROMPT_TAG = "feedback_prompt"
 
 /** Below this header width a title that would be cut is left out; the type pill and the page already say what it is. */
 private val FEEDBACK_TYPING_TITLE_ROOM = 400.dp

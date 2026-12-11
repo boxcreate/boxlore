@@ -1,14 +1,22 @@
 package cx.aswin.boxlore.feature.explore
 
+import android.content.res.Configuration
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsBaseball
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -24,9 +32,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import cx.aswin.boxlore.core.catalog.R as CatalogR
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.explore.components.topicIconForName
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,7 +58,7 @@ class ExploreTopicResultsTest {
         ExploreUiState.Success(
             selectedTab = 1,
             recommendations = List(30) { Episode("episode_$it", "Recommendation $it", "", "", podcastTitle = "Show") },
-            suggestedVibes = listOf("morning_news" to "What's happening"),
+            suggestedVibes = listOf(ExploreMoodChip("morning_news", null, "What's happening")),
         ),
     )
     private val topicSelections = mutableListOf<Pair<String, String>>()
@@ -205,8 +217,42 @@ class ExploreTopicResultsTest {
         composeRule.onNodeWithContentDescription("Search").assertIsDisplayed()
     }
 
-    private fun openTopic(title: String = "What's happening") {
-        state.value = state.value.copy(currentVibe = title, isSearching = true, searchResults = topicShows)
+    @Test fun `a translated chip title still finds its mood, and a server row's collection shows its icon and no subtitle`() {
+        // German chips carry the translated title; the heading looks the mood up by its ID.
+        openTopic(title = "Was gerade passiert", vibeId = "morning_news")
+        show()
+        composeRule.onNodeWithText("Was gerade passiert").assertIsDisplayed()
+        composeRule.onNodeWithText("The stories shaping today").assertIsDisplayed()
+
+        openTopic(title = "Cricket talk", vibeId = "cricket", iconName = "sports")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cricket talk").assertIsDisplayed()
+        composeRule.onNodeWithText("The stories shaping today").assertDoesNotExist()
+        assertEquals(Icons.Rounded.SportsBaseball, topicIconForName("sports"))
+    }
+
+    @Test fun `chips and the open heading follow an app-language change`() {
+        val locale = mutableStateOf(Locale.ENGLISH)
+        val comedy = ExploreMoodChip("comedy_gold", CatalogR.string.mood_comedy_gold_title, "A good laugh")
+        state.value = state.value.copy(suggestedVibes = listOf(comedy))
+        show(locale = locale)
+        composeRule.onNodeWithText("A good laugh").assertIsDisplayed()
+        composeRule.runOnIdle { locale.value = Locale.GERMAN }
+        composeRule.onNodeWithText("Was zum Lachen").assertIsDisplayed()
+
+        // The open heading: the English title stays in the state (for analytics), the screen shows the app's language.
+        composeRule.runOnIdle {
+            state.value = state.value.copy(currentVibe = "A good laugh", currentVibeId = "comedy_gold", currentVibeTitleRes = comedy.titleRes, isSearching = true, searchResults = topicShows)
+        }
+        composeRule.onNodeWithText("Was zum Lachen").assertIsDisplayed()
+        composeRule.onNodeWithText("Comedy und Gespräche zum Abschalten").assertIsDisplayed()
+        composeRule.runOnIdle { locale.value = Locale.ENGLISH }
+        composeRule.onNodeWithText("A good laugh").assertIsDisplayed()
+        composeRule.onNodeWithText("Comedy and conversation for winding down").assertIsDisplayed()
+    }
+
+    private fun openTopic(title: String = "What's happening", vibeId: String? = "morning_news", iconName: String? = null) {
+        state.value = state.value.copy(currentVibe = title, currentVibeId = vibeId, currentVibeIcon = iconName, isSearching = true, searchResults = topicShows)
     }
 
     private fun startBackGesture(edge: Int, progress: Float) {
@@ -229,11 +275,18 @@ class ExploreTopicResultsTest {
         }
     }
 
-    private fun show(rtl: Boolean = false, fontScale: Float = 1f) {
+    private fun show(rtl: Boolean = false, fontScale: Float = 1f, locale: State<Locale>? = null) {
         composeRule.setContent {
+            // A language change: the screen's context, configuration and resources all follow it.
+            val base = LocalContext.current
+            val configuration = Configuration(LocalConfiguration.current).apply { locale?.value?.let(::setLocale) }
+            val localized = remember(locale?.value) { if (locale == null) base else base.createConfigurationContext(configuration) }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalDensity provides Density(1f, fontScale),
+                LocalConfiguration provides configuration,
+                LocalContext provides localized,
+                LocalResources provides localized.resources,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
@@ -247,7 +300,7 @@ class ExploreTopicResultsTest {
                         onTabSelected = { state.value = state.value.copy(selectedTab = it) },
                         onVibeSelected = { id, title ->
                             topicSelections.add(id to title)
-                            openTopic(title)
+                            openTopic(title, vibeId = id)
                         },
                         onClearVibe = {
                             backCalls++

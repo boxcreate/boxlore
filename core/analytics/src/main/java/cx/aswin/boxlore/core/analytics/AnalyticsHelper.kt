@@ -411,7 +411,9 @@ object AnalyticsHelper : Analytics {
 
     fun trackHomeHeroCarouselSwiped(maxCardIndexViewed: Int, totalCardsAvailable: Int,) = DiscoveryAnalyticsTracks.trackHomeHeroCarouselSwiped(maxCardIndexViewed, totalCardsAvailable)
 
-    fun trackCuratedBlockImpression(blockTitle: String, vibeIds: List<String>,) = DiscoveryAnalyticsTracks.trackCuratedBlockImpression(blockTitle, vibeIds)
+    /** A time-of-day row was shown; [sectionId] and [sectionSource] say which section it came from. */
+    fun trackCuratedBlockImpression(blockTitle: String, vibeIds: List<String>, sectionId: String? = null, sectionSource: String? = null,) =
+        DiscoveryAnalyticsTracks.trackCuratedBlockImpression(blockTitle, vibeIds, DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource))
 
     fun trackVideoSpotlightImpression(itemsCount: Int, podcastIds: List<String>,) = DiscoveryAnalyticsTracks.trackVideoSpotlightImpression(itemsCount, podcastIds)
 
@@ -429,7 +431,18 @@ object AnalyticsHelper : Analytics {
         episodeTitle,
     )
 
-    fun trackHomeRecommendationsImpression(recommendationsCount: Int, episodeIds: List<String>, timeBlockTitle: String?,) = DiscoveryAnalyticsTracks.trackHomeRecommendationsImpression(recommendationsCount, episodeIds, timeBlockTitle)
+    fun trackHomeRecommendationsImpression(
+        recommendationsCount: Int,
+        episodeIds: List<String>,
+        timeBlockTitle: String?,
+        sectionId: String? = null,
+        sectionSource: String? = null,
+    ) = DiscoveryAnalyticsTracks.trackHomeRecommendationsImpression(
+        recommendationsCount,
+        episodeIds,
+        timeBlockTitle,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
+    )
 
     fun trackHomeRecommendationCardTapped(
         episodeId: String,
@@ -438,6 +451,8 @@ object AnalyticsHelper : Analytics {
         podcastName: String?,
         positionIndex: Int,
         timeBlockTitle: String?,
+        sectionId: String? = null,
+        sectionSource: String? = null,
     ) = DiscoveryAnalyticsTracks.trackHomeRecommendationCardTapped(
         episodeId,
         episodeTitle,
@@ -445,6 +460,7 @@ object AnalyticsHelper : Analytics {
         podcastName,
         positionIndex,
         timeBlockTitle,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
     )
 
     fun trackExploreRecommendationsImpression(recommendationsCount: Int, episodeIds: List<String>,) = DiscoveryAnalyticsTracks.trackExploreRecommendationsImpression(recommendationsCount, episodeIds)
@@ -492,7 +508,20 @@ object AnalyticsHelper : Analytics {
         episodesClickedCount,
     )
 
-    fun trackCuratedCardTapped(podcastId: String, podcastName: String?, vibeId: String, positionIndex: Int,) = DiscoveryAnalyticsTracks.trackCuratedCardTapped(podcastId, podcastName, vibeId, positionIndex)
+    fun trackCuratedCardTapped(
+        podcastId: String,
+        podcastName: String?,
+        vibeId: String,
+        positionIndex: Int,
+        sectionId: String? = null,
+        sectionSource: String? = null,
+    ) = DiscoveryAnalyticsTracks.trackCuratedCardTapped(
+        podcastId,
+        podcastName,
+        vibeId,
+        positionIndex,
+        DiscoveryAnalyticsTracks.homeSectionProps(sectionId, sectionSource),
+    )
 
     fun trackEpisodeInfoScreenViewed(properties: Map<String, Any>) = DiscoveryAnalyticsTracks.trackEpisodeInfoScreenViewed(properties)
 
@@ -873,14 +902,16 @@ object AnalyticsHelper : Analytics {
         searchMode,
     )
 
-    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null,) = LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId)
+    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null,) =
+        LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId, messageId)
 
     fun trackNotificationTapped(
         notificationType: String = "unknown",
         podcastId: String? = null,
         episodeId: String? = null,
         targetRoute: String? = null,
-    ) = LibraryAnalyticsTracks.trackNotificationTapped(notificationType, podcastId, episodeId, targetRoute)
+        messageId: String? = null,
+    ) = LibraryAnalyticsTracks.trackNotificationTapped(notificationType, podcastId, episodeId, targetRoute, messageId)
 
     fun trackQueueModified(
         action: String,

@@ -2,15 +2,27 @@ package cx.aswin.boxlore.fcm
 
 import android.content.Context
 import cx.aswin.boxlore.BuildConfig
+import cx.aswin.boxlore.core.prefs.AnnouncementSchedule
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.ui.announcement.AnnouncementLayout
 import cx.aswin.boxlore.ui.announcement.resolveAnnouncementLayout
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 import java.net.URI
 
-internal fun ParsedFcmNotification.toAnnouncement() = Announcement(
-    title, body, route, imageUrl, actionLabel, showActionInApp, System.currentTimeMillis(), category,
-    presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl,
+/** The longest a message with an id may wait to show: 30 days from its start, else from when it arrived. */
+internal const val MAX_MESSAGE_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
+
+/**
+ * The stored in-app message; one with a `message_id` gets its window and show limit. Its end is at most
+ * [MAX_MESSAGE_WINDOW_MS] after its start, and a message without `ends_at` ends there.
+ */
+internal fun ParsedFcmNotification.toAnnouncement(nowMs: Long = System.currentTimeMillis()) = Announcement(
+    title, body, route, imageUrl, actionLabel, showActionInApp, nowMs, category,
+    presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl, style,
+    schedule = messageId?.let { id ->
+        val cap = (startsAtMs ?: nowMs) + MAX_MESSAGE_WINDOW_MS
+        AnnouncementSchedule(id, startsAtMs, (endsAtMs ?: cap).coerceAtMost(cap), maxShows)
+    },
 )
 
 internal fun isReleaseAnnouncement(announcement: Announcement): Boolean = announcement.releaseAlert ?: (resolveAnnouncementLayout(announcement.category) == AnnouncementLayout.WhatsNew)
@@ -75,3 +87,7 @@ internal fun pushAnnouncementTarget(notification: ParsedFcmNotification): String
 }
 
 internal fun shouldDismissAnnouncementForAction(announcement: Announcement, route: String): Boolean = !isReleaseAnnouncement(announcement) || isUpdaterAnnouncementAction(announcement, route)
+
+/** Clears a card after its button only when the button opened something and the dismissal rules agree. */
+internal fun clearsAnnouncementAfterAction(announcement: Announcement, route: String, opened: Boolean): Boolean =
+    opened && shouldDismissAnnouncementForAction(announcement, route)

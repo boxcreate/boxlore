@@ -33,8 +33,10 @@ class PushTargetRouteAllowlistBranchesTest {
             "explore",
             "library",
             "settings",
-            "debug",
             "onboarding",
+            "echo",
+            "player",
+            "briefing",
             "library/liked",
             "library/history",
             "library/downloads",
@@ -52,9 +54,16 @@ class PushTargetRouteAllowlistBranchesTest {
         assertTrue(PushTargetRouteAllowlist.isAllowed("episode/xyz"))
         assertTrue(PushTargetRouteAllowlist.isAllowed("settings?section=playback"))
         assertTrue(PushTargetRouteAllowlist.isAllowed("explore?query=tech"))
-        assertTrue(PushTargetRouteAllowlist.isAllowed("briefing"))
-        assertTrue(PushTargetRouteAllowlist.isAllowed("briefing/today"))
+        assertTrue(PushTargetRouteAllowlist.isAllowed("briefing?region=us"))
+        assertTrue(PushTargetRouteAllowlist.isAllowed("player?panel=x"))
         assertTrue(PushTargetRouteAllowlist.isAllowed("library/anything-else"))
+    }
+
+    @Test
+    fun debugAndLookalikeRoutesAreNeverAllowed() {
+        listOf("debug", "briefingX", "briefing/today", "playerX", "echo/start").forEach { route ->
+            assertFalse("expected $route rejected", PushTargetRouteAllowlist.isAllowed(route))
+        }
     }
 
     @Test

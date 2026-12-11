@@ -14,13 +14,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
+import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
+import cx.aswin.boxlore.core.designsystem.components.PromptSheetShowing
 import cx.aswin.boxlore.core.designsystem.links.startFirstAvailable
 import cx.aswin.boxlore.feature.home.components.NpsSurveySheet
 
 /**
  * Shows [controller]'s survey over Home. A decided survey is checked again as it appears: it waits while
- * something plays, is dropped once its finish moment has passed ([nowMs]), and counts as shown only once
- * Home is resumed with the sheet on screen.
+ * something plays or boxlore's message sheet is up ([LocalMessageSheetUp]), is dropped once its finish
+ * moment has passed ([nowMs]), and counts as shown only once Home is resumed with the sheet on screen.
+ * While it shows, the next message waits ([PromptSheetShowing]).
  */
 @Composable
 internal fun NpsSurveyHost(controller: NpsSurveyController, isPlaying: Boolean, nowMs: () -> Long = System::currentTimeMillis) {
@@ -31,6 +34,7 @@ internal fun NpsSurveyHost(controller: NpsSurveyController, isPlaying: Boolean, 
         return
     }
     if (!current.manual && isPlaying && !controller.wasDisplayed) return
+    if (LocalMessageSheetUp.current && !controller.wasDisplayed) return
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, current.submissionId) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { controller.onDisplayed() }
@@ -39,6 +43,7 @@ internal fun NpsSurveyHost(controller: NpsSurveyController, isPlaying: Boolean, 
     val configuration = LocalConfiguration.current
     val resources = context.resources
     val copy = controller.copy ?: return
+    PromptSheetShowing()
     NpsSurveySheet(
         session = current,
         copy = remember(copy, configuration) { copy.withStrings(resources::getString) },

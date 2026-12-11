@@ -23,6 +23,7 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneWidth
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -42,7 +43,7 @@ class ExploreSearchRequestTest {
     private val state = mutableStateOf(
         ExploreUiState.Success(
             selectedTab = 1,
-            suggestedVibes = listOf("morning_news" to "What's happening"),
+            suggestedVibes = listOf(ExploreMoodChip("morning_news", null, "What's happening")),
             trending = List(12) { Podcast("show_$it", "Show $it", "Host $it", "") },
         ),
     )
