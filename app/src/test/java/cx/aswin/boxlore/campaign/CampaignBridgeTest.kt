@@ -85,6 +85,7 @@ class CampaignBridgeTest {
         assertEquals(CampaignBridgeResult.DROPPED, send(call("hello", """{"kind":"page","campaignId":"ipl-2027"}"""), url = "https://boxlore.in/share?type=podcast&id=1"))
         assertEquals(CampaignBridgeResult.DROPPED, send(call("hello", """{"kind":"page","campaignId":"ipl-2027"}"""), url = "https://boxlore.in/c/other/"))
         assertEquals(CampaignBridgeResult.DROPPED, send(call("hello", """{"kind":"page","campaignId":"ipl-2027"}"""), url = "https://boxlore.in:8443/c/ipl-2027/"))
+        assertEquals(CampaignBridgeResult.DROPPED, send(call("hello", """{"kind":"page","campaignId":"ipl-2027"}"""), url = PLAIN_PAGE))
         assertNull(bridge.pageKind)
     }
 
@@ -303,6 +304,41 @@ class CampaignBridgeTest {
     }
 
     @Test
+    fun `a plain page never gets the bridge and shows once it has loaded, with the same failure states`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val events = RecordingCampaignEvents()
+        val pages = FakeCampaignPages()
+        val session = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events) { now }
+        session.attach(context)
+        session.start(online = true)
+        val page = pages.created.single()
+        assertFalse(page.bridged)
+
+        page.listener.onMainFrameStarted()
+        page.hello()
+        page.ready()
+        assertTrue(page.sent.isEmpty())
+        assertEquals(CampaignPageStatus.LOADING, session.state.value)
+        page.listener.onMainFrameFinished()
+        assertEquals(CampaignPageStatus.READY, session.state.value)
+        session.bindHost(RecordingCampaignHost())
+        page.listener.onActivation()
+        page.post(call("openScreen", """{"screen":"podcast","id":"9"}"""))
+        assertTrue(page.sent.isEmpty())
+
+        session.retry(context, online = false)
+        page.listener.onMainFrameFailed(CampaignFailure.OFFLINE)
+        page.listener.onMainFrameFinished()
+        assertEquals(CampaignPageStatus.OFFLINE, session.state.value)
+        session.retry(context, online = true)
+        scope.advanceTimeBy(CampaignPageSession.LOAD_TIMEOUT_MS + 1)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.ERROR, session.state.value)
+        assertEquals(listOf(CampaignFailure.OFFLINE), events.failures)
+    }
+
+    @Test
     fun `page actions reach only a bound host`() {
         val scope = TestScope(StandardTestDispatcher())
         val pages = FakeCampaignPages()
@@ -310,6 +346,7 @@ class CampaignBridgeTest {
         session.attach(ApplicationProvider.getApplicationContext())
         session.start(online = true)
         val page = pages.created.single()
+        assertTrue(page.bridged)
         page.handshake()
         page.listener.onActivation()
         page.post(call("openScreen", """{"screen":"podcast","id":"9"}"""))
@@ -324,5 +361,6 @@ class CampaignBridgeTest {
 
     private companion object {
         const val PAGE = "https://boxlore.in/c/ipl-2027/"
+        const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
     }
 }

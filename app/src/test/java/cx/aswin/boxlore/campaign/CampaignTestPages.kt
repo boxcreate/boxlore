@@ -7,13 +7,13 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignPageSignal
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 
-/** A campaign as the core hands it to the route. */
-internal fun testCampaign(id: String = "ipl-2027", rev: Int = 1): ActiveCampaign =
+/** A campaign as the core hands it to the route; [pageUrl] outside `/c/<id>/` makes a plain page. */
+internal fun testCampaign(id: String = "ipl-2027", rev: Int = 1, pageUrl: String = "https://boxlore.in/c/$id/"): ActiveCampaign =
     ActiveCampaign(
         key = CampaignSpecKey(id, rev, "d".repeat(64)),
         logo = null,
         hero = null,
-        pageUrl = "https://boxlore.in/c/$id/",
+        pageUrl = pageUrl,
         presentation = CampaignPresentation.FULLSCREEN,
         pageTitle = "Best podcasts for this IPL",
     )
@@ -23,13 +23,14 @@ internal class FakeCampaignPages : CampaignPageFactory {
     val created = mutableListOf<FakeCampaignPage>()
     var failCreation = false
 
-    override fun create(context: Context, listener: CampaignPageListener): CampaignPage {
+    override fun create(context: Context, listener: CampaignPageListener, bridged: Boolean): CampaignPage {
         check(!failCreation) { "no web view" }
-        return FakeCampaignPage(View(context), listener).also { created += it }
+        return FakeCampaignPage(View(context), listener, bridged).also { created += it }
     }
 }
 
-internal class FakeCampaignPage(override val view: View, val listener: CampaignPageListener) : CampaignPage {
+/** [bridged]: whether the page was built with the bridge and the shell. */
+internal class FakeCampaignPage(override val view: View, val listener: CampaignPageListener, val bridged: Boolean) : CampaignPage {
     /** Each load as (environment JSON, cache only); a load registers the document-start shell again. */
     val loads = mutableListOf<Pair<String, Boolean>>()
     val rebinds = mutableListOf<Context>()

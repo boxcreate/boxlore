@@ -53,7 +53,8 @@ import java.util.Locale
 
 /**
  * Shows one campaign page in its route: the native placeholder until the page says hello and
- * ready, then the page; or a native offline, error, ended or unavailable state. The page view
+ * ready (a plain page: until it has loaded), then the page; or a native offline, error, ended or
+ * unavailable state. The page view
  * comes from [session], so this host can be recomposed, resized, folded, moved between panes or
  * recreated with the Activity and the page keeps its state.
  *
