@@ -557,6 +557,30 @@ class HeroPromoCarouselTest {
         assertEquals(0, sections.heroIndex.intValue)
     }
 
+    @Test fun `Marquee's slide hidden from the last page comes back with the listener on it after Undo, unless they moved`() {
+        // The × hides the slide at the end and the pager falls back to the last show by itself.
+        style.value = HeroCardStyle.MARQUEE
+        promo.value = promo(CampaignHeroPosition.FIRST, atEnd = true)
+        sections.heroIndex.intValue = items.size
+        render()
+        assertEquals("Marquee on the slide", PROMO, shownInOrder().first())
+        promo.value = null
+        composeRule.waitForIdle()
+        assertEquals("hidden: the last show", "Show 4", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.FIRST, atEnd = true)
+        composeRule.waitForIdle()
+        assertEquals("Undo: back on the slide", PROMO, shownInOrder().first())
+
+        promo.value = null
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals("Show 3", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.FIRST, atEnd = true)
+        composeRule.waitForIdle()
+        assertEquals("Undo after a move: where they went", "Show 3", shownInOrder().first())
+    }
+
     /**
      * The slide comes, goes, returns and moves behind Resume at boundaries while the listener is on
      * Show 1: their card stays the same.

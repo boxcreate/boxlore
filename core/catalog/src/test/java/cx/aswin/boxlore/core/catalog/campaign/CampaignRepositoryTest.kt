@@ -14,6 +14,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -86,6 +92,36 @@ class CampaignRepositoryTest {
 
     /** A fresh Activity: a presentation boundary. */
     private suspend fun CampaignRepository.boundary() = onActivityCreated(restoredState = false)
+
+    private val CampaignRepository.shownKey: CampaignSpecKey get() = requireNotNull(activeCampaign.value).key
+
+    /** Home's count, × and open for the campaign on screen now, at this boundary. */
+    private suspend fun CampaignRepository.noteHeroSeen() = noteHeroSeen(shownKey, boundaries.value.number)
+
+    private suspend fun CampaignRepository.close(surface: CampaignSurface) = close(surface, shownKey, boundaries.value.number)
+
+    private suspend fun CampaignRepository.markOpened() = markOpened(shownKey)
+
+    /** Every state write fails until [allowWrites], as on a full disk. */
+    private fun blockWrites() {
+        val stateFile = File(dir, CampaignStore.FILE_NAME).apply { delete() }
+        File(stateFile, "blocker").apply { parentFile.mkdirs() }.writeText("x")
+    }
+
+    private fun allowWrites() {
+        File(dir, CampaignStore.FILE_NAME).deleteRecursively()
+    }
+
+    /** [payload] as another campaign: its id, and its files under that id. */
+    @Suppress("UNCHECKED_CAST")
+    private fun otherCampaign(payload: MutableMap<String, Any?>): MutableMap<String, Any?> = renamed(payload) as MutableMap<String, Any?>
+
+    private fun renamed(value: Any?): Any? = when (value) {
+        is String -> value.replace(CampaignFixtures.ID, OTHER_ID)
+        is Map<*, *> -> value.entries.associateTo(mutableMapOf<String, Any?>()) { (key, item) -> key as String to renamed(item) }
+        is List<*> -> value.map(::renamed).toMutableList()
+        else -> value
+    }
 
     private suspend fun CampaignRepository.status(digest: String) = snapshot().records.single { it.key.digest == digest }.status
 
@@ -541,6 +577,23 @@ class CampaignRepositoryTest {
     }
 
     @Test
+    fun theCapIsReportedOncePerCampaignEvenWhenALaterRevRaisesIt() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(listed = false, rules = mapOf("maxSessions" to 1.0, "afterCap" to "end")))
+        assertNotNull(repository.noteHeroSeen(), "session 1 reaches the cap")
+        repository.boundary()
+        assertEquals(CampaignHeroOutcome.END, repository.presence.value?.hero)
+
+        repository.armAndShow(withPill(spec(rev = 2), listed = false, rules = mapOf("maxSessions" to 3.0, "afterCap" to "end")))
+        repeat(2) {
+            assertNull(repository.noteHeroSeen(), "the raised limit counts on, and never reports the cap again")
+            repository.boundary()
+        }
+        assertEquals(3, repository.snapshot().listeners.getValue(CampaignFixtures.ID).sessions, "the count carries across revs")
+        assertTrue(repository().snapshot().listeners.getValue(CampaignFixtures.ID).capReported, "kept for the next launch")
+    }
+
+    @Test
     fun anOpenMovesTheHeroAtTheNextBoundaryAndItNeverMovesBack() = runTest {
         val repository = repository()
         repository.armAndShow(withPill(rules = mapOf("maxSessions" to 1.0, "afterCap" to "hide")))
@@ -597,6 +650,50 @@ class CampaignRepositoryTest {
     }
 
     @Test
+    fun aCountCloseOrUndoThatCantBeSavedChangesNothingAndCanBeTriedAgain() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(rules = mapOf("maxSessions" to 1.0, "onClose" to "end")))
+        blockWrites()
+        assertNull(repository.close(CampaignSurface.HERO), "not saved: nothing moves")
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
+        assertNull(repository.noteHeroSeen(), "not saved: not counted")
+        allowWrites()
+
+        assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.PILL)?.outcome)
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero, "the failed × never applies with a later one")
+        assertEquals(repository.shownKey, repository.noteHeroSeen(), "the session counts once saving works")
+        assertEquals(CampaignHeroOutcome.END, repository.close(CampaignSurface.HERO)?.outcome)
+        blockWrites()
+        assertFalse(repository.undoClose(CampaignSurface.HERO))
+        assertEquals(CampaignHeroOutcome.END, repository.presence.value?.hero)
+        allowWrites()
+        assertTrue(repository.undoClose(CampaignSurface.HERO), "its Undo stays for another try")
+        assertEquals(CampaignHeroOutcome.FIRST, repository.presence.value?.hero)
+    }
+
+    @Test
+    fun aCountOrCloseFromBeforeABoundaryChangesNothingAndAnOpenMarksTheCampaignOpened() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(rules = mapOf("maxSessions" to 1.0)))
+        val first = repository.shownKey
+        val firstBoundary = repository.boundaries.value.number
+        repository.armAndShow(otherCampaign(withPill(rules = mapOf("maxSessions" to 1.0))))
+        val second = repository.shownKey
+
+        assertNull(repository.noteHeroSeen(first, firstBoundary), "the campaign Home showed is gone")
+        assertNull(repository.close(CampaignSurface.HERO, first, firstBoundary))
+        assertNull(repository.close(CampaignSurface.PILL, second, firstBoundary), "a tap from before this boundary")
+        assertEquals(CampaignPresence(second, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.HIDE), repository.presence.value)
+        val untouched = CampaignListener()
+        assertEquals(untouched, repository.snapshot().listeners[OTHER_ID] ?: untouched, "nothing counted or closed for the new campaign")
+
+        repository.markOpened(first)
+        assertTrue(repository.snapshot().listeners.getValue(CampaignFixtures.ID).opened, "the campaign whose page opened")
+        assertEquals(untouched, repository.snapshot().listeners[OTHER_ID] ?: untouched)
+        assertEquals(second, repository.noteHeroSeen(second, repository.boundaries.value.number), "its own count still counts")
+    }
+
+    @Test
     fun listenerStateFollowsTheCampaignIdAcrossRevsAndGoesWithItsRecords() = runTest {
         val repository = repository()
         repository.armAndShow(withPill())
@@ -611,6 +708,20 @@ class CampaignRepositoryTest {
         val stored = repository().snapshot().listeners[CampaignFixtures.ID]
         assertEquals(CampaignListener(sessions = 1, opened = true, hero = CampaignHeroOutcome.HIDE, pillHidden = true), stored, "as the next launch reads it")
 
+        // A field this build can't read is its default; the rest of the state stays.
+        val stateFile = File(dir, CampaignStore.FILE_NAME)
+        val encoded = Json.parseToJsonElement(stateFile.readText()).jsonObject
+        val malformed = buildJsonObject {
+            put("sessions", 2)
+            put("opened", buildJsonObject {})
+            put("hero", "end")
+            put("pillHidden", buildJsonArray {})
+        }
+        stateFile.writeText(JsonObject(encoded + ("listeners" to buildJsonObject { put(CampaignFixtures.ID, malformed) })).toString())
+        val reread = repository().snapshot()
+        assertEquals(CampaignListener(sessions = 2, hero = CampaignHeroOutcome.END), reread.listeners[CampaignFixtures.ID])
+        assertEquals(repository.snapshot().records.map { it.key }, reread.records.map { it.key }, "the records stay")
+
         repository.onFlagsLoaded(CampaignFlagRead.Off)
         now = ENDS_AT_MS + TimeUnit.DAYS.toMillis(7)
         repository.boundary()
@@ -619,7 +730,27 @@ class CampaignRepositoryTest {
         assertTrue(repository.snapshot().listeners.isEmpty(), "pruned with the campaign")
     }
 
+    @Test
+    fun theCampaignOnScreenKeepsItsListenerStateAfterANewerOneArmsUntilItLeaves() = runTest {
+        val repository = repository()
+        repository.armAndShow(withPill(rules = mapOf("onClose" to "pill")))
+        repository.close(CampaignSurface.PILL)
+        assertEquals(CampaignHeroOutcome.HIDE, repository.presence.value?.heroOnClose, "no pill left to move into")
+
+        // Another campaign arms with no boundary: the first one's record goes, but it stays on screen.
+        repository.onFlagsLoaded(read(otherCampaign(withPill())))
+        repository.runPendingWork()
+        repository.runPendingWork()
+        assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.HERO)?.outcome, "its pill's × still stands")
+        assertFalse(repository.presence.value!!.pill)
+
+        repository.boundary()
+        repository.runPendingWork()
+        assertEquals(setOf(OTHER_ID), repository.snapshot().listeners.keys, "released once it left the screen")
+    }
+
     private companion object {
         val RETURN_MS = CampaignRepository.AWAY_BOUNDARY_MS
+        const val OTHER_ID = "wpl-2027"
     }
 }

@@ -44,14 +44,17 @@ internal fun collectHomeCampaignState(campaigns: HomeCampaigns?): HomeCampaignSt
 }
 
 /**
- * Home's campaign actions for [campaign], the one shown since the last boundary: opening its page,
- * reporting showings, counting the hero's sessions in [campaigns], and a × that applies at once and
- * offers Undo on [snackbar] ("Hidden from Home", "Moved to the end" or "Moved further down Home").
+ * Home's campaign actions for [campaign], the one shown since the last boundary (number [boundary]):
+ * opening its page, reporting showings, counting the hero's sessions in [campaigns], and a × that
+ * applies at once and offers Undo on [snackbar] ("Hidden from Home", "Moved to the end" or "Moved
+ * further down Home"). A count or × carries the campaign and boundary Home showed, so one that
+ * reaches the repository after the next boundary changes nothing.
  */
 @Composable
 internal fun rememberHomeCampaignActions(
     campaign: ActiveCampaign?,
     campaigns: HomeCampaigns?,
+    boundary: Int,
     onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit,
     onCampaignShown: (CampaignEntry) -> Unit,
     snackbar: SnackbarHostState,
@@ -60,21 +63,24 @@ internal fun rememberHomeCampaignActions(
     val resources = LocalResources.current
     val open by rememberUpdatedState(onOpenCampaign)
     val shown by rememberUpdatedState(onCampaignShown)
-    return remember(campaign, campaigns, scope, resources, snackbar) {
+    return remember(campaign, campaigns, boundary, scope, resources, snackbar) {
+        val key = campaign?.key
         HomeCampaignActions(
             onOpen = { entry -> campaign?.let { open(it, entry) } },
             onShown = { entry -> shown(entry) },
-            onHeroSeen = { campaigns?.let { source -> scope.launch(Dispatchers.IO) { source.noteHeroSeen() } } },
+            onHeroSeen = {
+                if (campaigns != null && key != null) scope.launch(Dispatchers.IO) { campaigns.noteHeroSeen(key, boundary) }
+            },
             onClose = { surface ->
-                campaigns?.let { source ->
+                if (campaigns != null && key != null) {
                     scope.launch {
-                        val outcome = withContext(Dispatchers.IO) { source.close(surface) } ?: return@launch
+                        val outcome = withContext(Dispatchers.IO) { campaigns.close(surface, key, boundary) } ?: return@launch
                         val result = snackbar.showSnackbar(
                             resources.getString(closedMessageRes(outcome)),
                             actionLabel = resources.getString(R.string.home_campaign_undo),
                             duration = SnackbarDuration.Short,
                         )
-                        if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { source.undoClose(surface) }
+                        if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { campaigns.undoClose(surface) }
                     }
                 }
             },

@@ -394,7 +394,7 @@ fun HomeRoute(
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
     // Where the hero is and whether the pill shows: at boundaries, and at once after a ×.
     val campaignState = collectHomeCampaignState(campaigns)
-    val campaignActions = rememberHomeCampaignActions(campaign, campaigns, onOpenCampaign, onCampaignShown, snackbarHostState)
+    val campaignActions = rememberHomeCampaignActions(campaign, campaigns, campaignState.boundary, onOpenCampaign, onCampaignShown, snackbarHostState)
     val heroPromo = rememberHeroPromo(campaign, campaignState.presence, campaignActions, campaignState.boundary)
     val homePill = rememberHomePill(campaign, campaignState.presence, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +41,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveMotion
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
@@ -130,8 +129,9 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
                 .onScreenChanged { onScreen = it }
                 .testTag(PillTags.PILL),
         ) {
+            // COMPACT's words set its height, so large text grows the pill; ART and ART_TEXT stay 72dp.
             Box(
-                Modifier.matchParentSize().clip(PillShape).background(background)
+                Modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier.matchParentSize()).clip(PillShape).background(background)
                     .then(if (stroke) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, PillShape) else Modifier)
                     .clearAndSetSemantics {
                         role = Role.Button
@@ -152,10 +152,13 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            // The art's pixels never mirror, so ART and ART_TEXT keep the × on the art's right in right-to-left
+            // too, clear of the words drawn in it; COMPACT mirrors as a whole.
+            val closePlace = if (compact) Modifier.align(Alignment.CenterEnd).padding(end = CloseEndPadding) else Modifier.align(AbsoluteAlignment.CenterRight).absolutePadding(right = CloseEndPadding)
             CampaignCloseButton(
                 label = stringResource(R.string.home_campaign_close_hide, model.label),
                 onClick = pill.onClose,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = CloseEndPadding).testTag(CampaignCloseTags.PILL),
+                modifier = closePlace.testTag(CampaignCloseTags.PILL),
             )
         }
     }
@@ -179,12 +182,7 @@ private fun PillArtText(pill: HomePill, geometry: PillGeometry, cue: PromoMotion
     val scrimEnd = requireNotNull(geometry.scrimEnd)
     val edgeColor = Color(edge or OPAQUE)
     val solidShare = scrimEnd / (scrimEnd + ScrimFade)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val stops = if (rtl) {
-        arrayOf(0f to Color.Transparent, (1f - solidShare) to edgeColor, 1f to edgeColor)
-    } else {
-        arrayOf(0f to edgeColor, solidShare to edgeColor, 1f to Color.Transparent)
-    }
+    val stops = arrayOf(0f to edgeColor, solidShare to edgeColor, 1f to Color.Transparent)
     Box(Modifier.pillBox(PillBox(0f, 0f, scrimEnd + ScrimFade, CampaignPillFit.HEIGHT)).background(Brush.horizontalGradient(*stops)))
     val textColor = Color(PillContrast.textColor(edge, model.textColor) or OPAQUE)
     PillWords(model.title.orEmpty(), model.subtitle, textColor, textColor, maxTitleLines = 1, Modifier.pillBox(requireNotNull(geometry.text)))
@@ -216,7 +214,7 @@ private fun PillCompact(pill: HomePill, cue: PromoMotionCue, dark: Boolean) {
 @Composable
 @Suppress("LongParameterList")
 private fun PillWords(title: String, subtitle: String?, titleColor: Color, subtitleColor: Color, maxTitleLines: Int, modifier: Modifier) {
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+    Column(modifier, verticalArrangement = Arrangement.Center) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor, maxLines = maxTitleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(PillTags.TITLE))
         subtitle?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -253,12 +251,15 @@ private fun ReportPillShown(pill: HomePill, onScreen: () -> Boolean) {
     }
 }
 
-/** Measures this element at [box]'s size and places it at [box]'s start offset, mirrored for right-to-left. */
+/**
+ * Measures this element at [box]'s size and places it [box]'s x from the left edge, in right-to-left
+ * too: the art's pixels don't mirror, so its words, the scrim and the × keep the art's own sides.
+ */
 private fun Modifier.pillBox(box: PillBox): Modifier = layout { measurable, constraints ->
     val width = box.width.dp.roundToPx().coerceAtLeast(0)
     val height = box.height.dp.roundToPx().coerceAtLeast(0)
     val placeable = measurable.measure(Constraints.fixed(width, height))
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(box.x.dp.roundToPx(), box.y.dp.roundToPx()) }
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(box.x.dp.roundToPx(), box.y.dp.roundToPx()) }
 }
 
 private const val OPAQUE = -0x1000000

@@ -7,6 +7,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
 import kotlinx.coroutines.flow.StateFlow
@@ -30,13 +31,13 @@ internal class AppHomeCampaigns(
 
     override suspend fun noteHint(event: CampaignHint): Boolean = campaigns.noteHint(event)
 
-    // The repository returns the campaign it acted on, so a boundary meanwhile never names another one.
-    override suspend fun noteHeroSeen() {
-        campaigns.noteHeroSeen()?.let { key -> onCapped(key.id, key.rev) }
+    // The repository acts only on the campaign and boundary Home showed, and returns the one it acted on.
+    override suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int) {
+        campaigns.noteHeroSeen(key, boundary)?.let { counted -> onCapped(counted.id, counted.rev) }
     }
 
-    override suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? {
-        val closed = campaigns.close(surface) ?: return null
+    override suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome? {
+        val closed = campaigns.close(surface, key, boundary) ?: return null
         onHidden(closed.key.id, closed.key.rev, surface.wire, closed.outcome.wire)
         return closed.outcome
     }

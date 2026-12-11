@@ -74,7 +74,7 @@ internal fun rememberHomePill(campaign: ActiveCampaign?, presence: CampaignPrese
             key = key,
             pill = pill,
             art = decoded,
-            // Kept with the decoded art: the animation plays once per campaign version in this run.
+            // Kept per campaign version apart from the decoded art: the animation plays once in this run, even after A, B, A.
             plays = HomePillArtCache.plays(key),
             onOpen = { current.onOpen(CampaignEntry.PILL) },
             onShown = { current.onShown(CampaignEntry.PILL) },
@@ -84,23 +84,32 @@ internal fun rememberHomePill(campaign: ActiveCampaign?, presence: CampaignPrese
 }
 
 /**
- * Decodes the pill's files once per campaign version and keeps the last, with whether its animation
- * has played ([HeroPromoPlays]), so coming back to Home, a resize or a fold never decodes or plays it
- * again. A pill whose still fails to decode is remembered as failed: it stays out until the campaign changes.
+ * Decodes the pill's files once per campaign version and keeps the last, so coming back to Home, a
+ * resize or a fold never decodes it again. Whether its animation has played ([HeroPromoPlays]) is
+ * kept per key for the last few keys, apart from the one decoded art, so a campaign that comes back
+ * (A, B, A) never plays again. A pill whose still fails to decode is remembered as failed: it stays
+ * out until the campaign changes.
  */
 internal object HomePillArtCache {
-    private class Entry(val key: String, val art: HomePillArt?, val plays: HeroPromoPlays = HeroPromoPlays())
+    private class Entry(val key: String, val art: HomePillArt?)
 
     @Volatile private var last: Entry? = null
 
+    private val plays = object : LinkedHashMap<String, HeroPromoPlays>(PLAYS_KEPT, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HeroPromoPlays>?) = size > PLAYS_KEPT
+    }
+
     /** The longest side a pill still is decoded at: its widest allowed art. */
     private const val MAX_PILL_PX = 2048
+    private const val PLAYS_KEPT = 8
+    private const val LOAD_FACTOR = 0.75f
 
     fun keyOf(campaign: ActiveCampaign): String? = campaign.pill?.let { pill -> "${campaign.key.digest}|${pill.files.joinToString("|") { it.path }}" }
 
     fun get(key: String): HomePillArt? = last?.takeIf { it.key == key }?.art
 
-    fun plays(key: String): HeroPromoPlays = last?.takeIf { it.key == key }?.plays ?: HeroPromoPlays()
+    /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
+    fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
 
     suspend fun load(key: String, pill: ActiveCampaign.Pill): HomePillArt? {
         last?.takeIf { it.key == key }?.let { return it.art }

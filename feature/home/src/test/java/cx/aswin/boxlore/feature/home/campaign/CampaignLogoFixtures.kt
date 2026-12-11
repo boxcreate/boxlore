@@ -70,12 +70,17 @@ internal class FakeHomeCampaigns : HomeCampaigns {
     val closes = mutableListOf<CampaignSurface>()
     val undos = mutableListOf<CampaignSurface>()
 
-    override suspend fun noteHeroSeen() {
+    /** The campaign id and boundary number each count and × carried, as `seen|id|boundary` or `close|surface|id|boundary`. */
+    val carried = mutableListOf<String>()
+
+    override suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int) {
         heroSeen++
+        carried += "seen|${key.id}|$boundary"
     }
 
-    override suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? {
+    override suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome? {
         closes += surface
+        carried += "close|${surface.wire}|${key.id}|$boundary"
         val shown = presence.value ?: return null
         val outcome = if (surface == CampaignSurface.HERO) shown.heroOnClose else CampaignHeroOutcome.HIDE
         presence.value = if (surface == CampaignSurface.HERO) shown.copy(hero = outcome, pill = shown.pill || outcome == CampaignHeroOutcome.PILL) else shown.copy(pill = false)

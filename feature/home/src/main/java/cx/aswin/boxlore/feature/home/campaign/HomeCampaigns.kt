@@ -17,6 +17,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +37,17 @@ interface HomeCampaigns {
     /** Counts a tap hint or a tap; true when the hint may show ([CampaignHint.SHOWING] within the limit). */
     suspend fun noteHint(event: CampaignHint): Boolean
 
-    /** The hero was the main card on screen with Home resumed; counts this session toward its cap once. */
-    suspend fun noteHeroSeen()
+    /**
+     * The hero of [key], shown at boundary number [boundary], was the main card on screen with Home
+     * resumed; counts this session toward its cap once, and nothing once a boundary came since.
+     */
+    suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int)
 
-    /** [surface]'s ×, applied at once; where it went, or null when nothing changed. */
-    suspend fun close(surface: CampaignSurface): CampaignHeroOutcome?
+    /**
+     * [surface]'s × on [key], shown at boundary number [boundary], applied at once; where it went, or
+     * null when nothing changed (a boundary came since the tap included).
+     */
+    suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome?
 
     /** Reverses [surface]'s last ×, leaving the other element's; false when there is none to reverse. */
     suspend fun undoClose(surface: CampaignSurface): Boolean

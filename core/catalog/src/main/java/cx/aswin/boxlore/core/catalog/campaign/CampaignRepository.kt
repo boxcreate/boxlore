@@ -157,43 +157,45 @@ class CampaignRepository(
         }
 
     /**
-     * The active campaign's hero was the main card on screen. Counts this session toward its
-     * `maxSessions` once; returns that campaign's key only for the count that reaches it (the cap
-     * applies from the next boundary), so the caller reports the campaign it counted even when a
-     * boundary changes the active one meanwhile.
+     * The hero of [key], shown at boundary number [boundary], was the main card on screen. Counts this
+     * session toward its `maxSessions` once; returns [key] only for the count that first reaches it
+     * (the cap applies from the next boundary). Nothing counts when a boundary came meanwhile (another
+     * campaign, or a new session of this one, is on screen now) or the count can't be saved.
      */
-    suspend fun noteHeroSeen(): CampaignSpecKey? =
+    suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int): CampaignSpecKey? =
         mutex.withLock {
-            val record = activeRecord ?: return@withLock null
-            val number = boundary.value.number
-            if (number == heroCountedAt || shownPresence.value?.heroShown != true) return@withLock null
-            heroCountedAt = number
+            val record = presented(key, boundary) ?: return@withLock null
+            if (boundary == heroCountedAt || shownPresence.value?.heroShown != true) return@withLock null
             val seen = CampaignListenerRules.seen(record.spec, listenerOf(record))
-            saveListener(record, seen.listener)
+            if (!saveListener(record.key, seen.listener)) return@withLock null
+            heroCountedAt = boundary
             record.key.takeIf { seen.capped }
         }
 
-    /** The active campaign's page was opened (from any entry); its hero's `afterOpen` applies from the next boundary. */
-    suspend fun markOpened() {
+    /**
+     * The page of [key] was opened (from any entry); its hero's `afterOpen` applies from the next
+     * boundary. Marks that campaign even when a boundary brought another one meanwhile.
+     */
+    suspend fun markOpened(key: CampaignSpecKey) {
         mutex.withLock {
-            val record = activeRecord ?: return@withLock
-            val listener = listenerOf(record)
-            if (!listener.opened) saveListener(record, listener.copy(opened = true))
+            val listener = state().listeners[key.id] ?: CampaignListener()
+            if (!listener.opened) saveListener(key, listener.copy(opened = true))
         }
     }
 
     /**
-     * [surface]'s × on the active campaign, applied at once: the hero goes where its `onClose` says, the
-     * pill hides for good. Returns the campaign it closed and where the element went (the pill's is
-     * [CampaignHeroOutcome.HIDE]), or null when it isn't showing or the × changes nothing. [undoClose]
-     * with the same [surface] reverses it.
+     * [surface]'s × on [key], shown at boundary number [boundary], applied at once: the hero goes where
+     * its `onClose` says, the pill hides for good. Returns the campaign it closed and where the element
+     * went (the pill's is [CampaignHeroOutcome.HIDE]), or null when it isn't showing, the × changes
+     * nothing, a boundary came since the tap, or the change can't be saved (nothing moves then).
+     * [undoClose] with the same [surface] reverses it.
      */
-    suspend fun close(surface: CampaignSurface): CampaignClosed? =
+    suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignClosed? =
         mutex.withLock {
-            val record = activeRecord ?: return@withLock null
+            val record = presented(key, boundary) ?: return@withLock null
             val before = listenerOf(record)
             val after = CampaignListenerRules.close(record.spec, before, surface) ?: return@withLock null
-            saveListener(record, after)
+            if (!saveListener(record.key, after)) return@withLock null
             undo = undo + (surface to (record.key.id to before))
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, after)
             CampaignClosed(record.key, if (surface == CampaignSurface.HERO) after.hero else CampaignHeroOutcome.HIDE)
@@ -201,19 +203,20 @@ class CampaignRepository(
 
     /**
      * Reverses [surface]'s last [close] of this boundary, and only what that × changed, so the other
-     * element's × stands; false when there is none.
+     * element's × stands; false when there is none, or when the reversal can't be saved (its Undo
+     * stays for another try).
      */
     suspend fun undoClose(surface: CampaignSurface): Boolean =
         mutex.withLock {
             val record = activeRecord ?: return@withLock false
             val before = undo[surface]?.takeIf { it.first == record.key.id }?.second ?: return@withLock false
-            undo = undo - surface
             val current = listenerOf(record)
             val restored = when (surface) {
                 CampaignSurface.HERO -> current.copy(hero = before.hero)
                 CampaignSurface.PILL -> current.copy(pillHidden = before.pillHidden)
             }
-            saveListener(record, restored)
+            if (!saveListener(record.key, restored)) return@withLock false
+            undo = undo - surface
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, restored)
             true
         }
@@ -229,7 +232,7 @@ class CampaignRepository(
     suspend fun runPendingWork(): Long? =
         mutex.withLock {
             val now = clock()
-            var state = CampaignLifecycle.prune(state(), now)
+            var state = CampaignLifecycle.prune(state(), now, activeRecord?.key?.id)
             save(state)
             // The campaign on screen keeps its files until the next boundary, even when superseded.
             val onScreen = active.value?.files.orEmpty().map { it.name.substringBefore('.') }
@@ -254,18 +257,24 @@ class CampaignRepository(
         shownPresence.value =
             shown?.let { current ->
                 val listener = CampaignListenerRules.atBoundary(current.spec, listenerOf(current))
-                if (listener != state().listeners[current.key.id]) saveListener(current, listener)
+                // A failed save shows the same: the next boundary works this out again from the stored facts.
+                if (listener != state().listeners[current.key.id]) saveListener(current.key, listener)
                 CampaignListenerRules.presence(current.key, current.spec, listener)
             }
         active.value = campaign
         boundary.value = CampaignBoundary(boundary.value.number + 1, campaign)
     }
 
+    /** The campaign on screen when it is still [key] at boundary number [boundary]; null once a boundary came since. */
+    private fun presented(key: CampaignSpecKey, boundary: Int): CampaignRecord? =
+        activeRecord?.takeIf { it.key == key && this.boundary.value.number == boundary }
+
     private fun listenerOf(record: CampaignRecord): CampaignListener = state().listeners[record.key.id] ?: CampaignListener()
 
-    private fun saveListener(record: CampaignRecord, listener: CampaignListener) {
+    /** Saves [listener] for [key]'s campaign; false when the write failed and the last saved state stays current. */
+    private fun saveListener(key: CampaignSpecKey, listener: CampaignListener): Boolean {
         val state = state()
-        save(state.copy(listeners = state.listeners + (record.key.id to listener)))
+        return save(state.copy(listeners = state.listeners + (key.id to listener)))
     }
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */

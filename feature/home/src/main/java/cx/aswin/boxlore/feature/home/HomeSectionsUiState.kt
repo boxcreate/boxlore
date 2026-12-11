@@ -111,12 +111,20 @@ internal class HomeSectionsUiState(
 
     /**
      * Saves [page] of [pages] as the listener's card once the hero settles on it. While the slide is held
-     * ([heroPage]), a page they have not moved from keeps their place as it is, the slide included.
+     * ([heroPage]), a page they have not moved from keeps their place as it is, the slide included. A
+     * hero that settles on its last page because the listener's page went (the slide at the end hidden)
+     * moves Undo's way back with them, so Undo still brings them back to the slide.
      */
     fun settleHeroPage(page: Int, pages: HeroPages, pending: Boolean) {
         val held = heldPromoSlot(pages, pending)
         when {
-            held == null -> heroIndex.intValue = page
+            held == null -> {
+                val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+                val left = Snapshot.withoutReadObservation { leftSlide.value }
+                val clamped = page != index && page == heroPage(pages, pending)
+                if (clamped && left?.second == index) leftSlide.value = left.first to page
+                heroIndex.intValue = page
+            }
             page != heroPage(pages, pending) -> heroIndex.intValue = if (page >= held) page + 1 else page
         }
     }

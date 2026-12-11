@@ -6,7 +6,10 @@ import kotlin.math.pow
 /** What the pill draws at one slot width. */
 enum class PillLook { ART, ART_TEXT, COMPACT, NONE }
 
-/** A box in dp, from the pill's start edge (left to right; Compose mirrors it for right-to-left). */
+/**
+ * A box in dp from the pill's start edge. COMPACT mirrors for right-to-left; ART and ART_TEXT keep
+ * their boxes from the left edge, since the art's pixels don't mirror.
+ */
 data class PillBox(val x: Float, val y: Float, val width: Float, val height: Float) {
     val end: Float get() = x + width
 }

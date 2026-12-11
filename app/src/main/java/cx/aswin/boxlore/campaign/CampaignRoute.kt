@@ -22,6 +22,7 @@ import androidx.navigation.navArgument
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.navigation.CAMPAIGN_ROUTE_PREFIX
 import cx.aswin.boxlore.navigation.NavGraphWiring
@@ -50,24 +51,49 @@ internal object CampaignRoute {
 }
 
 /**
- * Opens [campaign]'s page from [entry] (the Home logo, hero or pill), and notes the open for the
- * hero's `afterOpen` rule. The web view's features were probed when the campaign armed; when no web
- * view is installed now, the page opens in the browser instead. The one way into the campaign route.
+ * Opens [campaign]'s page from [entry] (the Home logo, hero or pill). The web view's features were
+ * probed when the campaign armed; when no web view is installed now, the page opens in the browser
+ * instead. The one way into the campaign route.
  */
 internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: CampaignEntry) {
-    val campaigns = container.campaigns
-    scope.launch(Dispatchers.IO) { campaigns.markOpened() }
-    // Reads the package only; loading the web view here would stall the tap.
-    if (AndroidCampaignWebViewProbe(context).currentVersion() == null) {
-        openInBrowser(context, campaign, entry)
-        return
-    }
-    navigate(CampaignRoute.of(campaign.key.id, entry)) { launchSingleTop = true }
+    openCampaign(
+        campaign,
+        // Reads the package only; loading the web view here would stall the tap.
+        hasWebView = { AndroidCampaignWebViewProbe(context).currentVersion() != null },
+        openBrowser = { openInBrowser(context, campaign, entry) },
+        navigate = { navigate(CampaignRoute.of(campaign.key.id, entry)) { launchSingleTop = true } },
+        // Built and written off the main thread: the repository opens its files.
+        markOpened = { key -> scope.launch(Dispatchers.IO) { container.campaigns.markOpened(key) } },
+    )
 }
 
-private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: CampaignEntry) {
+/**
+ * Opens [campaign]'s page: the campaign route ([navigate]) when a web view is installed ([hasWebView]),
+ * else the browser ([openBrowser], true once it opened). Only a page that opened is noted for the
+ * hero's `afterOpen` rule ([markOpened]), with that campaign's key, so a boundary that brings another
+ * campaign before the note is written never marks that one.
+ */
+internal fun openCampaign(
+    campaign: ActiveCampaign,
+    hasWebView: () -> Boolean,
+    openBrowser: () -> Boolean,
+    navigate: () -> Unit,
+    markOpened: (CampaignSpecKey) -> Unit,
+) {
+    val opened = if (hasWebView()) {
+        navigate()
+        true
+    } else {
+        openBrowser()
+    }
+    if (opened) markOpened(campaign.key)
+}
+
+/** Opens [campaign]'s page in the browser; false when no app could open it. */
+private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: CampaignEntry): Boolean {
     val opened = runCatching { context.startActivity(externalPushActionIntent(campaign.pageUrl.toUri())) }.isSuccess
     if (opened) CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry.wire, campaign.presentation.wire, "browser", campaignSurface(entry.wire))
+    return opened
 }
 
 /** What the campaign route shows: the placeholder until its campaign is known, then the page or the ended state. */

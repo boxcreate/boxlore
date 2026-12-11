@@ -3,14 +3,16 @@ package cx.aswin.boxlore.core.catalog.campaign
 /**
  * What this listener did with one campaign, kept by campaign id so a new rev never resets it: the
  * sessions the hero was the main card in, whether the page was opened (from any entry), where the
- * hero is now ([hero]) and whether the pill's × was tapped. Stored with the campaign state, never
- * backed up, and pruned with the campaign's records.
+ * hero is now ([hero]), whether the pill's × was tapped and whether reaching `maxSessions` was
+ * reported ([capReported]; once per campaign, whatever later revs set). Stored with the campaign
+ * state, never backed up, and pruned with the campaign's records once it is off screen.
  */
 data class CampaignListener(
     val sessions: Int = 0,
     val opened: Boolean = false,
     val hero: CampaignHeroOutcome = CampaignHeroOutcome.FIRST,
     val pillHidden: Boolean = false,
+    val capReported: Boolean = false,
 )
 
 /** A Home element with a ×. [wire] is the analytics name. */
@@ -85,10 +87,15 @@ internal object CampaignListenerRules {
             CampaignSurface.PILL -> if (pillShows(spec, listener)) listener.copy(pillHidden = true) else null
         }
 
-    /** One more counted session; [Seen.capped] is true for the one that reaches `maxSessions`. */
+    /**
+     * One more counted session; [Seen.capped] is true for the first count at or past `maxSessions`,
+     * once per campaign: a later rev with a higher limit never reports the cap again.
+     */
     fun seen(spec: CampaignSpec, listener: CampaignListener): Seen {
-        val next = listener.copy(sessions = listener.sessions + 1)
-        return Seen(next, capped = spec.hero?.rules?.maxSessions == next.sessions)
+        val limit = spec.hero?.rules?.maxSessions
+        val counted = listener.copy(sessions = listener.sessions + 1)
+        val capped = !listener.capReported && limit != null && counted.sessions >= limit
+        return Seen(if (capped) counted.copy(capReported = true) else counted, capped)
     }
 
     data class Seen(val listener: CampaignListener, val capped: Boolean)

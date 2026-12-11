@@ -159,31 +159,64 @@ class CampaignStartupTest {
         runCurrent()
         val events = mutableListOf<String>()
         val home = AppHomeCampaigns({ repository }, onHidden = { id, rev, surface, outcome -> events += "hidden|$id|$rev|$surface|$outcome" }, onCapped = { id, rev -> events += "capped|$id|$rev" })
+        val shown = requireNotNull(repository.activeCampaign.value)
+        val at = repository.boundaries.value.number
 
-        repeat(2) { home.noteHeroSeen() }
+        repeat(2) { home.noteHeroSeen(shown.key, at) }
         assertEquals("the hero stays until the next boundary", CampaignHeroOutcome.FIRST, home.presence.value?.hero)
-        assertEquals(CampaignHeroOutcome.HIDE, home.close(CampaignSurface.HERO))
+        assertEquals(CampaignHeroOutcome.HIDE, home.close(CampaignSurface.HERO, shown.key, at))
         assertEquals("the × applies at once", CampaignHeroOutcome.HIDE, home.presence.value?.hero)
         assertFalse("the pill had no ×", home.undoClose(CampaignSurface.PILL))
         assertTrue(home.undoClose(CampaignSurface.HERO))
         assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
-        assertNull("no pill to close", home.close(CampaignSurface.PILL))
+        assertNull("no pill to close", home.close(CampaignSurface.PILL, shown.key, at))
         assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide"), events)
 
-        // A boundary brings another campaign while a count and a × wait for the repository: each event
-        // names the campaign the repository counted or closed.
+        // A boundary brings another campaign while a count, a × and a page open from the first one wait
+        // for the repository: none of them acts on the new campaign, and the open marks the first.
         val held = CompletableDeferred<Unit>().also { download = it }
         startup.onFlagsLoaded(flag = true, payload = payload.replace("ipl-2027", "wpl-2027").replace(artSha, sha(otherArt)))
         runCurrent()
         startup.onActivityCreated(restoredState = false)
         runCurrent()
-        backgroundScope.launch { home.noteHeroSeen() }
-        backgroundScope.launch { home.close(CampaignSurface.HERO) }
+        backgroundScope.launch { home.noteHeroSeen(shown.key, at) }
+        backgroundScope.launch { home.close(CampaignSurface.HERO, shown.key, at) }
+        openCampaign(shown, hasWebView = { true }, openBrowser = { false }, navigate = {}, markOpened = { key -> backgroundScope.launch { repository.markOpened(key) } })
         runCurrent()
         held.complete(Unit)
         runCurrent()
-        assertEquals("wpl-2027", repository.activeCampaign.value?.key?.id)
-        assertEquals(listOf("capped|wpl-2027|1", "hidden|wpl-2027|1|hero|hide"), events.drop(2))
+        val next = requireNotNull(repository.activeCampaign.value)
+        assertEquals("wpl-2027", next.key.id)
+        assertEquals("nothing counted or closed for the new campaign", 2, events.size)
+        assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        val listeners = repository.snapshot().listeners
+        assertTrue("the open marks the campaign whose page opened", listeners.getValue("ipl-2027").opened)
+        assertFalse(listeners["wpl-2027"]?.opened == true)
+        home.noteHeroSeen(next.key, repository.boundaries.value.number)
+        assertEquals("its own count still counts", "capped|wpl-2027|1", events.last())
+    }
+
+    @Test
+    fun aCampaignPageOpensInTheAppOrTheBrowserAndOnlyAnOpenThatHappenedIsNoted() {
+        val campaign = testCampaign()
+        val steps = mutableListOf<String>()
+        fun open(webView: Boolean, browserOpens: Boolean) =
+            openCampaign(
+                campaign,
+                hasWebView = { webView },
+                openBrowser = { browserOpens.also { steps += "browser" } },
+                navigate = { steps += "route" },
+                markOpened = { key -> steps += "opened|${key.id}" },
+            )
+
+        open(webView = true, browserOpens = false)
+        assertEquals(listOf("route", "opened|ipl-2027"), steps)
+        steps.clear()
+        open(webView = false, browserOpens = false)
+        assertEquals("no app could open it: nothing to note", listOf("browser"), steps)
+        steps.clear()
+        open(webView = false, browserOpens = true)
+        assertEquals(listOf("browser", "opened|ipl-2027"), steps)
     }
 
     @Test

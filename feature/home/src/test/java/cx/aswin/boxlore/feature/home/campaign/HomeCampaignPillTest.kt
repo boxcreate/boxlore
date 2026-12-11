@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -25,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -93,6 +97,8 @@ class HomeCampaignPillTest {
     private var shown = 0
     private var closed = 0
     private val covered = mutableStateOf(false)
+    private val fontScale = mutableStateOf(1f)
+    private val direction = mutableStateOf(LayoutDirection.Ltr)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -104,8 +110,9 @@ class HomeCampaignPillTest {
     }
 
     @Test fun `the pill sits below Your shows, below the import banner without shows, and under the Your shows card on two-column tablets`() {
+        val plays = HeroPromoPlays()
         val state = mutableStateOf(home(shows = podcasts))
-        renderHome(state, pill())
+        renderHome(state, pill(plays = plays))
         assertBelow("home_your_shows_surface")
 
         state.value = home(shows = emptyList(), importBanner = true)
@@ -126,6 +133,31 @@ class HomeCampaignPillTest {
                 composeRule.onNode(hasTestTag(PillTags.PILL) and hasAnyAncestor(hasTestTag("tablet_home_library_section"))).fetchSemanticsNode().size.width > 0,
         )
         assertBelow("home_your_shows_surface")
+
+        // The same feed back and forth across the tablet's width and height gates: the pill moves
+        // between the phone's Your shows item and the tablet's card, keeps its one play and still
+        // opens and closes its own campaign.
+        val windows = listOf(
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.W900_H479,
+            BoxloreTestWindows.W900_H480,
+            BoxloreTestWindows.PIXEL_FOLD,
+            BoxloreTestWindows.PHONE,
+        )
+        for (layout in windows) {
+            window.value = layout
+            settle()
+            composeRule.onNodeWithTag("home_feed_grid").performScrollToKey("your_shows")
+            assertBelow("home_your_shows_surface")
+            val onTablet = composeRule.onAllNodes(hasTestTag(PillTags.PILL) and hasAnyAncestor(hasTestTag("tablet_home_library_section"))).fetchSemanticsNodes().isNotEmpty()
+            assertEquals("${layout.widthDp}x${layout.heightDp}dp: in the tablet card only on tablets", layout.usesTabletLayout, onTablet)
+            assertTrue("${layout.widthDp}x${layout.heightDp}dp: played once, never again", plays.played && !exists(PillTags.ANIMATION))
+            val before = opened to closed
+            composeRule.onNodeWithTag(CampaignCloseTags.PILL, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNode(hasClickLabel("Open") and hasAnyAncestor(hasTestTag(PillTags.PILL))).performSemanticsAction(SemanticsActions.OnClick)
+            assertEquals("${layout.widthDp}x${layout.heightDp}dp: its own open and ×", (before.first + 1) to (before.second + 1), opened to closed)
+        }
     }
 
     @Test fun `the pill opens its page and its own × hides it, each a node for screen readers`() {
@@ -197,6 +229,13 @@ class HomeCampaignPillTest {
         val pill = mutableStateOf<HomePill?>(pill(aspect = 8.0, title = "boxlore's year one"))
         renderPill(pill)
         assertTrue("compact", exists(PillTags.THUMBNAIL) && exists(PillTags.TITLE))
+        assertEquals(72, composeRule.onNodeWithTag(PillTags.PILL).fetchSemanticsNode().size.height)
+        fontScale.value = 2f
+        settle()
+        val tall = composeRule.onNodeWithTag(PillTags.PILL).fetchSemanticsNode().size.height
+        val title = composeRule.onNodeWithTag(PillTags.TITLE, useUnmergedTree = true).fetchSemanticsNode().size.height
+        assertTrue("large text: the compact pill grows to fit its two title lines ($tall, title $title)", tall > 72 && tall >= title)
+        fontScale.value = 1f
         window.value = BoxloreTestWindows.TABLET
         settle()
         assertTrue("wide enough for the art", exists(PillTags.ART) && !exists(PillTags.THUMBNAIL))
@@ -212,15 +251,30 @@ class HomeCampaignPillTest {
         assertTrue("and shows again where it fits", exists(PillTags.PILL))
     }
 
+    @Test fun `in right-to-left the art pill keeps its art and × where the art's words leave room for it`() {
+        val pill = mutableStateOf<HomePill?>(pill(plays = HeroPromoPlays().apply { finish() }))
+        renderPill(pill)
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val art = bounds(PillTags.ART)
+        val close = bounds(CampaignCloseTags.PILL)
+        direction.value = LayoutDirection.Rtl
+        settle()
+        assertEquals("the art's pixels don't mirror, so its box doesn't either", art, bounds(PillTags.ART))
+        assertEquals("the × stays on the art's right", close, bounds(CampaignCloseTags.PILL))
+        val words = art.left + art.width * 0.9f
+        assertTrue("the art's words end before the × ($words, $close)", words <= close.left)
+    }
+
     @Test fun `a × applies at once with Undo, and the snackbar says where it went`() {
         val campaigns = FakeHomeCampaigns()
         campaigns.presence.value = CampaignPresence(KEY, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.END)
         val snackbar = SnackbarHostState()
+        val campaign = campaign()
         var actions: HomeCampaignActions? = null
         composeRule.setContent {
             BoxLoreTheme(dynamicColor = false) {
                 Column {
-                    actions = rememberHomeCampaignActions(null, campaigns, { _, _ -> }, {}, snackbar)
+                    actions = rememberHomeCampaignActions(campaign, campaigns, 7, { _, _ -> }, {}, snackbar)
                     SnackbarHost(snackbar)
                 }
             }
@@ -240,14 +294,21 @@ class HomeCampaignPillTest {
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos.size == 2 }
         assertEquals(listOf(CampaignSurface.HERO, CampaignSurface.PILL), campaigns.undos)
-        assertEquals(listOf(CampaignSurface.HERO, CampaignSurface.PILL), campaigns.closes)
+        composeRule.runOnIdle { actions!!.onHeroSeen() }
+        composeRule.waitUntil(TIMEOUT_MS) { campaigns.carried.size == 3 }
+        assertEquals(
+            "each × and count names the campaign and boundary Home showed",
+            listOf("close|hero|year-one|7", "close|pill|year-one|7", "seen|year-one|7"),
+            campaigns.carried,
+        )
     }
 
     @Test fun `Home's pill waits for its decoded art, shows only while the presence says so, and keeps its play across returns`() {
         val campaign = campaign()
+        val current = mutableStateOf(campaign)
         val presence = mutableStateOf<CampaignPresence?>(CampaignPresence(KEY, CampaignHeroOutcome.HIDE, pill = false))
         var pill: HomePill? = null
-        composeRule.setContent { pill = rememberHomePill(campaign, presence.value, HomeCampaignActions()) }
+        composeRule.setContent { pill = rememberHomePill(current.value, presence.value, HomeCampaignActions()) }
         settle()
         assertNull("the presence hides it", pill)
         presence.value = presence.value!!.copy(pill = true)
@@ -266,14 +327,26 @@ class HomeCampaignPillTest {
         presence.value = presence.value!!.copy(pill = true)
         settle()
         assertSame("back at once, with its play", plays, pill?.plays)
+
+        // Another campaign's pill replaces the decoded art; the first one coming back keeps its play.
+        val other = campaign(CampaignSpecKey("year-two", 1, "other"))
+        current.value = other
+        presence.value = CampaignPresence(other.key, CampaignHeroOutcome.HIDE, pill = true)
+        awaitDecoded { pill?.key?.startsWith("other") == true }
+        current.value = campaign
+        presence.value = CampaignPresence(KEY, CampaignHeroOutcome.HIDE, pill = true)
+        awaitDecoded { pill?.key?.startsWith("digest") == true }
+        assertSame("A, B, A: still its one play", plays, pill?.plays)
     }
 
+    /** The pill 16dp below [tag], measured unclipped, so a short window that cuts the pill off still counts. */
     private fun assertBelow(tag: String) {
         settle()
-        val above = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
-        val pill = composeRule.onNodeWithTag(PillTags.PILL).fetchSemanticsNode().boundsInRoot
-        assertTrue("$tag ($above) then the pill ($pill)", pill.top >= above.bottom)
-        assertEquals("16dp below ($above, $pill)", 16f, pill.top - above.bottom, 0.5f)
+        val aboveNode = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first()
+        val above = aboveNode.positionInRoot.y + aboveNode.size.height
+        val pill = composeRule.onNodeWithTag(PillTags.PILL).fetchSemanticsNode().positionInRoot.y
+        assertTrue("$tag (bottom $above) then the pill (top $pill)", pill >= above)
+        assertEquals("16dp below ($above, $pill)", 16f, pill - above, 0.5f)
     }
 
     private fun hasClickLabel(label: String) = androidx.compose.ui.test.SemanticsMatcher("click label $label") { node ->
@@ -282,6 +355,17 @@ class HomeCampaignPillTest {
 
     private fun waitForText(text: String) {
         composeRule.waitUntil(TIMEOUT_MS) { composeRule.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Waits for an off-main-thread decode to land, idling the main looper as it goes. */
+    private fun awaitDecoded(done: () -> Boolean) {
+        repeat(100) {
+            if (!done()) {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertTrue("decoded", done())
     }
 
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -300,7 +384,14 @@ class HomeCampaignPillTest {
         if (!resumed) lifecycleOwner.registry.currentState = Lifecycle.State.STARTED
         composeRule.setContent {
             val layout: BoxloreWindowLayout = window.value
-            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner, LocalBoxloreWindowLayout provides layout, LocalHomeCovered provides covered.value) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalBoxloreWindowLayout provides layout,
+                LocalHomeCovered provides covered.value,
+                LocalDensity provides Density(density.density, fontScale.value),
+                LocalLayoutDirection provides direction.value,
+            ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) { HomePillSlot(pill.value) }
                 }
@@ -352,12 +443,12 @@ class HomeCampaignPillTest {
         return HomePill("key-$aspect-$title", model(aspect, title), HomePillArt(art, thumbnail), plays, onOpen = { opened++ }, onShown = { shown++ }, onClose = { closed++ })
     }
 
-    private fun campaign(): ActiveCampaign {
+    private fun campaign(key: CampaignSpecKey = KEY): ActiveCampaign {
         fun png(width: Int, height: Int) = temp.newFile().apply {
             outputStream().use { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         val pill = model(5.0, null).copy(art = ActiveCampaign.PillFiles(png(1080, 216), null, null, null), thumbnail = ActiveCampaign.PillFiles(png(168, 168), null, null, null))
-        return ActiveCampaign(KEY, logo = null, hero = null, pageUrl = "https://boxlore.in/c/year-one/", presentation = CampaignPresentation.FULLSCREEN, pageTitle = "Year one", pill = pill)
+        return ActiveCampaign(key, logo = null, hero = null, pageUrl = "https://boxlore.in/c/year-one/", presentation = CampaignPresentation.FULLSCREEN, pageTitle = "Year one", pill = pill)
     }
 
     private fun home(shows: List<Podcast>, importBanner: Boolean = false, briefing: Briefing? = null) = HomeUiState(
