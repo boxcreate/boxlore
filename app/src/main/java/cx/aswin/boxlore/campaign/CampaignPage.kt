@@ -29,6 +29,9 @@ internal interface CampaignPage {
     /** The web view's current address. */
     fun currentUrl(): String?
 
+    /** Answers with the address the loaded document names as its own (`og:url`, else its canonical link), or null. */
+    fun readDeclaredUrl(onResult: (String?) -> Unit)
+
     /** Lets publishers' images load; a preloaded page keeps them blocked until it is opened. */
     fun allowImages()
 

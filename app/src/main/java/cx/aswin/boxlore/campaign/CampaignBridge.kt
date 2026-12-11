@@ -129,17 +129,28 @@ internal class CampaignBridge(
     }
 }
 
-/** Whether [url] is on `https://boxlore.in` (no port or user info) under `/c/<campaignId>/`. */
+/** Whether [url] is on `https://boxlore.in` (no port or user info) at `/c/<campaignId>` or under `/c/<campaignId>/`. */
 internal fun isUnderCampaignPath(url: String, campaignId: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     val bare = uri.rawUserInfo == null && uri.port == -1
     val origin = uri.scheme == "https" && uri.host == CampaignBridgeProtocol.ORIGIN.removePrefix("https://")
-    return origin && bare && uri.rawPath.orEmpty().startsWith("/c/$campaignId/")
+    val path = uri.rawPath.orEmpty()
+    return origin && bare && (path == "/c/$campaignId" || path.startsWith("/c/$campaignId/"))
 }
 
-/** Whether [url] is the page at [pageUrl] itself, at most with a different `#` part (no query, port or user info). */
+/**
+ * Whether [url] is the page at [pageUrl] itself, at most with a different `#` part (no query, port or
+ * user info). boxlore.in serves a page at one address and redirects the others to it, so a path with
+ * or without its trailing `/`, `.html` or `/index.html` is the same page.
+ */
 internal fun isSamePage(url: String, pageUrl: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val page = runCatching { URI(pageUrl) }.getOrNull() ?: return false
     val bare = uri.rawUserInfo == null && uri.port == -1 && uri.rawQuery == null
-    return bare && uri.scheme == "https" && pageUrl == "https://${uri.host}${uri.rawPath}"
+    val sameHost = uri.scheme == "https" && page.scheme == "https" && uri.host != null && uri.host == page.host
+    val pageBare = page.rawUserInfo == null && page.port == -1 && page.rawQuery == null && page.rawFragment == null
+    return bare && sameHost && pageBare && servedPath(uri.rawPath) == servedPath(page.rawPath)
 }
+
+/** [path] without the parts the host drops when it redirects: a trailing `/index.html`, `.html` or `/`. */
+private fun servedPath(path: String?): String = path.orEmpty().removeSuffix("/index.html").removeSuffix(".html").removeSuffix("/")

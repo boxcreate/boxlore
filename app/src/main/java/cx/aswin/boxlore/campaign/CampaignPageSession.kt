@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** What the campaign route shows over (or instead of) the page. */
 internal enum class CampaignPageStatus {
-    /** The native placeholder, until a bridged page says hello and ready, or a plain page has loaded. */
+    /** The native placeholder, until a bridged page says hello and ready, or a plain page has loaded and named itself. */
     LOADING,
 
     /** The page itself. */
@@ -56,7 +56,8 @@ internal interface CampaignSessionEvents {
  * - The page is created on the first [attach] (the route calls it once its entry is resumed, after
  *   the enter transition) or by a preload, and loaded once ([start]); [retry] loads it again.
  * - A page under `/c/<id>/` is bridged: it shows once it says `hello` and `ready`. Any other boxlore.in
- *   page is plain: it never gets the bridge and shows once its main frame has loaded.
+ *   page is plain: it never gets the bridge and shows once its main frame has loaded on the page's
+ *   address and its `og:url` (or canonical link) names that page; otherwise it is unavailable.
  * - Online loads give up after [LOAD_TIMEOUT_MS]; a page that finished loading but didn't show itself
  *   (no matching `hello` and `ready`) within [HANDSHAKE_TIMEOUT_MS] shows the error state. It is never revealed anyway.
  * - Page actions reach the [CampaignHost] bound while the route is resumed; without one they are dropped.
@@ -251,10 +252,23 @@ internal class CampaignPageSession(
 
             override fun onMainFrameFinished() {
                 if (status.value != CampaignPageStatus.LOADING) return
-                val loadedItself = page?.currentUrl()?.let { isSamePage(it, campaign.pageUrl) } == true
-                // A plain page shows once it has loaded; a bridged one (or a plain one that went elsewhere)
-                // gets a short while longer to show itself, then the error state.
-                if (!bridged && loadedItself) reveal() else schedule(HANDSHAKE_TIMEOUT_MS, CampaignFailure.NO_HANDSHAKE)
+                // A bridged page (or a plain one that went elsewhere) gets a short while longer to show itself,
+                // then the error state.
+                schedule(HANDSHAKE_TIMEOUT_MS, CampaignFailure.NO_HANDSHAKE)
+                val current = page ?: return
+                if (!bridged && current.currentUrl()?.let { isSamePage(it, campaign.pageUrl) } == true) confirmPlainPage(current)
+            }
+
+            /**
+             * boxlore.in answers any unknown address with its web player, so a plain page that loaded on its own
+             * address shows only once the document names that page as its own; otherwise it is missing.
+             */
+            private fun confirmPlainPage(current: CampaignPage) {
+                val load = loads
+                current.readDeclaredUrl { declared ->
+                    if (load != loads || page !== current || status.value != CampaignPageStatus.LOADING) return@readDeclaredUrl
+                    if (declared != null && isSamePage(declared, campaign.pageUrl)) reveal() else hello(CampaignPageKind.MISSING)
+                }
             }
 
             override fun onMainFrameFailed(failure: CampaignFailure) {

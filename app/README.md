@@ -52,7 +52,7 @@
 - `SupportPushTopicSync` keeps support topics in step with each conversation refresh. A reply push opens `feedback?thread=<id>`, closing an open tablet detail first.
 - `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
 - `campaign/` opens the active campaign's `boxlore.in` page full screen only via `openCampaignPage` (route `campaign/{campaignId}`, not a link or push target; the browser if no web view). Only `/c/<id>/` and the page's `#` links load; share links open the show or episode, other https links go outside.
-- Only `/c/<id>/` pages get the `BoxloreCampaign` bridge (origin-locked, `hello` handshake, actions after real activation) and `shell.js` (display data); others show once loaded. A `CampaignPageSession` (route ViewModel or `CampaignPreloader`) keeps one page through shows on top, resizing, recreation.
+- Only `/c/<id>/` pages get the `BoxloreCampaign` bridge (origin-locked, `hello` handshake, actions after real activation) and `shell.js` (display data); others show once loaded with their own address as `og:url` or canonical link. A `CampaignPageSession` (route ViewModel or `CampaignPreloader`) keeps one page through shows on top, resizing, recreation.
 
 ## In-app updates
 

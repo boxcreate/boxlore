@@ -111,6 +111,12 @@ class CampaignWebViewSettingsTest {
     }
 
     @Test
+    fun `the address a document names for itself is read only from a string result`() {
+        assertEquals("https://boxlore.in/yearinreview/", declaredUrlFrom("\"https://boxlore.in/yearinreview/\""))
+        listOf(null, "", "null", "42", "{}", "not json").forEach { assertNull(it, declaredUrlFrom(it)) }
+    }
+
+    @Test
     fun `the container counts taps and confirm keys, never drags, long presses or accessibility events`() {
         var activations = 0
         val container = CampaignActivationContainer(context) { activations++ }
