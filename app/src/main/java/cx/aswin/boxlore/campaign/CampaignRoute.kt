@@ -50,11 +50,13 @@ internal object CampaignRoute {
 }
 
 /**
- * Opens [campaign]'s page from [entry] (the Home logo or hero). The web view's features were probed
- * when the campaign armed; when no web view is installed now, the page opens in the browser
- * instead. The one way into the campaign route.
+ * Opens [campaign]'s page from [entry] (the Home logo, hero or pill), and notes the open for the
+ * hero's `afterOpen` rule. The web view's features were probed when the campaign armed; when no web
+ * view is installed now, the page opens in the browser instead. The one way into the campaign route.
  */
 internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: CampaignEntry) {
+    val campaigns = container.campaigns
+    scope.launch(Dispatchers.IO) { campaigns.markOpened() }
     // Reads the package only; loading the web view here would stall the tap.
     if (AndroidCampaignWebViewProbe(context).currentVersion() == null) {
         openInBrowser(context, campaign, entry)
@@ -65,7 +67,7 @@ internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: Ca
 
 private fun openInBrowser(context: Context, campaign: ActiveCampaign, entry: CampaignEntry) {
     val opened = runCatching { context.startActivity(externalPushActionIntent(campaign.pageUrl.toUri())) }.isSuccess
-    if (opened) CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry.wire, campaign.presentation.wire, "browser")
+    if (opened) CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry.wire, campaign.presentation.wire, "browser", campaignSurface(entry.wire))
 }
 
 /** What the campaign route shows: the placeholder until its campaign is known, then the page or the ended state. */
@@ -160,7 +162,7 @@ private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, e
     val navController = w.navController
     val campaign = session.campaign
     TrackScreenView(CampaignRoute.SCREEN, campaign.key.id) {
-        CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry, campaign.presentation.wire, "app")
+        CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry, campaign.presentation.wire, "app", campaignSurface(entry))
     }
     val context = LocalContext.current
     val host = remember(session) {

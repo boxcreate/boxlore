@@ -3,7 +3,10 @@ package cx.aswin.boxlore.feature.home.campaign
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
@@ -62,6 +65,27 @@ internal object CampaignLogoFixtures {
 /** The repository's side of Home's campaigns, with the hint limit and tap rule it keeps. */
 internal class FakeHomeCampaigns : HomeCampaigns {
     override val boundaries = MutableStateFlow(CampaignBoundary(0, null))
+    override val presence = MutableStateFlow<CampaignPresence?>(null)
+    var heroSeen = 0
+    val closes = mutableListOf<CampaignSurface>()
+    var undos = 0
+
+    override suspend fun noteHeroSeen() {
+        heroSeen++
+    }
+
+    override suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? {
+        closes += surface
+        val shown = presence.value ?: return null
+        val outcome = if (surface == CampaignSurface.HERO) shown.heroOnClose else CampaignHeroOutcome.HIDE
+        presence.value = if (surface == CampaignSurface.HERO) shown.copy(hero = outcome, pill = shown.pill || outcome == CampaignHeroOutcome.PILL) else shown.copy(pill = false)
+        return outcome
+    }
+
+    override suspend fun undoClose(): Boolean {
+        undos++
+        return true
+    }
     val shownMarks = mutableListOf<String>()
     val hintEvents = mutableListOf<CampaignHint>()
     private val hints = mutableMapOf<String, Int>()

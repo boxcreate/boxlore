@@ -11,11 +11,13 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
 import cx.aswin.boxlore.feature.home.HeroPromoArt
 import cx.aswin.boxlore.feature.home.HeroPromoUi
@@ -32,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,7 +58,7 @@ class CampaignStartupTest {
         """
         {"schema":1,"id":"ipl-2027","rev":1,"startsAt":"2027-03-14T00:00:00+05:30","endsAt":"2027-06-01T00:00:00+05:30",
         "entries":["hero"],"hero":{"artwork":{"url":"https://boxlore.in/c/ipl-2027/hero.webp","sha256":"$artSha","bytes":${art.size}},
-        "label":{"en":"Cricket season"},"title":{"en":"Podcasts for cricket season"},"cta":{"en":"See the picks"}},
+        "label":{"en":"Cricket season"},"title":{"en":"Podcasts for cricket season"},"cta":{"en":"See the picks"},"maxSessions":1},
         "page":{"url":"https://boxlore.in/c/ipl-2027/","title":{"en":"Best podcasts for this IPL"}}}
         """.trimIndent()
 
@@ -129,8 +132,30 @@ class CampaignStartupTest {
         assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
 
         val shown = mutableListOf<String>()
-        repeat(2) { reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry -> shown += "$id|$rev|$entry" } }
-        assertEquals(listOf("ipl-2027|1|hero"), shown)
+        repeat(2) { reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry, surface -> shown += "$id|$rev|$entry|$surface" } }
+        assertEquals(listOf("ipl-2027|1|hero|null"), shown)
+    }
+
+    @Test
+    fun homesSessionCountAndCloseReachTheRepositoryAndAnalyticsOnce() = runTest {
+        gate.complete(Unit)
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        startup.onFlagsLoaded(flag = true, payload = payload)
+        runCurrent()
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+        val events = mutableListOf<String>()
+        val home = AppHomeCampaigns({ repository }, onHidden = { id, rev, surface, outcome -> events += "hidden|$id|$rev|$surface|$outcome" }, onCapped = { id, rev -> events += "capped|$id|$rev" })
+
+        repeat(2) { home.noteHeroSeen() }
+        assertEquals("the hero stays until the next boundary", CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        assertEquals(CampaignHeroOutcome.HIDE, home.close(CampaignSurface.HERO))
+        assertEquals("the × applies at once", CampaignHeroOutcome.HIDE, home.presence.value?.hero)
+        assertTrue(home.undoClose())
+        assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        assertNull("no pill to close", home.close(CampaignSurface.PILL))
+        assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide"), events)
     }
 
     @Test

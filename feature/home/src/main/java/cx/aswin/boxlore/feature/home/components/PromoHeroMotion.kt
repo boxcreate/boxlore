@@ -20,6 +20,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
@@ -106,13 +107,33 @@ internal fun carouselPromoCue(plays: HeroPromoPlays, attached: () -> Boolean, dr
 internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { null }
 
 /**
- * The slide's artwork with its [animation] over it. While its play is to come, the animation holds its
- * first frame from the card's first appearance, and it moves only while it may play. The still is drawn
- * under it until that first frame is, so there is never a blank frame, and alone once it has played;
- * both crop around the same focus ([alignment]) at the same size.
+ * The slide's artwork with its [animation] over it ([AnimatedStill]), cropped around its focus
+ * ([alignment]); [PromoTags] mark the still and the animation.
  */
 @Composable
 internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieComposition, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
+    AnimatedStill(promo.art.image, animation, promo.loops, cue, alignment, ContentScale.Crop, PromoTags.ARTWORK to PromoTags.ANIMATION, modifier)
+}
+
+/**
+ * A still [image] with its [animation] over it, for the hero slide and the Home pill. While its play is
+ * to come, the animation holds its first frame from the first appearance, and it moves only while it
+ * may play. The still is drawn under it until that first frame is, so there is never a blank frame,
+ * and alone once it has played; both are drawn at the same size and place ([contentScale],
+ * [alignment]). [tags] mark the still and the animation.
+ */
+@Composable
+@Suppress("LongParameterList")
+internal fun AnimatedStill(
+    image: ImageBitmap,
+    animation: LottieComposition,
+    loops: Int,
+    cue: PromoMotionCue,
+    alignment: Alignment,
+    contentScale: ContentScale,
+    tags: Pair<String, String>,
+    modifier: Modifier,
+) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val onScreen = cue.onScreen()
     val playing = PromoMotionRules.plays(onScreen, cue.settled(), lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
@@ -126,16 +147,16 @@ internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieCompositi
         if (PromoMotionRules.ends(started, cue.onScreen())) cue.plays.finish()
     }
     val hideStill = draws && animationDrawn
-    Box(modifier.testTag(PromoTags.ARTWORK), propagateMinConstraints = true) {
+    Box(modifier.testTag(tags.first), propagateMinConstraints = true) {
         Image(
-            bitmap = promo.art.image,
+            bitmap = image,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             alignment = alignment,
             modifier = Modifier.drawWithContent { if (!hideStill) drawContent() },
         )
         if (draws) {
-            PromoAnimation(animation, promo.loops, alignment, playing, cue.plays, onStarted = { started = true }, onDrawn = { animationDrawn = true })
+            PromoAnimation(animation, loops, alignment, contentScale, tags.second, playing, cue.plays, onStarted = { started = true }, onDrawn = { animationDrawn = true })
         }
     }
 }
@@ -151,6 +172,8 @@ private fun PromoAnimation(
     composition: LottieComposition,
     loops: Int,
     alignment: Alignment,
+    contentScale: ContentScale,
+    tag: String,
     playing: Boolean,
     plays: HeroPromoPlays,
     onStarted: () -> Unit,
@@ -176,8 +199,8 @@ private fun PromoAnimation(
     LottieAnimation(
         composition = composition,
         progress = { state.progress },
-        contentScale = ContentScale.Crop,
+        contentScale = contentScale,
         alignment = alignment,
-        modifier = Modifier.testTag(PromoTags.ANIMATION),
+        modifier = Modifier.testTag(tag),
     )
 }

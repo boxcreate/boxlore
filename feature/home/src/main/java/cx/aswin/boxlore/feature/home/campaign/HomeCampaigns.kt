@@ -8,7 +8,10 @@ import androidx.compose.runtime.setValue
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import kotlinx.coroutines.flow.StateFlow
 
 /** What Home needs from the app's campaign repository; `:app` implements it. */
@@ -16,11 +19,23 @@ interface HomeCampaigns {
     /** The latest presentation boundary and the campaign it shows; a new value at every boundary. */
     val boundaries: StateFlow<CampaignBoundary>
 
+    /** Where the active campaign's hero is and whether its pill shows; changes at boundaries and at once after a ×. */
+    val presence: StateFlow<CampaignPresence?>
+
     /** True the first time [entry] of the active campaign is shown at this id and rev. */
     suspend fun markShown(entry: CampaignEntry): Boolean
 
     /** Counts a tap hint or a tap; true when the hint may show ([CampaignHint.SHOWING] within the limit). */
     suspend fun noteHint(event: CampaignHint): Boolean
+
+    /** The hero was the main card on screen with Home resumed; counts this session toward its cap once. */
+    suspend fun noteHeroSeen()
+
+    /** [surface]'s ×, applied at once; where it went, or null when nothing changed. */
+    suspend fun close(surface: CampaignSurface): CampaignHeroOutcome?
+
+    /** Reverses the last ×; false when there is none to reverse. */
+    suspend fun undoClose(): Boolean
 }
 
 /**

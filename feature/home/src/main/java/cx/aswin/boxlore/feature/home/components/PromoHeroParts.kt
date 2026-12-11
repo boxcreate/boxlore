@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -49,7 +50,12 @@ import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.CampaignCloseButton
+import cx.aswin.boxlore.feature.home.campaign.CampaignCloseTags
+import cx.aswin.boxlore.feature.home.campaign.closeLabelRes
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 
 /**
@@ -228,10 +234,43 @@ internal fun ReportPromoShown(promo: HeroPromo, onScreen: () -> Boolean) {
     }
 }
 
+/**
+ * Sends [HeroPromo.onSeen] each time the slide becomes the main card ([mainCard], read from snapshot
+ * state: settled and in front) with Home resumed. The app counts one per session toward its cap.
+ */
+@Composable
+internal fun ReportPromoSeen(promo: HeroPromo, mainCard: () -> Boolean) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val main by rememberUpdatedState(mainCard)
+    LaunchedEffect(promo, lifecycle) {
+        combine(lifecycle.currentStateFlow, snapshotFlow { main() }) { state, front -> front && state.isAtLeast(Lifecycle.State.RESUMED) }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect { promo.onSeen() }
+    }
+}
+
+/**
+ * The slide's × in its top end corner, labelled with where it sends the slide; nothing when the ×
+ * would change nothing ([HeroPromoUi.closesTo] null). It fades with the card's words while the card peeks.
+ */
+@Composable
+internal fun PromoClose(promo: HeroPromo, modifier: Modifier = Modifier) {
+    val to = promo.ui.closesTo ?: return
+    CampaignCloseButton(
+        label = stringResource(closeLabelRes(to), promo.ui.title),
+        onClick = promo.onClose,
+        modifier = modifier.heroPeekFade(heroPeekContent()).testTag(CampaignCloseTags.HERO),
+    )
+}
+
 /** Tells [onChange] whether any of this element is inside the window: placed, and not scrolled or slid out of its hero. */
 internal fun Modifier.onScreenChanged(onChange: (Boolean) -> Unit): Modifier = onGloballyPositioned { coordinates ->
     onChange(coordinates.isAttached && !coordinates.boundsInWindow().isEmpty)
 }
 
 private const val OpaqueAlpha = 0xFF shl 24
+
+/** The slide's × sits this far in from the card's top and end corner. */
+internal val PromoCloseInset = 8.dp
 internal val PromoCtaShape = RoundedCornerShape(26.dp)

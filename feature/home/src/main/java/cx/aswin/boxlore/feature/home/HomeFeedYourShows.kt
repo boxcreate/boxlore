@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.home
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -9,6 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.feature.home.campaign.HomePill
+import cx.aswin.boxlore.feature.home.campaign.HomePillSlot
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
+import cx.aswin.boxlore.feature.home.campaign.PillGap
 import cx.aswin.boxlore.feature.home.components.HomeLoadingReveal
 import cx.aswin.boxlore.feature.home.components.YourShowsSection
 import cx.aswin.boxlore.feature.home.components.YourShowsSkeleton
@@ -20,10 +25,25 @@ internal fun LazyStaggeredGridScope.yourShowsItem(
     playback: PodcastFeedPlayback,
     callbacks: HomeFeedCallbacks,
     derivedState: PodcastFeedDerivedState,
+    pill: HomePill? = null,
 ) {
-    if (!shouldShowYourShows(content, feedState, loadingState)) return
+    if (!shouldShowYourShows(content, feedState, loadingState)) {
+        campaignPillItem(pill, derivedState)
+        return
+    }
     item(span = StaggeredGridItemSpan.FullLine, key = "your_shows", contentType = "your_shows") {
-        YourShowsFeedSection(content, feedState, loadingState, playback, callbacks, derivedState)
+        YourShowsWithPill(content, feedState, loadingState, playback, callbacks, derivedState)
+    }
+}
+
+/**
+ * The campaign pill on its own, where Your shows would be, for a listener with no shows and no import
+ * banner. With either, the pill sits inside Your shows' section ([YourShowsFeedSection]).
+ */
+internal fun LazyStaggeredGridScope.campaignPillItem(pill: HomePill?, derivedState: PodcastFeedDerivedState) {
+    if (pill == null || !derivedState.yourShowsReady) return
+    item(span = StaggeredGridItemSpan.FullLine, key = "campaign_pill", contentType = "campaign_pill") {
+        HomePillSlot(pill, Modifier.padding(bottom = if (LocalBoxloreWindowLayout.current.usesTabletLayout) 0.dp else 12.dp), top = 0.dp)
     }
 }
 
@@ -53,6 +73,29 @@ internal fun YourShowsFeedSection(
                 callbacks = callbacks,
             )
         }
+    }
+}
+
+/**
+ * Your shows' section with the campaign pill right below it (below the import banner for a listener
+ * with no shows), in the same item, so it sits under the Your shows card on two-column tablets too.
+ * The pill waits for the section's own content: it never shows over a skeleton.
+ */
+@Composable
+internal fun YourShowsWithPill(
+    content: PodcastFeedContent,
+    feedState: PodcastFeedUiState,
+    loadingState: PodcastFeedLoadingState,
+    playback: PodcastFeedPlayback,
+    callbacks: HomeFeedCallbacks,
+    derivedState: PodcastFeedDerivedState,
+) {
+    val pill = LocalHomePill.current?.takeIf { derivedState.yourShowsReady }
+    Column {
+        YourShowsFeedSection(content, feedState, loadingState, playback, callbacks, derivedState)
+        val tablet = LocalBoxloreWindowLayout.current.usesTabletLayout
+        // Your shows keeps 12dp below it on phones; the pill sits 16dp under its card and keeps the same 12dp.
+        HomePillSlot(pill, Modifier.padding(bottom = if (tablet) 0.dp else 12.dp), top = if (tablet) PillGap else PillGap - 12.dp)
     }
 }
 

@@ -1,0 +1,68 @@
+package cx.aswin.boxlore.feature.home
+
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalResources
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
+import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
+import cx.aswin.boxlore.feature.home.campaign.closedMessageRes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What Home's campaign slide and pill do: open the page, report showings and the hero's sessions, and take a ×. */
+@Stable
+class HomeCampaignActions(
+    val onOpen: (CampaignEntry) -> Unit = {},
+    val onShown: (CampaignEntry) -> Unit = {},
+    val onHeroSeen: () -> Unit = {},
+    val onClose: (CampaignSurface) -> Unit = {},
+)
+
+/**
+ * Home's campaign actions for [campaign], the one shown since the last boundary: opening its page,
+ * reporting showings, counting the hero's sessions in [campaigns], and a × that applies at once and
+ * offers Undo on [snackbar] ("Hidden from Home", "Moved to the end" or "Moved further down Home").
+ */
+@Composable
+internal fun rememberHomeCampaignActions(
+    campaign: ActiveCampaign?,
+    campaigns: HomeCampaigns?,
+    onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit,
+    onCampaignShown: (CampaignEntry) -> Unit,
+    snackbar: SnackbarHostState,
+): HomeCampaignActions {
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    val open by rememberUpdatedState(onOpenCampaign)
+    val shown by rememberUpdatedState(onCampaignShown)
+    return remember(campaign, campaigns, scope, resources, snackbar) {
+        HomeCampaignActions(
+            onOpen = { entry -> campaign?.let { open(it, entry) } },
+            onShown = { entry -> shown(entry) },
+            onHeroSeen = { campaigns?.let { source -> scope.launch(Dispatchers.IO) { source.noteHeroSeen() } } },
+            onClose = { surface ->
+                campaigns?.let { source ->
+                    scope.launch {
+                        val outcome = withContext(Dispatchers.IO) { source.close(surface) } ?: return@launch
+                        val result = snackbar.showSnackbar(
+                            resources.getString(closedMessageRes(outcome)),
+                            actionLabel = resources.getString(R.string.home_campaign_undo),
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) withContext(Dispatchers.IO) { source.undoClose() }
+                    }
+                }
+            },
+        )
+    }
+}

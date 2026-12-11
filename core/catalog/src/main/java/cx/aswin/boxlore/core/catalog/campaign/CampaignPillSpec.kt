@@ -72,3 +72,25 @@ data class CampaignPillArt(
 
 /** The pill's square thumbnail ([CampaignPillLayout.COMPACT], and the others' small-window fallback). */
 data class CampaignPillThumbnail(val light: CampaignLogoArt, val dark: CampaignLogoArt?)
+
+/**
+ * The pixel rules for the pill's stills, checked by the art decoder from each file's header once it
+ * is on the phone; a still that breaks one refuses the whole spec.
+ */
+object CampaignPillStills {
+    /** At least 3× the pill's 72dp height. */
+    const val MIN_ART_HEIGHT_PX = 216
+    const val MAX_ART_WIDTH_PX = 2048
+    const val MIN_THUMBNAIL_PX = 168
+    private const val SHAPE_TOLERANCE = 0.01
+
+    /** An art still: tall enough, not too wide, and within 1% of [aspectRatio]. */
+    fun artFits(width: Int, height: Int, aspectRatio: Double): Boolean =
+        height >= MIN_ART_HEIGHT_PX && width in 1..MAX_ART_WIDTH_PX && sameShape(width, height, aspectRatio)
+
+    /** A thumbnail still: square within 1%, at least [MIN_THUMBNAIL_PX] a side. */
+    fun thumbnailFits(width: Int, height: Int): Boolean = minOf(width, height) >= MIN_THUMBNAIL_PX && sameShape(width, height, 1.0)
+
+    private fun sameShape(width: Int, height: Int, aspectRatio: Double): Boolean =
+        height > 0 && kotlin.math.abs(width.toDouble() / height - aspectRatio) <= aspectRatio * SHAPE_TOLERANCE
+}

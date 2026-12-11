@@ -29,6 +29,12 @@ class HeroPagesTest {
         assertEquals(0, HeroPages.promoSlot(emptyList(), CampaignHeroPosition.AFTER_RESUME))
     }
 
+    @Test fun `a slide the listener's rules moved to the end is the last page, whatever its position`() {
+        assertEquals(3, HeroPages.promoSlot(listOf(item(HeroType.RESUME)) + spotlight, CampaignHeroPosition.AFTER_RESUME, atEnd = true))
+        assertEquals(2, HeroPages.promoSlot(spotlight, CampaignHeroPosition.FIRST, atEnd = true))
+        assertEquals(0, HeroPages.promoSlot(emptyList(), CampaignHeroPosition.FIRST, atEnd = true))
+    }
+
     @Test fun `hero item positions never count the slide`() {
         val pages = HeroPages(itemCount = 3, promoAt = 1)
         assertEquals(4, pages.size)

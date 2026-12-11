@@ -31,6 +31,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePosterColumns
 import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
 import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
@@ -135,6 +136,8 @@ internal fun PodcastFeed(
     val revealStage = rememberHomeRevealStage(viewportReady = !loadingState.isLoading)
     // The campaign slide, while a campaign with a hero entry is showing; it alone is enough for a hero.
     val promo = LocalHeroPromo.current
+    // The campaign pill, under Your shows (or on its own where Your shows would be).
+    val pill = LocalHomePill.current
     val derivedState = rememberPodcastFeedDerivedState(
         content,
         feedState,
@@ -191,16 +194,17 @@ internal fun PodcastFeed(
             smartHeroItem(content, playback, callbacks, derivedState, marqueeTopInset, promo)
             if (tablet && feedState.briefing != null) {
                 val showLibrary = shouldShowYourShows(content, feedState, loadingState)
+                if (!showLibrary) campaignPillItem(pill, derivedState)
                 // Keyed like the section it leads with on phones, so the grid keeps its place across the tablet size.
                 item(span = StaggeredGridItemSpan.FullLine, key = if (showLibrary) "your_shows" else "briefing", contentType = "tablet_leading_sections") {
                     TabletHomeLeadingSections(
                         showLibrary = showLibrary,
-                        library = { YourShowsFeedSection(content, feedState, loadingState, playback, callbacks, derivedState) },
+                        library = { YourShowsWithPill(content, feedState, loadingState, playback, callbacks, derivedState) },
                         briefing = { DailyBriefingFeedCard(feedState, playback, callbacks, context) },
                     )
                 }
             } else {
-                yourShowsItem(content, feedState, loadingState, playback, callbacks, derivedState)
+                yourShowsItem(content, feedState, loadingState, playback, callbacks, derivedState, pill)
                 dailyBriefingItem(feedState, playback, callbacks, context)
             }
             curatedForYouItems(content, feedState, recommendationState, playback, callbacks, derivedState, HomeRecommendationLayout(posterColumns, tablet))
@@ -329,7 +333,7 @@ private fun LazyStaggeredGridScope.smartHeroItem(
                     cx.aswin.boxlore.feature.home.components.HeroSkeleton(
                         Modifier.padding(bottom = if (marqueeTopInset != null) 0.dp else cx.aswin.boxlore.feature.home.components.HeroIndicatorStrip),
                         // Before the items load, no Resume card is known, so the slide's skeleton goes first.
-                        promoAt = promo?.let { HeroPages.promoSlot(content.heroItems.list, it.ui.position) },
+                        promoAt = promo?.let { HeroPages.promoSlot(content.heroItems.list, it.ui.position, it.ui.atEnd) },
                     )
                 },
             ) {

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -418,6 +419,18 @@ class CampaignSpecParserTest {
         }
         assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withPillStill(1024)))
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withPillStill(40 * 1024)))
+    }
+
+    @Test
+    fun pillStillsKeepTheirPixelRules() {
+        assertTrue(CampaignPillStills.artFits(1080, 216, 5.0), "3x a 72dp pill")
+        assertTrue(CampaignPillStills.artFits(1090, 216, 5.0), "within 1% of its shape")
+        assertFalse(CampaignPillStills.artFits(1000, 200, 5.0), "too short")
+        assertFalse(CampaignPillStills.artFits(2100, 420, 5.0), "too wide")
+        assertFalse(CampaignPillStills.artFits(1200, 216, 5.0), "another shape")
+        assertTrue(CampaignPillStills.thumbnailFits(168, 169))
+        assertFalse(CampaignPillStills.thumbnailFits(160, 160), "too small")
+        assertFalse(CampaignPillStills.thumbnailFits(200, 180), "not square")
     }
 
     @Test

@@ -226,8 +226,16 @@ internal fun MarqueeHero(
                 val cue = remember(promo, pager, page, scroll, halfHeight) {
                     PromoMotionCue(promo.plays, onScreen = { pager.settledPage == page && onScreen }, settled = { !pager.isScrollInProgress })
                 }
+                ReportPromoSeen(promo) { cue.onScreen() && cue.settled() }
                 CompositionLocalProvider(LocalPromoMotionCue provides cue) {
-                    MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                    Box(Modifier.fillMaxSize()) {
+                        MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                        // Below the floating top bar, so it never sits under the bar's frost or its buttons.
+                        PromoClose(
+                            promo,
+                            Modifier.align(Alignment.TopEnd).padding(top = LocalHeroTopInset.current).boxloreHorizontalSafePadding().padding(PromoCloseInset),
+                        )
+                    }
                 }
                 return@HorizontalPager
             }

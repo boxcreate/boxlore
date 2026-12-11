@@ -39,6 +39,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
@@ -55,6 +56,8 @@ import cx.aswin.boxlore.feature.home.campaign.CampaignLogoSlot
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
+import cx.aswin.boxlore.feature.home.campaign.rememberHomePill
 import cx.aswin.boxlore.feature.home.components.ChangeRecommendationPodcastSheet
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroCoverShade
@@ -65,6 +68,7 @@ import cx.aswin.boxlore.feature.home.components.MarqueeTopTone
 import cx.aswin.boxlore.feature.home.components.TopControlBar
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
 import cx.aswin.boxlore.feature.home.logic.HomeMixMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -194,9 +198,9 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
-    /** The campaign shown since the last boundary (the hero slide); null shows none. */
+    /** The campaign shown since the last boundary (the hero slide and the pill); null shows none. */
     campaign: ActiveCampaign? = null,
-    /** The app's campaigns (the logo); null shows the wordmark. */
+    /** The app's campaigns (the logo, and where the hero and pill are); null shows the wordmark and no slide or pill. */
     campaigns: HomeCampaigns? = null,
     /** Opens [ActiveCampaign]'s page from an entry on Home. */
     onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit = { _, _ -> },
@@ -390,7 +394,12 @@ fun HomeRoute(
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
-    val heroPromo = rememberHeroPromo(campaign, openShownCampaign(campaign, onOpenCampaign), onCampaignShown)
+    // Where the hero is and whether the pill shows: at boundaries, and at once after a ×.
+    val presence by remember(campaigns) { campaigns?.presence ?: MutableStateFlow(null) }.collectAsState()
+    val boundary by remember(campaigns) { campaigns?.boundaries ?: MutableStateFlow(CampaignBoundary(0, null)) }.collectAsState()
+    val campaignActions = rememberHomeCampaignActions(campaign, campaigns, onOpenCampaign, onCampaignShown, snackbarHostState)
+    val heroPromo = rememberHeroPromo(campaign, presence, campaignActions, boundary.number)
+    val homePill = rememberHomePill(campaign, presence, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -399,6 +408,7 @@ fun HomeRoute(
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
         LocalHeroPromo provides heroPromo,
+        LocalHomePill provides homePill,
     ) {
         HomeScreen(
             uiState = uiState,
@@ -667,10 +677,6 @@ private fun HomeTopBar(
         },
     )
 }
-
-/** The hero slide's open action: the page of [campaign], the one shown since the last boundary. */
-private fun openShownCampaign(campaign: ActiveCampaign?, open: (ActiveCampaign, CampaignEntry) -> Unit): (CampaignEntry) -> Unit =
-    { entry -> campaign?.let { open(it, entry) } }
 
 /**
  * Home. [campaignLogo] replaces the wordmark in the top bar while a campaign with a logo is shown;

@@ -36,13 +36,15 @@ internal data class HeroPages(val itemCount: Int, val promoAt: Int?) {
     fun nextItemPages(page: Int, count: Int): List<Int> = (1 until size).map { (page + it) % size }.filterNot(::isPromo).take(count)
 
     companion object {
-        fun of(items: List<SmartHeroItem>, promo: HeroPromoUi?): HeroPages = HeroPages(items.size, promo?.let { promoSlot(items, it.position) })
+        fun of(items: List<SmartHeroItem>, promo: HeroPromoUi?): HeroPages = HeroPages(items.size, promo?.let { promoSlot(items, it.position, it.atEnd) })
 
         /**
          * Where the slide goes: first, or with [CampaignHeroPosition.AFTER_RESUME] right after a
          * leading Resume card (single or collection), so one-tap Resume stays first. Without one, first.
+         * A slide the listener's rules moved to the end ([atEnd]) is the last page.
          */
-        fun promoSlot(items: List<SmartHeroItem>, position: CampaignHeroPosition): Int {
+        fun promoSlot(items: List<SmartHeroItem>, position: CampaignHeroPosition, atEnd: Boolean = false): Int {
+            if (atEnd) return items.size
             val leadingResume = items.firstOrNull()?.type.let { it == HeroType.RESUME || it == HeroType.RESUME_GRID }
             return if (position == CampaignHeroPosition.AFTER_RESUME && leadingResume) 1 else 0
         }
