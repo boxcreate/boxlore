@@ -18,7 +18,7 @@ object CampaignAnalyticsTracks {
 
     /**
      * [entry] (`logo`, `hero` or `pill`) of campaign [id] at [rev] was on screen with Home resumed;
-     * [surface] is `pill` for the pill, left out otherwise; [placement] is the pill's (`listed` or `from_hero`).
+     * [surface] is `pill` for the pill, left out otherwise; [placement] is the hero's or pill's, as on [trackPageOpened].
      */
     fun trackShown(id: String, rev: Int, entry: String, surface: String? = null, placement: String? = null) =
         AnalyticsEmit.event(
@@ -36,8 +36,9 @@ object CampaignAnalyticsTracks {
     /**
      * The page opened from [entry] as [presentation] (`fullscreen`), [openedIn] `app` or `browser`
      * (the fallback when the web view can't host it); [surface] is `pill` from the pill. [placement]
-     * is where the tapped element was: the hero `first` or at the `end`, the pill `listed` in the
-     * spec's entries or `from_hero` (the hero's rules turned it into the pill); left out for the logo.
+     * is where the tapped element was: the hero `first` (at its payload position, after Resume
+     * included) or at the `end`; the pill `listed` when the spec lists it, even after the hero's rules
+     * also moved the hero into it, else `from_hero`. Left out for the logo.
      */
     @Suppress("LongParameterList") // One event, one property each.
     fun trackPageOpened(

@@ -683,7 +683,7 @@ class CampaignRepositoryTest {
         assertNull(repository.noteHeroSeen(first, firstBoundary), "the campaign Home showed is gone")
         assertNull(repository.close(CampaignSurface.HERO, first, firstBoundary))
         assertNull(repository.close(CampaignSurface.PILL, second, firstBoundary), "a tap from before this boundary")
-        assertEquals(CampaignPresence(second, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.HIDE), repository.presence.value)
+        assertEquals(CampaignPresence(second, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.HIDE, pillListed = true), repository.presence.value)
         val untouched = CampaignListener()
         assertEquals(untouched, repository.snapshot().listeners[OTHER_ID] ?: untouched, "nothing counted or closed for the new campaign")
 
@@ -703,7 +703,11 @@ class CampaignRepositoryTest {
 
         repository.armAndShow(withPill(spec(rev = 2, title = "New title"), rules = mapOf("onClose" to "end")))
         assertEquals(2, repository.activeCampaign.value?.key?.rev)
-        assertEquals(CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.HIDE, pill = false), repository.presence.value, "a new rev brings nothing back")
+        assertEquals(
+            CampaignPresence(repository.activeCampaign.value!!.key, CampaignHeroOutcome.HIDE, pill = false, pillListed = true),
+            repository.presence.value,
+            "a new rev brings nothing back; the spec still lists the pill",
+        )
         repository.markOpened()
         val stored = repository().snapshot().listeners[CampaignFixtures.ID]
         assertEquals(CampaignListener(sessions = 1, opened = true, hero = CampaignHeroOutcome.HIDE, pillHidden = true), stored, "as the next launch reads it")

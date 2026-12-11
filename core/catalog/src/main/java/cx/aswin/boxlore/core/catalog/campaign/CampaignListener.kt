@@ -24,14 +24,16 @@ enum class CampaignSurface(val wire: String) {
 /**
  * What Home shows of the active campaign: where its hero is ([hero]; [CampaignHeroOutcome.HIDE] when
  * it has none), where the hero's × sends it ([heroOnClose]; [hero] itself when the × would change
- * nothing) and whether its pill shows. It changes at presentation boundaries, and at once after a ×
- * or its Undo.
+ * nothing), whether its pill shows and whether the spec lists the pill in its entries ([pillListed]),
+ * so it is there from the start whatever the hero's rules do. It changes at presentation boundaries,
+ * and at once after a × or its Undo.
  */
 data class CampaignPresence(
     val key: CampaignSpecKey,
     val hero: CampaignHeroOutcome,
     val pill: Boolean,
     val heroOnClose: CampaignHeroOutcome = hero,
+    val pillListed: Boolean = false,
 ) {
     /** The hero is one of the hero's cards (first or at the end). */
     val heroShown: Boolean get() = hero.inHero
@@ -55,7 +57,13 @@ internal object CampaignListenerRules {
     }
 
     fun presence(key: CampaignSpecKey, spec: CampaignSpec, listener: CampaignListener): CampaignPresence =
-        CampaignPresence(key, heroOf(spec, listener), pillShows(spec, listener), if (spec.hero != null) closedHero(spec, listener) else CampaignHeroOutcome.HIDE)
+        CampaignPresence(
+            key,
+            heroOf(spec, listener),
+            pillShows(spec, listener),
+            if (spec.hero != null) closedHero(spec, listener) else CampaignHeroOutcome.HIDE,
+            pillListed = spec.pill != null && CampaignEntry.PILL in spec.entries,
+        )
 
     private fun heroOf(spec: CampaignSpec, listener: CampaignListener): CampaignHeroOutcome =
         if (spec.hero != null) listener.hero else CampaignHeroOutcome.HIDE

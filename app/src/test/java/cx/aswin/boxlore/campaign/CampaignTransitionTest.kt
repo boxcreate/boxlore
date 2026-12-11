@@ -22,8 +22,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
+import cx.aswin.boxlore.core.analytics.ScreenViews
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldState
@@ -71,14 +75,20 @@ class CampaignTransitionTest {
     private val pages = FakeCampaignPages()
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 740f))
     private lateinit var nav: NavHostController
-    private val campaignRoute = CampaignRoute.of("ipl-2027", CampaignEntry.LOGO)
+    private val campaignRoute = CampaignRoute.of("ipl-2027", CampaignOpen(CampaignEntry.LOGO.wire))
+    private val events = mutableListOf<Pair<String, Map<String, Any>>>()
+    private val restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
     private var now = 1_000_000L
 
     /** What the route's ViewModel hears once the first presentation boundary has run. */
     private var presented: suspend () -> ActiveCampaign? = { testCampaign() }
 
     @After
-    fun tearDown() = scope.cancel()
+    fun tearDown() {
+        restoreAnalytics()
+        ScreenViews.resetForTest()
+        scope.cancel()
+    }
 
     @Test
     fun `campaign sits above the tabs and below the screens it opens, and is never a tab`() {
@@ -103,7 +113,18 @@ class CampaignTransitionTest {
     @Test
     fun `a show opened from the page and Back return to the same page across resizes and folds`() {
         render()
-        compose.runOnIdle { nav.navigate(CampaignRoute.of("ipl-2027", CampaignEntry.PILL, PLACEMENT_FROM_HERO)) }
+        val campaign = testCampaign()
+        compose.runOnIdle {
+            openCampaign(
+                campaign,
+                CampaignEntry.PILL,
+                presence = { CampaignPresence(campaign.key, CampaignHeroOutcome.PILL, pill = true) },
+                hasWebView = { true },
+                openBrowser = { false },
+                navigate = { open -> nav.navigate(CampaignRoute.of(campaign.key.id, open)) },
+                markOpened = {},
+            )
+        }
         compose.waitForIdle()
         val page = pages.created.single()
         compose.runOnIdle {
@@ -128,7 +149,12 @@ class CampaignTransitionTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(CAMPAIGN_PAGE_TAG).assertExists()
-        assertEquals("the route keeps where the tapped pill was", PLACEMENT_FROM_HERO, nav.currentBackStackEntry?.arguments?.getString("placement"))
+        val opened = events.filter { (name, props) -> name == "campaign_action" && props["action"] == "page_opened" }.map { it.second }
+        assertEquals(
+            "one page_opened, with where the tapped pill was",
+            listOf(mapOf("entry" to "pill", "surface" to "pill", "placement" to PLACEMENT_FROM_HERO, "opened_in" to "app")),
+            opened.map { it.filterKeys { key -> key in setOf("entry", "surface", "placement", "opened_in") } },
+        )
         assertSame(page, pages.created.single())
         assertTrue(page.view.isAttachedToWindow)
         assertEquals(1, page.loads.size)
@@ -225,7 +251,7 @@ class CampaignTransitionTest {
                             popExitTransition = { navPopExitTransition(initialState.destination.route, targetState.destination.route) },
                         ) {
                             composable("home") { Text("home") }
-                            composable(CampaignRoute.PATTERN) { entry ->
+                            composable(CampaignRoute.PATTERN, arguments = campaignRouteArguments) { entry ->
                                 val model = viewModel {
                                     CampaignPageViewModel(entry.arguments?.getString("campaignId").orEmpty(), presented) { campaign ->
                                         CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
@@ -234,6 +260,7 @@ class CampaignTransitionTest {
                                 val close = { nav.closeCampaignPage(entry) }
                                 val state by model.state.collectAsState()
                                 CampaignRouteBody(state, onClose = { close() }) { session ->
+                                    TrackCampaignPageOpened(session.campaign, CampaignOpen.from(entry.arguments))
                                     val host = CampaignRouteHost(session.campaign, navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
                                     CampaignPageHost(session, host, isOnline = { true }, onClose = { close() })
                                 }
