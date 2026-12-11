@@ -151,20 +151,9 @@ class UserPreferencesRepository(context: Context,) {
 
     val regionStream: Flow<String> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) {
-                    emit(emptyPreferences())
-                } else {
-                    throw exception
-                }
-            }.map { preferences ->
-                val stored = preferences[Keys.REGION]
-                if (stored != null) {
-                    normalizeRegionCode(stored)
-                } else {
-                    ContentRegions.localeDefaultRegion(deviceCountry())
-                }
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { prefs -> prefs[Keys.REGION]?.let(::normalizeRegionCode) ?: ContentRegions.localeDefaultRegion(deviceCountry()) }
+            .distinctUntilChanged()
 
     val contentLanguagesStream: Flow<List<String>> =
         dataStore.data
@@ -591,13 +580,30 @@ class UserPreferencesRepository(context: Context,) {
         val testOnly: Boolean = false,
         val releaseVersionCode: Long = 0,
         val releaseUrl: String? = null,
+        /** The message type the sender picked (`question`, `tip`, `important`, `update`, `general`); null derives it from [category]. */
+        val style: String? = null,
+        /** Id, dates and show limit of a message sent with a `message_id`; null for the single slot ([AnnouncementQueue]). */
+        val schedule: AnnouncementSchedule? = null,
     )
 
+    /** The message sent without an id: the single slot older builds read. */
     val activeAnnouncementStream: Flow<Announcement?> = announcements.activeAnnouncementStream
 
-    suspend fun setAnnouncement(announcement: Announcement) = announcements.setAnnouncement(announcement)
+    /** Every waiting in-app message in arrival order; [AnnouncementQueue.next] picks the one to show. */
+    val announcementQueueStream: Flow<List<Announcement>> = announcements.queueStream
 
-    suspend fun clearAnnouncement() = announcements.clearAnnouncement()
+    suspend fun setAnnouncement(announcement: Announcement, nowMs: Long = System.currentTimeMillis()) = announcements.setAnnouncement(announcement, nowMs)
+
+    suspend fun recordAnnouncementView(announcement: Announcement, session: String): Boolean = announcements.recordView(announcement, session)
+
+    suspend fun finishAnnouncement(announcement: Announcement) = announcements.finish(announcement)
+
+    suspend fun pruneAnnouncements(nowMs: Long, session: String) = announcements.prune(nowMs, session)
+
+    /** What this phone has done with message [messageId]'s notification: none yet, posted, or its card finished. */
+    suspend fun announcementPushState(messageId: String): AnnouncementPushState = announcements.pushState(messageId)
+
+    suspend fun rememberAnnouncementNotified(messageId: String) = announcements.rememberNotified(messageId)
 
     val reviewHasReviewed: Flow<Boolean> = reviews.reviewHasReviewed
 
@@ -639,11 +645,8 @@ class UserPreferencesRepository(context: Context,) {
 
     val hideCompletedInFeedsStream: Flow<Boolean> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) emit(emptyPreferences()) else throw exception
-            }.map { preferences ->
-                preferences[Keys.HIDE_COMPLETED_IN_FEEDS] ?: true
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { it[Keys.HIDE_COMPLETED_IN_FEEDS] ?: true }.distinctUntilChanged()
 
     suspend fun setHideCompletedInFeeds(hide: Boolean) {
         dataStore.edit { preferences ->
@@ -653,11 +656,8 @@ class UserPreferencesRepository(context: Context,) {
 
     val hideCompletedInShowDetailsStream: Flow<Boolean> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) emit(emptyPreferences()) else throw exception
-            }.map { preferences ->
-                preferences[Keys.HIDE_COMPLETED_IN_SHOW_DETAILS] ?: false
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { it[Keys.HIDE_COMPLETED_IN_SHOW_DETAILS] ?: false }.distinctUntilChanged()
 
     suspend fun setHideCompletedInShowDetails(hide: Boolean) {
         dataStore.edit { preferences ->
@@ -671,11 +671,8 @@ class UserPreferencesRepository(context: Context,) {
 
     val hideCompletedInHomeStream: Flow<Boolean> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) emit(emptyPreferences()) else throw exception
-            }.map { preferences ->
-                preferences[Keys.HIDE_COMPLETED_IN_HOME] ?: true
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { it[Keys.HIDE_COMPLETED_IN_HOME] ?: true }.distinctUntilChanged()
 
     suspend fun setHideCompletedInHome(hide: Boolean) {
         dataStore.edit { preferences ->
@@ -685,11 +682,8 @@ class UserPreferencesRepository(context: Context,) {
 
     val hideCompletedInSubsStream: Flow<Boolean> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) emit(emptyPreferences()) else throw exception
-            }.map { preferences ->
-                preferences[Keys.HIDE_COMPLETED_IN_SUBS] ?: true
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { it[Keys.HIDE_COMPLETED_IN_SUBS] ?: true }.distinctUntilChanged()
 
     suspend fun setHideCompletedInSubs(hide: Boolean) {
         dataStore.edit { preferences ->

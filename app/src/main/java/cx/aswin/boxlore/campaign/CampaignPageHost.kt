@@ -3,14 +3,18 @@ package cx.aswin.boxlore.campaign
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -93,13 +97,22 @@ internal fun CampaignPageHost(
         onDispose { session.bindHost(null) }
     }
 
-    Box(modifier.fillMaxSize().background(surface)) {
+    // A plain page can't read boxlore's insets or offer Close: it gets the app's bar and sits inside the safe area.
+    val plain = session.isPlainPage
+    Column(modifier.fillMaxSize().background(surface)) {
+        if (plain) CampaignPageBar(title = session.campaign.pageTitle, onClose = onClose)
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (plain) Modifier.windowInsetsPadding(PLAIN_PAGE_INSETS) else Modifier)) {
         if (opened) {
             key(generation) {
+                // Painting a web view redraws it, so it is painted only when the theme's surface changes, never per layout.
+                val painted = remember { PaintedSurface() }
                 AndroidView(
                     factory = { viewContext -> session.attach(viewContext) ?: View(viewContext) },
                     update = { view ->
-                        view.paint(surface)
+                        if (painted.color != surface) {
+                            view.paint(surface)
+                            painted.color = surface
+                        }
                         // Until the page is revealed, accessibility services skip it like the eye does.
                         view.importantForAccessibility =
                             if (status == CampaignPageStatus.READY) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -117,19 +130,29 @@ internal fun CampaignPageHost(
             }
             LaunchedEffect(session) { session.start(currentOnline()) }
         }
-        AnimatedVisibility(visible = status == CampaignPageStatus.LOADING, enter = EnterTransition.None, exit = fadeOut()) {
-            CampaignPagePlaceholder(title = session.campaign.pageTitle, onClose = onClose)
+        // The plain overload: inside the column's box, the column's scoped one would be picked otherwise.
+        androidx.compose.animation.AnimatedVisibility(visible = status == CampaignPageStatus.LOADING, enter = EnterTransition.None, exit = fadeOut()) {
+            // The bar above a plain page already names it and closes it.
+            CampaignPagePlaceholder(title = session.campaign.pageTitle.takeUnless { plain }, onClose = onClose.takeUnless { plain })
         }
         if (status != CampaignPageStatus.LOADING && status != CampaignPageStatus.READY) {
             CampaignPageState(
                 status = status,
                 onRetry = { session.retry(context, currentOnline()) },
                 onClose = onClose,
-                bottomPadding = environment.insets.bottom,
+                bottomPadding = if (plain) 0f else environment.insets.bottom,
             )
+        }
         }
     }
 }
+
+/** Below the bar, a plain page keeps clear of the cutout and the gesture or navigation bar. */
+private val PLAIN_PAGE_INSETS: WindowInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+
+/** The surface last painted onto the page's view. */
+private class PaintedSurface(var color: Color? = null)
 
 /** The page and its web view take the page surface, so even an empty frame matches. */
 private fun View.paint(color: Color) {

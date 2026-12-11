@@ -31,8 +31,9 @@ class CampaignStore(private val file: File) {
             decode(json.parseToJsonElement(file.readText()).jsonObject)
         }.getOrDefault(CampaignState())
 
+    /** Writes [state]; false when it could not be saved, so the caller keeps its last saved state. */
     @Synchronized
-    fun write(state: CampaignState) {
+    fun write(state: CampaignState): Boolean =
         runCatching {
             file.parentFile?.mkdirs()
             val temp = File(file.parentFile, "${file.name}.tmp")
@@ -40,10 +41,9 @@ class CampaignStore(private val file: File) {
                 temp.writeText(encode(state).toString())
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } finally {
-                Files.deleteIfExists(temp.toPath())
+                runCatching { Files.deleteIfExists(temp.toPath()) }
             }
-        }
-    }
+        }.isSuccess
 
     companion object {
         /** The stable folder under `noBackupFilesDir`. */

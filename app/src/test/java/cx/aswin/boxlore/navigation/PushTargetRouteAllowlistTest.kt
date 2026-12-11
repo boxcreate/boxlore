@@ -26,10 +26,25 @@ class PushTargetRouteAllowlistTest {
         assertEquals("feedback?thread=0123456789abcdef01234567", cx.aswin.boxlore.fcm.SupportReplyNotifications.routeFor("0123456789abcdef01234567"))
         assertEquals("feedback", cx.aswin.boxlore.fcm.SupportReplyNotifications.routeFor("../../etc"))
         assertEquals("feedback", cx.aswin.boxlore.fcm.SupportReplyNotifications.routeFor(null))
-        assertTrue(pushClosesDetails("feedback?thread=0123456789abcdef01234567"))
-        assertTrue(pushClosesDetails("feedback"))
-        assertFalse(pushClosesDetails("podcast/123"))
-        assertFalse(pushClosesDetails("feedbackish"))
+    }
+
+    @Test
+    fun linkedScreensCloseATabletDetailOnlyWhenItWouldHideThem() {
+        // Feedback always replaces the detail, split or not.
+        listOf(false, true).forEach { covers ->
+            assertTrue(routeClosesDetails("feedback?thread=0123456789abcdef01234567", covers))
+            assertTrue(routeClosesDetails("feedback", covers))
+        }
+        // Other screens close a detail that covers the primary pane, and stay beside it in a split.
+        listOf("settings?page=privacy", "library/downloads", "feedbackish").forEach { route ->
+            assertTrue(route, routeClosesDetails(route, detailCoversPrimary = true))
+            assertFalse(route, routeClosesDetails(route, detailCoversPrimary = false))
+        }
+        // Shows and episodes open as the detail themselves.
+        listOf("podcast/123", "episode/abc").forEach { route ->
+            assertFalse(route, routeClosesDetails(route, detailCoversPrimary = true))
+            assertFalse(route, routeClosesDetails(route, detailCoversPrimary = false))
+        }
     }
 
     @Test

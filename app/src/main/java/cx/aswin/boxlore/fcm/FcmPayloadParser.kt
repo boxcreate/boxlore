@@ -1,7 +1,10 @@
 package cx.aswin.boxlore.fcm
 
 import cx.aswin.boxlore.core.model.EpisodeRecipeId
+import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
+import cx.aswin.boxlore.ui.announcement.announcementStyleKey
+import java.time.Instant
 
 /**
  * Parsed FCM payload data configuration.
@@ -34,6 +37,15 @@ data class ParsedFcmNotification(
     val testOnly: Boolean = false,
     val releaseVersionCode: Long = 0,
     val releaseUrl: String? = null,
+    /** The optional message type (`style`); builds that predate it ignore the key. */
+    val style: String? = null,
+    /** The optional `message_id` that names this message on every phone; null when absent or malformed. */
+    val messageId: String? = null,
+    /** `starts_at` and `ends_at` as epoch milliseconds, read only with a [messageId]. */
+    val startsAtMs: Long? = null,
+    val endsAtMs: Long? = null,
+    /** `max_shows`, 1 to 3 sessions (1 when absent or out of range), read only with a [messageId]. */
+    val maxShows: Int = 1,
 )
 
 /** The listener-language text an announcement push falls back to when it leaves its own out. */
@@ -100,6 +112,7 @@ object FcmPayloadParser {
         val showActionInPush = data["show_action_in_push"] != "false"
         val showActionInApp = data["show_action_in_app"] != "false"
         val category = data["category"] ?: "WHAT'S NEW"
+        val queue = queueKeys(data)
 
         return ParsedFcmNotification(
             title = title,
@@ -127,8 +140,30 @@ object FcmPayloadParser {
             testOnly = data["test_mode"] == "true",
             releaseVersionCode = data["release_version_code"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
             releaseUrl = data["release_url"],
+            style = announcementStyleKey(data["style"]),
+            messageId = queue.messageId,
+            startsAtMs = queue.startsAtMs,
+            endsAtMs = queue.endsAtMs,
+            maxShows = queue.maxShows,
         )
     }
+
+    private data class QueueKeys(val messageId: String?, val startsAtMs: Long?, val endsAtMs: Long?, val maxShows: Int)
+
+    /** Dates and a show limit only mean something with a `message_id`; without one the message waits as it always has. */
+    private fun queueKeys(data: Map<String, String>): QueueKeys {
+        val messageId = messageId(data) ?: return QueueKeys(null, null, null, 1)
+        val maxShows = data["max_shows"]?.trim()?.toIntOrNull()?.takeIf { it in 1..AnnouncementQueue.MAX_SHOWS } ?: 1
+        return QueueKeys(messageId, instantMs(data["starts_at"]), instantMs(data["ends_at"]), maxShows)
+    }
+
+    private val MESSAGE_ID = Regex("[A-Za-z0-9._:-]{1,64}")
+
+    /** The optional `message_id`: 1 to 64 letters, digits, dots, underscores, colons or hyphens; anything else is ignored. */
+    fun messageId(data: Map<String, String>): String? = data["message_id"]?.takeIf(MESSAGE_ID::matches)
+
+    /** An ISO-8601 instant such as `2026-12-20T00:00:00Z` as epoch milliseconds; null when absent or unreadable. */
+    private fun instantMs(value: String?): Long? = value?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
     /** Snake or camel case podcast id from FCM data, else the show ID newer pushes send ([showId]). */
     fun podcastId(data: Map<String, String>): String? = data["podcast_id"] ?: data["podcastId"] ?: showId(data)

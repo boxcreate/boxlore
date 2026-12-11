@@ -101,6 +101,15 @@ internal fun tabletShellGeometry(
     )
 }
 
+/**
+ * Whether a player is on screen to act on an open request once an episode is loaded: the shell's player
+ * beside the rail or an open detail, or on a phone the player sheet while no detail is open. A page that
+ * hides player chrome, such as Account or Support, passes [playerAllowed] false.
+ */
+internal fun playerHostShown(window: BoxloreWindowLayout, navigationVisible: Boolean, playerAllowed: Boolean, hasDetail: Boolean): Boolean =
+    tabletShellGeometry(window, navigationVisible, playerAllowed, hasEpisode = true, hasDetail = hasDetail, immersive = false).playerVisible ||
+        (!window.usesTabletLayout && playerAllowed && !hasDetail)
+
 /** Browsing beside the rail; without navigation, one half of a half-open fold unless the route opts in to the whole window. */
 private fun primaryPaneBounds(window: BoxloreWindowLayout, spec: BoxlorePaneSpec, railVisible: Boolean, hiddenNavFullWindow: Boolean): BoxloreLayoutBounds = when {
     railVisible -> spec.primary
@@ -156,7 +165,10 @@ internal fun TabletAppShell(
     LaunchedEffect(window.usesTabletLayout, presentation?.expanded) {
         if (!window.usesTabletLayout && presentation?.expanded == false) navigation.immersive = false
     }
-    SideEffect { navigation.updateShellState(geometry, window, navigationVisible && playerAllowed) }
+    SideEffect {
+        navigation.playerPresentation = presentation
+        navigation.updateShellState(geometry, window, navigationVisible && playerAllowed)
+    }
     CompositionLocalProvider(
         LocalTabletDetailNavigation provides navigation,
         cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreNavigationRailVisible provides geometry.railVisible,
@@ -201,6 +213,7 @@ private fun primaryCovered(geometry: TabletShellGeometry, overlay: Boolean, play
 private fun TabletDetailNavigation.updateShellState(geometry: TabletShellGeometry, window: BoxloreWindowLayout, contextAllowed: Boolean) {
     detailActive = geometry.detailVisible
     detailCoversPrimary = geometry.detailCoversPrimary
+    detailCoversPrimaryWhenShown = hasDetail && boxlorePaneSpec(window, true).context == null
     playerPaneAvailable = contextAllowed && boxlorePaneSpec(window, true, playerOnly = true).context != null
     splitAllowed = contextAllowed && (window.usesSplitLayout || window.usesHingeSplit)
     if (window.usesTabletLayout) hostEnabled = true

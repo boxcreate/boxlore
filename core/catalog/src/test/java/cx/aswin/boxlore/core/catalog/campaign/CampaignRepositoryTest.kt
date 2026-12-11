@@ -192,6 +192,16 @@ class CampaignRepositoryTest {
 
         repository.onFlagsLoaded(read(spec().apply { put("rev", 0.0) }))
         assertEquals(2, rejections.size)
+
+        // A rejection that can't be saved isn't reported; the next read saves and reports it once.
+        val stateFile = File(dir, CampaignStore.FILE_NAME).apply { delete() }
+        File(stateFile, "blocker").apply { parentFile.mkdirs() }.writeText("x")
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        assertEquals(2, rejections.size)
+        stateFile.deleteRecursively()
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        assertEquals(3, rejections.size)
     }
 
     @Test
@@ -440,6 +450,11 @@ class CampaignRepositoryTest {
         assertNull(repository.activeCampaign.value)
         assertTrue(fetched.isEmpty())
         assertEquals(CampaignStatus.PENDING, repository.status(valid().digest))
+
+        // Clean-up still runs: a week after the end the record is gone.
+        now = ENDS_AT_MS + TimeUnit.DAYS.toMillis(7)
+        repository.runPendingWork()
+        assertTrue(repository.snapshot().records.isEmpty())
     }
 
     @Test

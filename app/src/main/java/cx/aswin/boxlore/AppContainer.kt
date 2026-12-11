@@ -97,6 +97,8 @@ import cx.aswin.boxlore.sync.AnalyticsFeedTelemetry
 import cx.aswin.boxlore.sync.CloudSyncTriggerCoordinator
 import cx.aswin.boxlore.sync.FeedFirstSwitch
 import cx.aswin.boxlore.sync.FeedFixSwitches
+import cx.aswin.boxlore.sync.HomeServerRowsSwitch
+import cx.aswin.boxlore.sync.ProcessRolloutSwitch
 import cx.aswin.boxlore.sync.RolloutFlagMemory
 import cx.aswin.boxlore.sync.SavedKillSwitch
 import cx.aswin.boxlore.util.installOrigin
@@ -119,6 +121,7 @@ import kotlinx.coroutines.launch
  * [cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder] and
  * [cx.aswin.boxlore.core.downloads.DownloadsDependenciesHolder].
  */
+@Suppress("LargeClass") // The composition root wires every app-scoped object; splitting it is an architecture change.
 class AppContainer(
     context: Context,
     apiBaseUrl: String,
@@ -329,6 +332,9 @@ class AppContainer(
      */
     internal val feedFirstSwitch: FeedFirstSwitch by lazy { FeedFirstSwitch.create(appContext) }
 
+    /** The `home_server_rows` rollout flag; one per process, so Home's section source changes only at the next app start. */
+    internal val homeServerRowsSwitch: ProcessRolloutSwitch by lazy { HomeServerRowsSwitch.create(appContext) }
+
     /** Fail-open kill switch for the one-time upgrade repair; uses the saved answer before PostHog is ready. */
     internal val upgradeRepairSwitch: SavedKillSwitch by lazy {
         SavedKillSwitch.create(appContext, FeedFixSwitches.UPGRADE_REPAIR_OFF)
@@ -350,13 +356,14 @@ class AppContainer(
         RolloutFlagMemory(
             feedFirst = feedFirstSwitch,
             killSwitches = listOf(upgradeRepairSwitch, addressCheckSwitch),
+            rollouts = listOf(homeServerRowsSwitch),
         )
     }
 
     /**
-     * The v2 build's rollout switches handed to :core:catalog: `feed_first` (off without an answer,
-     * fixed per process) and the fail-open kill switches for upgrade repair and the daily address
-     * check. Added in P4 (own episode IDs, plan section 11, Rollback).
+     * The rollout switches handed to :core:catalog: `feed_first` and `home_server_rows` (off without
+     * an answer, fixed per process) and the fail-open kill switches for upgrade repair and the daily
+     * address check. Added in P4 (own episode IDs, plan section 11, Rollback).
      *
      * LEGACY(own-ids): the `feedFirst` wiring is the staged rollout. Remove it at sunset step S7
      * (MIGRATION.md §6) once `feed_first` has been at 100% for 30 days.
@@ -367,6 +374,7 @@ class AppContainer(
             feedFirst = { feedFirstSwitch.isOn() },
             upgradeRepair = { upgradeRepairSwitch.isOn() },
             addressCheck = { addressCheckSwitch.isOn() },
+            homeServerRows = { homeServerRowsSwitch.isOn() },
         )
     }
 

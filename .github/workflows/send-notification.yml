@@ -110,6 +110,10 @@ on:
         type: choice
         default: banner
         options: [banner, cover]
+      style:
+        description: In-app message type (question, tip, important, update or general); blank lets the category decide
+        type: string
+        default: ''
       release_url:
         description: GitHub release page for the View on GitHub action
         type: string
@@ -128,6 +132,10 @@ on:
         default: '0'
       approval_digest:
         description: Digest from the reviewed offline preview (required for delivery)
+        type: string
+        default: ''
+      schedule:
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it'
         type: string
         default: ''
   workflow_call:
@@ -212,6 +220,9 @@ on:
       image_style:
         type: string
         default: banner
+      style:
+        type: string
+        default: ''
       release_url:
         type: string
         default: ''
@@ -225,6 +236,10 @@ on:
         type: string
         default: '0'
       approval_digest:
+        type: string
+        default: ''
+      schedule:
+        description: 'Optional in-app queue keys: message_id,starts_at,ends_at,max_shows (e.g. winter-tip,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2); leave a field empty to skip it'
         type: string
         default: ''
     secrets:
@@ -261,11 +276,13 @@ jobs:
           PRESENTATION: ${{ inputs.presentation || 'compact' }}
           TONE: ${{ inputs.tone || 'primary' }}
           IMAGE_STYLE: ${{ inputs.image_style || 'banner' }}
+          MESSAGE_STYLE: ${{ inputs.style || '' }}
           RELEASE_URL: ${{ inputs.release_url || '' }}
           RELEASE_ALERT: ${{ inputs.release_alert || 'false' }}
           INCLUDE_PLAY: ${{ inputs.include_play || 'false' }}
           RELEASE_VERSION_CODE: ${{ inputs.release_version_code || '0' }}
           APPROVAL_DIGEST: ${{ inputs.approval_digest }}
+          MESSAGE_SCHEDULE: ${{ inputs.schedule || '' }}
           NOTIFICATION_TITLE: ${{ inputs.title }}
           NOTIFICATION_BODY: ${{ inputs.body }}
           NOTIFICATION_TYPE: ${{ inputs.type }}
@@ -283,9 +300,9 @@ jobs:
           NOTIFICATION_CATEGORY: ${{ inputs.category }}
         run: |
           python .github/scripts/manual_dispatch.py \
-            --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" \
+            --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" --style "$MESSAGE_STYLE" \
             --release-alert "$RELEASE_ALERT" --include-play "$INCLUDE_PLAY" \
-            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" \
+            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" --schedule="$MESSAGE_SCHEDULE" \
             --title "$NOTIFICATION_TITLE" \
             --body "$NOTIFICATION_BODY" \
             --type "$NOTIFICATION_TYPE" \

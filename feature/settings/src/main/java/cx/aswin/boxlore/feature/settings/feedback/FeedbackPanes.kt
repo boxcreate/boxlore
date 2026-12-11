@@ -1,9 +1,11 @@
 package cx.aswin.boxlore.feature.settings.feedback
 
+import android.icu.text.BreakIterator
 import androidx.compose.runtime.saveable.Saver
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.core.model.text.UiText
+import cx.aswin.boxlore.core.support.isValidSupportCategoryId
 import cx.aswin.boxlore.feature.settings.R
 import java.time.Instant
 import java.time.LocalDate
@@ -39,9 +41,58 @@ internal val FeedbackPaneSaver = Saver<FeedbackPane, String>(
 
 private val THREAD_ID = Regex("[0-9a-f]{24}")
 
-/** A notification's conversation first; otherwise the list once there are conversations, else straight to writing. */
-internal fun initialFeedbackPane(openThreadId: String?, hasConversations: Boolean): FeedbackPane = when {
+/**
+ * What a link asks a new message to be about: a [category] to pick, a short [prompt] shown above the
+ * form as plain text, and the [source] message the link came from, sent with the message. Each part is
+ * checked on its own, and a part that fails is dropped.
+ */
+data class FeedbackTopic(val category: String?, val prompt: String?, val source: String?) {
+    companion object {
+        /** The usable parts of a link's values; null when none is usable. */
+        fun from(category: String?, prompt: String?, source: String?): FeedbackTopic? {
+            val topic = FeedbackTopic(
+                category = category?.trim()?.takeIf(::isValidSupportCategoryId),
+                prompt = prompt?.let(::cleanFeedbackPrompt),
+                source = source?.trim()?.takeIf(FEEDBACK_SOURCE::matches),
+            )
+            return topic.takeUnless { it.category == null && it.prompt == null && it.source == null }
+        }
+    }
+}
+
+internal const val FEEDBACK_PROMPT_MAX = 120
+private val FEEDBACK_SOURCE = Regex("[A-Za-z0-9._:-]{1,64}")
+
+/**
+ * Line breaks, tabs, other control characters and every kind of space, named explicitly so the JVM
+ * and Android match the same characters.
+ */
+private val PROMPT_BREAKS = Regex("[\\p{Cc}\\p{Z}]+")
+
+/**
+ * Direction marks and overrides, which could make the text read differently from what it says, and
+ * invisible zero-width characters. The joiners emoji and some scripts need are kept.
+ */
+private val PROMPT_HIDDEN_MARKS = Regex("[\\u061C\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069\\uFEFF]")
+
+/** One line of at most [FEEDBACK_PROMPT_MAX] characters, ending with "…" when cut; null when nothing is left. */
+internal fun cleanFeedbackPrompt(raw: String): String? {
+    val line = raw.replace(PROMPT_HIDDEN_MARKS, "").replace(PROMPT_BREAKS, " ").trim()
+    if (line.isEmpty()) return null
+    if (line.length <= FEEDBACK_PROMPT_MAX) return line
+    // Cut between whole characters as the reader sees them, so a flag or a joined emoji is never split.
+    val characters = BreakIterator.getCharacterInstance().apply { setText(line) }
+    val cut = characters.preceding(FEEDBACK_PROMPT_MAX).coerceAtLeast(0)
+    return line.substring(0, cut).trimEnd() + "…"
+}
+
+/**
+ * A notification's conversation first; then the form when a link gave a topic ([hasTopic]); otherwise
+ * the list once there are conversations, else straight to writing.
+ */
+internal fun initialFeedbackPane(openThreadId: String?, hasConversations: Boolean, hasTopic: Boolean = false): FeedbackPane = when {
     openThreadId != null && THREAD_ID.matches(openThreadId) -> FeedbackPane.Thread(openThreadId)
+    hasTopic -> FeedbackPane.Compose
     hasConversations -> FeedbackPane.List
     else -> FeedbackPane.Compose
 }

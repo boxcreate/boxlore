@@ -1,7 +1,8 @@
 <resources>
     <string name="announcement_open">Abrir</string>
-    <string name="announcement_close">Cerrar anuncio</string>
-    <string name="announcement_dismiss">Descartar</string>
+    <string name="announcement_close">Cerrar mensaje</string>
+    <string name="announcement_dismiss">Ahora no</string>
+    <string name="announcement_got_it">Entendido</string>
     <string name="announcement_download">Descargar actualización</string>
     <string name="announcement_github">Ver en GitHub</string>
     <string name="announcement_play">Actualizar en Google Play</string>

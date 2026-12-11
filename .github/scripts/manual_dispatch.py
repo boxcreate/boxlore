@@ -8,12 +8,23 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 TOPIC_PAYLOAD_LIMIT = 2048  # FCM counts UTF-8 data keys and values for topics.
 AUDIENCES = ("all_users", "debug_users", "prod_users", "test_users", "direct_users")
+# The optional in-app message type. Blank leaves it to the category; builds that predate it ignore it.
+STYLES = ("question", "tip", "important", "update", "general")
+# Optional in-app queue keys. Each is sent only when set, so other messages keep their payload and digest.
+SCHEDULE_FIELDS = ("message_id", "starts_at", "ends_at", "max_shows")
+MESSAGE_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+MAX_WINDOW = timedelta(days=30)
+# A link's own scheme (https:, boxlore:). A colon after the screen's name, as in feedback?source=wear:dec, is not one.
+LINK_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 
 
 def boolean(value, field):
@@ -22,7 +33,57 @@ def boolean(value, field):
     return value == "true"
 
 
-def notification_plan(args):
+def instant(value, field):
+    if not INSTANT.fullmatch(value):
+        raise ValueError(f"{field} must be a UTC time like 2026-12-20T00:00:00Z")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise ValueError(f"{field} must be a real date and time") from None
+
+
+def schedule_values(args):
+    """The four queue keys from their own flags, or from --schedule "message_id,starts_at,ends_at,max_shows"."""
+    values = {field: str(getattr(args, field, "") or "").strip() for field in SCHEDULE_FIELDS}
+    packed = str(getattr(args, "schedule", "") or "").strip()
+    if packed:
+        parts = [part.strip() for part in packed.split(",")]
+        if len(parts) > len(SCHEDULE_FIELDS):
+            raise ValueError("schedule takes message_id,starts_at,ends_at,max_shows")
+        for field, value in zip(SCHEDULE_FIELDS, parts):
+            if value and values[field] and values[field] != value:
+                raise ValueError(f"{field} is set twice with different values")
+            values[field] = values[field] or value
+    return values
+
+
+def schedule_data(args, message_type, now):
+    """Validated queue keys to add to the message, only those that are set. message_id is never made up."""
+    values = schedule_values(args)
+    data = {field: value for field, value in values.items() if value}
+    if not data:
+        return data
+    if "message_id" not in data:
+        raise ValueError("Add a message_id to use starts_at, ends_at or max_shows")
+    if not MESSAGE_ID.fullmatch(data["message_id"]):
+        raise ValueError("message_id takes 1 to 64 letters, digits, dots, underscores, colons or hyphens")
+    if message_type == "push" and len(data) > 1:
+        raise ValueError("starts_at, ends_at and max_shows only apply to in-app messages")
+    starts = instant(data["starts_at"], "starts_at") if "starts_at" in data else None
+    if "ends_at" in data:
+        ends = instant(data["ends_at"], "ends_at")
+        if starts and ends <= starts:
+            raise ValueError("ends_at must be after starts_at")
+        if ends <= now:
+            raise ValueError("ends_at has already passed")
+        if ends > (starts or now) + MAX_WINDOW:
+            raise ValueError("ends_at must be at most 30 days after starts_at, or after now when starts_at is blank")
+    if "max_shows" in data and data["max_shows"] not in ("1", "2", "3"):
+        raise ValueError("max_shows must be 1, 2 or 3")
+    return data
+
+
+def notification_plan(args, now=None):
     """Pure validation and payload construction, shared by previews and sends."""
     topic = getattr(args, "target", "all_users")
     if topic not in AUDIENCES:
@@ -60,6 +121,13 @@ def notification_plan(args):
     for field in ("route", "image"):
         if getattr(args, field, ""):
             data[field] = getattr(args, field)
+    data.update(schedule_data(args, args.type, now or datetime.now(timezone.utc)))
+    # Sent only when chosen, so messages without it keep their payload and approval digest.
+    style = getattr(args, "style", "")
+    if style:
+        if style not in STYLES:
+            raise ValueError("Choose a supported style, or leave it blank to let the category decide")
+        data["style"] = style
     for field, choices, default in (
         ("presentation", ("compact", "fullscreen"), "compact"),
         ("tone", ("primary", "secondary", "tertiary", "error"), "primary"),
@@ -100,6 +168,31 @@ def notification_plan(args):
 
 def plan_digest(plan):
     return hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+# The categories the support server lists. Feedback opened with any other shows and sends Feature idea.
+FEEDBACK_CATEGORIES = ("feature", "bug", "audio", "other")
+
+
+def openable_link(args):
+    """The arguments with a card's plain app screen in its boxlore:// form (library -> boxlore://library).
+
+    boxlore 0.0.35 and older open a card's link only in that form: a plain screen closes the card and
+    opens nothing. Notifications open both forms on every version. A Feedback link must name one of
+    FEEDBACK_CATEGORIES, if any. It runs before the plan, which the console shares rule for rule, so a
+    preview and its send turn the same input into the same link.
+    """
+    from urllib.parse import parse_qs
+
+    route = getattr(args, "route", "").strip()
+    screen = route.split("://", 1)[1] if route.startswith(("boxlore://", "boxcast://")) else route
+    if screen.startswith("feedback?"):
+        categories = parse_qs(urlparse(screen).query).get("category", [])
+        if any(category.strip() not in FEEDBACK_CATEGORIES for category in categories):
+            raise ValueError("A Feedback link's category must be one of " + ", ".join(FEEDBACK_CATEGORIES))
+    if not route or LINK_SCHEME.match(route) or args.type not in ("in-app", "both"):
+        return args
+    return argparse.Namespace(**{**vars(args), "route": "boxlore://" + route})
 
 
 def _firebase_send(plan):
@@ -150,9 +243,10 @@ def argument_parser():
         ("dry-run", "false"), ("test-mode", "false"), ("preview-only", "false"),
         ("preview-output", ""), ("collapse-key", ""), ("sound", "default"),
         ("presentation", "compact"), ("tone", "primary"), ("image-style", "banner"),
-        ("release-url", ""), ("release-alert", "false"), ("include-play", "false"), ("release-version-code", "0"), ("approval-digest", ""),
+        ("style", ""), ("release-url", ""), ("release-alert", "false"), ("include-play", "false"), ("release-version-code", "0"), ("approval-digest", ""),
         ("action-label", "View"), ("show-action-in-push", "true"),
         ("show-action-in-app", "true"), ("category", "ANNOUNCEMENT"),
+        ("message-id", ""), ("starts-at", ""), ("ends-at", ""), ("max-shows", ""), ("schedule", ""),
     ):
         parser.add_argument("--" + name, default=default)
     return parser
@@ -160,7 +254,7 @@ def argument_parser():
 
 if __name__ == "__main__":
     try:
-        send_notification(argument_parser().parse_args())
+        send_notification(openable_link(argument_parser().parse_args()))
     except (ValueError, OSError) as error:
         print(f"Announcement stopped: {error}", file=sys.stderr)
         sys.exit(1)

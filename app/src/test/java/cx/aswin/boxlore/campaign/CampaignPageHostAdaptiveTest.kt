@@ -123,6 +123,8 @@ class CampaignPageHostAdaptiveTest {
         compose.runOnIdle { page.handshake() }
         compose.waitForIdle()
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
+        // A bridged page offers its own way out: the app adds no bar over it.
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
 
         (transitions + transitions.reversed()).forEach { layout ->
             window.value = layout
@@ -285,5 +287,33 @@ class CampaignPageHostAdaptiveTest {
 
         assertEquals(0, touches)
         assertEquals(1, closes)
+    }
+
+    @Test
+    fun `a plain page keeps the app's Close after it shows, through window changes`() {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        resume()
+        render(plain)
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle {
+            page.url = PLAIN_PAGE
+            page.declaredUrl = PLAIN_PAGE
+            page.listener.onMainFrameFinished()
+        }
+        compose.waitForIdle()
+        assertEquals(CampaignPageStatus.READY, plain.state.value)
+        compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
+        transitions.forEach { layout ->
+            window.value = layout
+            compose.waitForIdle()
+            compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertExists()
+        }
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
+        assertEquals(1, closes)
+    }
+
+    private companion object {
+        const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
     }
 }

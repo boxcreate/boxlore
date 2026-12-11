@@ -2,33 +2,27 @@
 
 ## Purpose
 
-Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), the Brief card, discovery sections, the NPS survey and review prompt, and the debug screen. It presents data from injected core dependencies and does not own settings, catalog engines, ranking models, playback services, download workers, preference storage or Room schemas.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey and review prompt, and debug screen. It presents injected core data; settings, catalog, ranking, playback, downloads and storage live elsewhere.
 
 ## Public API
 
-- `HomeRoute`: the Home destination on the app's `home` route. It calls `onInitialContentReady` once the first loaded feed has committed two frames.
+- `HomeRoute`: the Home destination on the app's `home` route; calls `onInitialContentReady` once the first loaded feed has committed two frames.
 - `HomeScreen`, `HomeScreenCallbacks`, `HomeFeedCallbacks`, `HomeUiState`, `HomePlaybackUi` and `HomeSheetUi`: the screen and its state, used by app shell tests.
 - `HomeViewModel`, built by `HomeViewModelAssembler` (`create` / `factory`) from `HomeViewModelDeps`.
 - `SmartHeroItem` and `HeroType`: hero items passed to the app's navigation.
-- `HeroStylePreview`: any hero style scaled into given bounds, for the Settings previews.
+- `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- `HomeCampaigns`, `LocalHomeCovered` and `LottieCampaignArtDecoder`: the campaign port, cover signal and art check `:app` wires.
-
-## Campaign logo
-
-- `CampaignLogo` replaces the wordmark without growing the bar, plays its loops then rests on the still (still only with motion off); a tap opens the page.
-- `HomeCampaignLogoPresenter` decodes each boundary's art (the first while caches restore) and crossfades the logo only at boundaries; art late for its boundary keeps the wordmark.
-- `HomeCampaignLogo` (on the ViewModel) keeps played and hint state across window changes; nothing plays, counts or hints while Home is covered. The hint shows twice per digest at most, never after a tap.
+- Campaign logo: `HomeCampaigns` (port), `LocalHomeCovered` and `LottieCampaignArtDecoder` (art check), wired by `:app`. `CampaignLogo` takes the wordmark's place, plays its loops, rests on the still (still only with motion off) and changes only at boundaries; nothing plays or hints while Home is covered.
 
 ## Your shows
 
-- The cover picker lists subscriptions. Up to five pinned shows lead in pin order, then the ranked order. With more than one show, Mix comes first; with one, that show is selected.
+- The cover picker lists subscriptions. Up to five pinned shows lead in pin order, then ranked order. With more than one show, Mix comes first; with one, that show is selected.
 - Long-pressing a cover opens a Pin / Unpin menu; a sixth pin is refused with a snackbar. Pins go through `UserPreferencesRepository.toggleHomePinnedPodcastId`.
-- The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update the covers at once without scoring.
+- The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update covers at once without scoring.
 - The mix heading defaults to **Daily Mix**. It becomes a Daily / Offline dropdown only with at least two subscriptions and one unfinished downloaded episode; the choice persists.
 - Offline lists unfinished downloads newest first, capped, and links to Library Downloads. The header play button queues the selected mix with `PlaybackEntryPoint.HOME_MIXTAPE`.
-- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished ones among the newest 50, or for a show heard in order, the one in progress and the unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left the latest show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
+- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest episodes show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
 - The selected show's episode list has one writer, the selected-show collector (`observeSelectedPodcast` in `HomeViewModelSelected.kt`). Base Home updates carry the list over (`withSelectedShowFrom`) instead of replacing it.
 - The selected list reloads in place when its feed refreshes (`HomeForegroundSyncLogic`).
 - Serial next-up and catch-up read listening under every ID of a show and episode (`Podcast.listenerShowIds`, `HomeSerialLogic.idInList`, `HomeCatchUpLogic.underEveryId`); see [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md).
@@ -47,28 +41,28 @@ Owns the Home tab: the hero carousel, Your shows (pins, Daily and Offline mixes,
 
 ## Hero styles
 
-The carousel shows Resume, then new episodes (newest first, grouped into a collection card when there are several), then Spotlight chart or trending picks (`HomeHeroLogic`). The style comes from `HeroCardStyle` in `:core:prefs` through `LocalHeroCardStyle`; style settings are described in [`feature/settings/README.md`](../settings/README.md).
+The carousel shows Resume, then new episodes (newest first, grouped into a collection card when there are several), then Spotlight chart or trending picks (`HomeHeroLogic`). The style comes from `HeroCardStyle` in `:core:prefs` through `LocalHeroCardStyle`; style settings: [`feature/settings/README.md`](../settings/README.md).
 
 - **Block** (`HeroCard`, `HeroGridCard`): a solid colour card beside a square cover.
 - **Cover** (`CoverHeroCards.kt`), the default: the cover fills the card and fades into a shade behind the words.
 - **Duotone** (`DuotoneHeroCards.kt`): the cover redrawn in two tones of one colour, with the words on it.
 - **Tide** (`TideHeroCards.kt`): the whole cover above a wavy panel with a Play disc ringed by progress.
 - **Halo** (`HaloHeroCards.kt`): a cookie-shaped cover inside a progress ring on a tinted card.
-- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, the next cards' covers beside Play. It scrolls with Home under the bar, its words fading there; Home's body overlaps its foot with a rounded edge, and the cover softens behind the title (`MarqueeBackdrop`). Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
+- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, the next cards' covers beside Play. It scrolls under the bar, its words fading there; Home's body overlaps its foot with a rounded edge, and the cover softens behind the title (`MarqueeBackdrop`). Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
 
 Shared rules:
 
 - Every style shares ordering, playback, details and analytics callbacks. Colours follow the listener's choice (`LocalHeroCoverShade`).
 - Every Home hero style ships its own loading skeleton in `HeroSkeletonCards.kt`; `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without one.
-- `homeHeroStyle` shows Cover instead of Marquee on tablets; the saved choice is unchanged. `homeHeroHeight` fits the hero between the bars above a tabletop fold, and on sideways phones and split-screen halves shortens to a floor that grows with text size, keeping titles, a full Play and Marquee's words below the bar. Below `ShortHeroHeight`, Halo shows as Cover and artwork styles keep titles to two lines.
-- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows (such as the Fold 8 cover), a row of whole cards on tablets and sideways phones, and one full-width card in panes too narrow to peek. A small end padding avoids a material3 carousel crash at some widths (`HeroCarouselEndTest`).
+- `homeHeroStyle` shows Cover instead of Marquee on tablets; the saved choice is unchanged. `homeHeroHeight` fits the hero above a tabletop fold, and on sideways phones and split halves shortens to a text-size floor that keeps titles, Play and Marquee's words clear. Below `ShortHeroHeight`, Halo shows as Cover and artwork styles keep titles to two lines.
+- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, whole cards in a row on tablets and sideways phones, and one full-width card in panes too narrow to peek. A small end padding avoids a material3 carousel crash at some widths (`HeroCarouselEndTest`).
 
 ## Discovery and switchable sections
 
 - Below Your shows: **Because you like**, **Picked for you**, time-of-day picks under a daypart greeting, and **Explore shows** with genre chips.
-- The Brief, Picked for you, Because you like and the time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`). Hero, Your shows and Explore shows always stay.
-- Each switchable section loads through `collectDiscoverySection`, keyed on its region, languages or daypart; an off section clears with no request.
-- Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps the shown picks and saves nothing (`applyHomeRecommendations`).
+- The Brief, Picked for you, Because you like and time-of-day picks can be switched off (`DiscoverySections` in `:core:prefs`); the rest always stay.
+- Non-Brief switchable sections load through `collectDiscoverySection`, keyed on their region, languages or daypart; off clears it with no request. With `home_server_rows` on, one server answer gives the time-of-day header and rows when drawable, else the built-in section shows (`HomeSectionController` decides when to ask, `HomeSectionLogic` what to draw; [details](../../docs/recommendation-system.md)).
+- Picked for you loads after trending (`loadRecommendations` in `HomeViewModelSections.kt`); a failed request keeps shown picks and saves nothing (`applyHomeRecommendations`).
 - The Because you like seed rotates across morning, afternoon and night slots (`BecauseYouLikeRotationLogic`); a show picked in `ChangeRecommendationPodcastSheet` stays until reset.
 
 ## Brief
@@ -95,7 +89,7 @@ Shared rules:
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). Home-specific tablet behaviour: `TabletHomeLeadingSections` pairs Your shows with the Brief; on wide windows the Your shows picker becomes a sidebar beside its content, scrolling past four rows (`TabletYourShowsModule.kt`); recommendations become one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps rail and show-list scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; wide windows turn the Your shows picker into a sidebar scrolling past four rows (`TabletYourShowsModule.kt`) and recommendations into one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
 
 ## Internal structure
 
@@ -124,26 +118,39 @@ src/main/java/cx/aswin/boxlore/feature/home/
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
 - Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaign logo), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
-- Features never depend on other features or call PostHog; analytics go through `:core:analytics`.
+- Feature modules never depend on other features or call PostHog directly; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
 ## Threading / lifecycle
 
 - `HomeViewModel` is scoped to the Home navigation entry; its dependencies are application-scoped instances from app wiring.
 - The Home pipeline, section loaders and recommendation parsing and scoring run on `Dispatchers.Default`; network and database work goes through injected suspend APIs.
-- UI state is exposed as flows that Compose collects on the main thread.
+- UI state is exposed as flows Compose collects on the main thread.
 - `collectDiscoverySection` collects with `collectLatest`, so switching a section off or changing its key cancels the request in flight.
 
 ## Persistence & identity
 
 - This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `home_pinned_podcast_ids` (pins), `home_mix_mode` (Daily / Offline) and `home_hero_card_style` (hero style).
-- Episode, `rss:`, ranking, download and media IDs belong to core modules.
 - Stable Compose test tags: `home_settings_button` (used by Maestro), `nps_survey_sheet`, `nps_survey_answer`, `nps_score_0`…`nps_score_10`.
-- Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
+- Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events: [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
 ## Testing notes
 
-Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI. Suites are named for what they cover (`HomeRankingBudgetTest`, `HomeFeedTabletGateStateTest`, `HomeCampaignLogoTest`).
+Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](../../core/testing/README.md) and the Robolectric Compose host for UI.
+
+| Area | Tests |
+| :--- | :--- |
+| Ranking budget and order | `HomeRankingBudgetTest`, `HomeShowsOrderLogicTest`, `HomeUiAssemblyLogicTest` |
+| Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
+| Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
+| Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest` |
+| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest` |
+| Discovery and sections | `HomeDiscoverySectionsFeedTest`, `HomeDiscoveryFeedSpacingTest`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
+| Brief | `HomeViewModelBriefingTest`, `HomeBriefingRefreshTest`, `DailyBriefingCardTest` |
+| NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
+| Startup and loading | `HomeCacheRestoreGateTest`, `HomeRevealStageTest`, `HomeLoadingRevealTest` |
+| Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHomeLeadingSectionsTest`, `TabletHomeRefinementTest` |
+| Campaign logo | `HomeCampaignLogoTest` |
 
 ```bash
 ./gradlew :feature:home:testDebugUnitTest
@@ -151,7 +158,6 @@ Hermetic JVM tests live in `feature/home/src/test`, using fakes from [`:core:tes
 
 ## CI relevance
 
-- `unit-tests.yml` runs these tests in the features shard and merged coverage.
 - `scripts/ci/check-feature-no-boxlore-database.sh` guards direct database use in Home ViewModels and assemblers.
 
 ## See also
