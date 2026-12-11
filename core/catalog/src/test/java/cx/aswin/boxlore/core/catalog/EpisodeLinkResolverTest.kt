@@ -247,9 +247,9 @@ class EpisodeLinkResolverTest {
     }
 
     @Test
-    fun `only 400, 404 and 410 mean the API doesn't list the episode`() {
+    fun `only 400, 404 and 410 mean the API doesn't list the episode, never an app too old (426)`() {
         listOf(400, 404, 410).forEach { assertEquals(EpisodeLookup.Missing, it.toLookupFailure(), "HTTP $it") }
-        listOf(401, 403, 408, 429, 500, 502, 503, 504).forEach { assertEquals(EpisodeLookup.Failed, it.toLookupFailure(), "HTTP $it") }
+        listOf(401, 403, 408, 426, 429, 500, 502, 503, 504).forEach { assertEquals(EpisodeLookup.Failed, it.toLookupFailure(), "HTTP $it") }
     }
 
     private suspend fun resolve(id: String, showId: String? = null) = resolver.resolve(id, showId, readFeed = false)

@@ -13,6 +13,7 @@
     <string name="updates_play">Atualizar pelo Google Play</string>
     <string name="updates_play_failed">Não foi possível abrir a atualização. Tente de novo.</string>
     <string name="updates_play_check_failed">Não foi possível procurar atualizações no Google Play</string>
+    <string name="updates_play_blocked">O Google Play não consegue instalar a atualização agora</string>
     <string name="updates_open_play">Abrir o Google Play</string>
     <string name="updates_try_again">Tentar de novo</string>
     <string name="updates_play_unavailable">Esta atualização não está mais disponível. Procure atualizações de novo.</string>
@@ -28,4 +29,14 @@
     <string name="updates_read_notes">Ler notas da versão</string>
     <string name="updates_upcoming">Em breve</string>
     <string name="updates_unreleased">Ainda não lançado</string>
+    <string name="update_ask_prompt_body_until">Uma nova versão do boxlore está pronta. Atualize até %1$s para que tudo continue funcionando.</string>
+    <string name="update_ask_prompt_body">Uma nova versão do boxlore está pronta. Atualize para que tudo continue funcionando.</string>
+    <string name="update_ask_not_now">Agora não</string>
+    <string name="update_ask_update">Atualizar o boxlore</string>
+    <string name="update_ask_required_title">Hora de atualizar o boxlore</string>
+    <string name="update_ask_required_body">Esta versão não funciona mais com os servidores do boxlore, então a busca, Explorar e a sincronização só voltam depois da atualização. Os podcasts que você segue e seus downloads continuam tocando.</string>
+    <string name="update_ask_required_body_no_update">Esta versão não funciona mais com os servidores do boxlore, e ainda não há uma atualização que você possa instalar. Os podcasts que você segue e seus downloads continuam tocando. Verifique de novo mais tarde.</string>
+    <string name="update_ask_required_body_incompatible">Esta versão não funciona mais com os servidores do boxlore, e a atualização mais recente precisa de uma versão mais nova do Android. Os podcasts que você segue e seus downloads continuam tocando.</string>
+    <string name="update_ask_required_body_play_blocked">Esta versão não funciona mais com os servidores do boxlore, e o Google Play não consegue instalar a atualização agora. Os podcasts que você segue e seus downloads continuam tocando.</string>
+    <string name="update_ask_continue">Continuar sem atualizar</string>
 </resources>
