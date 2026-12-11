@@ -48,7 +48,7 @@
 - `dispatchAppAction` opens pushes, launch links and announcement buttons: routes navigate, `player` opens the player, `echo` starts Echo, other links use Navigation (URI-only Intents), the updater or browser; `sanitizeLaunchIntent` drops Navigation's extras.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
 - Announcements are Compose sheets with a Markdown subset (HTML stays text); `poll` pushes stay in-app. Only release alerts get channel and version filters.
-- A `message_id` notification is tagged with it and taps carry it; `MessagePushes` holds it in `MessageNotificationWorker` until `starts_at`, drops it after `ends_at` or a finished card, and a resend only replaces a showing copy. The next card waits while the updater or a Home prompt is up (`PromptSheetGate`), or until the next session once a card's button opened something.
+- A `message_id` notification is tagged with it and taps carry it; `MessagePushes` holds it in `MessageNotificationWorker` until `starts_at`, drops it after `ends_at` or a finished card, and a resend only replaces a showing copy. The next card waits while the updater or a Home prompt is up (`PromptSheetGate`), or for the next session after a card's button opened something.
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (an announcement while driving, else a notification), never after Android Auto opened boxlore; `boxlore_android_auto_tip` isn't backed up.
 - `SupportPushTopicSync` syncs support topics on each conversation refresh. A reply push opens `feedback?thread=<id>`, closing any tablet detail first.
 - `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
@@ -86,7 +86,7 @@
 src/main/java/cx/aswin/boxlore/
   BoxLoreApplication.kt  AppContainer.kt  MainActivity.kt  LegacyWorkerFactory.kt
   analytics/      PostHogWiring, FeatureAdoptionWiring
-  campaign/       CampaignStartup, page route, session, bridge, preloader
+  campaign/       CampaignStartup, AppHomeCampaigns, page route, session, bridge, preloader
   connectivity/   AndroidConnectivityObserver
   language/       AppLanguageController
   fcm/            BoxLoreFcmService, FcmPayloadParser, NewEpisodePushHydration,
@@ -136,7 +136,7 @@ Shared contracts are in [identity and storage](../ARCHITECTURE.md#identity-and-s
 - FCM topics: `client_caps_1`, joined beside the audience by builds that open every message link form.
 - `noBackupFilesDir` files: `feed_first_flag`, `home_server_rows_flag`, `home_section_v1.json`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
 - Routes: `ACCOUNT_PAGE_ROUTE` (`settings?page=account`), `tablet_context_root`, and every route in `PushTargetRouteAllowlist`.
-- Campaign page contract: `BoxloreCampaign`, `window.boxloreApp` (version 1) and the font address.
+- Campaign page contract: `BoxloreCampaign`, `window.boxloreApp` (version 1), the font address.
 - Backup and device transfer include Room, SharedPreferences and `files/datastore/`, excluding WorkManager's database, API session, NPS store, update state, background download consent and `auto_backup` (`res/xml/data_extraction_rules.xml`).
 - `generateLocaleConfig` (`res/resources.properties`) and `localeFilters` define the app's languages; debug adds en-XA and ar-XB pseudo-locales.
 - Build config reads `BOXLORE_API_BASE_URL`, `BOXLORE_PUBLIC_KEY` (both accept `BOXCAST_*` fallbacks) and `BOXLORE_CAST_RECEIVER_ID`; debug builds may read `BOXLORE_APPCHECK_DEBUG_SECRET` from `local.properties`.

@@ -87,6 +87,8 @@ dependencies {
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.coil.compose)
+    // Campaign logo animations; the same Lottie the app already ships for Settings.
+    implementation(libs.lottie.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 

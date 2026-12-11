@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, NPS survey and review prompt, and debug screen. It presents injected core data and does not own settings, catalog engines, ranking models, playback services, download workers, preference storage or Room schemas.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey and review prompt, and debug screen. It presents injected core data; settings, catalog, ranking, playback, downloads and storage live elsewhere.
 
 ## Public API
 
@@ -13,6 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
+- Campaign logo: `HomeCampaigns` (port), `LocalHomeCovered` and `LottieCampaignArtDecoder` (art check), wired by `:app`. `CampaignLogo` takes the wordmark's place, plays its loops, rests on the still (still only with motion off) and changes only at boundaries; nothing plays or hints while Home is covered.
 
 ## Your shows
 
@@ -47,14 +48,14 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 - **Duotone** (`DuotoneHeroCards.kt`): the cover redrawn in two tones of one colour, with the words on it.
 - **Tide** (`TideHeroCards.kt`): the whole cover above a wavy panel with a Play disc ringed by progress.
 - **Halo** (`HaloHeroCards.kt`): a cookie-shaped cover inside a progress ring on a tinted card.
-- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, the next cards' covers beside Play. It scrolls with Home under the bar, its words fading there; Home's body overlaps its foot with a rounded edge, and the cover softens behind the title (`MarqueeBackdrop`). Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
+- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, the next cards' covers beside Play. It scrolls under the bar, its words fading there; Home's body overlaps its foot with a rounded edge, and the cover softens behind the title (`MarqueeBackdrop`). Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
 
 Shared rules:
 
 - Every style shares ordering, playback, details and analytics callbacks. Colours follow the listener's choice (`LocalHeroCoverShade`).
 - Every Home hero style ships its own loading skeleton in `HeroSkeletonCards.kt`; `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without one.
-- `homeHeroStyle` shows Cover instead of Marquee on tablets; the saved choice is unchanged. `homeHeroHeight` fits the hero between the bars above a tabletop fold, and on sideways phones and split-screen halves shortens to a floor that grows with text size, keeping titles, a full Play and Marquee's words below the bar. Below `ShortHeroHeight`, Halo shows as Cover and artwork styles keep titles to two lines.
-- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows (e.g. the Fold 8 cover), a row of whole cards on tablets and sideways phones, and one full-width card in panes too narrow to peek. A small end padding avoids a material3 carousel crash at some widths (`HeroCarouselEndTest`).
+- `homeHeroStyle` shows Cover instead of Marquee on tablets; the saved choice is unchanged. `homeHeroHeight` fits the hero above a tabletop fold, and on sideways phones and split halves shortens to a text-size floor that keeps titles, Play and Marquee's words clear. Below `ShortHeroHeight`, Halo shows as Cover and artwork styles keep titles to two lines.
+- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, whole cards in a row on tablets and sideways phones, and one full-width card in panes too narrow to peek. A small end padding avoids a material3 carousel crash at some widths (`HeroCarouselEndTest`).
 
 ## Discovery and switchable sections
 
@@ -88,7 +89,7 @@ Shared rules:
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; on wide windows the Your shows picker becomes a sidebar beside its content, scrolling past four rows (`TabletYourShowsModule.kt`); recommendations become one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps rail and show-list scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On tablets, `TabletHomeLeadingSections` pairs Your shows with the Brief; wide windows turn the Your shows picker into a sidebar scrolling past four rows (`TabletYourShowsModule.kt`) and recommendations into one bounded rail. `HomeSectionsUiState` (saved above the grid) keeps scroll, the Brief's hide step, open menus and the hero card across the tablet gates, Marquee's tablet switch and recreation. The unfinished list is a sheet or, when wide, a centred dialog; the controller keeps its rows and Undo. The top bar, grid and Marquee's words keep clear of side system bars and cutouts.
 
 ## Internal structure
 
@@ -105,6 +106,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
   NpsSurvey*.kt, ReviewPromptRecorder.kt
   UnfinishedTidyUp.kt, HomeUnfinishedTidyUp.kt
   TabletHomeLeadingSections.kt
+  campaign/                     # campaign logo, its port and art check
   Debug*.kt, AdaptiveLearnerDebugSection.kt
   components/                   # hero styles, Your shows, discovery, Brief card, sheets
   logic/                        # pure helpers, e.g. HomeYourShowsRanker, HomeShowsOrderLogic,
@@ -115,7 +117,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Dependencies
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
-- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
+- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaign logo), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
 - Feature modules never depend on other features or call PostHog directly; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
@@ -129,7 +131,6 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Persistence & identity
 
 - This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `home_pinned_podcast_ids` (pins), `home_mix_mode` (Daily / Offline) and `home_hero_card_style` (hero style).
-- Episode IDs, `rss:` IDs, ranking rows, download entries and media IDs are owned by core modules.
 - Stable Compose test tags: `home_settings_button` (used by Maestro), `nps_survey_sheet`, `nps_survey_answer`, `nps_score_0`…`nps_score_10`.
 - Analytics: Home page views (`home`, `review_prompt`) only move the screen trail; other sheets send `screen_viewed`. Events: [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
@@ -149,6 +150,7 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 | NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
 | Startup and loading | `HomeCacheRestoreGateTest`, `HomeRevealStageTest`, `HomeLoadingRevealTest` |
 | Adaptive layouts | `AdaptiveCardBoundsTest`, `TabletHomeLeadingSectionsTest`, `TabletHomeRefinementTest` |
+| Campaign logo | `HomeCampaignLogoTest` |
 
 ```bash
 ./gradlew :feature:home:testDebugUnitTest
@@ -156,7 +158,6 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 
 ## CI relevance
 
-- `unit-tests.yml` runs Home JVM tests in the features shard and includes the module in merged coverage verification.
 - `scripts/ci/check-feature-no-boxlore-database.sh` guards direct database use in Home ViewModels and assemblers.
 
 ## See also

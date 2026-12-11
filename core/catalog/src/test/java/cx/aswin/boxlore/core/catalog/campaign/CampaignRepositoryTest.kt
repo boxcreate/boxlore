@@ -110,10 +110,21 @@ class CampaignRepositoryTest {
         repository.onAppStarted()
         assertNull(repository.activeCampaign.value, "a short trip away is not a boundary")
 
+        assertEquals(1, repository.boundaries.value.number, "only the first Activity was a boundary")
+
         repository.onAppStopped()
         now += RETURN_MS
         repository.onAppStarted()
         assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals(CampaignBoundary(2, repository.activeCampaign.value), repository.boundaries.value)
+
+        // A boundary that keeps the same campaign is still a new boundary, so Home gets its next chance.
+        val shown = repository.activeCampaign.value
+        repository.onAppStopped()
+        now += RETURN_MS
+        repository.onAppStarted()
+        assertEquals(shown, repository.activeCampaign.value)
+        assertEquals(CampaignBoundary(3, shown), repository.boundaries.value)
     }
 
     @Test
@@ -294,12 +305,28 @@ class CampaignRepositoryTest {
         assertTrue(repository.markShown(CampaignEntry.LOGO))
         assertFalse(repository.markShown(CampaignEntry.LOGO))
         assertTrue(repository.markShown(CampaignEntry.HERO))
-        repository.noteHintShown()
-        assertEquals(2, repository.noteHintShown())
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "the hint shows at most twice per digest")
 
         val nextProcess = repository()
         nextProcess.boundary()
         assertFalse(nextProcess.markShown(CampaignEntry.LOGO))
+    }
+
+    @Test
+    fun aTapOnTheLogoRetiresItsHint() = runTest {
+        val repository = repository()
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "nothing on screen")
+        repository.armAndShow()
+
+        assertTrue(repository.noteHint(CampaignHint.SHOWING))
+        assertFalse(repository.noteHint(CampaignHint.TAPPED))
+        assertFalse(repository.noteHint(CampaignHint.SHOWING), "no hint after a tap")
+
+        val nextProcess = repository()
+        nextProcess.boundary()
+        assertFalse(nextProcess.noteHint(CampaignHint.SHOWING), "the tap is kept across launches")
     }
 
     @Test

@@ -2,6 +2,7 @@ package cx.aswin.boxlore
 
 import android.content.Context
 import cx.aswin.boxlore.campaign.AndroidCampaignWebViewProbe
+import cx.aswin.boxlore.campaign.AppHomeCampaigns
 import cx.aswin.boxlore.campaign.CampaignPages
 import cx.aswin.boxlore.connectivity.AndroidConnectivityObserver
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
@@ -384,8 +385,8 @@ class AppContainer(
 
     /**
      * The campaign the `campaign` flag offers, kept in `noBackupFilesDir/campaign` so the next
-     * launch shows what this one armed. No art decoder is installed yet, so specs are learned and
-     * refused payloads reported, but nothing downloads, arms or shows.
+     * launch shows what this one armed. Home's Lottie art check arms a spec once its files are
+     * verified; Home draws the logo from the next presentation boundary.
      */
     val campaigns: CampaignRepository by lazy {
         val root = File(appContext.noBackupFilesDir, CampaignStore.DIRECTORY)
@@ -394,13 +395,16 @@ class AppContainer(
             store = CampaignStore(File(root, CampaignStore.FILE_NAME)),
             files = files,
             source = CampaignAssetFetcher(files),
-            artDecoder = null,
+            artDecoder = cx.aswin.boxlore.feature.home.campaign.LottieCampaignArtDecoder(),
             webViewProbe = AndroidCampaignWebViewProbe(appContext),
             events = { id, rev, reason -> CampaignAnalyticsTracks.trackRejected(id, rev, reason.wire) },
             versionCode = BuildConfig.VERSION_CODE,
             languageTag = { appLanguage.shownTranslationTag() },
         )
     }
+
+    /** Home's view of [campaigns]; the repository is built on first use, off the main thread. */
+    internal val homeCampaigns: AppHomeCampaigns by lazy { AppHomeCampaigns { campaigns } }
 
     /** Campaign page sessions and the one preloaded page; built on first use, on the main thread. */
     internal val campaignPages: CampaignPages by lazy { CampaignPages(appContext, campaigns) }

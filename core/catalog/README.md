@@ -91,7 +91,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `crosspromo.CrossPromotionDetector` finds episodes promoting another show, `CrossPromotionResolver` resolves it.
 - `EngagementPromptCoordinator`: at most one proactive prompt per session, at a finish moment.
 - `privacy.ConsentManager`: crash-reporting and analytics consent.
-- `campaign.CampaignRepository`: the flag's checked spec and files across launches; `activeCampaign` changes at boundaries, `presentedCampaign` awaits the first.
+- `campaign.CampaignRepository`: the flag's spec and files across launches; `activeCampaign` and `boundaries` move at boundaries, `presentedCampaign` awaits one.
 
 ### Shared wiring and ports
 

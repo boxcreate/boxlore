@@ -1,0 +1,141 @@
+package cx.aswin.boxlore.feature.home.campaign
+
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.airbnb.lottie.LottieComposition
+import com.airbnb.lottie.LottieCompositionFactory
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
+import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
+import cx.aswin.boxlore.core.catalog.campaign.CampaignAsset
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpec
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * A campaign logo ready to draw: the still and, when the arm-time check kept it, the animation,
+ * each parsed once. The dark files exist only for the `none` tint.
+ */
+class CampaignLogoArt(
+    val still: ImageBitmap,
+    val darkStill: ImageBitmap?,
+    val animation: LottieComposition?,
+    val darkAnimation: LottieComposition?,
+) {
+    /** The still to draw; [dark] picks the dark file (the `none` tint in a dark theme). */
+    fun stillFor(dark: Boolean): ImageBitmap = if (dark) darkStill ?: still else still
+
+    /** The animation to play, or null for the still; a dark theme never borrows the light file. */
+    fun animationFor(dark: Boolean): LottieComposition? = if (dark) darkAnimation else animation
+}
+
+/** Turns the active campaign's logo files into [CampaignLogoArt]; null when it can't be drawn. */
+fun interface CampaignLogoDecoder {
+    suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt?
+}
+
+/** Decodes campaign files from disk. Call it off the main thread. */
+object CampaignArtFiles : CampaignLogoDecoder {
+    /** The longest side a still is decoded at; the logo draws at most 160dp wide. */
+    private const val MAX_STILL_PX = 1024
+
+    override suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt? {
+        val logo = campaign.logo ?: return null
+        val dark = logo.tint == CampaignLogoTint.NONE
+        val key = "campaign:${campaign.key.digest}"
+        return CampaignLogoArt(
+            still = readStill(logo.still) ?: return null,
+            darkStill = if (dark) readStill(logo.darkStill ?: return null) ?: return null else null,
+            animation = logo.lottie?.let { readAnimation(it, "$key:logo") },
+            darkAnimation = if (dark) logo.darkLottie?.let { readAnimation(it, "$key:logo-dark") } else null,
+        )
+    }
+
+    /** The still at no more than [MAX_STILL_PX] on its longest side, or null when it doesn't decode. */
+    fun readStill(file: File): ImageBitmap? = guarded {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@guarded null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_STILL_PX) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }
+
+    /** Whether [file] is an image Android can decode, read from its header only. */
+    fun isImage(file: File): Boolean = guarded {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        bounds.outWidth > 0 && bounds.outHeight > 0
+    } == true
+
+    /**
+     * The Lottie file parsed, or null when it doesn't parse. [cacheKey] keeps it in Lottie's memory
+     * cache, so a later boundary with the same files doesn't parse it again; null skips the cache.
+     */
+    fun readAnimation(file: File, cacheKey: String?): LottieComposition? = guarded {
+        LottieCompositionFactory.fromJsonInputStreamSync(file.inputStream(), cacheKey).value
+    }
+
+    private inline fun <T> guarded(block: () -> T?): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+}
+
+/**
+ * The art check that arms a campaign: every still (and the hero artwork) must decode, or the spec is
+ * refused; an animation that doesn't parse or breaks [CampaignLottieLimits] leaves the still only.
+ */
+class LottieCampaignArtDecoder : CampaignArtDecoder {
+    override suspend fun validate(spec: CampaignSpec, files: Map<String, File>): CampaignArtCheck {
+        fun file(asset: CampaignAsset): File? = files[asset.sha256]
+        val logo = spec.logo
+        val arts = listOfNotNull(logo?.light, logo?.dark)
+        val stills = arts.map { it.still } + listOfNotNull(spec.hero?.artwork)
+        if (stills.any { asset -> file(asset)?.let(CampaignArtFiles::isImage) != true }) return CampaignArtCheck.BROKEN
+        val animations = arts.mapNotNull { it.lottie }
+        val animates = animations.all { asset ->
+            val stored = file(asset) ?: return@all false
+            CampaignArtFiles.readAnimation(stored, cacheKey = null)?.let(CampaignLottieLimits::accepts) == true
+        }
+        return if (animates) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
+    }
+}
+
+/** The authoring limits a logo animation must keep to (checked when a campaign arms). */
+object CampaignLottieLimits {
+    const val MAX_DURATION_MS = 5_000f
+    const val MAX_FRAME_RATE = 60f
+    const val MAX_CANVAS_PX = 1024
+    const val MAX_EMBEDDED_IMAGE_BYTES = 24 * 1024
+
+    private const val DATA_URI = "data:"
+    private const val BASE64_BYTES_PER_CHAR = 0.75
+
+    /**
+     * True when [composition] plays a loop of 5 s or less at 60 fps or less, on a canvas of 1024 px
+     * or less, with no text (type converted to shapes) and only embedded images totalling 24 KB or less.
+     */
+    fun accepts(composition: LottieComposition): Boolean {
+        val images = composition.images.values
+        val embeddedBytes = images.sumOf { image ->
+            val name = image.fileName.orEmpty()
+            if (name.startsWith(DATA_URI)) name.substringAfter(',').length * BASE64_BYTES_PER_CHAR else Double.MAX_VALUE
+        }
+        return composition.duration in 1f..MAX_DURATION_MS &&
+            composition.frameRate <= MAX_FRAME_RATE &&
+            composition.unscaledWidth in 1..MAX_CANVAS_PX &&
+            composition.unscaledHeight in 1..MAX_CANVAS_PX &&
+            composition.fonts.isEmpty() &&
+            composition.characters.size() == 0 &&
+            embeddedBytes <= MAX_EMBEDDED_IMAGE_BYTES
+    }
+}

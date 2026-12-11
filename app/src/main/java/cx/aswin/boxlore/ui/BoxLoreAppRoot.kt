@@ -746,6 +746,7 @@ fun BoxLoreAppRoot(
                 hasEpisode = currentEpisode != null,
                 activeTab = activeTab,
                 onNavigateTab = { tab, revealedPrimary -> navController.selectBottomNavTab(tab, activeTab, revealedPrimary) },
+                overlayOverPrimary = showFeatureDialog,
                 content = TabletShellContent(
                     keyboardActions = PlaybackKeyboardActions(playbackRepository::togglePlayPause, playbackRepository::skipBackward, playbackRepository::skipForward),
                     details = { navigationContent(tabletNavigation.detail, true) },

@@ -106,6 +106,9 @@ class HomeViewModel(
         )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    /** The campaign logo in place of the wordmark; decoded while the caches restore, shown with the first snapshot. */
+    val campaignLogo = cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogoPresenter(viewModelScope) { uiState.first { !it.isLoading } }
+
     internal val _showReviewPrompt = MutableStateFlow(false)
     val showReviewPrompt = _showReviewPrompt.asStateFlow()
     internal val reviewPromptRecorder = ReviewPromptRecorder()

@@ -40,6 +40,8 @@ private const val TAG = "StylizedLogo"
  * the cover the bar is clear (the cover shows a soft fade behind it) and its wordmark and status
  * icons take [artworkContent]; as the body's edge slides up under it, the bar fills with the body's
  * own colour. Null for every other hero style.
+ * @param logo draws in place of the wordmark (a campaign's logo), given the wordmark's colour and
+ * whether the bar is over the cover; null draws the wordmark.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -53,6 +55,7 @@ fun TopControlBar(
     onAvatarLongClick: () -> Unit = {},
     overArtwork: (() -> Float)? = null,
     artworkContent: Color = Color.Unspecified,
+    logo: (@Composable (color: Color, overArtwork: Boolean) -> Unit)? = null,
 ) {
     // Expanded state: roomier padding, surface color
     // Collapsed state: compact padding, surfaceContainerLow color
@@ -139,12 +142,12 @@ fun TopControlBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 1. Left Section (Logo)
-        if (overHero) {
-            cx.aswin.boxlore.core.designsystem.components
-                .BoxLoreLogo(Modifier.testTag("home_wordmark"), textColor = onArtwork)
+        val logoColor = if (overHero) onArtwork else MaterialTheme.colorScheme.primary
+        if (logo != null) {
+            logo(logoColor, overHero)
         } else {
             cx.aswin.boxlore.core.designsystem.components
-                .BoxLoreLogo(Modifier.testTag("home_wordmark"))
+                .BoxLoreLogo(Modifier.testTag("home_wordmark"), textColor = logoColor)
         }
 
         if (showUtilityIcons) {
