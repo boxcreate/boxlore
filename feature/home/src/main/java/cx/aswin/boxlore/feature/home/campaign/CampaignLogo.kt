@@ -234,6 +234,8 @@ private fun CampaignLogoAnimation(logo: HomeCampaignLogo, composition: LottieCom
         progress = { state.progress },
         dynamicProperties = properties.takeIf { tint != null },
         contentScale = ContentScale.Fit,
+        // A stamp or bounce may overshoot the art's frame for a moment; the still sits inside it at rest.
+        clipToCompositionBounds = false,
         modifier = Modifier.fillMaxSize().testTag(CAMPAIGN_LOGO_ANIMATION_TAG),
     )
 }
