@@ -60,6 +60,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -439,16 +440,33 @@ class CampaignPageHostAdaptiveTest {
 
     @Test
     fun `a swipe down closes a plain page once and the page never sees it as a tap, a short one springs back`() {
-        val (_, page) = showPlainPage()
+        val (_, page) = showPlainPage(color = INK)
         val touches = recordTouches(page)
 
-        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.1f), durationMillis = 1_000) }
+        // Held a fifth of the way down: the backdrop fills the status bar, so it gets the backdrop's
+        // (the light theme's dark) icons; the dark page still covers the navigation bar, which keeps its light ones.
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, height * 0.02f), delayMillis = 100) }
+        }
+        compose.waitForIdle()
+        assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(0, closes)
         assertEquals(MotionEvent.ACTION_CANCEL, touches.last())
         assertFalse(MotionEvent.ACTION_UP in touches)
+        // Sprung back: the page's own icons again.
+        assertFalse(systemBars().isAppearanceLightStatusBars)
 
-        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
+        // Released slowly past a quarter, it closes as soon as it is off the bottom, not after a long settle.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.4f), durationMillis = 1_000) }
+        compose.mainClock.advanceTimeBy(CLOSE_WITHIN_MS)
+        assertEquals(1, closes)
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(1, closes)
         compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
@@ -518,6 +536,20 @@ class CampaignPageHostAdaptiveTest {
         swipe.drag(swipe.grab() + 5f)
         assertEquals(65f, swipe.offset, 0.01f)
 
+        // What the moving page uncovers: nothing at rest or once it has left, otherwise boxlore's light
+        // background, still light under the scrim, never a grey that needs light icons.
+        val background = Color(0xFFF8F8FB)
+        assertNull(campaignBackdrop(background, Color.Black, offset = 0f, height = 800f))
+        assertNull(campaignBackdrop(background, Color.Black, offset = 800f, height = 800f))
+        assertTrue(pageWantsDarkIcons(campaignBackdrop(background, Color.Black, offset = 1f, height = 800f)!!))
+        // Each bar follows the backdrop once it is uncovered, and the page again at rest.
+        val status = 48f
+        val navigation = 32f
+        assertEquals(CampaignBarIcons(false, false), campaignBarIcons(47f, 800f, status, navigation, pageDark = false, backdropDark = true))
+        assertEquals(CampaignBarIcons(true, false), campaignBarIcons(48f, 800f, status, navigation, pageDark = false, backdropDark = true))
+        assertEquals(CampaignBarIcons(true, true), campaignBarIcons(768f, 800f, status, navigation, pageDark = false, backdropDark = true))
+        assertEquals(CampaignBarIcons(false, false), campaignBarIcons(0f, 800f, 0f, 0f, pageDark = false, backdropDark = true))
+
         val surface = Color(0xFFFFFBFE)
         assertEquals(Color(INK), plainFrameColor(CampaignPageStatus.READY, INK, surface))
         assertEquals(surface, plainFrameColor(CampaignPageStatus.READY, null, surface))
@@ -532,6 +564,9 @@ class CampaignPageHostAdaptiveTest {
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
         const val INK = 0xFF101418.toInt()
         const val PAPER = 0xFFEEEAE1.toInt()
+
+        /** A released swipe closes within this; a spring easing into the bottom edge took about 1.5 s. */
+        const val CLOSE_WITHIN_MS = 400L
     }
 }
 
