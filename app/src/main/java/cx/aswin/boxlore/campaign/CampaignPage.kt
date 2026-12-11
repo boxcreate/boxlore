@@ -32,7 +32,7 @@ internal interface CampaignPage {
     /** Answers with the address the loaded document names as its own (`og:url`, else its canonical link), or null. */
     fun readDeclaredUrl(onResult: (String?) -> Unit)
 
-    /** Answers with the loaded document's own colour (theme-color, else body, else html) as opaque ARGB, or null. */
+    /** Answers with the loaded document's own colour (body's background, else html's, else theme-color) as opaque ARGB, or null. */
     fun readPageColor(onResult: (Int?) -> Unit)
 
     /** Whether the document can still scroll up, so a downward drag is the page's own. */

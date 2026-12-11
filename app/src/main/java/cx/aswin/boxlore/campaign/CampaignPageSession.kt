@@ -62,6 +62,7 @@ internal interface CampaignSessionEvents {
  *   (no matching `hello` and `ready`) within [HANDSHAKE_TIMEOUT_MS] shows the error state. It is never revealed anyway.
  * - Page actions reach the [CampaignHost] bound while the route is resumed; without one they are dropped.
  */
+@Suppress("TooManyFunctions") // One visit's whole page life: loads, handshake, failures and the frame colour.
 internal class CampaignPageSession(
     val campaign: ActiveCampaign,
     private val factory: CampaignPageFactory,
@@ -85,6 +86,7 @@ internal class CampaignPageSession(
     private var host: CampaignHost? = null
     private var sendEvent: ((String) -> Unit)? = null
     private var timeout: Job? = null
+    private var colorWatch: Job? = null
     private var failureLogged = false
 
     /** Opened in a route (a preload isn't); failures are logged only from then, once per open. */
@@ -97,7 +99,11 @@ internal class CampaignPageSession(
 
     val state: StateFlow<CampaignPageStatus> = status.asStateFlow()
 
-    /** A plain page's own colour (opaque ARGB), read as it shows; null while loading or when it names none. */
+    /**
+     * A plain page's own colour (opaque ARGB), read as it shows and every [PAGE_COLOR_INTERVAL_MS]
+     * while it is shown in a resumed route (a page may change it as it plays); null while loading or
+     * when it names none.
+     */
     val pageColor: StateFlow<Int?> = color.asStateFlow()
 
     /** Whether the page view exists (preloaded, or opened earlier in this visit). */
@@ -147,12 +153,14 @@ internal class CampaignPageSession(
 
     fun bindHost(next: CampaignHost?) {
         host = next
+        watchPageColor()
     }
 
     /** Destroys the page; the session is done. */
     fun release() {
         released = true
         timeout?.cancel()
+        colorWatch?.cancel()
         host = null
         sendEvent = null
         page?.destroy()
@@ -218,7 +226,33 @@ internal class CampaignPageSession(
     private fun reveal() {
         timeout?.cancel()
         if (status.value == CampaignPageStatus.LOADING) status.value = CampaignPageStatus.READY
+        watchPageColor()
     }
+
+    /**
+     * While a plain page is shown and its route resumed, reads its colour again every
+     * [PAGE_COLOR_INTERVAL_MS]; stops once it is hidden, covered or loading again, and starts again
+     * on the next reveal or resume.
+     */
+    private fun watchPageColor() {
+        if (bridged || colorWatch?.isActive == true || !watchingColor) return
+        colorWatch =
+            scope.launch {
+                while (true) {
+                    delay(PAGE_COLOR_INTERVAL_MS)
+                    val current = page
+                    if (current == null || !watchingColor) break
+                    val load = loads
+                    current.readPageColor { next ->
+                        // A page that names no colour for a moment keeps the last one.
+                        val sameLoad = load == loads && page === current
+                        if (next != null && sameLoad && watchingColor) color.value = next
+                    }
+                }
+            }
+    }
+
+    private val watchingColor: Boolean get() = !released && host != null && status.value == CampaignPageStatus.READY
 
     private fun hello(kind: CampaignPageKind) {
         when (kind) {
@@ -313,5 +347,8 @@ internal class CampaignPageSession(
     companion object {
         const val LOAD_TIMEOUT_MS = 15_000L
         const val HANDSHAKE_TIMEOUT_MS = 10_000L
+
+        /** Short enough that the frame follows a page's own colour change (a scene turning dark) within its CSS transition. */
+        const val PAGE_COLOR_INTERVAL_MS = 500L
     }
 }

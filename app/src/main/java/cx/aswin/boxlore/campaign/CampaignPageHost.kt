@@ -62,7 +62,8 @@ import java.util.Locale
  * - Page actions reach [host] only while the entry is resumed.
  * - The environment (theme, insets, window, fold) is pushed to the page whenever it changes.
  * - A bridged page has the whole window and its own Close; a plain page sits in [CampaignPageFrame],
- *   in its own colour once shown, and closes with a swipe down.
+ *   in its own colour once shown, and closes with a swipe down. [isCovered] says another screen
+ *   sits on top of the page's entry.
  */
 @Composable
 internal fun CampaignPageHost(
@@ -71,6 +72,7 @@ internal fun CampaignPageHost(
     isOnline: () -> Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    isCovered: () -> Boolean = { false },
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
@@ -148,6 +150,7 @@ internal fun CampaignPageHost(
             canScrollUp = { plainCanScrollUp(status, session.canScrollUp, stateScroll.canScrollBackward) },
             onClose = onClose,
             modifier = modifier,
+            isCovered = isCovered,
             content = content,
         )
     } else {

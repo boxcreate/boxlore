@@ -153,11 +153,12 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
     val navController = w.navController
     val close = remember(backStackEntry) { { navController.closeCampaignPage(backStackEntry) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, entry, close) }
+    val isCovered = remember(backStackEntry) { { navController.isCampaignPageCovered(backStackEntry) } }
+    CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, entry, close, isCovered) }
 }
 
 @Composable
-private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, entry: String, close: () -> Unit) {
+private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, entry: String, close: () -> Unit, isCovered: () -> Boolean) {
     val navController = w.navController
     val campaign = session.campaign
     TrackScreenView(CampaignRoute.SCREEN, campaign.key.id) {
@@ -185,6 +186,7 @@ private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, e
         host = host,
         isOnline = { CampaignDeviceState.read(context).online },
         onClose = { close() },
+        isCovered = isCovered,
     )
 }
 
@@ -192,3 +194,7 @@ private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, e
 internal fun NavController.closeCampaignPage(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
+
+/** Whether another screen sits on top of the campaign page [entry]; false once it is closed (popped) or while it is on top. */
+internal fun NavController.isCampaignPageCovered(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id != entry.id && currentBackStack.value.any { it.id == entry.id }

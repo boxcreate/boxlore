@@ -120,15 +120,16 @@ private const val DECLARED_URL_SCRIPT =
         "return (m&&m.getAttribute('content'))||(l&&l.href)||null;})()"
 
 /**
- * Reads the document's own colour candidates, in order: the `theme-color` meta whose media matches,
- * then the computed background of body, then of html.
+ * Reads the document's own colour candidates, in order: the computed background of body, then of
+ * html (what actually meets the strips, at every window size), then the `theme-color` meta whose
+ * media matches, for a page that paints neither.
  */
 private const val PAGE_COLOR_SCRIPT =
     "(function(){var t=null,m=document.querySelectorAll('meta[name=\"theme-color\"]');" +
         "for(var i=0;i<m.length&&t===null;i++){var q=m[i].getAttribute('media');" +
         "if(!q||window.matchMedia(q).matches)t=m[i].getAttribute('content');}" +
         "function bg(e){return e?getComputedStyle(e).backgroundColor:null;}" +
-        "return [t,bg(document.body),bg(document.documentElement)];})()"
+        "return [bg(document.body),bg(document.documentElement),t];})()"
 
 /** The page's colour from an `evaluateJavascript` [result] (a JSON array): the first candidate that is an opaque colour. */
 internal fun pageColorFrom(result: String?): Int? {

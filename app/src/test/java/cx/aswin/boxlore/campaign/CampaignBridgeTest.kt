@@ -342,6 +342,18 @@ class CampaignBridgeTest {
         page.listener.onActivation()
         page.post(call("openScreen", """{"screen":"podcast","id":"9"}"""))
         assertTrue(page.sent.isEmpty())
+        // The page changes its colour as it plays: read again while its route is resumed, the last one kept
+        // while it names none, and left alone once the route is covered.
+        page.pageColor = NIGHT
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS + 1)
+        assertEquals(NIGHT, session.pageColor.value)
+        page.pageColor = null
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS)
+        assertEquals(NIGHT, session.pageColor.value)
+        session.bindHost(null)
+        page.pageColor = PAGE_COLOR
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS * 3)
+        assertEquals(NIGHT, session.pageColor.value)
 
         session.retry(context, online = false)
         // A new load forgets the last document's colour until it shows again.
@@ -415,5 +427,6 @@ class CampaignBridgeTest {
         const val PAGE = "https://boxlore.in/c/ipl-2027/"
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
         const val PAGE_COLOR = 0xFFEEEAE1.toInt()
+        const val NIGHT = 0xFF17151D.toInt()
     }
 }

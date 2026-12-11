@@ -24,7 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +60,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneOwnsStatusBar
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneStatusBarsPadding
@@ -76,7 +81,8 @@ import kotlinx.coroutines.launch
  * moves the whole frame with the finger; released past a quarter of the height or flung down, it
  * slides away and [onClose] runs once, otherwise it springs back. Behind it, boxlore's surface under a
  * scrim that fades as it goes. Taps, long presses and every other drag stay the page's. TalkBack gets
- * Close on the frame and on the grabber; Back closes it through the route.
+ * Close on the frame and on the grabber; Back closes it through the route. [isCovered] says whether
+ * another screen now sits on top of the page's entry, so leaving for it keeps that screen's icons.
  */
 @Composable
 internal fun CampaignPageFrame(
@@ -84,17 +90,21 @@ internal fun CampaignPageFrame(
     canScrollUp: () -> Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    isCovered: () -> Boolean = { false },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val currentClose by rememberUpdatedState(onClose)
     val swipe = remember { CampaignSwipe(scope) { currentClose() } }
-    val strip by animateColorAsState(color, label = "campaign_page_strip")
+    val stripState = animateColorAsState(color, label = "campaign_page_strip")
+    val strip by stripState
+    // The icons follow the strip as it fades, flipping only when it crosses to the other side.
+    val darkIcons by remember { derivedStateOf { pageWantsDarkIcons(stripState.value) } }
     val grabber by animateColorAsState(grabberColorOn(color), label = "campaign_page_grabber")
     val scrim = MaterialTheme.colorScheme.scrim
     val surface = MaterialTheme.colorScheme.surface
     val closeLabel = stringResource(R.string.campaign_page_close)
-    CampaignPageSystemBars(color)
+    CampaignPageSystemBars(darkIcons, isCovered)
     Box(
         modifier
             .fillMaxSize()
@@ -282,32 +292,40 @@ private suspend fun AwaitPointerEventScope.followSwipe(id: PointerId, start: Off
 }
 
 /**
- * Status and navigation bar icons that read on the page's [background] while it is shown; the
- * theme's status bar icons and the earlier navigation bar icons again once it leaves (closed, covered
- * by another screen, or with its Activity).
+ * Dark or light status and navigation bar icons ([darkIcons]) while the page is shown; the theme's
+ * status bar icons and the earlier navigation bar icons again once it closes, goes with its Activity
+ * or hands the status bar to another pane. A screen opened on top ([isCovered]) sets its own as it
+ * enters, and coming back sets the page's again once its entry is resumed, after that screen has
+ * left and restored its own.
  */
 @Composable
-private fun CampaignPageSystemBars(background: Color) {
-    // Leaving composition runs the restore below.
-    if (!boxlorePaneOwnsStatusBar()) return
+private fun CampaignPageSystemBars(darkIcons: Boolean, isCovered: () -> Boolean) {
+    val owns = boxlorePaneOwnsStatusBar()
     val view = LocalView.current
     val window = (view.context as? Activity)?.window ?: return
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
-    val themeLight = !LocalEffectiveDarkTheme.current
-    val restoreStatus by rememberUpdatedState(themeLight)
+    val restoreStatus by rememberUpdatedState(!LocalEffectiveDarkTheme.current)
+    val ownsNow by rememberUpdatedState(owns)
+    val covered by rememberUpdatedState(isCovered)
     // Read before this page sets them: what enableEdgeToEdge (or the screen below) chose.
-    val restoreNavigation = remember(controller) { controller.isAppearanceLightNavigationBars }
-    DisposableEffect(controller) {
+    val restoreNavigation = remember(controller, owns) { controller.isAppearanceLightNavigationBars }
+    DisposableEffect(controller, owns) {
         onDispose {
-            controller.isAppearanceLightStatusBars = restoreStatus
-            controller.isAppearanceLightNavigationBars = restoreNavigation
+            // A screen opened on top set its own icons as it entered; restoring now would undo them.
+            if (owns && (!ownsNow || !covered())) {
+                controller.isAppearanceLightStatusBars = restoreStatus
+                controller.isAppearanceLightNavigationBars = restoreNavigation
+            }
         }
     }
-    val darkIcons = pageWantsDarkIcons(background)
-    SideEffect {
+    if (!owns) return
+    val apply = {
         controller.isAppearanceLightStatusBars = darkIcons
         controller.isAppearanceLightNavigationBars = darkIcons
     }
+    SideEffect { if (!covered()) apply() }
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(resumed, darkIcons) { if (resumed) apply() }
 }
 
 /** Released past this share of the height, the swipe closes the page. */

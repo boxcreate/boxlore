@@ -1,15 +1,22 @@
 package cx.aswin.boxlore.campaign
 
+import android.app.Activity
 import android.app.Application
+import android.os.Looper
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -27,6 +34,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
@@ -35,6 +46,7 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +64,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -319,6 +332,47 @@ class CampaignPageHostAdaptiveTest {
         return plain to page
     }
 
+    private fun passPageColorInterval() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CampaignPageSession.PAGE_COLOR_INTERVAL_MS + 1))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a screen opened from a plain page keeps its own icons, and coming back gives the page its icons again`() {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        lateinit var nav: NavHostController
+        compose.setContent {
+            BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                nav = rememberNavController()
+                NavHost(nav, startDestination = "campaign") {
+                    composable("campaign") { entry ->
+                        CampaignPageHost(plain, RecordingCampaignHost(), isOnline = { true }, onClose = {}, isCovered = { nav.isCampaignPageCovered(entry) })
+                    }
+                    composable("show") { DarkHeaderBars() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle {
+            page.url = PLAIN_PAGE
+            page.declaredUrl = PLAIN_PAGE
+            page.pageColor = INK
+            page.listener.onMainFrameFinished()
+        }
+        compose.waitForIdle()
+        assertEquals(CampaignPageStatus.READY, plain.state.value)
+
+        // Neither leaving for the show nor the show leaving puts back the light theme's dark icons.
+        compose.runOnIdle { nav.navigate("show") }
+        compose.waitForIdle()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        compose.runOnIdle { nav.popBackStack() }
+        compose.waitForIdle()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+    }
+
     private fun systemBars() = WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
 
     /** Each touch action the page's own view received, in order. */
@@ -336,7 +390,7 @@ class CampaignPageHostAdaptiveTest {
     @Test
     fun `a plain page has no bar or close icon but a grabber, and its colour sets the system bar icons until it leaves`() {
         val navigationBefore = systemBars().isAppearanceLightNavigationBars
-        showPlainPage(color = INK)
+        val (session, _) = showPlainPage(color = INK)
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
         (transitions + transitions.reversed()).forEach { layout ->
             window.value = layout
@@ -348,6 +402,17 @@ class CampaignPageHostAdaptiveTest {
         // A dark page gets light icons, over a light theme.
         assertFalse(systemBars().isAppearanceLightStatusBars)
         assertFalse(systemBars().isAppearanceLightNavigationBars)
+
+        // The page changes its own colour as it plays (a light scene, then a dark one); the frame follows.
+        val page = pages.created.single()
+        page.pageColor = PAPER
+        passPageColorInterval()
+        assertEquals(PAPER, session.pageColor.value)
+        assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertTrue(systemBars().isAppearanceLightNavigationBars)
+        page.pageColor = INK
+        passPageColorInterval()
+        assertFalse(systemBars().isAppearanceLightStatusBars)
 
         shown.value = false
         compose.waitForIdle()
@@ -443,5 +508,15 @@ class CampaignPageHostAdaptiveTest {
     private companion object {
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
         const val INK = 0xFF101418.toInt()
+        const val PAPER = 0xFFEEEAE1.toInt()
     }
+}
+
+/** Like a show's dark header: light status bar icons while shown, the light theme's dark ones again as it leaves. */
+@Composable
+private fun DarkHeaderBars() {
+    val view = LocalView.current
+    val controller = remember(view) { WindowCompat.getInsetsController((view.context as Activity).window, view) }
+    DisposableEffect(controller) { onDispose { controller.isAppearanceLightStatusBars = true } }
+    SideEffect { controller.isAppearanceLightStatusBars = false }
 }

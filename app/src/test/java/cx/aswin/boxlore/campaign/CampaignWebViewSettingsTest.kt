@@ -117,11 +117,13 @@ class CampaignWebViewSettingsTest {
     }
 
     @Test
-    fun `the page colour is the first opaque one of theme-color, body and html, read from any CSS form`() {
+    fun `the page colour is the first opaque one of body, html and theme-color, read from any CSS form`() {
         val paper = 0xFFEEEAE1.toInt()
-        assertEquals(paper, pageColorFrom("""["#eeeae1","rgb(0, 0, 0)","rgb(255, 255, 255)"]"""))
-        assertEquals(paper, pageColorFrom("""[null,"rgb(238, 234, 225)","rgb(0, 0, 0)"]"""))
-        assertEquals(paper, pageColorFrom("""[null,"rgba(0, 0, 0, 0)","rgb(238, 234, 225)"]"""))
+        // A wide window keeps a page's own body colour around it, whatever theme-color says.
+        assertEquals(0xFFDCD6C9.toInt(), pageColorFrom("""["rgb(220, 214, 201)","rgba(0, 0, 0, 0)","#eeeae1"]"""))
+        assertEquals(paper, pageColorFrom("""["rgb(238, 234, 225)","rgb(0, 0, 0)","#ffffff"]"""))
+        assertEquals(paper, pageColorFrom("""["rgba(0, 0, 0, 0)","rgb(238, 234, 225)","#ffffff"]"""))
+        assertEquals(paper, pageColorFrom("""["rgba(0, 0, 0, 0)","rgba(0, 0, 0, 0)","#eeeae1"]"""))
         assertEquals(paper, pageColorFrom("""["transparent","rgba(0, 0, 0, 0)","rgba(238, 234, 225, 1)"]"""))
         listOf(null, "", "null", "[]", "[null,null,null]", "[42,{}]", "not json", """["rgba(0, 0, 0, 0)","#0000","transparent"]""")
             .forEach { assertNull(it, pageColorFrom(it)) }
