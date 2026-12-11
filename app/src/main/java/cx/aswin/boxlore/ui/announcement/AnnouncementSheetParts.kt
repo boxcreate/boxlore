@@ -246,38 +246,41 @@ private fun Modifier.square(): Modifier = layout { measurable, constraints ->
 /**
  * Full-width buttons, the main one first. With nothing to do, one button closes the message;
  * otherwise the actions come first and a text button closes it, in the type's words
- * ([announcementDismissLabel]). Release cards keep their update and GitHub buttons. In a short
- * panel ([compact]) they sit in one centred row instead, the close button first and the main
- * action last, wrapping onto another row when their labels don't fit.
+ * ([announcementDismissLabel]): Got it ends it, Not now sets it aside for a later session
+ * ([AnnouncementClosing]). Release cards keep their update and GitHub buttons. In a short panel
+ * ([compact]) they sit in one centred row instead, the close button first and the main action
+ * last, wrapping onto another row when their labels don't fit.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AnnouncementButtons(
     kind: AnnouncementKind,
     actions: List<AnnouncementAction>,
-    dismiss: () -> Unit,
+    closing: AnnouncementClosing,
     act: (String) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val dismissLabel = stringResource(announcementDismissLabel(kind, hasActions = actions.isNotEmpty()))
+    val label = announcementDismissLabel(kind, hasActions = actions.isNotEmpty())
+    val close = if (label == R.string.announcement_dismiss) closing.later else closing.done
+    val dismissLabel = stringResource(label)
     if (compact && actions.isNotEmpty()) {
         FlowRow(
             modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            TextButton(onClick = dismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
+            TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
             actions.asReversed().forEach { item -> AnnouncementActionButton(item, Modifier, act) }
         }
         return
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (actions.isEmpty()) {
-            Button(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
+            Button(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
         } else {
             actions.forEach { item -> AnnouncementActionButton(item, Modifier.fillMaxWidth().heightIn(min = 56.dp), act) }
-            TextButton(onClick = dismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
+            TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dismissLabel, textAlign = TextAlign.Center) }
         }
     }
 }

@@ -39,6 +39,7 @@ import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.prefs.AnnouncementPoll
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
@@ -605,6 +606,9 @@ class AnnouncementRenderTest {
         assertEquals(AnnouncementRole.ERROR, AnnouncementKind.IMPORTANT.role)
         assertEquals(listOf("question", "tip", "important", "update", "general"), AnnouncementKind.entries.mapNotNull { it.styleKey })
         assertNull(announcementStyleKey("new"))
+        // A poll always draws the poll type and label, whatever style or category it carries.
+        val poll = AnnouncementParts.of(alert().copy(style = "tip", poll = AnnouncementPoll("s", "q", listOf("A", "B"))), pollLabel = "Quick poll")
+        assertEquals(AnnouncementKind.POLL to "Quick poll", poll.kind to poll.label)
     }
 
     @Test fun `the label reads in sentence case when sent in capitals, and exactly as sent otherwise`() {
@@ -638,7 +642,7 @@ class AnnouncementRenderTest {
         val gotIt = cx.aswin.boxlore.R.string.announcement_got_it
         val notNow = cx.aswin.boxlore.R.string.announcement_dismiss
         assertEquals(
-            listOf(notNow, gotIt, gotIt, notNow, notNow, notNow),
+            listOf(notNow, gotIt, gotIt, notNow, notNow, notNow, notNow),
             AnnouncementKind.entries.map { announcementDismissLabel(it, hasActions = true) },
         )
         assertEquals(List(AnnouncementKind.entries.size) { gotIt }, AnnouncementKind.entries.map { announcementDismissLabel(it, hasActions = false) })
@@ -655,6 +659,7 @@ class AnnouncementRenderTest {
         assertEquals(Color.Cyan, announcementRoleColors(toned, AnnouncementKind.QUESTION.role).container)
         assertEquals(Color.Green, announcementRoleColors(toned, AnnouncementKind.TIP.role).container)
         assertEquals(Color.Red, announcementRoleColors(toned, AnnouncementKind.IMPORTANT.role).container)
+        assertEquals("A poll draws in the secondary colours whatever the tone", Color.Cyan, announcementRoleColors(base, AnnouncementKind.POLL.role).container)
     }
 
     @Test fun `release download stays in app and GitHub action uses a validated page`() {

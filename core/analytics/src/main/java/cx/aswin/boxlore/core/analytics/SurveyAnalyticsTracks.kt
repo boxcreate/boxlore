@@ -8,11 +8,12 @@ data class SurveyQuestionRef(val id: String, val question: String,)
 /**
  * PostHog's standard survey events for a survey boxlore draws itself (an `api` survey), so its results
  * page and NPS charts work as for PostHog's own. One submission keeps one [submissionId] across its
- * partial and final sends; each send carries every answer so far, keyed by question ID.
+ * partial and final sends; each send carries every answer so far, keyed by question ID. A poll sent as
+ * an in-app message also carries the sender's `message_id`.
  */
 internal object SurveyAnalyticsTracks {
-    fun trackSurveyShown(surveyId: String) {
-        AnalyticsEmit.event(SURVEY_SHOWN, mapOf(SURVEY_ID to surveyId))
+    fun trackSurveyShown(surveyId: String, messageId: String? = null) {
+        AnalyticsEmit.event(SURVEY_SHOWN, surveyProps(surveyId, messageId))
     }
 
     fun trackSurveySent(
@@ -21,11 +22,12 @@ internal object SurveyAnalyticsTracks {
         questions: List<SurveyQuestionRef>,
         responses: Map<String, Any>,
         completed: Boolean,
+        messageId: String? = null,
     ) {
         AnalyticsEmit.event(
             SURVEY_SENT,
             buildMap {
-                put(SURVEY_ID, surveyId)
+                putAll(surveyProps(surveyId, messageId))
                 put("\$survey_submission_id", submissionId)
                 put("\$survey_completed", completed)
                 put("\$survey_questions", questions.map { mapOf("id" to it.id, "question" to it.question) })
@@ -35,8 +37,13 @@ internal object SurveyAnalyticsTracks {
     }
 
     /** Closed before any answer; a survey with an answer sent is never also dismissed. */
-    fun trackSurveyDismissed(surveyId: String) {
-        AnalyticsEmit.event(SURVEY_DISMISSED, mapOf(SURVEY_ID to surveyId))
+    fun trackSurveyDismissed(surveyId: String, messageId: String? = null) {
+        AnalyticsEmit.event(SURVEY_DISMISSED, surveyProps(surveyId, messageId))
+    }
+
+    private fun surveyProps(surveyId: String, messageId: String?): Map<String, Any> = buildMap {
+        put(SURVEY_ID, surveyId)
+        messageId?.let { put(MESSAGE_ID, it) }
     }
 
     /** String overrides from [flagKey]'s payload (a JSON object), so wording can change without a release. */
@@ -57,4 +64,5 @@ internal object SurveyAnalyticsTracks {
     const val SURVEY_SENT = "survey sent"
     const val SURVEY_DISMISSED = "survey dismissed"
     private const val SURVEY_ID = "\$survey_id"
+    private const val MESSAGE_ID = "message_id"
 }

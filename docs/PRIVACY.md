@@ -82,6 +82,14 @@ Here is the data collected by our application and API services, and exactly how 
 * **Where it goes:** Your conversations are stored on our servers, tied to your phone through a coded form of boxlore's install ID and a key stored on your phone (and to your account, also coded, if you're signed in, so they show on your other devices). They aren't linked to your analytics ID; analytics only notes that feedback was sent and its type. The team reads and answers in Telegram, which receives your message, its type, the boxlore message it came from, your phone model, app version and any photos, but never your email address, your logs or your analytics ID. Reply notifications go through Firebase Cloud Messaging. Older versions of boxlore also email your feedback to the team, with your email address if you gave one.
 * **Good to know:** Conversations are kept until you ask us to delete them; photos are deleted 60 days after a conversation is solved or closed. Deleting your account doesn't delete them: email privacy@aswin.cx, tell us roughly what you wrote and when, and we'll delete them from our servers and the team's Telegram chat.
 
+### 11. Quick Polls
+* **What is sent:** Your answer to a quick poll in the app and the poll it belongs to, plus whether a poll was shown or closed without an answer. It's tied to your anonymous analytics ID.
+* **Why:** So we can ask listeners a quick question, like what to build next.
+
+### 12. Messages for Some Listeners
+* **What is sent:** Nothing new. Some messages are only for some listeners, picked by their anonymous analytics ID. Your phone checks whether a message is meant for it, and a message it shows is reported like any other.
+* **Why:** So a message reaches the people it's about.
+
 ---
 
 ## What Stays Strictly Local

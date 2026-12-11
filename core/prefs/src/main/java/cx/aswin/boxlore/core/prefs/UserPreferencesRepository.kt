@@ -584,6 +584,10 @@ class UserPreferencesRepository(context: Context,) {
         val style: String? = null,
         /** Id, dates and show limit of a message sent with a `message_id`; null for the single slot ([AnnouncementQueue]). */
         val schedule: AnnouncementSchedule? = null,
+        /** The question's ids and answers when this is a one-tap poll; its [title] is the question. */
+        val poll: AnnouncementPoll? = null,
+        /** The session the slot's message was set aside in; a message with an id keeps its own in [schedule]. */
+        val slotAsideSession: String? = null,
     )
 
     /** The message sent without an id: the single slot older builds read. */
@@ -596,7 +600,7 @@ class UserPreferencesRepository(context: Context,) {
 
     suspend fun recordAnnouncementView(announcement: Announcement, session: String): Boolean = announcements.recordView(announcement, session)
 
-    suspend fun finishAnnouncement(announcement: Announcement) = announcements.finish(announcement)
+    suspend fun finishAnnouncement(announcement: Announcement, outcome: AnnouncementOutcome = AnnouncementOutcome.Finished) = announcements.finish(announcement, outcome)
 
     suspend fun pruneAnnouncements(nowMs: Long, session: String) = announcements.prune(nowMs, session)
 

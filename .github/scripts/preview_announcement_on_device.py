@@ -18,7 +18,9 @@ ACTION = 'cx.aswin.boxlore.TEST_ANNOUNCEMENT'
 def preview(preview_path, adb='adb', serial=None, runner=subprocess.run):
     value = json.loads(Path(preview_path).read_text(encoding='utf-8'))
     data = value.get('data')
-    if not isinstance(data, dict) or not data.get('title') or not data.get('body'):
+    # A poll's line under its question is optional; every other message needs its words.
+    words = isinstance(data, dict) and data.get('title') and (data.get('body') or data.get('type') == 'poll')
+    if not words:
         raise ValueError('Choose an exported announcement-preview JSON file')
     command = [adb] + (['-s', serial] if serial else [])
     # ADB forwards a shell command. Quote every remote argument so copy remains

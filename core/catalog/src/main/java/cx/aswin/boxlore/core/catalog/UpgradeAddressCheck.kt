@@ -27,8 +27,8 @@ sealed interface AddressCheckAnswer {
 
     /**
      * The server couldn't answer now (503 `lookup_unavailable`, 429, another 5xx), wants a better
-     * API session first ([ApiErrorCodes.AWAITS_SESSION], which the app gets on screen), or the
-     * request never got through. Never counts as a try; a show unanswered for
+     * API session first ([ApiErrorCodes.AWAITS_SESSION], which the app gets on screen), wants this
+     * version updated first (426 [ApiErrorCodes.APP_UPDATE_REQUIRED]), or the request never got through. Never counts as a try; a show unanswered for
      * [UpgradeAddressRepair.MAX_UNANSWERED_MS] goes on without an answer.
      */
     data object Unavailable : AddressCheckAnswer
@@ -41,6 +41,7 @@ sealed interface AddressCheckAnswer {
 
     companion object {
         private const val TOO_MANY_REQUESTS = 429
+        private const val UPGRADE_REQUIRED = 426
         private const val SERVER_ERRORS = 500
 
         /** The production step 1 request: [api]'s `/v2/shows/feeds`, its status sorted as above. */
@@ -52,6 +53,8 @@ sealed interface AddressCheckAnswer {
                     response.isSuccessful && body != null -> Answered(body)
                     response.isSuccessful -> Rejected
                     response.code() == TOO_MANY_REQUESTS || response.code() >= SERVER_ERRORS -> Unavailable
+                    // Only the update ask waits; any other 426 is a refusal like the rest.
+                    response.code() == UPGRADE_REQUIRED -> if (ApiErrorCodes.of(response) == ApiErrorCodes.APP_UPDATE_REQUIRED) Unavailable else Rejected
                     ApiErrorCodes.awaitsSession(response) -> Unavailable
                     else -> Rejected
                 }

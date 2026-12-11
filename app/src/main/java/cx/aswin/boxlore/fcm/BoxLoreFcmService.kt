@@ -1,8 +1,11 @@
 package cx.aswin.boxlore.fcm
 
+import androidx.work.Operation
+import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import cx.aswin.boxlore.BoxLoreApplication
+import cx.aswin.boxlore.core.analytics.DistinctIdMemory
 import cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class BoxLoreFcmService : FirebaseMessagingService() {
+    /** This phone's PostHog id for delivery lists; null while it isn't known. */
+    internal var distinctId: () -> String? = DistinctIdMemory::known
+
     private fun userPreferences(): UserPreferencesRepository = (application as? BoxLoreApplication)?.userPreferencesRepository
         ?: SharedAppDependenciesHolder.require().userPreferencesRepository
 
@@ -50,6 +56,8 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         when (val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))) {
             FcmRoute.NewEpisode -> handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
             FcmRoute.SupportReply -> handleSupportReply(data)
+            is FcmRoute.Poll -> route.poll?.let(::handlePoll)
+            is FcmRoute.Targeted -> route.audience?.let { handleTargeted(data, it) }
             is FcmRoute.Announcement -> handleAnnouncement(route.notification, type, data)
             is FcmRoute.Ignore -> android.util.Log.w("BoxLoreFcmService", "Ignored message type ${route.type}")
         }
@@ -63,12 +71,43 @@ class BoxLoreFcmService : FirebaseMessagingService() {
     private fun handleAnnouncement(parsed: ParsedFcmNotification, type: String, data: Map<String, String>) {
         if (applicationContext.shouldSuppressAnnouncement(parsed.toAnnouncement())) return
 
-        if (parsed.type == "in-app" || parsed.type == "both") {
-            queueInApp(parsed.toAnnouncement())
-        }
+        if (parsed.showsInApp) queueInApp(parsed.toAnnouncement())
 
-        if (parsed.type == "push" || parsed.type == "both") {
+        if (parsed.showsAsPush) {
             handlePushAnnouncement(parsed, type, data)
+        }
+    }
+
+    /**
+     * A delivery-list message ([TargetedMessages]) shows as an ordinary message on a phone it is for
+     * and nowhere else. While this phone's id isn't known it waits in [TargetedMessageWorker]; a copy
+     * this phone can decide on replaces a waiting one, so an earlier list never shows it later.
+     */
+    private fun handleTargeted(data: Map<String, String>, audience: TargetedMessages.Audience) {
+        val receivedAtMs = System.currentTimeMillis()
+        val parsed = FcmPayloadParser.parse(TargetedMessages.ordinary(data, audience), PushTextFallbacks.from(this))
+        val suppressed = applicationContext.shouldSuppressAnnouncement(parsed.toAnnouncement(receivedAtMs))
+        val decision = if (suppressed) TargetedMessages.Decision.SKIP else TargetedMessages.decide(audience, distinctId())
+        // FCM's callback lifetime is short: commit the waiting copy, or drop an earlier one, before returning.
+        commitWork {
+            if (decision == TargetedMessages.Decision.WAIT) {
+                TargetedMessageWorker.enqueue(applicationContext, data, receivedAtMs)
+            } else {
+                WorkManager.getInstance(applicationContext).cancelUniqueWork(TargetedMessageWorker.workName(audience.messageId))
+            }
+        }
+        // A phone a corrected list leaves out drops a notification an earlier copy scheduled for its start.
+        if (decision == TargetedMessages.Decision.SKIP) {
+            commitWork { WorkManager.getInstance(applicationContext).cancelUniqueWork(MessageNotificationWorker.workName(audience.messageId)) }
+        }
+        if (decision == TargetedMessages.Decision.SHOW) handleAnnouncement(parsed, audience.shownAs, TargetedMessages.ordinary(data, audience))
+    }
+
+    private fun commitWork(operation: () -> Operation?) {
+        try {
+            operation()?.result?.get(4, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            android.util.Log.e("BoxLoreFcmService", "Unable to update a waiting list message", e)
         }
     }
 
@@ -81,6 +120,12 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         } catch (e: Exception) {
             android.util.Log.e("BoxLoreFcmService", "Failed to show push notification", e)
         }
+    }
+
+    /** A poll only joins the in-app queue: it never posts a notification. */
+    private fun handlePoll(poll: UserPreferencesRepository.Announcement) {
+        if (applicationContext.shouldSuppressAnnouncement(poll)) return
+        queueInApp(poll)
     }
 
     /** The boxlore team replied: Home shows it, and a notification opens the conversation. */
