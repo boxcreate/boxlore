@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.home
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.vector.ImageVector
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Episode
@@ -45,17 +47,92 @@ enum class HomeEditorialIcon {
     TRUE_CRIME,
     HISTORY,
     MYSTERY,
+    COMMUTE,
+    LEARNING,
+    CONVERSATION,
+    EXPLORE,
+}
+
+/** How a time-of-day row draws its shows; the built-in rows are all [EPISODE_RAIL]. */
+enum class HomeEditorialRowLayout {
+    /** A rail of episode cards, one per show's latest episode. */
+    EPISODE_RAIL,
+
+    /** A rail of show cards. */
+    PODCAST_RAIL,
+
+    /** A short list of episode rows. */
+    COMPACT_LIST,
 }
 
 @Immutable
 data class HomeEditorialRow(
-    /** Stable legacy provider ID; never shown in listener-facing copy. */
+    /** Stable row ID: the mood's ID for a built-in row, the server row's ID otherwise. Never shown. */
     val providerId: String,
+    /** The English title: shown when the app has no translation ([titleRes]); analytics records it. */
     val title: String,
     val subtitle: String,
     val icon: HomeEditorialIcon,
     val podcasts: List<Podcast>,
+    val layout: HomeEditorialRowLayout = HomeEditorialRowLayout.EPISODE_RAIL,
+    /** The app's translated title, shown instead of [title]; null when the app has none. */
+    @StringRes val titleRes: Int? = null,
+    /** An outline sent by boxlore's server, drawn instead of [icon]. */
+    val outline: ImageVector? = null,
+    /** The collection the row's shows come from; analytics reports it. A mood row's is its ID. */
+    val vibeId: String = providerId,
 )
+
+/**
+ * The header of a time-of-day section from boxlore's server: the app's translated title
+ * ([titleRes]) or the English [titleFallback], and what leads it ([leading]).
+ */
+@Immutable
+data class HomeSectionHeaderUi(
+    @StringRes val titleRes: Int?,
+    /** The English title; analytics records it as `time_block_title` whatever the app language. */
+    val titleFallback: String,
+    val leading: HomeSectionLeading,
+)
+
+/** What leads a section header, in the 32dp spot of the animated daypart mark. */
+@Immutable
+sealed interface HomeSectionLeading {
+    /** One of the four animated marks. */
+    data class Mark(val daypart: ContentDaypart) : HomeSectionLeading
+
+    /** A still icon: a built-in [icon], or the server's [outline] drawn instead of it. */
+    data class Still(val icon: HomeEditorialIcon, val outline: ImageVector? = null) : HomeSectionLeading
+
+    /** The mark of the phone's own time of day (a mark this build doesn't know, sent alone). */
+    data object LocalDaypart : HomeSectionLeading
+}
+
+/**
+ * Where Home's time-of-day section came from, as analytics records it (`section_source`): the
+ * server, or the built-in section and why.
+ */
+enum class HomeSectionSource(val analyticsValue: String) {
+    SERVER("server"),
+    BUILT_IN_SWITCH_OFF("built_in_switch_off"),
+    BUILT_IN_USE_BUILT_IN("built_in_use_built_in"),
+    BUILT_IN_TIMEOUT("built_in_timeout"),
+    BUILT_IN_ERROR("built_in_error"),
+    BUILT_IN_REFUSED("built_in_refused"),
+    BUILT_IN_TOO_FEW_ROWS("built_in_too_few_rows"),
+    BUILT_IN_CLOCK_MISMATCH("built_in_clock_mismatch"),
+    BUILT_IN_BACKOFF("built_in_backoff"),
+}
+
+/**
+ * The section analytics reports with the time of day: the server's [sectionId] (null for the
+ * built-in section, reported as `built_in_<daypart>`) and where it came from.
+ */
+@Immutable
+data class HomeSectionAnalytics(val sectionId: String? = null, val source: HomeSectionSource = HomeSectionSource.BUILT_IN_SWITCH_OFF,) {
+    /** `section_id`: the server's ID, or `built_in_<daypart>` for the built-in section shown at [daypart]. */
+    fun sectionIdAt(daypart: ContentDaypart): String = sectionId ?: "built_in_${daypart.name.lowercase()}"
+}
 
 @Immutable
 data class HomeUiState(
@@ -90,6 +167,10 @@ data class HomeUiState(
     val editorialRows: List<HomeEditorialRow> = emptyList(),
     val isEditorialRowsLoading: Boolean = true,
     val pinnedPodcastIds: Set<String> = emptySet(),
+    /** The server section's header above [editorialRows]; null for the built-in greeting. */
+    val sectionHeader: HomeSectionHeaderUi? = null,
+    /** What analytics reports about the section; null while Home waits for the server's first answer. */
+    val sectionAnalytics: HomeSectionAnalytics? = HomeSectionAnalytics(),
 )
 
 /**

@@ -542,6 +542,71 @@ class BoxLoreApiV2ContractTest {
         )
     }
 
+    @Test
+    fun `getHomeSection sends the zone, content keys and validator and decodes the whole section`() {
+        enqueueJson(
+            """
+            {"schemaVersion":1,"status":"ok","sectionId":"cricket_fanatic_2027","scheduleVersion":"9b03e4d2",
+             "validUntil":"2027-02-14T14:30:00Z","sectionEndsAt":"2027-02-14T17:30:00Z","utcOffsetMinutes":330,
+             "header":{"titleKey":"home_section_cricket_fanatic_title","titleFallback":"Cricket Fanatic","icon":{"name":"sports","outline":"sports_cricket"},"futureField":1},
+             "maxRows":3,
+             "rows":[
+               {"id":"cricket_talk","vibe":"cricket","titleKey":"home_section_cricket_talk_title","titleFallback":"Cricket talk",
+                "icon":{"name":"sports","outline":"sports_cricket"},"layout":"compact_list","minItems":3,
+                "feeds":[{"id":920666,"title":"Example Show","latestEpisode":{"id":4834112099123,"title":"Episode","enclosureUrl":"https://example.com/ep.mp3","feedId":920666}}]},
+               {"id":"history_buff","vibe":"history_buff","titleKey":"mood_history_buff_title","titleFallback":"Stories from history",
+                "icon":{"name":"history"},"layout":"episode_rail","minItems":3,"reserve":true,"feeds":[]}
+             ],
+             "outlines":{"sports_cricket":"M 7.25 3 L 9.5 3 L 9.5 20 Z"},
+             "newTopLevel":{"x":1}}
+            """.trimIndent(),
+        )
+
+        val body = requireNotNull(api.getHomeSection("Asia/Kolkata", "in", "en,hi", "W/\"hs1-5c1e09a7\"").execute().body())
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/v2/home/section?tz=Asia%2FKolkata&country=in&languages=en%2Chi", request.path)
+        assertEquals("W/\"hs1-5c1e09a7\"", request.getHeader("If-None-Match"))
+        assertEquals("no-store", request.getHeader("Cache-Control"), "the app keeps its own copy")
+        assertNoAppKey(request)
+        assertEquals("ok", body.status)
+        assertEquals(330, body.utcOffsetMinutes)
+        assertEquals("cricket_fanatic_2027", body.sectionId)
+        assertNull(body.header?.mark)
+        assertEquals("sports_cricket", body.header?.icon?.outline)
+        assertEquals(listOf("cricket_talk", "history_buff"), body.rows.map { it.id })
+        assertEquals(listOf(false, true), body.rows.map { it.reserve })
+        assertEquals(4834112099123L, body.rows.first().feeds.single().latestEpisode?.id)
+        assertEquals("M 7.25 3 L 9.5 3 L 9.5 20 Z", body.outlines["sports_cricket"])
+    }
+
+    @Test
+    fun `getHomeSection decodes a use-built-in answer and leaves the validator out when there is none`() {
+        enqueueJson("""{"schemaVersion":1,"status":"use_built_in","reason":"too_few_rows","validUntil":"2026-12-10T14:30:00Z","utcOffsetMinutes":330}""")
+
+        val body = requireNotNull(api.getHomeSection("Etc/GMT-5", null, null, null).execute().body())
+
+        val request = server.takeRequest()
+        assertEquals("/v2/home/section?tz=Etc%2FGMT-5", request.path)
+        assertNull(request.getHeader("If-None-Match"))
+        assertEquals("use_built_in", body.status)
+        assertEquals("too_few_rows", body.reason)
+        assertTrue(body.rows.isEmpty())
+        assertNull(body.header)
+    }
+
+    @Test
+    fun `getHomeSection hands a 304 to the caller instead of a body`() {
+        server.enqueue(MockResponse().setResponseCode(304).setHeader("ETag", "W/\"hs1-1\"").setHeader("X-Valid-Until", "2026-12-10T17:30:00Z"))
+
+        val response = api.getHomeSection("Europe/Berlin", "de", "de,en", "W/\"hs1-1\"").execute()
+
+        assertEquals(304, response.code())
+        assertFalse(response.isSuccessful)
+        assertEquals("2026-12-10T17:30:00Z", response.headers()["X-Valid-Until"])
+    }
+
     private fun client(): OkHttpClient =
         OkHttpClient
             .Builder()

@@ -217,6 +217,8 @@ fun HomeRoute(
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START) {
                     viewModel.onHomeStarted()
+                } else if (event == Lifecycle.Event.ON_STOP) {
+                    viewModel.onHomeStopped()
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -225,6 +227,7 @@ fun HomeRoute(
         }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onHomeStopped()
         }
     }
 
@@ -454,6 +457,8 @@ private fun HomeScreenFeedContent(
             pinnedPodcastIds = uiState.pinnedPodcastIds,
             showDiscoveryGreeting = discoverySections?.curatedRows == true,
             exploreHasForYou = discoverySections?.pickedForYou != false,
+            sectionHeader = uiState.sectionHeader,
+            sectionAnalytics = uiState.sectionAnalytics,
         ),
         recommendationState =
         PodcastFeedRecommendationState(

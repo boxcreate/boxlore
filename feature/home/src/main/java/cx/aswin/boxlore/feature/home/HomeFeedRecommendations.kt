@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.content.ContentDaypart
 import cx.aswin.boxlore.core.designsystem.components.DiscoveryExpressiveTheme
 import cx.aswin.boxlore.core.designsystem.components.EqualHeightPosterGrid
 import cx.aswin.boxlore.core.designsystem.components.FeedMediaCardDensity
@@ -27,6 +28,7 @@ import cx.aswin.boxlore.core.model.PlaybackEntryPoint
 import cx.aswin.boxlore.feature.home.components.BecauseYouLikeSection
 import cx.aswin.boxlore.feature.home.components.HomeDiscoveryChapter
 import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
+import cx.aswin.boxlore.feature.home.components.HomeHeaderLeading
 import cx.aswin.boxlore.feature.home.components.HomeMediaCardSkeleton
 import cx.aswin.boxlore.feature.home.components.HomePersonalRecommendationsHeader
 import cx.aswin.boxlore.feature.home.components.HomeRecommendationLayout
@@ -54,7 +56,7 @@ internal fun LazyStaggeredGridScope.curatedForYouItems(
             onEpisodeClick = { episode, podcast ->
                 callbacks.onEpisodeClick?.invoke(episode, podcast, "home_for_you")
             },
-            discoveryContextTitle = feedState.discoveryGreeting.analyticsTitle,
+            timeBlock = feedState.timeBlock,
             onBrowseRecommendations = {
                 callbacks.onNavigateToExplore?.invoke(null, "home_for_you_see_all", "foryou")
             },
@@ -125,6 +127,7 @@ internal fun LazyStaggeredGridScope.discoveryGreetingItem(
     ) {
         DiscoveryGreetingHeader(
             greeting = feedState.discoveryGreeting,
+            sectionHeader = feedState.sectionHeader,
             onSeeAllClick = {
                 // Without For you, Explore opens on its charts.
                 callbacks.onNavigateToExplore?.invoke(null, "home_discovery_greeting", "foryou".takeIf { feedState.exploreHasForYou })
@@ -237,20 +240,33 @@ private fun LazyStaggeredGridScope.discoverViewMoreItem(
     }
 }
 
+/**
+ * The time-of-day section's header: the server section's ([sectionHeader]) when one shows, else
+ * the built-in greeting for the phone's time of day. Titles resolve here, so a change of the app
+ * language shows at once without asking the server again.
+ */
 @Composable
 private fun DiscoveryGreetingHeader(
     greeting: DiscoveryGreeting,
+    sectionHeader: HomeSectionHeaderUi?,
     onSeeAllClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HomeTopLevelSectionHeader(
-        title = stringResource(greeting.title),
+        title = sectionHeader?.let { header -> header.titleRes?.let { stringResource(it) } ?: header.titleFallback } ?: stringResource(greeting.title),
         seeAllContentDescription = stringResource(R.string.home_discovery_see_all),
         onSeeAllClick = onSeeAllClick,
         chapter = HomeDiscoveryChapter.MOMENT,
-        daypart = greeting.daypart,
+        leading = sectionHeader?.leading.toHeaderLeading(greeting.daypart),
         modifier = modifier,
     )
+}
+
+/** The header's leading mark or still icon; without a server header, the phone's own daypart mark. */
+internal fun HomeSectionLeading?.toHeaderLeading(localDaypart: ContentDaypart): HomeHeaderLeading = when (this) {
+    is HomeSectionLeading.Mark -> HomeHeaderLeading.Mark(daypart)
+    is HomeSectionLeading.Still -> HomeHeaderLeading.Still(outline ?: icon.toHomeEditorialIcon())
+    HomeSectionLeading.LocalDaypart, null -> HomeHeaderLeading.Mark(localDaypart)
 }
 
 /**

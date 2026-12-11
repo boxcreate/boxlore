@@ -1,0 +1,1062 @@
+{
+	"schemaVersion": 1,
+	"status": "ok",
+	"sectionId": "default_afternoon",
+	"scheduleVersion": "<scheduleVersion>",
+	"validUntil": "2027-01-12T11:30:00Z",
+	"sectionEndsAt": "2027-01-12T11:30:00Z",
+	"utcOffsetMinutes": 330,
+	"header": {
+		"titleKey": "home_greeting_afternoon_title",
+		"titleFallback": "Afternoon Break",
+		"mark": "afternoon"
+	},
+	"maxRows": 3,
+	"rows": [
+		{
+			"id": "science_explainer",
+			"vibe": "science_explainer",
+			"titleKey": "mood_science_explainer_title",
+			"titleFallback": "Worth knowing",
+			"icon": {
+				"name": "science"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 108003,
+					"itunesId": null,
+					"title": "Cold Files 4",
+					"author": "Example Network",
+					"image": "https://img.example/8/3.jpg",
+					"artwork": "https://img.example/8/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "True Crime"
+					},
+					"latestEpisode": {
+						"id": 4503599628170526,
+						"title": "Cold Files 4.1",
+						"datePublished": 1799303400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/8/3/0.mp3",
+						"image": "https://img.example/8/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 108003,
+						"feedTitle": "Cold Files 4",
+						"description": "Episode 1 of Cold Files 4.",
+						"feedImage": "https://img.example/8/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 108004,
+					"itunesId": null,
+					"title": "Cold Files 5",
+					"author": "Example Network",
+					"image": "https://img.example/8/4.jpg",
+					"artwork": "https://img.example/8/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "True Crime"
+					},
+					"latestEpisode": {
+						"id": 4503599628170536,
+						"title": "Cold Files 5.1",
+						"datePublished": 1799157600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/8/4/0.mp3",
+						"image": "https://img.example/8/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 108004,
+						"feedTitle": "Cold Files 5",
+						"description": "Episode 1 of Cold Files 5.",
+						"feedImage": "https://img.example/8/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109003,
+					"itunesId": null,
+					"title": "Lab Notes 4",
+					"author": "Example Network",
+					"image": "https://img.example/9/3.jpg",
+					"artwork": "https://img.example/9/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270526,
+						"title": "Lab Notes 4.1",
+						"datePublished": 1799084700,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/3/0.mp3",
+						"image": "https://img.example/9/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109003,
+						"feedTitle": "Lab Notes 4",
+						"description": "Episode 1 of Lab Notes 4.",
+						"feedImage": "https://img.example/9/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109004,
+					"itunesId": null,
+					"title": "Lab Notes 5",
+					"author": "Example Network",
+					"image": "https://img.example/9/4.jpg",
+					"artwork": "https://img.example/9/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270536,
+						"title": "Lab Notes 5.1",
+						"datePublished": 1798866000,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/4/0.mp3",
+						"image": "https://img.example/9/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109004,
+						"feedTitle": "Lab Notes 5",
+						"description": "Episode 1 of Lab Notes 5.",
+						"feedImage": "https://img.example/9/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109007,
+					"itunesId": null,
+					"title": "Lab Notes 8",
+					"author": "Example Network",
+					"image": "https://img.example/9/7.jpg",
+					"artwork": "https://img.example/9/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270566,
+						"title": "Lab Notes 8.1",
+						"datePublished": 1798209900,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/7/0.mp3",
+						"image": "https://img.example/9/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109007,
+						"feedTitle": "Lab Notes 8",
+						"description": "Episode 1 of Lab Notes 8.",
+						"feedImage": "https://img.example/9/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109009,
+					"itunesId": null,
+					"title": "Lab Notes 10",
+					"author": "Example Network",
+					"image": "https://img.example/9/9.jpg",
+					"artwork": "https://img.example/9/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270586,
+						"title": "Lab Notes 10.1",
+						"datePublished": 1797772500,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/9/0.mp3",
+						"image": "https://img.example/9/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109009,
+						"feedTitle": "Lab Notes 10",
+						"description": "Episode 1 of Lab Notes 10.",
+						"feedImage": "https://img.example/9/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109010,
+					"itunesId": null,
+					"title": "Lab Notes 11",
+					"author": "Example Network",
+					"image": "https://img.example/9/10.jpg",
+					"artwork": "https://img.example/9/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270596,
+						"title": "Lab Notes 11.1",
+						"datePublished": 1797553800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/10/0.mp3",
+						"image": "https://img.example/9/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109010,
+						"feedTitle": "Lab Notes 11",
+						"description": "Episode 1 of Lab Notes 11.",
+						"feedImage": "https://img.example/9/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 109014,
+					"itunesId": null,
+					"title": "Lab Notes 15",
+					"author": "Example Network",
+					"image": "https://img.example/9/14.jpg",
+					"artwork": "https://img.example/9/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Science"
+					},
+					"latestEpisode": {
+						"id": 4503599628270636,
+						"title": "Lab Notes 15.1",
+						"datePublished": 1796679000,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/9/14/0.mp3",
+						"image": "https://img.example/9/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 109014,
+						"feedTitle": "Lab Notes 15",
+						"description": "Episode 1 of Lab Notes 15.",
+						"feedImage": "https://img.example/9/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "tech_culture",
+			"vibe": "tech_culture",
+			"titleKey": "mood_tech_culture_title",
+			"titleFallback": "Tech right now",
+			"icon": {
+				"name": "technology"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 103003,
+					"itunesId": null,
+					"title": "Circuit Notes 4",
+					"author": "Example Network",
+					"image": "https://img.example/3/3.jpg",
+					"artwork": "https://img.example/3/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670526,
+						"title": "Circuit Notes 4.1",
+						"datePublished": 1799689770,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/3/0.mp3",
+						"image": "https://img.example/3/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103003,
+						"feedTitle": "Circuit Notes 4",
+						"description": "Episode 1 of Circuit Notes 4.",
+						"feedImage": "https://img.example/3/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 102003,
+					"itunesId": null,
+					"title": "Market Hours 4",
+					"author": "Example Network",
+					"image": "https://img.example/2/3.jpg",
+					"artwork": "https://img.example/2/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Business"
+					},
+					"latestEpisode": {
+						"id": 4503599627570526,
+						"title": "Market Hours 4.1",
+						"datePublished": 1799638740,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/2/3/0.mp3",
+						"image": "https://img.example/2/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 102003,
+						"feedTitle": "Market Hours 4",
+						"description": "Episode 1 of Market Hours 4.",
+						"feedImage": "https://img.example/2/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 103004,
+					"itunesId": null,
+					"title": "Circuit Notes 5",
+					"author": "Example Network",
+					"image": "https://img.example/3/4.jpg",
+					"artwork": "https://img.example/3/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670536,
+						"title": "Circuit Notes 5.1",
+						"datePublished": 1799672760,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/4/0.mp3",
+						"image": "https://img.example/3/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103004,
+						"feedTitle": "Circuit Notes 5",
+						"description": "Episode 1 of Circuit Notes 5.",
+						"feedImage": "https://img.example/3/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 102004,
+					"itunesId": null,
+					"title": "Market Hours 5",
+					"author": "Example Network",
+					"image": "https://img.example/2/4.jpg",
+					"artwork": "https://img.example/2/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Business"
+					},
+					"latestEpisode": {
+						"id": 4503599627570536,
+						"title": "Market Hours 5.1",
+						"datePublished": 1799604720,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/2/4/0.mp3",
+						"image": "https://img.example/2/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 102004,
+						"feedTitle": "Market Hours 5",
+						"description": "Episode 1 of Market Hours 5.",
+						"feedImage": "https://img.example/2/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 103007,
+					"itunesId": null,
+					"title": "Circuit Notes 8",
+					"author": "Example Network",
+					"image": "https://img.example/3/7.jpg",
+					"artwork": "https://img.example/3/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670566,
+						"title": "Circuit Notes 8.1",
+						"datePublished": 1799621730,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/7/0.mp3",
+						"image": "https://img.example/3/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103007,
+						"feedTitle": "Circuit Notes 8",
+						"description": "Episode 1 of Circuit Notes 8.",
+						"feedImage": "https://img.example/3/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 103009,
+					"itunesId": null,
+					"title": "Circuit Notes 10",
+					"author": "Example Network",
+					"image": "https://img.example/3/9.jpg",
+					"artwork": "https://img.example/3/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670586,
+						"title": "Circuit Notes 10.1",
+						"datePublished": 1799587710,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/9/0.mp3",
+						"image": "https://img.example/3/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103009,
+						"feedTitle": "Circuit Notes 10",
+						"description": "Episode 1 of Circuit Notes 10.",
+						"feedImage": "https://img.example/3/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 103010,
+					"itunesId": null,
+					"title": "Circuit Notes 11",
+					"author": "Example Network",
+					"image": "https://img.example/3/10.jpg",
+					"artwork": "https://img.example/3/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670596,
+						"title": "Circuit Notes 11.1",
+						"datePublished": 1799570700,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/10/0.mp3",
+						"image": "https://img.example/3/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103010,
+						"feedTitle": "Circuit Notes 11",
+						"description": "Episode 1 of Circuit Notes 11.",
+						"feedImage": "https://img.example/3/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 103014,
+					"itunesId": null,
+					"title": "Circuit Notes 15",
+					"author": "Example Network",
+					"image": "https://img.example/3/14.jpg",
+					"artwork": "https://img.example/3/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627670636,
+						"title": "Circuit Notes 15.1",
+						"datePublished": 1799502660,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/3/14/0.mp3",
+						"image": "https://img.example/3/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 103014,
+						"feedTitle": "Circuit Notes 15",
+						"description": "Episode 1 of Circuit Notes 15.",
+						"feedImage": "https://img.example/3/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "creative_focus",
+			"vibe": "creative_focus",
+			"titleKey": "mood_creative_focus_title",
+			"titleFallback": "Creative spark",
+			"icon": {
+				"name": "creativity"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 104003,
+					"itunesId": null,
+					"title": "Deep Stack 4",
+					"author": "Example Network",
+					"image": "https://img.example/4/3.jpg",
+					"artwork": "https://img.example/4/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627770526,
+						"title": "Deep Stack 4.1",
+						"datePublished": 1799084700,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/4/3/0.mp3",
+						"image": "https://img.example/4/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 104003,
+						"feedTitle": "Deep Stack 4",
+						"description": "Episode 1 of Deep Stack 4.",
+						"feedImage": "https://img.example/4/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 104004,
+					"itunesId": null,
+					"title": "Deep Stack 5",
+					"author": "Example Network",
+					"image": "https://img.example/4/4.jpg",
+					"artwork": "https://img.example/4/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Technology"
+					},
+					"latestEpisode": {
+						"id": 4503599627770536,
+						"title": "Deep Stack 5.1",
+						"datePublished": 1798866000,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/4/4/0.mp3",
+						"image": "https://img.example/4/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 104004,
+						"feedTitle": "Deep Stack 5",
+						"description": "Episode 1 of Deep Stack 5.",
+						"feedImage": "https://img.example/4/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105003,
+					"itunesId": null,
+					"title": "Studio Hours 4",
+					"author": "Example Network",
+					"image": "https://img.example/5/3.jpg",
+					"artwork": "https://img.example/5/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870526,
+						"title": "Studio Hours 4.1",
+						"datePublished": 1799303400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/3/0.mp3",
+						"image": "https://img.example/5/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105003,
+						"feedTitle": "Studio Hours 4",
+						"description": "Episode 1 of Studio Hours 4.",
+						"feedImage": "https://img.example/5/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105004,
+					"itunesId": null,
+					"title": "Studio Hours 5",
+					"author": "Example Network",
+					"image": "https://img.example/5/4.jpg",
+					"artwork": "https://img.example/5/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870536,
+						"title": "Studio Hours 5.1",
+						"datePublished": 1799157600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/4/0.mp3",
+						"image": "https://img.example/5/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105004,
+						"feedTitle": "Studio Hours 5",
+						"description": "Episode 1 of Studio Hours 5.",
+						"feedImage": "https://img.example/5/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105006,
+					"itunesId": null,
+					"title": "Studio Hours 7",
+					"author": "Example Network",
+					"image": "https://img.example/5/6.jpg",
+					"artwork": "https://img.example/5/6.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870556,
+						"title": "Studio Hours 7.1",
+						"datePublished": 1768185000,
+						"duration": 2760,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/6/0.mp3",
+						"image": "https://img.example/5/6.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105006,
+						"feedTitle": "Studio Hours 7",
+						"description": "Episode 1 of Studio Hours 7.",
+						"feedImage": "https://img.example/5/6.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105007,
+					"itunesId": null,
+					"title": "Studio Hours 8",
+					"author": "Example Network",
+					"image": "https://img.example/5/7.jpg",
+					"artwork": "https://img.example/5/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870566,
+						"title": "Studio Hours 8.1",
+						"datePublished": 1798720200,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/7/0.mp3",
+						"image": "https://img.example/5/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105007,
+						"feedTitle": "Studio Hours 8",
+						"description": "Episode 1 of Studio Hours 8.",
+						"feedImage": "https://img.example/5/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105009,
+					"itunesId": null,
+					"title": "Studio Hours 10",
+					"author": "Example Network",
+					"image": "https://img.example/5/9.jpg",
+					"artwork": "https://img.example/5/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870586,
+						"title": "Studio Hours 10.1",
+						"datePublished": 1798428600,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/9/0.mp3",
+						"image": "https://img.example/5/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105009,
+						"feedTitle": "Studio Hours 10",
+						"description": "Episode 1 of Studio Hours 10.",
+						"feedImage": "https://img.example/5/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 105010,
+					"itunesId": null,
+					"title": "Studio Hours 11",
+					"author": "Example Network",
+					"image": "https://img.example/5/10.jpg",
+					"artwork": "https://img.example/5/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Arts"
+					},
+					"latestEpisode": {
+						"id": 4503599627870596,
+						"title": "Studio Hours 11.1",
+						"datePublished": 1798282800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/5/10/0.mp3",
+						"image": "https://img.example/5/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 105010,
+						"feedTitle": "Studio Hours 11",
+						"description": "Episode 1 of Studio Hours 11.",
+						"feedImage": "https://img.example/5/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			]
+		},
+		{
+			"id": "comedy_gold",
+			"vibe": "comedy_gold",
+			"titleKey": "mood_comedy_gold_title",
+			"titleFallback": "A good laugh",
+			"icon": {
+				"name": "comedy"
+			},
+			"layout": "episode_rail",
+			"minItems": 3,
+			"feeds": [
+				{
+					"id": 106003,
+					"itunesId": null,
+					"title": "Laugh Track 4",
+					"author": "Example Network",
+					"image": "https://img.example/6/3.jpg",
+					"artwork": "https://img.example/6/3.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970526,
+						"title": "Laugh Track 4.1",
+						"datePublished": 1799303400,
+						"duration": 1500,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/3/0.mp3",
+						"image": "https://img.example/6/3.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106003,
+						"feedTitle": "Laugh Track 4",
+						"description": "Episode 1 of Laugh Track 4.",
+						"feedImage": "https://img.example/6/3.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106004,
+					"itunesId": null,
+					"title": "Laugh Track 5",
+					"author": "Example Network",
+					"image": "https://img.example/6/4.jpg",
+					"artwork": "https://img.example/6/4.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970536,
+						"title": "Laugh Track 5.1",
+						"datePublished": 1799157600,
+						"duration": 1920,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/4/0.mp3",
+						"image": "https://img.example/6/4.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106004,
+						"feedTitle": "Laugh Track 5",
+						"description": "Episode 1 of Laugh Track 5.",
+						"feedImage": "https://img.example/6/4.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106007,
+					"itunesId": null,
+					"title": "Laugh Track 8",
+					"author": "Example Network",
+					"image": "https://img.example/6/7.jpg",
+					"artwork": "https://img.example/6/7.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970566,
+						"title": "Laugh Track 8.1",
+						"datePublished": 1798720200,
+						"duration": 3180,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/7/0.mp3",
+						"image": "https://img.example/6/7.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106007,
+						"feedTitle": "Laugh Track 8",
+						"description": "Episode 1 of Laugh Track 8.",
+						"feedImage": "https://img.example/6/7.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106009,
+					"itunesId": null,
+					"title": "Laugh Track 10",
+					"author": "Example Network",
+					"image": "https://img.example/6/9.jpg",
+					"artwork": "https://img.example/6/9.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970586,
+						"title": "Laugh Track 10.1",
+						"datePublished": 1798428600,
+						"duration": 4020,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/9/0.mp3",
+						"image": "https://img.example/6/9.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106009,
+						"feedTitle": "Laugh Track 10",
+						"description": "Episode 1 of Laugh Track 10.",
+						"feedImage": "https://img.example/6/9.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106010,
+					"itunesId": null,
+					"title": "Laugh Track 11",
+					"author": "Example Network",
+					"image": "https://img.example/6/10.jpg",
+					"artwork": "https://img.example/6/10.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970596,
+						"title": "Laugh Track 11.1",
+						"datePublished": 1798282800,
+						"duration": 0,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/10/0.mp3",
+						"image": "https://img.example/6/10.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106010,
+						"feedTitle": "Laugh Track 11",
+						"description": "Episode 1 of Laugh Track 11.",
+						"feedImage": "https://img.example/6/10.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106014,
+					"itunesId": null,
+					"title": "Laugh Track 15",
+					"author": "Example Network",
+					"image": "https://img.example/6/14.jpg",
+					"artwork": "https://img.example/6/14.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970636,
+						"title": "Laugh Track 15.1",
+						"datePublished": 1797699600,
+						"duration": 420,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/14/0.mp3",
+						"image": "https://img.example/6/14.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106014,
+						"feedTitle": "Laugh Track 15",
+						"description": "Episode 1 of Laugh Track 15.",
+						"feedImage": "https://img.example/6/14.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106015,
+					"itunesId": null,
+					"title": "Laugh Track 16",
+					"author": "Example Network",
+					"image": "https://img.example/6/15.jpg",
+					"artwork": "https://img.example/6/15.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970646,
+						"title": "Laugh Track 16.1",
+						"datePublished": 1797553800,
+						"duration": 840,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/15/0.mp3",
+						"image": "https://img.example/6/15.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106015,
+						"feedTitle": "Laugh Track 16",
+						"description": "Episode 1 of Laugh Track 16.",
+						"feedImage": "https://img.example/6/15.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				},
+				{
+					"id": 106016,
+					"itunesId": null,
+					"title": "Laugh Track 17",
+					"author": "Example Network",
+					"image": "https://img.example/6/16.jpg",
+					"artwork": "https://img.example/6/16.jpg",
+					"language": "en",
+					"categories": {
+						"1": "Comedy"
+					},
+					"latestEpisode": {
+						"id": 4503599627970656,
+						"title": "Laugh Track 17.1",
+						"datePublished": 1797408000,
+						"duration": 1260,
+						"enclosureType": "audio/mpeg",
+						"enclosureUrl": "https://audio.example/6/16/0.mp3",
+						"image": "https://img.example/6/16.jpg",
+						"chaptersUrl": null,
+						"transcriptUrl": null,
+						"persons": null,
+						"transcripts": null,
+						"feedId": 106016,
+						"feedTitle": "Laugh Track 17",
+						"description": "Episode 1 of Laugh Track 17.",
+						"feedImage": "https://img.example/6/16.jpg"
+					},
+					"description": "",
+					"medium": "podcast"
+				}
+			],
+			"reserve": true
+		}
+	]
+}

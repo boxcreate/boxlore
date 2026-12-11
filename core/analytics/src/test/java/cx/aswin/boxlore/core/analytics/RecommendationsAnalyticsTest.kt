@@ -41,4 +41,20 @@ class RecommendationsAnalyticsTest {
             recorder.filter { it.first == "recommendation_section_toggled" },
         )
     }
+
+    @Test
+    fun `Home's time-of-day events carry the section and where it came from, only when known`() {
+        AnalyticsHelper.trackCuratedBlockImpression("A good laugh", listOf("comedy_gold"), sectionId = "default_evening", sectionSource = "server")
+        AnalyticsHelper.trackCuratedCardTapped("1", "Show", "comedy_gold", 0, sectionId = "built_in_evening", sectionSource = "built_in_timeout")
+        AnalyticsHelper.trackHomeRecommendationsImpression(2, listOf("a", "b"), "Evening Unwind", sectionId = "default_evening", sectionSource = "server")
+        AnalyticsHelper.trackHomeRecommendationCardTapped("a", null, "1", null, 0, "Evening Unwind")
+
+        val sections = recorder.map { (_, props) -> props["section_id"] to props["section_source"] }
+        assertEquals(
+            listOf("default_evening" to "server", "built_in_evening" to "built_in_timeout", "default_evening" to "server", null to null),
+            sections,
+        )
+        assertEquals("Evening Unwind", recorder[2].second["rail_intent"])
+        assertEquals(listOf("comedy_gold"), recorder[0].second["vibe_ids"])
+    }
 }
