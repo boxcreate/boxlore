@@ -10,10 +10,12 @@ object AppUpdateAskAnalyticsTracks {
     /**
      * [kind] is `soft` (the prompt) or `required` (the page); [action] is `shown`, `update`, `not_now`
      * (the prompt's Not now, Back or a tap outside), `check` (the page's Check for updates) or
-     * `continue` (the page's Continue without updating).
+     * `continue` (the page's Continue without updating). [offer] is what the updater had found when
+     * the listener chose on the page: `available`, `current` (nothing newer for this store),
+     * `incompatible` (it can't be installed here), `checking` (no answer yet) or `failed`.
      */
-    fun trackAppUpdateAskAction(kind: String, action: String) = AnalyticsEmit.event(
+    fun trackAppUpdateAskAction(kind: String, action: String, offer: String? = null) = AnalyticsEmit.event(
         "app_update_ask_action",
-        mapOf("kind" to kind, "action" to action),
+        mapOf("kind" to kind, "action" to action) + listOfNotNull(offer?.let { "offer" to it }),
     )
 }

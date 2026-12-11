@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.fcm
 
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -12,7 +13,8 @@ import java.util.Base64
  * lowercase. Only the phone works out whether it is on the list. A phone the message is for shows it
  * as an ordinary message of `targeted_type` and reports it like any other message: its viewed,
  * dismissed and tap events carry the list's `message_id`, so analytics can tell which phones showed
- * it. Polls are not sent to lists.
+ * it. Only such a phone counts it as received ([trackReceived]); the others send nothing. Polls are
+ * not sent to lists.
  */
 object TargetedMessages {
     const val TYPE = "targeted"
@@ -72,6 +74,13 @@ object TargetedMessages {
         val listed = hash(audience.messageId, audience.salt, id) in audience.hashes
         return if (listed == audience.include) Decision.SHOW else Decision.SKIP
     }
+
+    /**
+     * `notification_received` for a list message this phone has decided to show ([Decision.SHOW]), as
+     * [Audience.shownAs] with `targeted`: a phone it skips, or one still waiting, sends nothing.
+     */
+    fun trackReceived(audience: Audience) =
+        AnalyticsHelper.trackNotificationReceived(audience.shownAs, messageId = audience.messageId, targeted = true)
 
     /** [data] as the ordinary message the listed phones show: of type [Audience.shownAs], without the list. */
     fun ordinary(data: Map<String, String>, audience: Audience): Map<String, String> = data - AUDIENCE_KEYS + ("type" to audience.shownAs)

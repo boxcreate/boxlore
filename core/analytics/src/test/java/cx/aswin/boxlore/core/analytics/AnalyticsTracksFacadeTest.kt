@@ -372,6 +372,16 @@ class AnalyticsTracksFacadeTest {
     }
 
     @Test
+    fun anUpdateAskChoiceNamesWhatThePageOfferedAndItsShowingNamesNothing() {
+        AppUpdateAskAnalyticsTracks.trackAppUpdateAskAction("required", "shown")
+        AppUpdateAskAnalyticsTracks.trackAppUpdateAskAction("required", "continue", offer = "incompatible")
+        assertEquals(
+            listOf(mapOf("kind" to "required", "action" to "shown"), mapOf("kind" to "required", "action" to "continue", "offer" to "incompatible")),
+            recorder.map { it.second },
+        )
+    }
+
+    @Test
     fun homeMixEventsIncludeSelectedMode() {
         AnalyticsHelper.trackPlayMixClicked(count = 5, mixMode = "offline")
         AnalyticsHelper.trackHomeMixModeChanged("daily")

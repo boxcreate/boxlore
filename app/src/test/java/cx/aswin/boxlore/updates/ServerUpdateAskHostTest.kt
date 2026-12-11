@@ -81,6 +81,9 @@ class ServerUpdateAskHostTest {
     private var pagesShown = 0
     private var continued = 0
 
+    /** What the page offered at each choice, as `app_update_ask_action` names it. */
+    private val choiceOffers = mutableListOf<String>()
+
     private val actions = object : UpdateAskActions {
         override fun promptShown() {
             promptsShown++
@@ -101,16 +104,19 @@ class ServerUpdateAskHostTest {
             pagesShown++
         }
 
-        override fun pageUpdate() {
+        override fun pageUpdate(check: UpdateCheckState) {
             updates++
+            choiceOffers += check.askOffer()
         }
 
-        override fun pageCheck() {
+        override fun pageCheck(check: UpdateCheckState) {
             checks++
+            choiceOffers += check.askOffer()
         }
 
-        override fun continueWithoutUpdating() {
+        override fun continueWithoutUpdating(check: UpdateCheckState) {
             continued++
+            choiceOffers += check.askOffer()
             screen.value = UpdateAskScreen.None
         }
     }
@@ -329,6 +335,7 @@ class ServerUpdateAskHostTest {
         assertEquals(1, updates)
         assertSame("one page window throughout", page, shownDialog())
         assertEquals(1, pagesShown)
+        assertEquals("each choice carries what the page offered", listOf("current", "incompatible", "incompatible", "available"), choiceOffers)
     }
 
     /**
@@ -343,7 +350,11 @@ class ServerUpdateAskHostTest {
         val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.None)
         val online = MutableStateFlow(true)
         val events = mutableListOf<Pair<String, String>>()
-        val asks = ServerUpdateAsks(ask, online, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { kind, action -> events += kind to action })
+        val offers = mutableListOf<String?>()
+        val asks = ServerUpdateAsks(ask, online, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { kind, action, offer ->
+            events += kind to action
+            offers += offer
+        })
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
@@ -386,6 +397,7 @@ class ServerUpdateAskHostTest {
         compose.onNodeWithContentDescription(text(R.string.updates_close)).performClick()
         compose.onNodeWithTag(UPDATE_REQUIRED_PAGE_TAG).assertIsDisplayed()
         assertEquals("shown once, however often the updater covered it", listOf("required" to "shown", "required" to "update"), events)
+        assertEquals("the update names the offer the page showed", listOf(null, "available"), offers)
     }
 
     /**
@@ -404,7 +416,7 @@ class ServerUpdateAskHostTest {
         val connection = AndroidConnectivityObserver(compose.activity).also { it.start() }
         val callback = (shadowOf(manager).networkCallbacks - registered).single()
         val events = mutableListOf<Pair<String, String>>()
-        val asks = ServerUpdateAsks(MutableStateFlow(AppUpdateAsk.Required), connection.isOnlineFlow, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { kind, action -> events += kind to action })
+        val asks = ServerUpdateAsks(MutableStateFlow(AppUpdateAsk.Required), connection.isOnlineFlow, MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { kind, action, _ -> events += kind to action })
         val appUpdates = appUpdates()
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
@@ -442,7 +454,7 @@ class ServerUpdateAskHostTest {
     fun `a queued message or poll waits behind the required page through every window change`() {
         val appUpdates = appUpdates()
         val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.None)
-        val asks = ServerUpdateAsks(ask, MutableStateFlow(true), MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _ -> })
+        val asks = ServerUpdateAsks(ask, MutableStateFlow(true), MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _, _ -> })
         val queued = mutableStateOf(false)
         var messageViews = 0
         compose.setContent {
@@ -479,7 +491,7 @@ class ServerUpdateAskHostTest {
     fun `the page takes the place of a message that was already up, and the message comes back after it`() {
         val appUpdates = appUpdates()
         val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.None)
-        val asks = ServerUpdateAsks(ask, MutableStateFlow(true), MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _ -> })
+        val asks = ServerUpdateAsks(ask, MutableStateFlow(true), MemoryUpdateAskStore(), 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _, _ -> })
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
@@ -517,7 +529,7 @@ class ServerUpdateAskHostTest {
         val appUpdates = appUpdates()
         val ask = MutableStateFlow<AppUpdateAsk>(AppUpdateAsk.Soft(null))
         val store = MemoryUpdateAskStore()
-        fun process() = ServerUpdateAsks(ask, MutableStateFlow(true), store, 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _ -> })
+        fun process() = ServerUpdateAsks(ask, MutableStateFlow(true), store, 35, { LocalDate.of(2026, 12, 10) }, scope, track = { _, _, _ -> })
         val asks = mutableStateOf(process())
         val session = mutableStateOf("a")
         val message = mutableStateOf<String?>("release")

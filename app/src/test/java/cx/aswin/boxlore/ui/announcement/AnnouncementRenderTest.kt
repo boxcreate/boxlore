@@ -165,6 +165,9 @@ class AnnouncementRenderTest {
 
     private fun dismissEvents() = events.count { (name, props) -> name == "feature_announcement_action" && "dismissed" in props.values }
 
+    /** Each dismissal's `closed_by`, in order: whether the listener ended the message or put it aside. */
+    private fun closedBy() = events.filter { (name, props) -> name == "feature_announcement_action" && props["action"] == "dismissed" }.map { it.second["closed_by"] }
+
     private fun centred() = compose.onAllNodesWithTag("expanded_sheet_panel").fetchSemanticsNodes().isNotEmpty()
 
     /** A tap on the dimmed window outside the message, which never closes it. */
@@ -227,6 +230,7 @@ class AnnouncementRenderTest {
         render(alert())
         closeWithIcon()
         callerKeeps = false
+        assertEquals("Got it and the close icon end it", listOf(CLOSED_BY_ENDED, CLOSED_BY_ENDED), closedBy())
 
         dismissed = 0
         events.clear()
@@ -235,6 +239,7 @@ class AnnouncementRenderTest {
         compose.waitForIdle()
         assertEquals(1, dismissed)
         assertEquals(1, dismissEvents())
+        assertEquals("Back puts it aside", listOf(CLOSED_BY_SET_ASIDE), closedBy())
     }
 
     @Test
@@ -388,6 +393,7 @@ class AnnouncementRenderTest {
         compose.waitForIdle()
         assertEquals(4, dismissed)
         assertEquals(4, dismissEvents())
+        assertEquals("Not now puts it aside", List(4) { CLOSED_BY_SET_ASIDE }, closedBy())
     }
 
     @Test

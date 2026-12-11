@@ -57,7 +57,8 @@ internal class MemoryUpdateAskStore : UpdateAskStore {
  *   ([inSession]); after a message about a newer release ([releaseMessageUp]) the prompt waits for
  *   the next one, so the two never ask back to back.
  *
- * Each showing and each choice is sent once as `app_update_ask_action` ([track]).
+ * Each showing and each choice is sent once as `app_update_ask_action` ([track]); a choice on the page
+ * carries what the updater had found then ([askOffer]).
  */
 class ServerUpdateAsks internal constructor(
     ask: StateFlow<AppUpdateAsk>,
@@ -66,7 +67,7 @@ class ServerUpdateAsks internal constructor(
     private val versionCode: Long,
     private val today: () -> LocalDate,
     scope: CoroutineScope,
-    private val track: (kind: String, action: String) -> Unit = AppUpdateAskAnalyticsTracks::trackAppUpdateAskAction,
+    private val track: (kind: String, action: String, offer: String?) -> Unit = AppUpdateAskAnalyticsTracks::trackAppUpdateAskAction,
 ) {
     private val promptOpen = MutableStateFlow(false)
     private val continued = MutableStateFlow(false)
@@ -93,7 +94,7 @@ class ServerUpdateAsks internal constructor(
     fun promptShown() {
         store.promptedDay = today().toEpochDay()
         store.promptedVersion = versionCode
-        if (!promptOpen.value) track(KIND_SOFT, "shown")
+        if (!promptOpen.value) track(KIND_SOFT, "shown", null)
         promptOpen.value = true
         recheck.value++
     }
@@ -105,7 +106,7 @@ class ServerUpdateAsks internal constructor(
     fun promptNotNow() = closePrompt("not_now")
 
     private fun closePrompt(action: String) {
-        if (promptOpen.value) track(KIND_SOFT, action)
+        if (promptOpen.value) track(KIND_SOFT, action, null)
         promptOpen.value = false
         recheck.value++
     }
@@ -114,18 +115,18 @@ class ServerUpdateAsks internal constructor(
     fun pageShown() {
         if (pageSent) return
         pageSent = true
-        track(KIND_REQUIRED, "shown")
+        track(KIND_REQUIRED, "shown", null)
     }
 
-    /** The page's update button; the updater opens above it. */
-    fun pageUpdate() = track(KIND_REQUIRED, "update")
+    /** The page's update button, with the [check] it showed; the updater opens above it. */
+    fun pageUpdate(check: UpdateCheckState) = track(KIND_REQUIRED, "update", check.askOffer())
 
-    /** The page's Check for updates, when the last check found nothing to install. */
-    fun pageCheck() = track(KIND_REQUIRED, "check")
+    /** The page's Check for updates, when the last [check] found nothing to install. */
+    fun pageCheck(check: UpdateCheckState) = track(KIND_REQUIRED, "check", check.askOffer())
 
-    /** Closes the page for the rest of this process; followed shows and downloads keep playing. */
-    fun continueWithoutUpdating() {
-        if (!continued.value) track(KIND_REQUIRED, "continue")
+    /** Closes the page for the rest of this process, with the [check] it showed; followed shows and downloads keep playing. */
+    fun continueWithoutUpdating(check: UpdateCheckState) {
+        if (!continued.value) track(KIND_REQUIRED, "continue", check.askOffer())
         continued.value = true
     }
 
@@ -185,6 +186,18 @@ internal fun updateAskScreen(
  * now). The page then says so instead of offering an update.
  */
 internal fun UpdateCheckState.noUpdateToInstall(): Boolean = offer == null && (status == UpdateCheckStatus.CURRENT || status == UpdateCheckStatus.INCOMPATIBLE)
+
+/**
+ * What the updater had found, as `app_update_ask_action` names it: `available` (an update to install),
+ * `current` and `incompatible` ([noUpdateToInstall]), `failed`, or `checking` while no answer is in.
+ */
+internal fun UpdateCheckState.askOffer(): String = when {
+    offer != null || status == UpdateCheckStatus.AVAILABLE -> "available"
+    status == UpdateCheckStatus.CURRENT -> "current"
+    status == UpdateCheckStatus.INCOMPATIBLE -> "incompatible"
+    status == UpdateCheckStatus.FAILED -> "failed"
+    else -> "checking"
+}
 
 /**
  * A message about a release that this install shows ([shouldSuppressAnnouncement] lets it through):

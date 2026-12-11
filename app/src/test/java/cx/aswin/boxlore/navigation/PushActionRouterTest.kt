@@ -325,12 +325,33 @@ class PushActionRouterTest {
     @Test fun `a notification's route and an outside link's data both open through the router`() {
         render()
         val targets = targets()
-        assertTrue(openIntentLink(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=account&fromOnboarding=true"), targets))
-        assertEquals(SETTINGS, route())
-        assertFalse(navController.currentBackStackEntry?.arguments?.getBoolean("fromOnboarding") ?: true)
-        assertTrue(openIntentLink(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")), targets))
-        assertEquals("podcast/{id}", route())
-        assertFalse(openIntentLink(Intent(), targets))
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        val restore = cx.aswin.boxlore.core.analytics.AnalyticsHelper.installRecordingSink(events)
+        try {
+            // The screen was created with a player link, on this install's first launch.
+            val launch = Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://player?panel=queue"))
+            val opener = IntentLinkOpener(launchLink = launch, firstLaunch = { true })
+            assertTrue(opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "settings?page=account&fromOnboarding=true"), targets))
+            assertEquals(SETTINGS, route())
+            assertFalse(navController.currentBackStackEntry?.arguments?.getBoolean("fromOnboarding") ?: true)
+            assertTrue(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/7")), targets))
+            assertEquals("podcast/{id}", route())
+            assertFalse(opener.open(Intent(), targets))
+            // With no episode loaded the player link opens nothing, and says so.
+            assertFalse(opener.open(launch, targets))
+            assertTrue(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://updates")), targets))
+            assertTrue(opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "boxlore://podcast/8"), targets))
+
+            // Every outside link counts, the screens it names included; a notification's plain route counts as its tap.
+            val links = events.filter { it.first == "deep_link_opened" }.map { it.second }
+            assertEquals(listOf("podcast", "player", "updates", "podcast"), links.map { it["link_host"] })
+            assertEquals(listOf(true, false, true, true), links.map { it["opened"] })
+            assertEquals("Only the link the screen was created with is a cold start", listOf(false, true, false, false), links.map { it["cold_start"] })
+            assertTrue(links.all { it["is_first_open"] == true && it["link_scheme"] == "boxlore" })
+            assertTrue("Never the path or query", links.none { link -> link.values.any { "7" in it.toString() || "queue" in it.toString() } })
+        } finally {
+            restore()
+        }
     }
 
     @Test fun `an outside link's extras never reach Navigation, so they can't open Debug`() {

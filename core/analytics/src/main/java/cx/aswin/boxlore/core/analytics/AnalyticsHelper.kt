@@ -82,6 +82,9 @@ object AnalyticsHelper : Analytics {
     // Open/background volume is SDK-backed (Application Opened / Backgrounded); no glossary app_open / app_background here.
     override fun trackFirstLaunchIfNecessary(context: Context) = AnalyticsLocalState.noteFirstLaunch(context)
 
+    /** True for the rest of the process once [trackFirstLaunchIfNecessary] found this install's first launch. */
+    val isFirstLaunchProcess: Boolean get() = AnalyticsLocalState.firstLaunchProcess
+
     /** Person `$set_once` install_channel only — never emit install_attributed volume event. */
     fun trackInstallChannelAttributed(
         installChannel: String,
@@ -95,6 +98,7 @@ object AnalyticsHelper : Analytics {
         shareToken,
     )
 
+    /** [opened] says whether boxlore could open what the link asked for. */
     fun trackDeepLinkOpened(
         linkScheme: String,
         isFirstOpen: Boolean,
@@ -103,15 +107,8 @@ object AnalyticsHelper : Analytics {
         podcastId: String? = null,
         episodeId: String? = null,
         coldStart: Boolean? = null,
-    ) = GrowthSessionAnalyticsTracks.trackDeepLinkOpened(
-        linkScheme,
-        isFirstOpen,
-        linkHost,
-        contentType,
-        podcastId,
-        episodeId,
-        coldStart,
-    )
+        opened: Boolean? = null,
+    ) = GrowthSessionAnalyticsTracks.trackDeepLinkOpened(linkScheme, isFirstOpen, linkHost, contentType, podcastId, episodeId, coldStart, opened)
 
     fun trackOnboardingAbandoned(lastStep: String, flowType: String, timeSpentSeconds: Int? = null, subscribedCount: Int? = null,) = GrowthSessionAnalyticsTracks.trackOnboardingAbandoned(
         lastStep,
@@ -227,11 +224,11 @@ object AnalyticsHelper : Analytics {
         AnalyticsEmit.event("store_review_opened", mapOf("method" to method, "source" to source))
     }
 
-    /** The in-app feedback form was sent and the server accepted it: categories only, never the text. */
-    fun trackFeedbackSent(category: String, withEmail: Boolean, withDiagnostics: Boolean,) {
+    /** The feedback form was sent and accepted: categories and the [messageId] of boxlore's message that opened it, never the text. */
+    fun trackFeedbackSent(category: String, withEmail: Boolean, withDiagnostics: Boolean, messageId: String? = null,) {
         AnalyticsEmit.event(
             "feedback_sent",
-            mapOf("category" to category, "with_email" to withEmail, "with_diagnostics" to withDiagnostics),
+            mapOf("category" to category, "with_email" to withEmail, "with_diagnostics" to withDiagnostics) + listOfNotNull(messageId?.let { "message_id" to it }),
         )
     }
 
@@ -398,8 +395,9 @@ object AnalyticsHelper : Analytics {
     fun trackInAppAnnouncementViewed(category: String, hasImage: Boolean, hasAction: Boolean, announcement: AnnouncementRef? = null,) =
         DiscoveryAnalyticsTracks.trackInAppAnnouncementViewed(category, hasImage, hasAction, announcement)
 
-    fun trackInAppAnnouncementDismissed(category: String, hasImage: Boolean, hasAction: Boolean, announcement: AnnouncementRef? = null,) =
-        DiscoveryAnalyticsTracks.trackInAppAnnouncementDismissed(category, hasImage, hasAction, announcement)
+    /** [closedBy] is `set_aside` (Not now, Back or a swipe) or `ended` (the close icon or Got it). */
+    fun trackInAppAnnouncementDismissed(category: String, hasImage: Boolean, hasAction: Boolean, announcement: AnnouncementRef? = null, closedBy: String? = null,) =
+        DiscoveryAnalyticsTracks.trackInAppAnnouncementDismissed(category, hasImage, hasAction, announcement, closedBy)
 
     fun trackInAppAnnouncementAction(category: String, hasImage: Boolean, actionLabel: String, announcement: AnnouncementRef? = null,) =
         DiscoveryAnalyticsTracks.trackInAppAnnouncementAction(category, hasImage, actionLabel, announcement)
@@ -903,8 +901,9 @@ object AnalyticsHelper : Analytics {
         searchMode,
     )
 
-    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null,) =
-        LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId, messageId)
+    /** [targeted] marks a delivery-list message, sent only by a phone that shows it. */
+    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null, targeted: Boolean? = null,) =
+        LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId, messageId, targeted)
 
     fun trackNotificationTapped(
         notificationType: String = "unknown",

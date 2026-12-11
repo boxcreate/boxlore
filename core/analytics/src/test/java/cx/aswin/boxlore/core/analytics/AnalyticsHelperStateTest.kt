@@ -49,6 +49,20 @@ class AnalyticsHelperStateTest {
     }
 
     @Test
+    fun onlyThisInstallsFirstLaunchMarksTheProcessAsItsFirst() {
+        try {
+            AnalyticsLocalState.noteFirstLaunch(first = false) { error("a later launch records nothing") }
+            assertFalse(AnalyticsHelper.isFirstLaunchProcess)
+            var marked = 0
+            AnalyticsLocalState.noteFirstLaunch(first = true) { marked++ }
+            assertEquals(1, marked)
+            assertTrue(AnalyticsHelper.isFirstLaunchProcess, "the rest of the first launch's process counts as its first open")
+        } finally {
+            AnalyticsLocalState.firstLaunchProcess = false
+        }
+    }
+
+    @Test
     fun deriveGenrePersonaDelegatesToLogic() {
         val persona = AnalyticsHelper.deriveGenrePersona(setOf("News", "Government", "History"))
         assertEquals("civic_junkie", persona["listener_profile"])

@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.firebase.messaging.RemoteMessage
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.prefs.AnnouncementPushState
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.LISTED_ID
@@ -20,6 +21,7 @@ import cx.aswin.boxlore.fcm.TargetedMessagesTest.Companion.payload
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -44,9 +46,24 @@ class TargetedMessageDeliveryTest {
     private val arrivedAt = Instant.parse("2026-12-10T00:00:00Z").toEpochMilli()
     private val queued = mutableListOf<UserPreferencesRepository.Announcement>()
 
+    private val events = mutableListOf<Pair<String, Map<String, Any>>>()
+    private var restoreAnalytics: () -> Unit = {}
+
     /** Work is recorded but never run here: the worker is tested on its own below. */
     @Before
-    fun setUp() = WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor {}.build())
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor {}.build())
+        restoreAnalytics = AnalyticsHelper.installRecordingSink(events)
+    }
+
+    @After
+    fun tearDown() = restoreAnalytics()
+
+    /** Each `notification_received` sent so far, as its properties. */
+    private fun received() = events.filter { it.first == "notification_received" }.map { it.second }
+
+    /** What a phone that shows a list message sends: its ordinary type, the list's id and `targeted`. */
+    private fun listReceived(shownAs: String) = mapOf("notification_type" to shownAs, "message_id" to "winter-tip", "targeted" to true)
 
     @Test
     fun theServicePostsAListedPushAndNothingForOtherPhones() {
@@ -55,6 +72,14 @@ class TargetedMessageDeliveryTest {
         assertNull("Listed and excluded: never shown", receive(payload(mode = "exclude", shownAs = "push"), LISTED_ID))
         assertNotNull("Not listed and excluded: shown", receive(payload(mode = "exclude", shownAs = "push"), OTHER_ID))
         assertTrue("Nothing waits once the id is known", waiting().isEmpty())
+        assertEquals("Only the two phones that show it count it as received", List(2) { listReceived("push") }, received())
+
+        // An ordinary message still counts on every phone that gets it.
+        events.clear()
+        receive(ordinary(payload(shownAs = "push")), OTHER_ID)
+        assertEquals(listOf("push"), received().map { it["notification_type"] })
+        assertNull(received().single()["targeted"])
+        events.clear()
 
         // A copy that starts later waits for its start; a corrected list that leaves this phone out drops it.
         val later = payload(shownAs = "push") + ("starts_at" to "2026-12-12T00:00:00Z")
@@ -72,6 +97,7 @@ class TargetedMessageDeliveryTest {
         assertTrue("Not listed: never queued", queued.isEmpty())
         assertNotNull(receive(payload(shownAs = "both"), LISTED_ID))
         assertEquals("both: queued and posted", 1, queued.size)
+        assertEquals(listOf(listReceived("in-app"), listReceived("both")), received())
     }
 
     @Test
@@ -86,6 +112,7 @@ class TargetedMessageDeliveryTest {
         // A corrected copy that leaves this phone out arrives once its id is known: the old list never shows it later.
         assertNull(receive(payload(shownAs = "push", hashes = "AAAAAAAAAAA"), LISTED_ID))
         assertTrue("The waiting copy is dropped", waiting().all { it.state.isFinished })
+        assertTrue("Waiting, broken and skipped copies count as nothing", received().isEmpty())
     }
 
     @Test
@@ -95,6 +122,7 @@ class TargetedMessageDeliveryTest {
             assertEquals(mode, ListenableWorker.Result.retry(), worker(payload(mode), deps).doWork())
             assertTrue(mode, deps.delivered.isEmpty())
         }
+        assertTrue("A copy that waits counts as nothing yet", received().isEmpty())
     }
 
     @Test
@@ -111,6 +139,7 @@ class TargetedMessageDeliveryTest {
         val other = FakeDependencies(id = OTHER_ID)
         assertEquals(ListenableWorker.Result.success(), worker(payload(), other).doWork())
         assertTrue(other.delivered.isEmpty())
+        assertEquals("Received once, by the phone that shows it", listOf(listReceived("in-app")), received())
     }
 
     @Test

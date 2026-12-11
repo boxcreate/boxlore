@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Holds a delivery-list message ([TargetedMessages]) that arrived before this phone's PostHog id was
  * known, whether its list includes or excludes phones. Each run waits briefly for PostHog to finish
- * setting up, then shows the message as an ordinary one if this phone is one it is for, drops it if
- * not, and tries again later while the id is still unknown, until the message ends (its `ends_at`,
- * at most 30 days after its start or arrival).
+ * setting up, then shows the message as an ordinary one if this phone is one it is for (counting it
+ * as received then), drops it if not, and tries again later while the id is still unknown, until the
+ * message ends (its `ends_at`, at most 30 days after its start or arrival).
  */
 class TargetedMessageWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     internal interface Dependencies {
@@ -48,6 +48,7 @@ class TargetedMessageWorker(context: Context, params: WorkerParameters) : Corout
         if (endsAtMs != null && nowMs() >= endsAtMs) return Result.success()
         return when (TargetedMessages.decide(audience, dependencies.distinctId())) {
             TargetedMessages.Decision.SHOW -> {
+                TargetedMessages.trackReceived(audience)
                 dependencies.deliver(parsed, ordinary, receivedAtMs)
                 Result.success()
             }

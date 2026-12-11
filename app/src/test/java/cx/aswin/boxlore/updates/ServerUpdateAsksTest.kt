@@ -18,9 +18,13 @@ class ServerUpdateAsksTest {
     private val store = MemoryUpdateAskStore()
     private var today = LocalDate.of(2026, 12, 10)
     private val events = mutableListOf<Pair<String, String>>()
+    private val offers = mutableListOf<String?>()
 
     private fun asks(scope: CoroutineScope, version: Long = 35, session: String? = "launch") =
-        ServerUpdateAsks(ask, online, store, version, { today }, scope, track = { kind, action -> events += kind to action }).also { asks -> session?.let(asks::inSession) }
+        ServerUpdateAsks(ask, online, store, version, { today }, scope, track = { kind, action, offer ->
+            events += kind to action
+            offers += offer
+        }).also { asks -> session?.let(asks::inSession) }
 
     private fun TestScope.settle() = testScheduler.runCurrent()
 
@@ -43,7 +47,7 @@ class ServerUpdateAsksTest {
         assertEquals(UpdateAskScreen.None, asks.screen.value, "a lifted rule lets the listener back in")
         ask.value = AppUpdateAsk.Required
         settle()
-        asks.continueWithoutUpdating()
+        asks.continueWithoutUpdating(UpdateCheckState())
         settle()
         assertEquals(UpdateAskScreen.None, asks.screen.value, "continuing without updating closes it")
         ask.value = AppUpdateAsk.None
@@ -120,7 +124,7 @@ class ServerUpdateAsksTest {
         online.value = true
         settle()
         assertTrue(asks.messagesWait.value)
-        asks.continueWithoutUpdating()
+        asks.continueWithoutUpdating(UpdateCheckState())
         settle()
         assertFalse(asks.messagesWait.value, "after the page closes, a waiting message shows")
     }
@@ -174,19 +178,35 @@ class ServerUpdateAsksTest {
         asks.promptShown()
         asks.promptUpdate()
         assertEquals(listOf("soft" to "shown", "soft" to "not_now", "soft" to "shown", "soft" to "update"), events)
+        assertEquals(List(4) { null }, offers, "The prompt shows only with an update, so it names none")
 
         events.clear()
+        offers.clear()
         ask.value = AppUpdateAsk.Required
         settle()
         repeat(3) { asks.pageShown() } // the updater opened and closed over it, the window changed
-        asks.pageCheck()
-        asks.pageUpdate()
-        asks.continueWithoutUpdating()
-        asks.continueWithoutUpdating()
+        asks.pageCheck(UpdateCheckState(UpdateCheckStatus.INCOMPATIBLE))
+        asks.pageUpdate(UpdateCheckState(UpdateCheckStatus.AVAILABLE, UpdateOffer(36, "0.0.36")))
+        asks.continueWithoutUpdating(UpdateCheckState(UpdateCheckStatus.CURRENT))
+        asks.continueWithoutUpdating(UpdateCheckState(UpdateCheckStatus.FAILED))
         assertEquals(
             listOf("required" to "shown", "required" to "check", "required" to "update", "required" to "continue"),
             events,
         )
+        // Shown once, before the check may have answered; each choice says what the page offered then.
+        assertEquals(listOf(null, "incompatible", "available", "current"), offers)
+    }
+
+    @Test
+    fun `a choice on the page names what the updater had found`() {
+        val offer = UpdateOffer(36, "0.0.36")
+        assertEquals("available", UpdateCheckState(UpdateCheckStatus.AVAILABLE, offer).askOffer())
+        assertEquals("available", UpdateCheckState(UpdateCheckStatus.CHECKING, offer).askOffer(), "a found update stays offered while checking again")
+        assertEquals("current", UpdateCheckState(UpdateCheckStatus.CURRENT).askOffer())
+        assertEquals("incompatible", UpdateCheckState(UpdateCheckStatus.INCOMPATIBLE).askOffer())
+        assertEquals("failed", UpdateCheckState(UpdateCheckStatus.FAILED).askOffer())
+        assertEquals("checking", UpdateCheckState(UpdateCheckStatus.IDLE).askOffer())
+        assertEquals("checking", UpdateCheckState(UpdateCheckStatus.CHECKING).askOffer())
     }
 
     @Test

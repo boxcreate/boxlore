@@ -448,6 +448,8 @@ class FeedbackViewModel internal constructor(
                     category = analyticsCategory(choice),
                     withEmail = false,
                     withDiagnostics = state.attachDiagnostics,
+                    // The id of boxlore's own message whose link opened the form, already checked ([FeedbackTopic.from]).
+                    messageId = topic?.source,
                 )
                 // Clear the saved draft only if it is still the one sent: another form may have saved a new one meanwhile.
                 if (boxcastPrefs.getFeedbackDraft()?.message == state.message) boxcastPrefs.clearFeedbackDraft()

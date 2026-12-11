@@ -562,28 +562,39 @@ class FeedbackViewModelTest {
 
     @Test
     fun a_links_topic_picks_its_category_with_diagnostics_shows_its_prompt_and_sends_its_source() = runTest(testDispatcher) {
-        val support = FakeSupport()
-        val vm = viewModel(support, topic = FeedbackTopic("bug", "What broke?", "news.42"))
-        advanceUntilIdle()
-        val state = vm.uiState.value
-        assertEquals("bug", state.choice.id)
-        assertTrue(state.attachDiagnostics)
-        assertEquals("What broke?", state.prompt)
-        // Nothing is typed for the listener.
-        assertEquals("", state.message)
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        val restore = AnalyticsHelper.installRecordingSink(events)
+        try {
+            val support = FakeSupport()
+            val vm = viewModel(support, topic = FeedbackTopic("bug", "What broke?", "news.42"))
+            advanceUntilIdle()
+            val state = vm.uiState.value
+            assertEquals("bug", state.choice.id)
+            assertTrue(state.attachDiagnostics)
+            assertEquals("What broke?", state.prompt)
+            // Nothing is typed for the listener.
+            assertEquals("", state.message)
 
-        vm.onMessageChanged("Skips back on resume")
-        vm.onSubmit()
-        advanceUntilIdle()
-        assertEquals("bug", support.sent.single().category)
-        assertEquals("news.42", support.sent.single().source)
+            vm.onMessageChanged("Skips back on resume")
+            vm.onSubmit()
+            advanceUntilIdle()
+            assertEquals("bug", support.sent.single().category)
+            assertEquals("news.42", support.sent.single().source)
 
-        val plain = viewModel(support)
-        plain.onMessageChanged("An idea")
-        plain.onSubmit()
-        advanceUntilIdle()
-        assertNull(support.sent.last().source)
-        assertNull(plain.uiState.value.prompt)
+            val plain = viewModel(support)
+            plain.onMessageChanged("An idea")
+            plain.onSubmit()
+            advanceUntilIdle()
+            assertNull(support.sent.last().source)
+            assertNull(plain.uiState.value.prompt)
+
+            // The message that opened the form joins its taps in analytics; a form opened any other way names none.
+            val sent = events.filter { it.first == "feedback_sent" }.map { it.second }
+            assertEquals(listOf("news.42", null), sent.map { it["message_id"] })
+            assertTrue(sent.none { "What broke?" in it.values })
+        } finally {
+            restore()
+        }
     }
 
     @Test
