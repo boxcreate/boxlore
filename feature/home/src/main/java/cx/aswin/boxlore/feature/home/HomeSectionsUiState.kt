@@ -67,15 +67,16 @@ internal class HomeSectionsUiState(
      * presentation boundary ([HeroPages.shiftIndex]). The first hero Home shows takes the slide's
      * slot as it is, so a new Home starts on its first page. Called while the hero composes, before
      * it reads [heroIndex]; both are snapshot state, so a discarded composition discards the move too.
+     * [endSlot] is the hero's last page, where a slide sent to the end goes.
      */
-    fun syncHeroPromo(promoAt: Int?) {
+    fun syncHeroPromo(promoAt: Int?, endSlot: Int? = null) {
         val slot = promoAt ?: NoPromoSlot
         val from = Snapshot.withoutReadObservation { promoSlot.intValue }
         if (slot == from) return
         promoSlot.intValue = slot
         if (from == UnknownPromoSlot) return
         val index = Snapshot.withoutReadObservation { heroIndex.intValue }
-        heroIndex.intValue = HeroPages.shiftIndex(index, from.takeIf { it >= 0 }, promoAt)
+        heroIndex.intValue = HeroPages.shiftIndex(index, from.takeIf { it >= 0 }, promoAt, endSlot)
     }
 
     /** The show whose Pin/Unpin menu is open, or null. */

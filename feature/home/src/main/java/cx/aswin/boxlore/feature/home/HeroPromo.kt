@@ -90,7 +90,6 @@ class HeroPromo(
     val onClose: () -> Unit = {},
 )
 
-
 /** The campaign slide Home's hero shows; null while no campaign with a hero entry is showing. */
 val LocalHeroPromo = staticCompositionLocalOf<HeroPromo?> { null }
 

@@ -54,6 +54,9 @@ object CampaignPillFit {
 
     private const val TEXT_START = 24f
 
+    /** Float rounding: a scale of exactly [MIN_ART_SCALE] still draws the art. */
+    private const val SCALE_EPSILON = 1e-4f
+
     /** ART_TEXT's art subject sits in the 72dp before the × lane; the words stop 8dp before it. */
     private const val SUBJECT = 72f
     private const val CLOSE_LANE_EDGE = 52f
@@ -82,7 +85,7 @@ object CampaignPillFit {
         val safeShare = (content.safeEnd - content.safeStart).toFloat()
         val zone = slotWidth - CONTENT_START - CLOSE_LANE
         val scale = minOf(1f, zone / (safeShare * fullWidth))
-        if (scale < MIN_ART_SCALE) {
+        if (scale < MIN_ART_SCALE - SCALE_EPSILON) {
             return if (content.hasThumbnail && content.hasTitle) compact(slotWidth, close) else PillGeometry(PillLook.NONE)
         }
         val width = fullWidth * scale

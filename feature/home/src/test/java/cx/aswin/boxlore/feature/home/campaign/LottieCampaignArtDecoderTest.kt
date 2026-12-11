@@ -12,6 +12,10 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignLogo
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoArt as CampaignLogoFiles
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPage
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPill
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPillArt
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPillLayout
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPillThumbnail
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignText
@@ -53,8 +57,8 @@ class LottieCampaignArtDecoderTest {
         return CampaignAsset("https://boxlore.in/c/ipl-2027/$name", sha, file.length().toInt(), kind)
     }
 
-    private fun png(name: String) = stored(name) { file ->
-        file.outputStream().use { Bitmap.createBitmap(160, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun png(name: String, width: Int = 160, height: Int = 20) = stored(name) { file ->
+        file.outputStream().use { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun lottie(name: String, json: String = CampaignLogoFixtures.lottieJson()) = stored(name) { it.writeText(json) }
@@ -111,6 +115,32 @@ class LottieCampaignArtDecoderTest {
         assertEquals("a broken dark still", CampaignArtCheck.BROKEN, check(spec(still, null, darkStill = broken)))
         assertEquals("a broken hero artwork", CampaignArtCheck.BROKEN, check(spec(still, null, heroArtwork = broken)))
         assertEquals(CampaignArtCheck.FULL, check(spec(still, null, darkStill = png("dark.png"), heroArtwork = png("hero.png"))))
+    }
+
+    @Test
+    fun `pill stills must keep their pixel rules or the spec is refused`() {
+        fun withPill(art: CampaignAsset, thumbnail: CampaignAsset) = spec(png("logo-${art.url.hashCode()}-${thumbnail.url.hashCode()}.png"), null).copy(
+            pill = CampaignPill(
+                layout = CampaignPillLayout.ART,
+                label = CampaignText(mapOf("en" to "Year one")),
+                actionLabel = null,
+                title = null,
+                subtitle = null,
+                edgeColor = 0x120B18,
+                edgeColorDark = null,
+                textColor = null,
+                art = CampaignPillArt(CampaignLogoFiles(art, null), null, aspectRatio = 5.0, safeStart = 0.1, safeEnd = 0.9),
+                thumbnail = CampaignPillThumbnail(CampaignLogoFiles(thumbnail, null), null),
+                loops = 1,
+            ),
+        )
+        val art = png("art.png", 1080, 216)
+        val thumbnail = png("thumb.png", 168, 168)
+        assertEquals(CampaignArtCheck.FULL, check(withPill(art, thumbnail)))
+        assertEquals("art too short", CampaignArtCheck.BROKEN, check(withPill(png("short.png", 1000, 200), thumbnail)))
+        assertEquals("art of another shape", CampaignArtCheck.BROKEN, check(withPill(png("wide.png", 1300, 216), thumbnail)))
+        assertEquals("a thumbnail that isn't square", CampaignArtCheck.BROKEN, check(withPill(art, png("oblong.png", 200, 168))))
+        assertEquals("a broken still", CampaignArtCheck.BROKEN, check(withPill(stored("broken.webp") { it.writeText("no") }, thumbnail)))
     }
 
     @Test

@@ -94,8 +94,14 @@ internal fun YourShowsWithPill(
     Column {
         YourShowsFeedSection(content, feedState, loadingState, playback, callbacks, derivedState)
         val tablet = LocalBoxloreWindowLayout.current.usesTabletLayout
-        // Your shows keeps 12dp below it on phones; the pill sits 16dp under its card and keeps the same 12dp.
-        HomePillSlot(pill, Modifier.padding(bottom = if (tablet) 0.dp else 12.dp), top = if (tablet) PillGap else PillGap - 12.dp)
+        // On phones Your shows leaves 12dp under its card, and the import banner 28dp; the pill sits
+        // 16dp under the card or banner and leaves the same 12dp under itself.
+        val below = when {
+            tablet -> 0.dp
+            content.subscribedItems.list.isNotEmpty() -> 12.dp
+            else -> 28.dp
+        }
+        HomePillSlot(pill, Modifier.padding(bottom = if (tablet) 0.dp else 12.dp), top = PillGap - below)
     }
 }
 

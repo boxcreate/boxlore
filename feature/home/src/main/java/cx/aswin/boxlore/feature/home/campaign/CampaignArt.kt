@@ -120,14 +120,11 @@ class LottieCampaignArtDecoder : CampaignArtDecoder {
 /** Whether every pill still decodes with its pixel rules: the art's size and shape, the thumbnail square. */
 internal fun pillStillsFit(spec: CampaignSpec, file: (CampaignAsset) -> File?): Boolean {
     val pill = spec.pill ?: return true
+    fun sizes(vararg stills: CampaignAsset?): List<Pair<Int, Int>?> = stills.filterNotNull().map { still -> file(still)?.let(CampaignArtFiles::size) }
     val art = pill.art
-    val artFits = art == null || listOfNotNull(art.light, art.dark).all { files ->
-        file(files.still)?.let(CampaignArtFiles::size)?.let { (width, height) -> CampaignPillStills.artFits(width, height, art.aspectRatio) } == true
-    }
+    val artFits = art == null || sizes(art.light.still, art.dark?.still).all { it != null && CampaignPillStills.artFits(it.first, it.second, art.aspectRatio) }
     val thumbnail = pill.thumbnail
-    val thumbnailFits = thumbnail == null || listOfNotNull(thumbnail.light, thumbnail.dark).all { files ->
-        file(files.still)?.let(CampaignArtFiles::size)?.let { (width, height) -> CampaignPillStills.thumbnailFits(width, height) } == true
-    }
+    val thumbnailFits = thumbnail == null || sizes(thumbnail.light.still, thumbnail.dark?.still).all { it != null && CampaignPillStills.thumbnailFits(it.first, it.second) }
     return artFits && thumbnailFits
 }
 

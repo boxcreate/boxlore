@@ -53,10 +53,12 @@ internal data class HeroPages(val itemCount: Int, val promoAt: Int?) {
          * The page [index] becomes when the slide moves from [from] to [to] (null: none), so the
          * listener stays on the same card: removing the slide moves every later page back one (the
          * slide's own page then shows the card after it), and adding it moves every page from its
-         * slot on forward one. A listener on the slide when it moves stays on it.
+         * slot on forward one. A listener on the slide when it moves stays on it, unless it moved to
+         * the hero's end ([endSlot], its × or rules sending it there): then, as when it goes, its
+         * page shows the card after it.
          */
-        fun shiftIndex(index: Int, from: Int?, to: Int?): Int {
-            if (from != null && to != null && index == from) return to
+        fun shiftIndex(index: Int, from: Int?, to: Int?, endSlot: Int? = null): Int {
+            if (from != null && to != null && index == from) return if (to == endSlot) from else to
             var page = index
             if (from != null && page > from) page -= 1
             if (to != null && page >= to) page += 1

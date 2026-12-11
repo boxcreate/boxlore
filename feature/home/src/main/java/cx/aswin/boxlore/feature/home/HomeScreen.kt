@@ -39,7 +39,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
-import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
@@ -68,7 +67,6 @@ import cx.aswin.boxlore.feature.home.components.MarqueeTopTone
 import cx.aswin.boxlore.feature.home.components.TopControlBar
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
 import cx.aswin.boxlore.feature.home.logic.HomeMixMode
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -395,11 +393,10 @@ fun HomeRoute(
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
     // Where the hero is and whether the pill shows: at boundaries, and at once after a ×.
-    val presence by remember(campaigns) { campaigns?.presence ?: MutableStateFlow(null) }.collectAsState()
-    val boundary by remember(campaigns) { campaigns?.boundaries ?: MutableStateFlow(CampaignBoundary(0, null)) }.collectAsState()
+    val campaignState = collectHomeCampaignState(campaigns)
     val campaignActions = rememberHomeCampaignActions(campaign, campaigns, onOpenCampaign, onCampaignShown, snackbarHostState)
-    val heroPromo = rememberHeroPromo(campaign, presence, campaignActions, boundary.number)
-    val homePill = rememberHomePill(campaign, presence, campaignActions)
+    val heroPromo = rememberHeroPromo(campaign, campaignState.presence, campaignActions, campaignState.boundary)
+    val homePill = rememberHomePill(campaign, campaignState.presence, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,

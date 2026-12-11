@@ -2,10 +2,13 @@ package cx.aswin.boxlore.feature.home
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFocus
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import java.io.File
@@ -67,7 +70,7 @@ class HeroPromoArtTest {
         var slide: HeroPromo? = null
         val drawn = mutableListOf<Boolean>()
         composeRule.setContent {
-            slide = rememberHeroPromo(campaign.value, onOpen = {}, onShown = {})
+            slide = rememberHeroPromo(campaign.value, presence = null, actions = HomeCampaignActions())
             drawn += slide != null
         }
         composeRule.waitForIdle()
@@ -96,6 +99,21 @@ class HeroPromoArtTest {
         val animated = good.copy(hero = good.hero!!.copy(animation = lottie(64, 64), loops = 3))
         assertNotEquals("a new animation is new art", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(animated))
         assertEquals(3, HeroPromoUi.from(animated, slide?.ui?.art)?.loops)
+    }
+
+    @Test fun `the slide sits where the listener's rules put it, with a × only when it changes something`() {
+        val campaign = campaign("good", File("art.webp"))
+        val art = HeroPromoArt(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap(), null)
+        fun presence(hero: CampaignHeroOutcome, onClose: CampaignHeroOutcome = hero) = CampaignPresence(campaign.key, hero, pill = false, heroOnClose = onClose)
+        val first = HeroPromoUi.from(campaign, art, presence(CampaignHeroOutcome.FIRST, onClose = CampaignHeroOutcome.HIDE))!!
+        assertFalse(first.atEnd)
+        assertEquals(CampaignHeroOutcome.HIDE, first.closesTo)
+        val end = HeroPromoUi.from(campaign, art, presence(CampaignHeroOutcome.END))!!
+        assertTrue(end.atEnd)
+        assertNull("its × would change nothing", end.closesTo)
+        assertNull("left for the pill", HeroPromoUi.from(campaign, art, presence(CampaignHeroOutcome.PILL)))
+        assertNull("hidden", HeroPromoUi.from(campaign, art, presence(CampaignHeroOutcome.HIDE)))
+        assertNull("another campaign's presence shows nothing", HeroPromoUi.from(campaign, art, presence(CampaignHeroOutcome.FIRST).copy(key = CampaignSpecKey("other", 1, "x"))))
     }
 
     private fun campaign(digest: String, artwork: File) = ActiveCampaign(

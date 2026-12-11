@@ -28,7 +28,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * Every call is suspending and serialized; call it off the main thread.
  */
-@Suppress("LongParameterList") // The repository takes each seam its tests replace.
+// The repository takes each seam its tests replace, and each Home action is one serialized entry point.
+@Suppress("LongParameterList", "TooManyFunctions")
 class CampaignRepository(
     private val store: CampaignStore,
     private val files: CampaignAssetStore,

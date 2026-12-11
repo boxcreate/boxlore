@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.airbnb.lottie.LottieCompositionFactory
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -40,8 +41,11 @@ import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.home.campaign.CampaignCloseTags
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
+import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
+import cx.aswin.boxlore.feature.home.components.LocalHeroTopInset
 import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
 import cx.aswin.boxlore.feature.home.components.PromoTags
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
@@ -73,6 +77,9 @@ class HeroPromoCarouselTest {
     private val details = mutableListOf<Int>()
     private var opened = 0
     private var shown = 0
+    private var seen = 0
+    private var closed = 0
+    private val topInset = mutableStateOf(0.dp)
     private val marqueeAutoAdvance = mutableStateOf(false)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
@@ -390,6 +397,65 @@ class HeroPromoCarouselTest {
         assertFalse("no campaign, no hero items: no hero", exists("home_hero_row"))
     }
 
+    @Test fun `every hero style draws the slide's × in its top corner, below Marquee's bar, and only when it changes something`() {
+        promo.value = promo(CampaignHeroPosition.FIRST, closesTo = CampaignHeroOutcome.HIDE)
+        topInset.value = 96.dp
+        render()
+        for (heroStyle in listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.TIDE, HeroCardStyle.HALO, HeroCardStyle.MARQUEE)) {
+            style.value = heroStyle
+            composeRule.waitForIdle()
+            val close = composeRule.onNodeWithTag(CampaignCloseTags.HERO, useUnmergedTree = true)
+            val bounds = close.fetchSemanticsNode().boundsInRoot
+            assertTrue("$heroStyle: in the top end corner ($bounds)", bounds.right > 300f && bounds.top < 200f)
+            if (heroStyle == HeroCardStyle.MARQUEE) assertTrue("Marquee: below the floating bar", bounds.top >= 96f)
+            assertEquals("$heroStyle: labelled with what it does", listOf("Hide $PROMO"), close.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription))
+            close.performSemanticsAction(SemanticsActions.OnClick)
+        }
+        assertEquals("each × sends it, and never opens the page", 6, closed)
+        assertEquals(0, opened)
+        promo.value = promo(CampaignHeroPosition.FIRST, closesTo = null)
+        composeRule.waitForIdle()
+        assertFalse("a × that would change nothing is not drawn", exists(CampaignCloseTags.HERO))
+    }
+
+    @Test fun `the slide counts a session only as the settled main card with Home resumed`() {
+        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        lifecycle.currentState = Lifecycle.State.STARTED
+        render()
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        composeRule.waitForIdle()
+        assertEquals("peeking behind the Resume card", 0, seen)
+        style.value = HeroCardStyle.MARQUEE
+        composeRule.waitForIdle()
+        assertEquals("Marquee on the Resume card", 0, seen)
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        // Reports may repeat within a session; the app counts one per session.
+        assertTrue("settled on the slide", seen >= 1)
+        var before = seen
+        lifecycle.currentState = Lifecycle.State.STARTED
+        composeRule.waitForIdle()
+        assertEquals("another screen over Home", before, seen)
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        composeRule.waitForIdle()
+        assertTrue("back with Home resumed", seen > before)
+        before = seen
+        style.value = HeroCardStyle.COVER
+        composeRule.waitForIdle()
+        assertTrue("the carousel's main card", seen > before)
+    }
+
+    @Test fun `a slide sent to the end is the last page, and the listener on it sees the card after it`() {
+        window.value = BoxloreTestWindows.TABLET
+        render()
+        assertEquals(PROMO, shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.FIRST, atEnd = true)
+        composeRule.waitForIdle()
+        assertEquals("the next card takes its place", listOf("Show 0", "Show 1", "Show 2"), shownInOrder().take(3))
+        assertEquals(0, sections.heroIndex.intValue)
+        assertEquals(items.size, HeroPages.of(items, promo.value!!.ui).promoAt)
+    }
+
     /**
      * The slide comes, goes, returns and moves behind Resume at boundaries while the listener is on
      * Show 1: their card stays the same.
@@ -421,6 +487,7 @@ class HeroPromoCarouselTest {
                 LocalHomeSectionsUiState provides sections,
                 LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
                 LocalMarqueeAutoAdvance provides marqueeAutoAdvance.value,
+                LocalHeroTopInset provides topInset.value,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
@@ -483,10 +550,15 @@ class HeroPromoCarouselTest {
         return HeroPromo(still.copy(key = "animated", art = HeroPromoArt(still.art.image, null, animation), loops = loops), onOpen = { opened++ }, onShown = { shown++ })
     }
 
-    private fun promo(position: CampaignHeroPosition) = HeroPromo(
-        HeroPromoUi("digest-${position.wire}", HeroPromoArt(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap(), null), 0.5f, 0.5f, 0x1E6B3A, "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position),
+    private fun promo(position: CampaignHeroPosition, closesTo: CampaignHeroOutcome? = null, atEnd: Boolean = false) = HeroPromo(
+        HeroPromoUi(
+            "digest-${position.wire}", HeroPromoArt(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap(), null), 0.5f, 0.5f, 0x1E6B3A,
+            "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position, atEnd = atEnd, closesTo = closesTo,
+        ),
         onOpen = { opened++ },
         onShown = { shown++ },
+        onSeen = { seen++ },
+        onClose = { closed++ },
     )
 
     private fun item(type: HeroType, index: Int) = SmartHeroItem(

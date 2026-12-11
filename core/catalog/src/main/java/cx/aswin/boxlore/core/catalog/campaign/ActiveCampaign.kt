@@ -83,20 +83,7 @@ data class ActiveCampaign(
         internal fun from(record: CampaignRecord, languageTag: String?, fileFor: (CampaignAsset) -> File?): ActiveCampaign? {
             val spec = record.spec
             val animate = record.art == CampaignArtCheck.FULL
-            val logo =
-                spec.logo?.let { logo ->
-                    Logo(
-                        still = fileFor(logo.light.still) ?: return null,
-                        lottie = logo.light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
-                        darkStill = logo.dark?.let { fileFor(it.still) ?: return null },
-                        darkLottie = logo.dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
-                        tint = logo.tint,
-                        aspectRatio = logo.aspectRatio,
-                        loops = logo.loops,
-                        label = logo.label.resolve(languageTag),
-                        tapHint = logo.tapHint.resolve(languageTag),
-                    )
-                }
+            val logo = spec.logo?.let { logo -> logo(logo, languageTag, animate, fileFor) ?: return null }
             val hero =
                 spec.hero?.let { hero ->
                     Hero(
@@ -120,18 +107,33 @@ data class ActiveCampaign(
                 pageUrl = spec.page.url,
                 presentation = spec.page.opensAs,
                 pageTitle = spec.page.title.resolve(languageTag),
-                pill = spec.pill?.let { pill -> pill(pill, languageTag, animate = record.pillArt == CampaignArtCheck.FULL, fileFor) ?: return null },
+                pill = spec.pill?.let { pill -> pill(pill, languageTag, record.pillArt == CampaignArtCheck.FULL, fileFor) ?: return null },
             )
         }
 
+        private fun logo(logo: CampaignLogo, languageTag: String?, animate: Boolean, fileFor: (CampaignAsset) -> File?): Logo? =
+            Logo(
+                still = fileFor(logo.light.still) ?: return null,
+                lottie = logo.light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                darkStill = logo.dark?.let { fileFor(it.still) ?: return null },
+                darkLottie = logo.dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                tint = logo.tint,
+                aspectRatio = logo.aspectRatio,
+                loops = logo.loops,
+                label = logo.label.resolve(languageTag),
+                tapHint = logo.tapHint.resolve(languageTag),
+            )
+
+        /** [light] and [dark] as stored files, the animations only when [animate]; null when one is missing. */
+        private fun pillFiles(light: CampaignLogoArt, dark: CampaignLogoArt?, animate: Boolean, fileFor: (CampaignAsset) -> File?): PillFiles? =
+            PillFiles(
+                still = fileFor(light.still) ?: return null,
+                lottie = light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                darkStill = dark?.let { fileFor(it.still) ?: return null },
+                darkLottie = dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+            )
+
         private fun pill(pill: CampaignPill, languageTag: String?, animate: Boolean, fileFor: (CampaignAsset) -> File?): Pill? {
-            fun files(light: CampaignLogoArt, dark: CampaignLogoArt?): PillFiles? =
-                PillFiles(
-                    still = fileFor(light.still) ?: return null,
-                    lottie = light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
-                    darkStill = dark?.let { fileFor(it.still) ?: return null },
-                    darkLottie = dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
-                )
             val art = pill.art
             return Pill(
                 layout = pill.layout,
@@ -142,11 +144,11 @@ data class ActiveCampaign(
                 edgeColor = pill.edgeColor,
                 edgeColorDark = pill.edgeColorDark,
                 textColor = pill.textColor,
-                art = art?.let { files(it.light, it.dark) ?: return null },
+                art = art?.let { pillFiles(it.light, it.dark, animate, fileFor) ?: return null },
                 aspectRatio = art?.aspectRatio ?: 1.0,
                 safeStart = art?.safeStart ?: 0.0,
                 safeEnd = art?.safeEnd ?: 1.0,
-                thumbnail = pill.thumbnail?.let { files(it.light, it.dark) ?: return null },
+                thumbnail = pill.thumbnail?.let { pillFiles(it.light, it.dark, animate, fileFor) ?: return null },
                 loops = pill.loops,
             )
         }

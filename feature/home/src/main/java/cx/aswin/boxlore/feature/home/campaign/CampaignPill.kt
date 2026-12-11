@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,11 +51,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import cx.aswin.boxlore.core.catalog.campaign.CampaignPillLayout
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveMotion
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
@@ -77,22 +76,30 @@ object PillTags {
 }
 
 /**
- * Home's pill slot: [pill] with [CampaignPillFit]'s spacing above it, growing in when it appears at a
- * boundary and shrinking away after its ×. A pill already there when the slot is first drawn (coming
- * back to Home, a resize, a fold) just shows, with no entrance.
+ * Home's pill slot: [pill] [top] below what is above it (negative to draw into that element's own
+ * empty room under it), growing in when it appears at a boundary and shrinking away after its ×. A
+ * pill already there when the slot is first drawn (coming back to Home, a resize, a fold) just shows,
+ * with no entrance.
  */
 @Composable
-internal fun HomePillSlot(pill: HomePill?, modifier: Modifier = Modifier, top: androidx.compose.ui.unit.Dp = PillGap) {
+internal fun HomePillSlot(pill: HomePill?, modifier: Modifier = Modifier, top: Dp = PillGap) {
     var last by remember { mutableStateOf(pill) }
     if (pill != null) last = pill
     AnimatedVisibility(
         visible = pill != null,
-        modifier = modifier,
+        modifier = modifier.then(if (top < 0.dp) Modifier.pullUp(-top) else Modifier),
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(ExpressiveMotion.FormalSpring),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(ExpressiveMotion.FormalSpring),
     ) {
-        last?.let { CampaignPill(it, Modifier.padding(top = top)) }
+        last?.let { CampaignPill(it, Modifier.padding(top = top.coerceAtLeast(0.dp))) }
     }
+}
+
+/** Lays this element out [by] higher, taking that much less room below what is above it. */
+private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = by.roundToPx()
+    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
 }
 
 /**
@@ -140,10 +147,13 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
                     }
                     .expressiveClickable(shape = PillShape, onClick = pill.onOpen),
             ) {
-                when (geometry.look) {
-                    PillLook.ART -> PillArt(pill, geometry, cue, dark)
-                    PillLook.ART_TEXT -> PillArtText(pill, geometry, cue, dark, edge ?: 0)
-                    else -> PillCompact(pill, cue, dark)
+                // A new fit (a resize, fold or rotation) draws afresh: a play under way ends on its still.
+                key(geometry) {
+                    when (geometry.look) {
+                        PillLook.ART -> PillArt(pill, geometry, cue, dark)
+                        PillLook.ART_TEXT -> PillArtText(pill, geometry, cue, dark, edge ?: 0)
+                        else -> PillCompact(pill, cue, dark)
+                    }
                 }
             }
             CampaignCloseButton(

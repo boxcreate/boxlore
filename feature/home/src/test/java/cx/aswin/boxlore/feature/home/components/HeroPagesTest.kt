@@ -77,6 +77,9 @@ class HeroPagesTest {
         assertEquals(0, HeroPages.shiftIndex(1, from = 0, to = 1))
         assertEquals(1, HeroPages.shiftIndex(0, from = 0, to = 1))
         assertEquals(0, HeroPages.shiftIndex(1, from = 1, to = 0))
+        // Sent to the end: the listener on it sees the card after it, as when it goes; others keep theirs.
+        assertEquals(0, HeroPages.shiftIndex(0, from = 0, to = 4, endSlot = 4))
+        assertEquals(1, HeroPages.shiftIndex(2, from = 0, to = 4, endSlot = 4))
     }
 
     @Test fun `Home's saved card follows the slide, also after a process-death restore`() {

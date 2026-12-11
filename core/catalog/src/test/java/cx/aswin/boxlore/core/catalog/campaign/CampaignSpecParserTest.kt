@@ -355,17 +355,21 @@ class CampaignSpecParserTest {
             assertNull(pill, "a pill nothing shows is not read")
             assertTrue(assets.none { it.sha256 == CampaignFixtures.PILL_STILL.sha256 }, "nor downloaded")
         }
-        val pillOnly = valid(withPill().apply {
+        val pillOnly = valid(
+            withPill().apply {
             put("entries", listOf("pill"))
             remove("hero")
             remove("logo")
-        }).spec
+        }
+        ).spec
         assertEquals(setOf(CampaignEntry.PILL), pillOnly.entries)
-        val compact = valid(withPill().apply {
+        val compact = valid(
+            withPill().apply {
             section("pill").putAll(mapOf("layout" to "compact", "title" to mapOf("en" to "boxlore's year one"), "subtitle" to mapOf("en" to "A two-minute story")))
             section("pill").remove("art")
             section("pill").remove("edgeColor")
-        }).spec.pill!!
+        }
+        ).spec.pill!!
         assertEquals(CampaignPillLayout.COMPACT, compact.layout)
         assertNull(compact.art)
     }

@@ -404,7 +404,7 @@ class AppContainer(
     }
 
     /** Home's view of [campaigns]; the repository is built on first use, off the main thread. */
-    internal val homeCampaigns: AppHomeCampaigns by lazy { AppHomeCampaigns { campaigns } }
+    internal val homeCampaigns: AppHomeCampaigns by lazy { AppHomeCampaigns(repository = { campaigns }) }
 
     /** Campaign page sessions and the one preloaded page; built on first use, on the main thread. */
     internal val campaignPages: CampaignPages by lazy { CampaignPages(appContext, campaigns) }

@@ -5,17 +5,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalResources
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
 import cx.aswin.boxlore.feature.home.campaign.closedMessageRes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -27,6 +31,17 @@ class HomeCampaignActions(
     val onHeroSeen: () -> Unit = {},
     val onClose: (CampaignSurface) -> Unit = {},
 )
+
+/** Where the active campaign's hero is and whether its pill shows ([presence]), and the boundary number it belongs to. */
+internal data class HomeCampaignState(val presence: CampaignPresence?, val boundary: Int)
+
+/** [campaigns]' presence and boundary as Compose state; no presence without campaigns. */
+@Composable
+internal fun collectHomeCampaignState(campaigns: HomeCampaigns?): HomeCampaignState {
+    val presence by remember(campaigns) { campaigns?.presence ?: MutableStateFlow(null) }.collectAsState()
+    val boundary by remember(campaigns) { campaigns?.boundaries ?: MutableStateFlow(CampaignBoundary(0, null)) }.collectAsState()
+    return HomeCampaignState(presence, boundary.number)
+}
 
 /**
  * Home's campaign actions for [campaign], the one shown since the last boundary: opening its page,
