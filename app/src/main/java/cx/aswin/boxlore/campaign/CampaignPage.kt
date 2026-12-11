@@ -21,8 +21,8 @@ internal interface CampaignPage {
     val view: View
 
     /**
-     * Loads [url] with the bundled shell registered again for this load, carrying [environment]
-     * (JSON). [cacheOnly] loads only what the web view cached (no network).
+     * Loads [url]; a bridged page registers the bundled shell again for this load, carrying
+     * [environment] (JSON). [cacheOnly] loads only what the web view cached (no network).
      */
     fun load(url: String, environment: String, cacheOnly: Boolean)
 
@@ -61,5 +61,6 @@ internal interface CampaignPageListener {
 
 /** Builds a page; the real one is [CampaignWebViewPage], tests use a plain view. */
 internal fun interface CampaignPageFactory {
-    fun create(context: Context, listener: CampaignPageListener): CampaignPage
+    /** Only a [bridged] page gets the bridge and the shell; any other boxlore.in page is a plain page. */
+    fun create(context: Context, listener: CampaignPageListener, bridged: Boolean): CampaignPage
 }

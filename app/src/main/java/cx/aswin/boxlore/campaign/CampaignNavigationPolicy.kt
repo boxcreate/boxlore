@@ -17,20 +17,22 @@ internal sealed interface CampaignNavigation {
 }
 
 /**
- * Where links on a campaign page go. Only `https://boxlore.in/c/<id>/…` loads in the web view; a
- * boxlore share link opens the show or episode in boxlore; any other https link opens outside; every
- * other scheme (http, intent, javascript, file, content, data, market, tel, mailto, about) is refused.
- * Frames other than the main one never navigate anywhere but `about:blank`.
+ * Where links on a campaign page go. `https://boxlore.in/c/<id>/…` and the page itself (any of its
+ * `#` links) load in the web view; a boxlore share link opens the show or episode in boxlore; any
+ * other https link opens outside; every other scheme (http, intent, javascript, file, content, data,
+ * market, tel, mailto, about) is refused. Frames other than the main one never navigate anywhere but
+ * `about:blank`.
  */
 internal object CampaignNavigationPolicy {
     private const val ABOUT_BLANK = "about:blank"
 
-    fun decide(url: String, campaignId: String, isMainFrame: Boolean): CampaignNavigation {
+    /** [pageUrl] is the campaign's page, which may be any boxlore.in page. */
+    fun decide(url: String, campaignId: String, pageUrl: String, isMainFrame: Boolean): CampaignNavigation {
         if (url == ABOUT_BLANK) return CampaignNavigation.Allow
         if (!isMainFrame) return CampaignNavigation.Block
         val uri = runCatching { URI(url) }.getOrNull() ?: return CampaignNavigation.Block
         if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.rawUserInfo != null) return CampaignNavigation.Block
-        if (isUnderCampaignPath(url, campaignId)) return CampaignNavigation.Allow
+        if (isUnderCampaignPath(url, campaignId) || isSamePage(url, pageUrl)) return CampaignNavigation.Allow
         shareLinkEffect(uri)?.let { return CampaignNavigation.Gated(it) }
         if (isShareAddress(uri)) return CampaignNavigation.Block
         return CampaignNavigation.Gated(CampaignEffect.OpenExternal(url))

@@ -26,19 +26,22 @@ import java.io.InputStream
 
 /**
  * Builds the real campaign page: a locked-down [CampaignWebView] ([CampaignWebViewSettings]) inside a
- * [CampaignActivationContainer], the bridge as a web message listener that only
- * `https://boxlore.in` can post to (never `addJavascriptInterface`), and the bundled shell
- * (`assets/campaign/shell.js`) registered as a document-start script for that origin, again before
- * every load with the current environment. It needs [WebViewFeature.WEB_MESSAGE_LISTENER] and
- * [WebViewFeature.DOCUMENT_START_SCRIPT]; without them it throws and the page shows its error state.
+ * [CampaignActivationContainer]. A bridged page (under `/c/<id>/`) also gets the bridge as a web
+ * message listener that only `https://boxlore.in` can post to (never `addJavascriptInterface`), and
+ * the bundled shell (`assets/campaign/shell.js`) registered as a document-start script for that
+ * origin, again before every load with the current environment. That needs
+ * [WebViewFeature.WEB_MESSAGE_LISTENER] and [WebViewFeature.DOCUMENT_START_SCRIPT]; without them it
+ * throws and the page shows its error state. A plain page gets neither.
  */
 @SuppressLint("RequiresFeature") // create() checks both features before anything uses them.
 internal object CampaignWebViewPage : CampaignPageFactory {
     private const val SHELL_ASSET = "campaign/shell.js"
 
-    override fun create(context: Context, listener: CampaignPageListener): CampaignPage {
-        check(CampaignWebViewSettings.supports(WebViewFeature.WEB_MESSAGE_LISTENER)) { "web message listener" }
-        check(CampaignWebViewSettings.supports(WebViewFeature.DOCUMENT_START_SCRIPT)) { "document start script" }
+    override fun create(context: Context, listener: CampaignPageListener, bridged: Boolean): CampaignPage {
+        if (bridged) {
+            check(CampaignWebViewSettings.supports(WebViewFeature.WEB_MESSAGE_LISTENER)) { "web message listener" }
+            check(CampaignWebViewSettings.supports(WebViewFeature.DOCUMENT_START_SCRIPT)) { "document start script" }
+        }
         val wrapper = MutableContextWrapper(context)
         val webView = CampaignWebView(wrapper, listener::onActivation)
         CampaignWebViewSettings.apply(webView, context)
@@ -46,12 +49,14 @@ internal object CampaignWebViewPage : CampaignPageFactory {
         val fonts = CampaignFontResponder { openAppFont(context.applicationContext) }
         webView.webViewClient = CampaignWebViewClient(listener, fonts)
         webView.webChromeClient = CampaignChromeClient
-        WebViewCompat.addWebMessageListener(webView, CampaignBridgeProtocol.BRIDGE_NAME, setOf(CampaignBridgeProtocol.ORIGIN)) { _, message, origin, isMainFrame, reply ->
-            listener.onMessage(message.data, origin.toString(), isMainFrame) { reply.postMessage(it) }
+        if (bridged) {
+            WebViewCompat.addWebMessageListener(webView, CampaignBridgeProtocol.BRIDGE_NAME, setOf(CampaignBridgeProtocol.ORIGIN)) { _, message, origin, isMainFrame, reply ->
+                listener.onMessage(message.data, origin.toString(), isMainFrame) { reply.postMessage(it) }
+            }
         }
         val container = CampaignActivationContainer(wrapper, listener::onActivation)
         container.addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val shell = context.applicationContext.assets.open(SHELL_ASSET).bufferedReader().use { it.readText() }
+        val shell = if (bridged) context.applicationContext.assets.open(SHELL_ASSET).bufferedReader().use { it.readText() } else null
         return WebViewCampaignPage(container, webView, wrapper, shell)
     }
 
@@ -113,19 +118,22 @@ internal fun failureFor(errorCode: Int, cacheMode: Int): CampaignFailure =
         else -> CampaignFailure.HTTP_ERROR
     }
 
-/** The real page: [webView] inside its activation [view], moved between Activities through [wrapper]. */
+/**
+ * The real page: [webView] inside its activation [view], moved between Activities through [wrapper].
+ * [shell] is the bridged page's document-start script; a plain page has none.
+ */
 @SuppressLint("RequiresFeature") // Built only by CampaignWebViewPage.create(), after its feature checks.
 internal class WebViewCampaignPage(
     override val view: View,
     private val webView: WebView,
     private val wrapper: MutableContextWrapper,
-    private val shell: String,
+    private val shell: String?,
 ) : CampaignPage {
     private var script: ScriptHandler? = null
 
     override fun load(url: String, environment: String, cacheOnly: Boolean) {
         script?.remove()
-        script = WebViewCompat.addDocumentStartJavaScript(webView, shellScript(environment, shell), setOf(CampaignBridgeProtocol.ORIGIN))
+        script = shell?.let { WebViewCompat.addDocumentStartJavaScript(webView, shellScript(environment, it), setOf(CampaignBridgeProtocol.ORIGIN)) }
         webView.settings.cacheMode = if (cacheOnly) WebSettings.LOAD_CACHE_ONLY else WebSettings.LOAD_DEFAULT
         webView.stopLoading()
         // No extra headers: the page never gets a session, a token or an id.

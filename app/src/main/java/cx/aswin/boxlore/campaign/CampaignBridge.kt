@@ -136,3 +136,10 @@ internal fun isUnderCampaignPath(url: String, campaignId: String): Boolean {
     val origin = uri.scheme == "https" && uri.host == CampaignBridgeProtocol.ORIGIN.removePrefix("https://")
     return origin && bare && uri.rawPath.orEmpty().startsWith("/c/$campaignId/")
 }
+
+/** Whether [url] is the page at [pageUrl] itself, at most with a different `#` part (no query, port or user info). */
+internal fun isSamePage(url: String, pageUrl: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val bare = uri.rawUserInfo == null && uri.port == -1 && uri.rawQuery == null
+    return bare && uri.scheme == "https" && pageUrl == "https://${uri.host}${uri.rawPath}"
+}
