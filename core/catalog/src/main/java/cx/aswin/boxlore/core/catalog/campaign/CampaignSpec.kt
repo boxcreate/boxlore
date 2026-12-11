@@ -113,7 +113,7 @@ enum class CampaignHeroPosition(val wire: String) {
 }
 
 data class CampaignPage(
-    /** `https://boxlore.in/c/<id>/`. */
+    /** Any page on `https://boxlore.in`; only one under `/c/<id>/` gets the app bridge. */
     val url: String,
     /** What the payload asked for; this build opens every value full screen ([opensAs]). */
     val presentation: CampaignPresentation,
