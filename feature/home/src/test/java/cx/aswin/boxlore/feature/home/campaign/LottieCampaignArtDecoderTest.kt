@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.home.campaign
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import com.airbnb.lottie.LottieDrawable
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAsset
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetKind
@@ -139,12 +141,32 @@ class LottieCampaignArtDecoderTest {
     }
 
     @Test
-    fun `an embedded image within 24 KB keeps the animation`() {
+    fun `an embedded image within 24 KB keeps the animation, decoded before it is drawn`() {
         assertEquals(CampaignArtCheck.FULL, check(spec(png("still.png"), lottie("small.json", withImage(embedded(EMBEDDED_LIMIT_CHARS))))))
+
+        // Compose's LottieAnimation has no drawable callback, so Lottie never decodes an embedded
+        // picture itself: drawing one left undecoded crashed Home. It is decoded as the file is read.
+        val file = folder.newFile("picture.json").apply { writeText(withImage(embedded(EMBEDDED_LIMIT_CHARS))) }
+        val composition = CampaignArtFiles.readAnimation(file, cacheKey = null)!!
+        assertNotNull(composition.images.getValue("image_0").bitmap)
+        val drawable = LottieDrawable().apply { setComposition(composition) }
+        drawable.draw(Canvas(Bitmap.createBitmap(200, 40, Bitmap.Config.ARGB_8888)))
+
+        // A picture that doesn't decode leaves the still instead of a crash.
+        val broken = withImage(""""u":"","p":"data:image/png;base64,${"A".repeat(64)}","e":1""")
+        assertEquals(CampaignArtCheck.STILL_ONLY, check(spec(png("still2.png"), lottie("broken.json", broken))))
+        // So does a small picture that declares a huge size: nothing that big is ever allocated.
+        val huge = withImage(embedded(EMBEDDED_LIMIT_CHARS)).replace(""""w":10,"h":10""", """"w":16384,"h":16384""")
+        assertNull(CampaignArtFiles.readAnimation(folder.newFile("huge.json").apply { writeText(huge) }, cacheKey = null))
     }
 
-    /** A data URI whose base64 part is [chars] long (3 bytes every 4 characters). */
-    private fun embedded(chars: Int) = """"u":"","p":"data:image/png;base64,${"A".repeat(chars)}","e":1"""
+    /** A data URI holding a real 10 x 10 PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
+    private fun embedded(chars: Int): String {
+        val png = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val bytes = png + ByteArray(maxOf(0, chars * 3 / 4 - png.size))
+        val base64 = java.util.Base64.getEncoder().encodeToString(bytes)
+        return """"u":"","p":"data:image/png;base64,$base64","e":1"""
+    }
 
     /** The fixture animation with one 10 x 10 image asset whose source is [source]. */
     private fun withImage(source: String) =
