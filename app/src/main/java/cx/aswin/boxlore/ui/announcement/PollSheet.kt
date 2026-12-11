@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.analytics.SurveyQuestionRef
@@ -74,7 +76,10 @@ internal fun PollMessageHost(
     var closed by rememberSaveable(key) { mutableStateOf(false) }
     val answered = answeredHere || announcement.schedule?.answered == true
     // Left open into a new session, it counts there too.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(key, session) {
+        // A poll composed while boxlore is in the background counts as shown only once it can be seen.
+        lifecycle.withStarted {}
         if (!answered && announcementWrite(true) { store.recordView(announcement, session) }) AnalyticsHelper.trackSurveyShown(poll.surveyId, messageId)
     }
     if (closed) return

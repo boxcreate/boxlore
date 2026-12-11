@@ -1,0 +1,52 @@
+{
+	"stringKeys": [
+		"home_greeting_morning_title",
+		"home_greeting_afternoon_title",
+		"home_greeting_evening_title",
+		"home_greeting_late_night_title",
+		"mood_morning_news_title",
+		"mood_morning_motivation_title",
+		"mood_business_insider_title",
+		"mood_science_explainer_title",
+		"mood_tech_culture_title",
+		"mood_creative_focus_title",
+		"mood_comedy_gold_title",
+		"mood_tv_film_buff_title",
+		"mood_sports_fan_title",
+		"mood_true_crime_sleep_title",
+		"mood_history_buff_title",
+		"mood_mystery_thriller_title"
+	],
+	"outlines": {
+		"cricket_bat_ball": "M 3.51 18.51 L 13.26 8.76 L 14.08 9.58 L 18.58 5.08 L 19.42 5.92 L 14.92 10.42 L 15.74 11.24 L 5.99 20.99 Z M 16 18.5 C 16 19.88 17.12 21 18.5 21 C 19.88 21 21 19.88 21 18.5 C 21 17.12 19.88 16 18.5 16 C 17.12 16 16 17.12 16 18.5 Z"
+	},
+	"icons": [
+		"headlines",
+		"uplifting",
+		"business",
+		"science",
+		"technology",
+		"creativity",
+		"comedy",
+		"screen",
+		"sports",
+		"true_crime",
+		"history",
+		"mystery",
+		"commute",
+		"learning",
+		"conversation",
+		"explore"
+	],
+	"marks": [
+		"morning",
+		"afternoon",
+		"evening",
+		"late_night"
+	],
+	"layouts": [
+		"episode_rail",
+		"podcast_rail",
+		"compact_list"
+	]
+}

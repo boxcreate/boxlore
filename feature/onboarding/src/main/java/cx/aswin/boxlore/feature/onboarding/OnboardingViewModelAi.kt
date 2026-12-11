@@ -159,7 +159,10 @@ internal fun OnboardingViewModel.sendAiTurnInput() {
                 EchoRequestPolicy.ensureActive()
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
-                    val guided = body.guided?.also(GuidedOnboardingLogic::validate)
+                    // A turn from a newer API shows plainly; one this build can't show fails like any other turn.
+                    val guided = body.guided?.let { turn ->
+                        GuidedOnboardingLogic.accept(turn) { fallback -> Log.w("OnboardingViewModel", "Echo turn fallback: $fallback") }
+                    }
 
                     val durationSec = (System.currentTimeMillis() - startTime) / 1000f
                     val detectedIntent =

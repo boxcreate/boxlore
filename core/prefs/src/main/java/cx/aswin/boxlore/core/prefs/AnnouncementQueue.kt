@@ -126,7 +126,8 @@ object AnnouncementQueue {
     /**
      * [queued] (messages with an id) after [incoming] arrives: an update to a waiting id keeps its
      * place and its shows; a new id goes to the back. Ended messages, ids in [doneIds] and polls whose
-     * question is in [answeredQuestions] ([AnnouncementPoll.questionKey]), under any id, are left out.
+     * question is in [answeredQuestions] ([AnnouncementPoll.questionKey]), under any id, are left out,
+     * and an update that has already ended takes its waiting copy with it.
      */
     internal fun enqueue(
         queued: List<Announcement>,
@@ -139,7 +140,7 @@ object AnnouncementQueue {
         if (schedule.messageId in doneIds) return queued
         if (incoming.poll?.questionKey?.let { it in answeredQuestions } == true) return queued
         val waiting = queued.filterNot { isSpent(it, nowMs, session = null) }
-        if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return waiting
+        if (schedule.endsAtMs != null && nowMs >= schedule.endsAtMs) return waiting.filterNot { it.schedule?.messageId == schedule.messageId }
         val index = waiting.indexOfFirst { it.schedule?.messageId == schedule.messageId }
         if (index < 0) return waiting + incoming
         val current = waiting[index]

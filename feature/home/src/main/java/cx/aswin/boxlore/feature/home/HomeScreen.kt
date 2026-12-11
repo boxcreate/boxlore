@@ -217,6 +217,8 @@ fun HomeRoute(
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START) {
                     viewModel.onHomeStarted()
+                } else if (event == Lifecycle.Event.ON_STOP) {
+                    viewModel.onHomeStopped()
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -225,6 +227,7 @@ fun HomeRoute(
         }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onHomeStopped()
         }
     }
 
@@ -454,6 +457,8 @@ private fun HomeScreenFeedContent(
             pinnedPodcastIds = uiState.pinnedPodcastIds,
             showDiscoveryGreeting = discoverySections?.curatedRows == true,
             exploreHasForYou = discoverySections?.pickedForYou != false,
+            sectionHeader = uiState.sectionHeader,
+            sectionAnalytics = uiState.sectionAnalytics,
         ),
         recommendationState =
         PodcastFeedRecommendationState(
@@ -502,15 +507,14 @@ private fun HomeScreenBottomSheets(
         },
     )
 
-    if (sheets.showPostReview) {
-        cx.aswin.boxlore.feature.home.components.PostReviewSheet(
-            onDismissRequest = callbacks.onDismissPostReview,
-            onNavigateToFeedback = {
-                callbacks.onDismissPostReview()
-                callbacks.feed.onFeedbackClick()
-            },
-        )
-    }
+    PostReviewHost(
+        show = sheets.showPostReview,
+        onDismissRequest = callbacks.onDismissPostReview,
+        onNavigateToFeedback = {
+            callbacks.onDismissPostReview()
+            callbacks.feed.onFeedbackClick()
+        },
+    )
 
     if (sheets.showFeedback) {
         val context = LocalContext.current
@@ -585,6 +589,14 @@ internal fun ReviewPromptHost(
         onNavigateToReview = onNavigateToReview,
         onNavigateToFeedback = onNavigateToFeedback,
     )
+}
+
+/** The review prompt's follow-up sheet; like the prompt, it holds the next message while it shows. */
+@Composable
+internal fun PostReviewHost(show: Boolean, onDismissRequest: () -> Unit, onNavigateToFeedback: () -> Unit) {
+    if (!show) return
+    PromptSheetShowing()
+    cx.aswin.boxlore.feature.home.components.PostReviewSheet(onDismissRequest = onDismissRequest, onNavigateToFeedback = onNavigateToFeedback)
 }
 
 /** Home's top bar, with its analytics; over Marquee's cover it starts clear ([overArtwork]). */
