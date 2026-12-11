@@ -390,7 +390,7 @@ fun HomeRoute(
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
-    val heroPromo = rememberHeroPromo(campaign, { entry -> campaign?.let { onOpenCampaign(it, entry) } }, onCampaignShown)
+    val heroPromo = rememberHeroPromo(campaign, openShownCampaign(campaign, onOpenCampaign), onCampaignShown)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -667,6 +667,10 @@ private fun HomeTopBar(
         },
     )
 }
+
+/** The hero slide's open action: the page of [campaign], the one shown since the last boundary. */
+private fun openShownCampaign(campaign: ActiveCampaign?, open: (ActiveCampaign, CampaignEntry) -> Unit): (CampaignEntry) -> Unit =
+    { entry -> campaign?.let { open(it, entry) } }
 
 /**
  * Home. [campaignLogo] replaces the wordmark in the top bar while a campaign with a logo is shown;
