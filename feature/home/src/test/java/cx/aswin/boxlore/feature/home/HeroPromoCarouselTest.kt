@@ -3,6 +3,7 @@ package cx.aswin.boxlore.feature.home
 import android.content.Context
 import android.graphics.Bitmap
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -48,6 +50,7 @@ import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
 import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
+import cx.aswin.boxlore.feature.home.components.LocalHeroScrollOffset
 import cx.aswin.boxlore.feature.home.components.LocalHeroTopInset
 import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
 import cx.aswin.boxlore.feature.home.components.MarqueeBarFrostReach
@@ -60,6 +63,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -74,6 +78,12 @@ class HeroPromoCarouselTest {
 
     private val items = listOf(item(HeroType.RESUME, 0)) + (1..4).map { item(HeroType.SPOTLIGHT, it) }
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
+    private val covered = mutableStateOf(false)
+    private val heroScroll = mutableStateOf(0)
+    private val promoPending = mutableStateOf(false)
+
+    /** The activity Home is drawn in; its AccessibilityManager is the one the slide listens to. */
+    private var hostContext: Context? = null
     private val style = mutableStateOf(HeroCardStyle.COVER)
     private val promo = mutableStateOf<HeroPromo?>(promo(CampaignHeroPosition.FIRST))
     private val sections = HomeSectionsUiState.initial()
@@ -85,7 +95,6 @@ class HeroPromoCarouselTest {
     private var closed = 0
     private val topInset = mutableStateOf(0.dp)
     private val marqueeAutoAdvance = mutableStateOf(false)
-    private val covered = mutableStateOf(false)
     private val lifecycleOwner = object : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -155,6 +164,22 @@ class HeroPromoCarouselTest {
         assertCardKeptAsTheSlideComesAndGoes()
     }
 
+    @Test fun `a slide whose art is still decoding after the app restarts keeps the listener on it`() {
+        sections.heroIndex.intValue = 0
+        render()
+        assertEquals("the listener's card is the slide", PROMO, shownInOrder().first())
+        // A recreated process decodes the art again; meanwhile the slide is coming, not gone.
+        val slide = promo.value
+        promoPending.value = true
+        promo.value = null
+        composeRule.waitForIdle()
+        promo.value = slide
+        promoPending.value = false
+        composeRule.waitForIdle()
+        assertEquals("decoded: the listener is back on the slide", PROMO, shownInOrder().first())
+        assertEquals(0, sections.heroIndex.intValue)
+    }
+
     @Test fun `the slide reports shown once it is on screen with Home resumed, in the carousel and in Marquee`() {
         lifecycle.currentState = Lifecycle.State.STARTED
         covered.value = true
@@ -175,11 +200,18 @@ class HeroPromoCarouselTest {
             lifecycle.currentState = Lifecycle.State.STARTED
             style.value = heroStyle
             window.value = layout
+            // Marquee stays composed, pinned in Home's grid, when Home is scrolled past it.
+            if (heroStyle == HeroCardStyle.MARQUEE) heroScroll.value = 10_000
             composeRule.waitForIdle()
             assertEquals("$surface: the slide is the listener's card", PROMO, shownInOrder().first())
             assertEquals("$surface: Home only started", before, shown)
             lifecycle.currentState = Lifecycle.State.RESUMED
             composeRule.waitForIdle()
+            if (heroStyle == HeroCardStyle.MARQUEE) {
+                assertEquals("$surface: scrolled away, not seen yet", before, shown)
+                heroScroll.value = 0
+                composeRule.waitForIdle()
+            }
             assertEquals("$surface: resumed", before + 1, shown)
         }
     }
@@ -189,6 +221,13 @@ class HeroPromoCarouselTest {
         promo.value = slide
         lifecycle.currentState = Lifecycle.State.STARTED
         render()
+        // TalkBack turned on while the slide is up gives the still; turned off, the animation is back.
+        val accessibility = shadowOf(hostContext!!.getSystemService(AccessibilityManager::class.java))
+        accessibility.setTouchExplorationEnabled(true)
+        composeRule.waitForIdle()
+        assertFalse("TalkBack exploring: the still", exists(PromoTags.ANIMATION))
+        accessibility.setTouchExplorationEnabled(false)
+        composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
         assertTrue(exists(PromoTags.ARTWORK))
         // Holding the first frame, not the still, keeps the play from jumping off the still when it starts.
@@ -201,7 +240,11 @@ class HeroPromoCarouselTest {
             assertFalse("${layout.widthDp}dp: nothing played yet", slide.plays.played)
         }
 
+        covered.value = true
         lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(120)
+        assertFalse("resumed under an expanded player, it waits", slide.plays.played)
+        covered.value = false
         frames(3)
         assertTrue("on screen and resumed: it plays", exists(PromoTags.ANIMATION))
         lifecycle.currentState = Lifecycle.State.STARTED
@@ -271,6 +314,17 @@ class HeroPromoCarouselTest {
         lifecycle.currentState = Lifecycle.State.RESUMED
         frames(3)
         assertTrue("it plays", exists(PromoTags.ANIMATION))
+        // Paused mid-play (Home only started, then covered by the expanded player), the page waits with it.
+        lifecycle.currentState = Lifecycle.State.STARTED
+        jump(20_000)
+        assertEquals("Home only started: the page waits for the play", 0, sections.heroIndex.intValue)
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        covered.value = true
+        jump(20_000)
+        assertEquals("covered: the page waits for the play", 0, sections.heroIndex.intValue)
+        assertFalse(slide.plays.played)
+        covered.value = false
+        frames(3)
         // Time jumps in big steps; the frames that matter (the touch, the play's end, the page turn) are drawn.
         jump(2_000)
         val hero = composeRule.onNodeWithTag("home_hero_marquee_hero")
@@ -362,6 +416,8 @@ class HeroPromoCarouselTest {
         val steps = listOf(
             BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE, BoxloreTestWindows.PIXEL_FOLD, BoxloreTestWindows.FOLD_BOOK,
             BoxloreTestWindows.GATE_600x480, BoxloreTestWindows.GATE_599x479, BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900,
+            // The height gate alone, at one width, both ways.
+            BoxloreTestWindows.W900_H480, BoxloreTestWindows.W900_H479, BoxloreTestWindows.W900_H480,
             BoxloreTestWindows.SPLIT_HALF, BoxloreTestWindows.PHONE,
         )
         for (layout in steps) {
@@ -508,6 +564,7 @@ class HeroPromoCarouselTest {
 
     private fun render() {
         composeRule.setContent {
+            hostContext = LocalContext.current
             val layout: BoxloreWindowLayout = window.value
             CompositionLocalProvider(
                 LocalLifecycleOwner provides lifecycleOwner,
@@ -517,6 +574,8 @@ class HeroPromoCarouselTest {
                 LocalMarqueeAutoAdvance provides marqueeAutoAdvance.value,
                 LocalHeroTopInset provides topInset.value,
                 LocalHomeCovered provides covered.value,
+                LocalHeroScrollOffset provides { heroScroll.value },
+                LocalHeroPromoPending provides promoPending.value,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {

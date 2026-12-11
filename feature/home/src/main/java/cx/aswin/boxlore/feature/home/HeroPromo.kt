@@ -93,6 +93,12 @@ class HeroPromo(
 /** The campaign slide Home's hero shows; null while no campaign with a hero entry is showing. */
 val LocalHeroPromo = staticCompositionLocalOf<HeroPromo?> { null }
 
+/** True while the active campaign's slide waits for its art to decode: coming, not gone. */
+val LocalHeroPromoPending = staticCompositionLocalOf { false }
+
+/** Whether [campaign]'s slide still waits for its art ([HeroPromoArtCache.pending]); a snapshot read. */
+internal fun heroPromoPending(campaign: ActiveCampaign?): Boolean = HeroPromoArtCache.pending(campaign?.let(HeroPromoArtCache::keyOf))
+
 /**
  * The hero slide of the campaign shown since the last presentation boundary ([boundary]), where
  * [presence] puts it, opening its page, reporting its showing for the hero entry and its sessions, and taking its ×.

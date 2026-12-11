@@ -3,6 +3,9 @@ package cx.aswin.boxlore.feature.home
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
@@ -31,22 +34,34 @@ class HeroPromoArt(val image: ImageBitmap, val palette: ArtworkPalette?, val ani
 /**
  * Decodes the campaign hero art once per stored file and keeps the last one, so Home draws the slide
  * at once when the listener comes back to it. A file that fails to decode is remembered as failed:
- * the slide stays out until the campaign changes. Each entry also keeps whether the slide's animation
- * has had its one play ([HeroPromoPlays]), so it plays once per campaign version in this run of the app.
+ * the slide stays out until the campaign changes. Whether the slide's animation has had its one play
+ * ([HeroPromoPlays]) is kept per key for the last few keys, so it plays once per campaign version in this run of the app.
  */
 internal object HeroPromoArtCache {
-    private class Entry(val key: String, val art: HeroPromoArt?, val plays: HeroPromoPlays = HeroPromoPlays())
+    private class Entry(val key: String, val art: HeroPromoArt?)
 
-    @Volatile private var last: Entry? = null
+    // Snapshot state, so Home recomposes when a decode lands (or fails) and [pending] changes.
+    private var last by mutableStateOf<Entry?>(null)
+
+    /** Each recent key's plays, kept apart from the one decoded art, so a campaign that comes back (A, B, A) doesn't play again. */
+    private val plays = object : LinkedHashMap<String, HeroPromoPlays>(PLAYS_KEPT, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HeroPromoPlays>?) = size > PLAYS_KEPT
+    }
 
     /** The cache key for [campaign]'s hero art and animation, or null when it has none. */
     fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}" }
 
+    /**
+     * Whether [key]'s art is still to be decoded: the slide is coming, not gone (after the app's process
+     * is recreated the cache starts empty), so Home keeps the listener's place for it.
+     */
+    fun pending(key: String?): Boolean = key != null && last?.key != key
+
     /** The art decoded for [key], or null while it is not decoded or failed. */
     fun get(key: String): HeroPromoArt? = last?.takeIf { it.key == key }?.art
 
-    /** Whether [key]'s animation has played; a key not decoded yet gets one of its own. */
-    fun plays(key: String): HeroPromoPlays = last?.takeIf { it.key == key }?.plays ?: HeroPromoPlays()
+    /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
+    fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
 
     /** The art for [key], decoding [file] and [animation] off the main thread the first time; null when the art fails. */
     suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null): HeroPromoArt? {
@@ -58,8 +73,8 @@ internal object HeroPromoArtCache {
 }
 
 /**
- * [file] decoded so its shorter side is at most [cardSidePx] (so a hostile image cannot allocate a
- * huge bitmap), with its palette and [animationFile] parsed; null when the art does not decode. An
+ * [file] decoded so its shorter side is at most [cardSidePx] and its longer side at most
+ * [MAX_DECODED_SIDE_PX] (so a hostile or very thin image cannot allocate a huge bitmap), with its palette and [animationFile] parsed; null when the art does not decode. An
  * animation that does not parse, or whose canvas is not the art's shape (so it would crop differently
  * from the still), is left out and the still is drawn.
  */
@@ -68,8 +83,9 @@ internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File
     BitmapFactory.decodeFile(file.path, bounds)
     val shorter = minOf(bounds.outWidth, bounds.outHeight)
     if (shorter <= 0 || cardSidePx <= 0) return null
+    val longer = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
-    while (shorter / (sample * 2) >= cardSidePx) sample *= 2
+    while (shorter / (sample * 2) >= cardSidePx || longer / sample > MAX_DECODED_SIDE_PX) sample *= 2
     val options = BitmapFactory.Options().apply {
         inSampleSize = sample
         inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -101,10 +117,16 @@ internal fun sameShape(width: Int, height: Int, artWidth: Int, artHeight: Int): 
 
 private const val SHAPE_TOLERANCE = 0.01f
 
+/** The longest side a decoded hero art keeps, however long and thin the file is (a card never needs more). */
+internal const val MAX_DECODED_SIDE_PX = 4096
+private const val PLAYS_KEPT = 8
+private const val LOAD_FACTOR = 0.75f
+
 private fun Bitmap.scaledToShorterSide(side: Int): Bitmap {
     val shorter = minOf(width, height)
-    if (shorter <= side) return this
-    val factor = side.toFloat() / shorter
+    val longer = maxOf(width, height)
+    if (shorter <= side && longer <= MAX_DECODED_SIDE_PX) return this
+    val factor = minOf(side.toFloat() / shorter, MAX_DECODED_SIDE_PX.toFloat() / longer)
     val scaled = scale((width * factor).roundToInt().coerceAtLeast(1), (height * factor).roundToInt().coerceAtLeast(1))
     if (scaled !== this) recycle()
     return scaled

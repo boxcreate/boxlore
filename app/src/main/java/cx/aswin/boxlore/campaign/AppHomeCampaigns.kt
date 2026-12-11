@@ -26,7 +26,7 @@ internal class AppHomeCampaigns(
 
     override val presence: StateFlow<CampaignPresence?> get() = campaigns.presence
 
-    override suspend fun markShown(entry: CampaignEntry): Boolean = campaigns.markShown(entry)
+    override suspend fun markShown(entry: CampaignEntry): Boolean = campaigns.markShown(entry) != null
 
     override suspend fun noteHint(event: CampaignHint): Boolean = campaigns.noteHint(event)
 

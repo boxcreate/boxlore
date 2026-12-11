@@ -77,6 +77,10 @@ internal object PromoMotionRules {
     private const val MAIN_CARD_SHARE = 0.9f
 }
 
+/** Whether [settled] is the slide and its animation still has its play to finish. */
+internal fun promoPlayPending(pages: HeroPages, settled: Int, promo: HeroPromo?): Boolean =
+    promo != null && pages.isPromo(settled) && promo.ui.art.animation != null && !promo.plays.played
+
 /** How long [promo]'s animation still has to play, so Marquee stays on it until then; 0 once played or without one. */
 internal fun promoPlayMillis(promo: HeroPromo?): Long {
     if (promo == null || promo.plays.played) return 0L

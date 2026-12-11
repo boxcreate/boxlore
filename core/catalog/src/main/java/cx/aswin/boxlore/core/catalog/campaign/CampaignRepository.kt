@@ -125,15 +125,19 @@ class CampaignRepository(
         mutex.withLock { save(CampaignLifecycle.pageSignal(state(), digest, signal, clock())) }
     }
 
-    /** Marks [entry] of the active campaign as shown; true only the first time per id, rev and entry. */
-    suspend fun markShown(entry: CampaignEntry): Boolean =
+    /**
+     * Marks [entry] of the active campaign as shown. Returns that campaign's key only the first time
+     * per id, rev and entry (null otherwise), so the caller reports the same campaign it marked even
+     * when a boundary changes the active one meanwhile.
+     */
+    suspend fun markShown(entry: CampaignEntry): CampaignSpecKey? =
         mutex.withLock {
-            val key = active.value?.key ?: return@withLock false
+            val key = active.value?.key ?: return@withLock null
             val mark = "${key.id}|${key.rev}|${entry.wire}"
             val state = state()
-            if (mark in state.shown) return@withLock false
-            save(state.copy(shown = state.shown + mark))
-            true
+            if (mark in state.shown) return@withLock null
+            // Reported only once the mark is kept, so a failed save never sends the event twice.
+            key.takeIf { save(state.copy(shown = state.shown + mark)) }
         }
 
     /**

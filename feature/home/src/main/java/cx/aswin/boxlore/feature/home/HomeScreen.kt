@@ -406,6 +406,7 @@ fun HomeRoute(
         LocalHomeDiscoverySections provides discoverySections,
         LocalHeroPromo provides heroPromo,
         LocalHomePill provides homePill,
+        LocalHeroPromoPending provides heroPromoPending(campaign),
     ) {
         HomeScreen(
             uiState = uiState,

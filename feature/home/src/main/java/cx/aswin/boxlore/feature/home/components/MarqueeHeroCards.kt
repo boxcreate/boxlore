@@ -70,6 +70,7 @@ import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.StableHeroList
 import cx.aswin.boxlore.feature.home.campaign.CloseCircle
 import cx.aswin.boxlore.feature.home.campaign.CloseTarget
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -206,14 +207,7 @@ internal fun MarqueeHero(
     // The slide's play length is fixed as the pager settles (or is touched), so its play ending does not restart the wait.
     val playMillis = remember(settled, touches, promo?.plays) { promoPlayMillis(promo) }
     val dwell = marqueePageDwellMillis(items, pages, settled, playMillis)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(rotate, touches, settled, dwell, lifecycle) {
-        if (!rotate) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            delay(dwell)
-            pager.animateScrollToPage((settled + 1) % pages.size)
-        }
-    }
+    MarqueeAutoTurn(pager, pages, settled, rotate, touches, dwell, promo)
     Box(
         modifier.fillMaxWidth().height(heroHeight).clipToBounds().testTag("home_hero_marquee_hero")
             .marqueeTouches(onPress = {
@@ -226,8 +220,9 @@ internal fun MarqueeHero(
             val upNext = marqueeUpNext(items, pages, page)
             val goTo: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
             if (promo != null && pages.isPromo(page)) {
-                // Marquee shows one card at a time: the slide is on screen once the pager settles on it.
-                ReportPromoShown(promo) { pager.settledPage == page }
+                // Marquee shows one card at a time: the slide is on screen once the pager settles on it and
+                // the hero is not scrolled away (it stays composed, pinned in Home's grid).
+                ReportPromoShown(promo) { pager.settledPage == page && onScreen }
                 val cue = remember(promo, pager, page, scroll, halfHeight) {
                     PromoMotionCue(promo.plays, onScreen = { pager.settledPage == page && onScreen }, settled = { !pager.isScrollInProgress })
                 }
@@ -457,3 +452,23 @@ private val MarqueeUpNextStep = 38.dp
 private val MarqueeUpNextLead = 10.dp
 private val MarqueeUpNextShape = RoundedCornerShape(15.dp)
 private val MarqueeShorter = 48.dp
+
+/**
+ * Turns Marquee to its next page [dwell] after it settles or is touched, while [rotate]. A slide whose
+ * play is still to finish keeps the page with it: its animation pauses while Home is covered or not
+ * resumed, so the wait does too, and turning the page never cuts the play short.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun MarqueeAutoTurn(pager: androidx.compose.foundation.pager.PagerState, pages: HeroPages, settled: Int, rotate: Boolean, touches: Int, dwell: Long, promo: HeroPromo?) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val playPending = promoPlayPending(pages, settled, promo)
+    val playWaits = playPending && LocalHomeCovered.current
+    LaunchedEffect(rotate, touches, settled, dwell, lifecycle, playWaits) {
+        if (!rotate || playWaits) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(if (playPending) Lifecycle.State.RESUMED else Lifecycle.State.STARTED) {
+            delay(dwell)
+            pager.animateScrollToPage((settled + 1) % pages.size)
+        }
+    }
+}

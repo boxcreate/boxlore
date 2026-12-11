@@ -33,6 +33,7 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.feature.home.HeroPromo
+import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
@@ -69,7 +70,8 @@ fun HeroCarousel(
     val maxScrolledIndex = rememberHeroSwipeTelemetry(heroItems.list.size)
     val sections = LocalHomeSectionsUiState.current
     // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
-    sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
+    // A slide still decoding (after the process is recreated) is coming, not gone: its place is kept.
+    if (!LocalHeroPromoPending.current) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
     if (style == HeroCardStyle.MARQUEE) {
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return

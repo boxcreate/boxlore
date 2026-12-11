@@ -14,7 +14,7 @@ import kotlinx.serialization.json.doubleOrNull
  * The authoring rules a campaign animation keeps to, read from its Lottie JSON when the campaign arms:
  * a loop of 5 s or less at 60 fps or less, a canvas within the size limit, and only what every phone
  * draws the same way, so no expressions, effects or layer styles, images, text, 3D layers or cameras,
- * and no merge paths. A file that breaks a rule draws its still instead; it never refuses the campaign.
+ * and no merge paths or precomps. A file that breaks a rule draws its still instead; it never refuses the campaign.
  */
 object CampaignLottieRules {
     /** The hero's canvas, at most this long on its longer side (hero art is about 16:9). */
@@ -26,6 +26,7 @@ object CampaignLottieRules {
     const val MAX_FRAME_RATE = 60.0
 
     private const val MILLIS_PER_SECOND = 1_000.0
+    private const val PRECOMP_LAYER = 0
     private const val IMAGE_LAYER = 2
     private const val TEXT_LAYER = 5
     private const val CAMERA_LAYER = 13
@@ -102,6 +103,14 @@ object CampaignLottieRules {
         return last.int("h") != 1 && last["e"] == null
     }
 
+    /**
+     * Whether [text] has a precomp layer. Lottie builds a precomp's layers again for every reference, so a
+     * small file of nested or looping precomps can exhaust memory or the stack when it is drawn; campaign
+     * animations are flat shape layers, and a file with a precomp draws its still.
+     */
+    fun hasPrecomps(text: String): Boolean =
+        (guarded { json.parseToJsonElement(text) } as? JsonObject)?.let { root -> firstMatching(root) { it.code("ty") == PRECOMP_LAYER } != null } ?: true
+
     private fun timingAndCanvasFit(root: JsonObject, maxCanvasPx: Int): Boolean {
         val width = root.int("w") ?: return false
         val height = root.int("h") ?: return false
@@ -128,13 +137,16 @@ object CampaignLottieRules {
      * The first object anywhere in [root] that uses something the rules leave out, or null. Walked with
      * a stack, so a deeply nested file never overflows it.
      */
-    internal fun unsupported(root: JsonElement): JsonObject? {
+    internal fun unsupported(root: JsonElement): JsonObject? = firstMatching(root, ::breaksARule)
+
+    /** The first object anywhere in [root] that [matches], walked with a stack so deep nesting never overflows it. */
+    private fun firstMatching(root: JsonElement, matches: (JsonObject) -> Boolean): JsonObject? {
         val pending = ArrayDeque<JsonElement>().apply { add(root) }
         while (pending.isNotEmpty()) {
             when (val element = pending.removeLast()) {
                 is JsonArray -> pending.addAll(element)
                 is JsonObject -> {
-                    if (breaksARule(element)) return element
+                    if (matches(element)) return element
                     pending.addAll(element.values)
                 }
                 else -> Unit
@@ -145,8 +157,9 @@ object CampaignLottieRules {
 
     private fun breaksARule(item: JsonObject): Boolean {
         val type = item["ty"] as? JsonPrimitive
-        val layerType = item.int("ty")
-        return layerType == IMAGE_LAYER ||
+        val layerType = item.code("ty")
+        return layerType == PRECOMP_LAYER ||
+            layerType == IMAGE_LAYER ||
             layerType == TEXT_LAYER ||
             layerType == CAMERA_LAYER ||
             (type?.isString == true && type.content == MERGE_PATHS) ||
@@ -154,7 +167,7 @@ object CampaignLottieRules {
             (item["x"] as? JsonPrimitive)?.isString == true ||
             !(item["ef"] as? JsonArray).isNullOrEmpty() ||
             !(item["sy"] as? JsonArray).isNullOrEmpty() ||
-            item.int("ddd") == THREE_D ||
+            item.code("ddd") == THREE_D ||
             // An image asset names its file in "p"; everywhere else "p" is a position.
             (item["p"] as? JsonPrimitive)?.isString == true
     }
@@ -164,6 +177,13 @@ object CampaignLottieRules {
         number(key)?.takeIf { it % 1.0 == 0.0 && it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.toInt()
 
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+
+    /**
+     * A whole-number flag or type, also when quoted ("5"), as Lottie's reader accepts it, so a quoted layer
+     * type can't slip past a rule. Sizes and timing stay strict numbers.
+     */
+    private fun JsonObject.code(key: String): Int? =
+        (this[key] as? JsonPrimitive)?.let { value -> if (value.isString) value.content.toIntOrNull() else int(key) }
 
     private inline fun <T> guarded(block: () -> T): T? =
         try {
