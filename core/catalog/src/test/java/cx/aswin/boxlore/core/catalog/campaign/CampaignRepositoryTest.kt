@@ -107,10 +107,21 @@ class CampaignRepositoryTest {
         repository.onAppStarted()
         assertNull(repository.activeCampaign.value, "a short trip away is not a boundary")
 
+        assertEquals(1, repository.boundaries.value.number, "only the first Activity was a boundary")
+
         repository.onAppStopped()
         now += RETURN_MS
         repository.onAppStarted()
         assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals(CampaignBoundary(2, repository.activeCampaign.value), repository.boundaries.value)
+
+        // A boundary that keeps the same campaign is still a new boundary, so Home gets its next chance.
+        val shown = repository.activeCampaign.value
+        repository.onAppStopped()
+        now += RETURN_MS
+        repository.onAppStarted()
+        assertEquals(shown, repository.activeCampaign.value)
+        assertEquals(CampaignBoundary(3, shown), repository.boundaries.value)
     }
 
     @Test

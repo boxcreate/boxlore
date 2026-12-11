@@ -18,7 +18,8 @@ import kotlinx.coroutines.sync.withLock
  * - [runPendingWork] downloads, checks and arms after startup; the caller runs it after the startup
  *   gate. Nothing downloads or arms without an [artDecoder].
  * - Boundaries ([onActivityCreated], [onAppStarted] after [AWAY_BOUNDARY_MS], [applyNow]) are the
- *   only moments [activeCampaign] changes.
+ *   only moments [activeCampaign] changes. Each one is also a new [boundaries] value, even when it
+ *   keeps the same campaign.
  *
  * Every call is suspending and serialized; call it off the main thread.
  */
@@ -37,14 +38,17 @@ class CampaignRepository(
 ) {
     private val mutex = Mutex()
     private var loaded: CampaignState? = null
-    private var boundaries = 0
     private var stoppedAtMs: Long? = null
     private var skipDelay = false
     private val active = MutableStateFlow<ActiveCampaign?>(null)
+    private val boundary = MutableStateFlow(CampaignBoundary(0, null))
     private val preparer = CampaignPreparer(files, source, webViewProbe, events, random, clock, ::save)
 
     /** The campaign shown since the last presentation boundary; null shows the normal wordmark and hero. */
     val activeCampaign: StateFlow<ActiveCampaign?> = active.asStateFlow()
+
+    /** The latest presentation boundary of this process; number 0 until the first one. */
+    val boundaries: StateFlow<CampaignBoundary> = boundary.asStateFlow()
 
     /** Applies one flag read; see [CampaignFlagRead.interpret]. */
     suspend fun onFlagsLoaded(read: CampaignFlagRead) {
@@ -60,7 +64,7 @@ class CampaignRepository(
      * Activity of this process.
      */
     suspend fun onActivityCreated(restoredState: Boolean) {
-        mutex.withLock { if (!restoredState || boundaries == 0) present() }
+        mutex.withLock { if (!restoredState || boundary.value.number == 0) present() }
     }
 
     /** The app went to the background. */
@@ -140,9 +144,10 @@ class CampaignRepository(
 
     /** Sets [activeCampaign] from the stored state; the only place it changes. */
     private fun present() {
-        boundaries++
         val record = state().armed?.takeIf { CampaignLifecycle.showable(it, clock(), versionCode) }
-        active.value = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
+        val campaign = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
+        active.value = campaign
+        boundary.value = CampaignBoundary(boundary.value.number + 1, campaign)
     }
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */
@@ -164,6 +169,12 @@ class CampaignRepository(
         const val HINT_LIMIT: Int = 2
     }
 }
+
+/**
+ * One presentation boundary: its [number] in this process and the [campaign] it shows. A boundary
+ * that keeps the same campaign is still a new value, so entries get their next chance to show.
+ */
+data class CampaignBoundary(val number: Int, val campaign: ActiveCampaign?)
 
 /** What happened to the logo's tap hint; see [CampaignRepository.noteHint]. */
 enum class CampaignHint { SHOWING, TAPPED }
