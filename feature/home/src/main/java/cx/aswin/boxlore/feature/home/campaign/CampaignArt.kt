@@ -71,8 +71,8 @@ object CampaignArtFiles : CampaignLogoDecoder {
         bounds.outWidth > 0 && bounds.outHeight > 0
     } == true
 
-    /** Whether [file]'s precomps reach themselves ([CampaignLottieRules.precompsLoop]); true when it can't be read. */
-    fun precompsLoop(file: File): Boolean = guarded { CampaignLottieRules.precompsLoop(file.readText()) } ?: true
+    /** Whether [file] has a precomp layer ([CampaignLottieRules.hasPrecomps]); true when it can't be read. */
+    fun hasPrecomps(file: File): Boolean = guarded { CampaignLottieRules.hasPrecomps(file.readText()) } ?: true
 
     /**
      * The Lottie file parsed, or null when it doesn't parse. [cacheKey] keeps it in Lottie's memory
@@ -108,8 +108,8 @@ class LottieCampaignArtDecoder : CampaignArtDecoder {
         val animations = arts.mapNotNull { it.lottie }
         val animates = animations.all { asset ->
             val stored = file(asset) ?: return@all false
-            // A precomp that reaches itself would overflow the stack when drawn; check before Lottie parses it.
-            if (CampaignArtFiles.precompsLoop(stored)) return@all false
+            // Precomps can expand without bound when drawn; campaign animations are flat, so check before Lottie parses it.
+            if (CampaignArtFiles.hasPrecomps(stored)) return@all false
             CampaignArtFiles.readAnimation(stored, cacheKey = null)?.let(CampaignLottieLimits::accepts) == true
         }
         return if (animates) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY

@@ -114,8 +114,8 @@ class CampaignRepository(
             val mark = "${key.id}|${key.rev}|${entry.wire}"
             val state = state()
             if (mark in state.shown) return@withLock null
-            save(state.copy(shown = state.shown + mark))
-            key
+            // Reported only once the mark is kept, so a failed save never sends the event twice.
+            key.takeIf { save(state.copy(shown = state.shown + mark)) }
         }
 
     /**

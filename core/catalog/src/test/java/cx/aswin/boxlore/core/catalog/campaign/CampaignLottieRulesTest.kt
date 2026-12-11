@@ -100,9 +100,9 @@ class CampaignLottieRulesTest {
     }
 
     @Test
-    fun aPrecompThatReachesItselfLeavesTheStillButANestedChainPlays() {
-        fun precompLayer(ref: String) = buildJsonObject {
-            put("ty", 0)
+    fun precompsAndQuotedLayerTypesLeaveTheStill() {
+        fun precompLayer(ref: String, type: JsonElement = JsonPrimitive(0)) = buildJsonObject {
+            put("ty", type)
             put("refId", ref)
             put("ks", buildJsonObject {})
         }
@@ -110,13 +110,17 @@ class CampaignLottieRulesTest {
             put("id", id)
             put("layers", buildJsonArray { refs.forEach { ref -> add(precompLayer(ref)) } })
         }
-        fun withPrecomps(rootRef: String, vararg precomps: JsonObject) = with(
+        fun withPrecomps(root: JsonObject, vararg precomps: JsonObject) = with(
             "assets" to buildJsonArray { precomps.forEach(::add) },
-            "layers" to buildJsonArray { add(precompLayer(rootRef)) },
+            "layers" to buildJsonArray { add(root) },
         )
-        assertFalse(accepts(withPrecomps("self", precomp("self", "self"))), "a precomp that holds itself")
-        assertFalse(accepts(withPrecomps("a", precomp("a", "b"), precomp("b", "a"))), "two precomps that hold each other")
-        assertTrue(accepts(withPrecomps("a", precomp("a", "b"), precomp("b"))), "a chain without a loop")
+        // Lottie builds a precomp again for every reference: a loop overflows the stack and a doubling chain exhausts memory.
+        assertFalse(accepts(withPrecomps(precompLayer("self"), precomp("self", "self"))), "a precomp that holds itself")
+        assertFalse(accepts(withPrecomps(precompLayer("a"), precomp("a", "b", "b"), precomp("b"))), "a chain that doubles")
+        assertFalse(accepts(withPrecomps(precompLayer("a", JsonPrimitive("0")), precomp("a"))), "a quoted precomp type, as Lottie reads it")
+        assertFalse(accepts(layer { put("ty", JsonPrimitive("5")) }), "a quoted text layer")
+        assertTrue(CampaignLottieRules.hasPrecomps(withPrecomps(precompLayer("a"), precomp("a")).toString()))
+        assertFalse(CampaignLottieRules.hasPrecomps(good.toString()))
     }
 
     @Test

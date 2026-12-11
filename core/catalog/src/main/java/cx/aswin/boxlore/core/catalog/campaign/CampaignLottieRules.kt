@@ -13,7 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
  * The authoring rules a campaign animation keeps to, read from its Lottie JSON when the campaign arms:
  * a loop of 5 s or less at 60 fps or less, a canvas within the size limit, and only what every phone
  * draws the same way, so no expressions, effects or layer styles, images, text, 3D layers or cameras,
- * and no merge paths. A file that breaks a rule draws its still instead; it never refuses the campaign.
+ * and no merge paths or precomps. A file that breaks a rule draws its still instead; it never refuses the campaign.
  */
 object CampaignLottieRules {
     /** The hero's canvas, at most this long on its longer side (hero art is about 16:9). */
@@ -28,8 +28,6 @@ object CampaignLottieRules {
     private const val CAMERA_LAYER = 13
     private const val MERGE_PATHS = "mm"
     private const val THREE_D = 1
-    private const val GREY = 1
-    private const val BLACK = 2
 
     private val json = Json { isLenient = false }
 
@@ -42,52 +40,16 @@ object CampaignLottieRules {
     /** Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way. */
     fun accepts(text: String, maxCanvasPx: Int): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
-        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null && !precompsLoop(root)
+        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
     }
 
     /**
-     * Whether a precomp reaches itself through its layers (directly or through other precomps).
-     * Lottie builds each referenced precomp's layers recursively, so a loop overflows the stack when
-     * the animation is drawn; such a file draws its still.
+     * Whether [text] has a precomp layer. Lottie builds a precomp's layers again for every reference, so a
+     * small file of nested or looping precomps can exhaust memory or the stack when it is drawn; campaign
+     * animations are flat shape layers, and a file with a precomp draws its still.
      */
-    fun precompsLoop(text: String): Boolean = (guarded { json.parseToJsonElement(text) } as? JsonObject)?.let(::precompsLoop) ?: true
-
-    private fun precompsLoop(root: JsonObject): Boolean {
-        val precomps = (root["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-            .mapNotNull { asset -> (asset["id"] as? JsonPrimitive)?.content?.let { id -> id to refsOf(asset["layers"]) } }
-            .toMap()
-        // Depth-first with an explicit stack; GREY marks a precomp still being walked, so meeting it again is a loop.
-        val colour = HashMap<String, Int>()
-        val stack = ArrayDeque<Pair<String, Iterator<String>>>()
-        for (start in refsOf(root["layers"]) + precomps.keys) {
-            if (colour[start] != null) continue
-            colour[start] = GREY
-            stack.addLast(start to precomps[start].orEmpty().iterator())
-            while (stack.isNotEmpty()) {
-                val (id, next) = stack.last()
-                if (!next.hasNext()) {
-                    colour[id] = BLACK
-                    stack.removeLast()
-                    continue
-                }
-                val ref = next.next()
-                when (colour[ref]) {
-                    GREY -> return true
-                    null -> {
-                        colour[ref] = GREY
-                        stack.addLast(ref to precomps[ref].orEmpty().iterator())
-                    }
-                }
-            }
-        }
-        return false
-    }
-
-    /** The precomp ids that [layers] (a layers array) reference. */
-    private fun refsOf(layers: JsonElement?): List<String> =
-        (layers as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-            .filter { it.int("ty") == PRECOMP_LAYER }
-            .mapNotNull { (it["refId"] as? JsonPrimitive)?.content }
+    fun hasPrecomps(text: String): Boolean =
+        (guarded { json.parseToJsonElement(text) } as? JsonObject)?.let { root -> firstMatching(root) { it.code("ty") == PRECOMP_LAYER } != null } ?: true
 
     private fun timingAndCanvasFit(root: JsonObject, maxCanvasPx: Int): Boolean {
         val width = root.int("w") ?: return false
@@ -115,13 +77,16 @@ object CampaignLottieRules {
      * The first object anywhere in [root] that uses something the rules leave out, or null. Walked with
      * a stack, so a deeply nested file never overflows it.
      */
-    internal fun unsupported(root: JsonElement): JsonObject? {
+    internal fun unsupported(root: JsonElement): JsonObject? = firstMatching(root, ::breaksARule)
+
+    /** The first object anywhere in [root] that [matches], walked with a stack so deep nesting never overflows it. */
+    private fun firstMatching(root: JsonElement, matches: (JsonObject) -> Boolean): JsonObject? {
         val pending = ArrayDeque<JsonElement>().apply { add(root) }
         while (pending.isNotEmpty()) {
             when (val element = pending.removeLast()) {
                 is JsonArray -> pending.addAll(element)
                 is JsonObject -> {
-                    if (breaksARule(element)) return element
+                    if (matches(element)) return element
                     pending.addAll(element.values)
                 }
                 else -> Unit
@@ -132,8 +97,9 @@ object CampaignLottieRules {
 
     private fun breaksARule(item: JsonObject): Boolean {
         val type = item["ty"] as? JsonPrimitive
-        val layerType = item.int("ty")
-        return layerType == IMAGE_LAYER ||
+        val layerType = item.code("ty")
+        return layerType == PRECOMP_LAYER ||
+            layerType == IMAGE_LAYER ||
             layerType == TEXT_LAYER ||
             layerType == CAMERA_LAYER ||
             (type?.isString == true && type.content == MERGE_PATHS) ||
@@ -141,7 +107,7 @@ object CampaignLottieRules {
             (item["x"] as? JsonPrimitive)?.isString == true ||
             !(item["ef"] as? JsonArray).isNullOrEmpty() ||
             !(item["sy"] as? JsonArray).isNullOrEmpty() ||
-            item.int("ddd") == THREE_D ||
+            item.code("ddd") == THREE_D ||
             // An image asset names its file in "p"; everywhere else "p" is a position.
             (item["p"] as? JsonPrimitive)?.isString == true
     }
@@ -151,6 +117,13 @@ object CampaignLottieRules {
         number(key)?.takeIf { it % 1.0 == 0.0 && it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.toInt()
 
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+
+    /**
+     * A whole-number flag or type, also when quoted ("5"), as Lottie's reader accepts it, so a quoted layer
+     * type can't slip past a rule. Sizes and timing stay strict numbers.
+     */
+    private fun JsonObject.code(key: String): Int? =
+        (this[key] as? JsonPrimitive)?.let { value -> if (value.isString) value.content.toIntOrNull() else int(key) }
 
     private inline fun <T> guarded(block: () -> T): T? =
         try {
