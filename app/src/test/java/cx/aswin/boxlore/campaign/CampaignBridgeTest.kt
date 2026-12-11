@@ -304,17 +304,20 @@ class CampaignBridgeTest {
     }
 
     @Test
-    fun `a plain page never gets the bridge and shows once it has loaded, with the same failure states`() {
+    fun `a plain page never gets the bridge and shows once it has loaded and named itself, with the same failure states`() {
         val scope = TestScope(StandardTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Application>()
         val events = RecordingCampaignEvents()
         val pages = FakeCampaignPages()
-        val session = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events) { now }
+        // Written without the trailing slash; the host redirects it to PLAIN_PAGE.
+        val session = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE.removeSuffix("/")), pages, scope, events) { now }
         session.attach(context)
         session.start(online = true)
         val page = pages.created.single()
         assertFalse(page.bridged)
 
+        page.url = PLAIN_PAGE
+        page.declaredUrl = PLAIN_PAGE
         page.listener.onMainFrameStarted()
         page.hello()
         page.ready()
@@ -336,6 +339,40 @@ class CampaignBridgeTest {
         scope.runCurrent()
         assertEquals(CampaignPageStatus.ERROR, session.state.value)
         assertEquals(listOf(CampaignFailure.OFFLINE), events.failures)
+    }
+
+    @Test
+    fun `a plain page that ends up elsewhere or doesn't name itself never shows`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val events = RecordingCampaignEvents()
+        val pages = FakeCampaignPages()
+        val session = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events) { now }
+        session.attach(context)
+        session.start(online = true)
+        val page = pages.created.single()
+
+        // Finished somewhere else, even a page that names itself as the campaign's.
+        page.url = "https://boxlore.in/c/ipl-2027/"
+        page.declaredUrl = PLAIN_PAGE
+        page.listener.onMainFrameFinished()
+        assertEquals(CampaignPageStatus.LOADING, session.state.value)
+        scope.advanceTimeBy(CampaignPageSession.HANDSHAKE_TIMEOUT_MS + 1)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.ERROR, session.state.value)
+        assertEquals(listOf(CampaignFailure.NO_HANDSHAKE), events.failures)
+
+        // On its own address, but the document is the web player's answer to an unknown path.
+        session.retry(context, online = true)
+        page.declaredUrl = null
+        page.listener.onMainFrameFinished()
+        assertEquals(CampaignPageStatus.UNAVAILABLE, session.state.value)
+        session.retry(context, online = true)
+        page.declaredUrl = "https://boxlore.in/"
+        page.listener.onMainFrameFinished()
+        assertEquals(CampaignPageStatus.UNAVAILABLE, session.state.value)
+        assertEquals(listOf(CampaignPageSignal.MISSING, CampaignPageSignal.MISSING), events.signals)
+        assertEquals(listOf(CampaignFailure.NO_HANDSHAKE), events.failures)
     }
 
     @Test

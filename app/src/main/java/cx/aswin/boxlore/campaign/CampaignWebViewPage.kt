@@ -23,6 +23,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import cx.aswin.boxlore.BuildConfig
 import java.io.InputStream
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Builds the real campaign page: a locked-down [CampaignWebView] ([CampaignWebViewSettings]) inside a
@@ -106,6 +108,16 @@ internal object CampaignWebViewPage : CampaignPageFactory {
 private fun openAppFont(context: Context): InputStream =
     context.resources.openRawResource(cx.aswin.boxlore.core.designsystem.R.font.google_sans_flex_variable)
 
+/** Reads the address the document names as its own: `og:url`, else `<link rel="canonical">`. */
+private const val DECLARED_URL_SCRIPT =
+    "(function(){var m=document.querySelector('meta[property=\"og:url\"]');" +
+        "var l=document.querySelector('link[rel=\"canonical\"]');" +
+        "return (m&&m.getAttribute('content'))||(l&&l.href)||null;})()"
+
+/** The address in an `evaluateJavascript` [result] (a JSON value); null for anything but a string. */
+internal fun declaredUrlFrom(result: String?): String? =
+    runCatching { (Json.parseToJsonElement(result.orEmpty()) as? JsonPrimitive)?.takeIf { it.isString }?.content }.getOrNull()
+
 /** The document-start script: the environment as a JSON literal, then the shell that reads it. */
 internal fun shellScript(environment: String, shell: String): String = "window.__boxloreCampaignEnvironment=$environment;\n$shell"
 
@@ -141,6 +153,10 @@ internal class WebViewCampaignPage(
     }
 
     override fun currentUrl(): String? = webView.url
+
+    override fun readDeclaredUrl(onResult: (String?) -> Unit) {
+        webView.evaluateJavascript(DECLARED_URL_SCRIPT) { onResult(declaredUrlFrom(it)) }
+    }
 
     override fun allowImages() {
         webView.settings.blockNetworkImage = false
