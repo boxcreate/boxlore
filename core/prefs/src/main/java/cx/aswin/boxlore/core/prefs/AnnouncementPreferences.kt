@@ -73,7 +73,12 @@ internal class AnnouncementPreferences(
                 writeSlot(pref, announcement)
                 pref.remove(AnnouncementKeys.SLOT_SHOWN_SESSION)
             } else {
-                writeQueued(pref, AnnouncementQueue.enqueue(readQueued(pref), announcement, readDone(pref), nowMs))
+                val queued = readQueued(pref)
+                val after = AnnouncementQueue.enqueue(queued, announcement, readDone(pref), nowMs)
+                writeQueued(pref, after)
+                // Messages that ended and left with this arrival stay away if resent, as pruning keeps them.
+                val left = queued.mapNotNull { it.schedule?.messageId } - after.mapNotNull { it.schedule?.messageId }.toSet()
+                if (left.isNotEmpty()) rememberDone(pref, left)
             }
             dropOldestPastLimit(pref)
         }

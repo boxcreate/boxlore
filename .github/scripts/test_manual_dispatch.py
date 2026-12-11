@@ -81,6 +81,9 @@ class ManualDispatchTest(unittest.TestCase):
         only_id = sender.notification_plan(args("--dry-run", "true", "--type", "push", "--schedule", "winter:tip-1,,,"), now=now)["data"]
         self.assertEqual("winter:tip-1", only_id["message_id"])
         self.assertFalse({"starts_at", "ends_at", "max_shows"} & set(only_id))
+        # The workflow passes it as one argument, so an id starting with a hyphen still parses.
+        hyphen = sender.notification_plan(args("--dry-run", "true", "--type", "push", "--schedule=-winter,,,"), now=now)["data"]
+        self.assertEqual("-winter", hyphen["message_id"])
         for extra, message in (
             (("--max-shows", "2"), "Add a message_id"),
             (("--message-id", "has space"), "message_id takes"),

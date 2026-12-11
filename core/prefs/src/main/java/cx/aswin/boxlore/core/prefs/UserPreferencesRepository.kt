@@ -151,20 +151,9 @@ class UserPreferencesRepository(context: Context,) {
 
     val regionStream: Flow<String> =
         dataStore.data
-            .catch { exception ->
-                if (exception is IOException) {
-                    emit(emptyPreferences())
-                } else {
-                    throw exception
-                }
-            }.map { preferences ->
-                val stored = preferences[Keys.REGION]
-                if (stored != null) {
-                    normalizeRegionCode(stored)
-                } else {
-                    ContentRegions.localeDefaultRegion(deviceCountry())
-                }
-            }.distinctUntilChanged()
+            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+            .map { prefs -> prefs[Keys.REGION]?.let(::normalizeRegionCode) ?: ContentRegions.localeDefaultRegion(deviceCountry()) }
+            .distinctUntilChanged()
 
     val contentLanguagesStream: Flow<List<String>> =
         dataStore.data

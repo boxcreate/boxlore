@@ -302,7 +302,7 @@ jobs:
           python .github/scripts/manual_dispatch.py \
             --release-url "$RELEASE_URL" --presentation "$PRESENTATION" --tone "$TONE" --image-style "$IMAGE_STYLE" --style "$MESSAGE_STYLE" \
             --release-alert "$RELEASE_ALERT" --include-play "$INCLUDE_PLAY" \
-            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" --schedule "$MESSAGE_SCHEDULE" \
+            --release-version-code "$RELEASE_VERSION_CODE" --approval-digest "$APPROVAL_DIGEST" --schedule="$MESSAGE_SCHEDULE" \
             --title "$NOTIFICATION_TITLE" \
             --body "$NOTIFICATION_BODY" \
             --type "$NOTIFICATION_TYPE" \
