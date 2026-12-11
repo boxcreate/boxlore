@@ -52,7 +52,7 @@
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (an announcement while driving, else a notification), never after Android Auto opened boxlore; `boxlore_android_auto_tip` isn't backed up.
 - `SupportPushTopicSync` syncs support topics on each conversation refresh. A reply push opens `feedback?thread=<id>`, closing any tablet detail first.
 - `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
-- `campaign/` opens the active campaign's `boxlore.in` page full-window via `openCampaignPage` only (route `campaign/{campaignId}`; without a web view, the browser). Only the page and its `#` links load; share links open the show or episode, other links go outside.
+- `campaign/` opens the active campaign's `boxlore.in` page full-window via `openCampaignPage` only (route `campaign/{campaignId}`; no web view: the browser). Only the page and its `#` links load; share links open the show or episode, other links go outside.
 - Only `/c/<id>/` pages get the `BoxloreCampaign` bridge (origin-locked, `hello` handshake, actions after real taps) and `shell.js`; others get the app's bar and safe area, showing once their `og:url` or canonical link names them. `CampaignPageSession` keeps one page through resizing and recreation.
 
 ## In-app updates
