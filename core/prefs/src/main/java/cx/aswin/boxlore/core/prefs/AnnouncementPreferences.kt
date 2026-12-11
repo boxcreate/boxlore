@@ -40,6 +40,7 @@ internal class AnnouncementPreferences(
         val TEST_ONLY = booleanPreferencesKey("announcement_test_only")
         val RELEASE_CODE = longPreferencesKey("announcement_release_code")
         val RELEASE_URL = stringPreferencesKey("announcement_release_url")
+        val STYLE = stringPreferencesKey("announcement_style")
     }
 
     val activeAnnouncementStream: Flow<Announcement?> =
@@ -66,6 +67,7 @@ internal class AnnouncementPreferences(
                         testOnly = pref[AnnouncementKeys.TEST_ONLY] ?: false,
                         releaseVersionCode = pref[AnnouncementKeys.RELEASE_CODE] ?: 0,
                         releaseUrl = pref[AnnouncementKeys.RELEASE_URL],
+                        style = pref[AnnouncementKeys.STYLE],
                     )
                 } else {
                     null
@@ -102,6 +104,7 @@ internal class AnnouncementPreferences(
             it[AnnouncementKeys.TEST_ONLY] = announcement.testOnly
             it[AnnouncementKeys.RELEASE_CODE] = announcement.releaseVersionCode
             announcement.releaseUrl?.let { url -> it[AnnouncementKeys.RELEASE_URL] = url } ?: it.remove(AnnouncementKeys.RELEASE_URL)
+            announcement.style?.let { style -> it[AnnouncementKeys.STYLE] = style } ?: it.remove(AnnouncementKeys.STYLE)
         }
     }
 
@@ -123,6 +126,7 @@ internal class AnnouncementPreferences(
             pref.remove(AnnouncementKeys.TEST_ONLY)
             pref.remove(AnnouncementKeys.RELEASE_CODE)
             pref.remove(AnnouncementKeys.RELEASE_URL)
+            pref.remove(AnnouncementKeys.STYLE)
         }
     }
 }

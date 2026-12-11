@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 
 TOPIC_PAYLOAD_LIMIT = 2048  # FCM counts UTF-8 data keys and values for topics.
 AUDIENCES = ("all_users", "debug_users", "prod_users", "test_users", "direct_users")
+# The optional in-app message type. Blank leaves it to the category; builds that predate it ignore it.
+STYLES = ("question", "tip", "important", "update", "general")
 # A link's own scheme (https:, boxlore:). A colon after the screen's name, as in feedback?source=wear:dec, is not one.
 LINK_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 
@@ -63,6 +65,12 @@ def notification_plan(args):
     for field in ("route", "image"):
         if getattr(args, field, ""):
             data[field] = getattr(args, field)
+    # Sent only when chosen, so messages without it keep their payload and approval digest.
+    style = getattr(args, "style", "")
+    if style:
+        if style not in STYLES:
+            raise ValueError("Choose a supported style, or leave it blank to let the category decide")
+        data["style"] = style
     for field, choices, default in (
         ("presentation", ("compact", "fullscreen"), "compact"),
         ("tone", ("primary", "secondary", "tertiary", "error"), "primary"),
@@ -178,7 +186,7 @@ def argument_parser():
         ("dry-run", "false"), ("test-mode", "false"), ("preview-only", "false"),
         ("preview-output", ""), ("collapse-key", ""), ("sound", "default"),
         ("presentation", "compact"), ("tone", "primary"), ("image-style", "banner"),
-        ("release-url", ""), ("release-alert", "false"), ("include-play", "false"), ("release-version-code", "0"), ("approval-digest", ""),
+        ("style", ""), ("release-url", ""), ("release-alert", "false"), ("include-play", "false"), ("release-version-code", "0"), ("approval-digest", ""),
         ("action-label", "View"), ("show-action-in-push", "true"),
         ("show-action-in-app", "true"), ("category", "ANNOUNCEMENT"),
     ):

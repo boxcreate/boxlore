@@ -2,6 +2,7 @@ package cx.aswin.boxlore.fcm
 
 import cx.aswin.boxlore.core.model.EpisodeRecipeId
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
+import cx.aswin.boxlore.ui.announcement.announcementStyleKey
 
 /**
  * Parsed FCM payload data configuration.
@@ -34,6 +35,8 @@ data class ParsedFcmNotification(
     val testOnly: Boolean = false,
     val releaseVersionCode: Long = 0,
     val releaseUrl: String? = null,
+    /** The optional message type (`style`); builds that predate it ignore the key. */
+    val style: String? = null,
 )
 
 /** The listener-language text an announcement push falls back to when it leaves its own out. */
@@ -127,6 +130,7 @@ object FcmPayloadParser {
             testOnly = data["test_mode"] == "true",
             releaseVersionCode = data["release_version_code"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0,
             releaseUrl = data["release_url"],
+            style = announcementStyleKey(data["style"]),
         )
     }
 

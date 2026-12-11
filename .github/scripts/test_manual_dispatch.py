@@ -58,6 +58,15 @@ class ManualDispatchTest(unittest.TestCase):
         self.assertEqual(plan["data"]["route"], "boxlore://podcast/123")
         self.assertIn("image", plan["data"])
 
+    def test_style_is_optional_validated_and_sent_only_when_chosen(self):
+        plain = sender.notification_plan(args())
+        self.assertNotIn("style", plain["data"])
+        for style in sender.STYLES:
+            with self.subTest(style=style):
+                self.assertEqual(style, sender.notification_plan(args("--style", style))["data"]["style"])
+        with self.assertRaisesRegex(ValueError, "supported style"):
+            sender.notification_plan(args("--style", "poll"))
+
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()
         arguments.body = "é" * 1100

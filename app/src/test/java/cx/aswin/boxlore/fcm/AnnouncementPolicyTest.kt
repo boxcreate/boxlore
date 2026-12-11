@@ -5,6 +5,7 @@ import cx.aswin.boxlore.ui.announcement.AnnouncementActionKind
 import cx.aswin.boxlore.ui.announcement.announcementActions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -42,8 +43,12 @@ class AnnouncementPolicyTest {
     @Test fun `legacy payload defaults to compact and new payload preserves exact presentation`() {
         val old = FcmPayloadParser.parse(mapOf("title" to "News", "body" to "Exact text"), PushTextFallbacks("", "", ""))
         assertEquals("compact", old.presentation)
-        val current = FcmPayloadParser.parse(mapOf("presentation" to "fullscreen", "tone" to "tertiary", "release_alert" to "false", "include_play" to "true", "test_mode" to "true"), PushTextFallbacks("", "", ""))
+        assertNull(old.style, "Without a style the type comes from the category")
+        val current = FcmPayloadParser.parse(mapOf("presentation" to "fullscreen", "tone" to "tertiary", "release_alert" to "false", "include_play" to "true", "test_mode" to "true", "style" to " Question "), PushTextFallbacks("", "", ""))
         assertEquals("fullscreen", current.presentation)
+        assertEquals("question", current.style)
+        assertEquals("question", current.toAnnouncement().style)
+        assertNull(FcmPayloadParser.parse(mapOf("style" to "poll"), PushTextFallbacks("", "", "")).style, "An unknown style is ignored")
         assertFalse(current.releaseAlert!!)
         assertTrue(current.includePlay)
         assertTrue(current.testOnly)
