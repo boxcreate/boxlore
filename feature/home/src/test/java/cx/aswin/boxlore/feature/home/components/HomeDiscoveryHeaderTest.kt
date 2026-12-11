@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsCricket
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,8 @@ class HomeDiscoveryHeaderTest {
         val dynamic: Boolean = false,
         val surface: String = SurfaceStyles.CLASSIC_DYNAMIC,
         val daypart: ContentDaypart = ContentDaypart.AFTERNOON,
+        /** A still icon in place of the mark, as a server section's header may send. */
+        val stillIcon: Boolean = false,
     )
 
     private val scenario = mutableStateOf(Scenario())
@@ -220,8 +223,34 @@ class HomeDiscoveryHeaderTest {
         }
     }
 
-    private fun markPixels(): List<Int> {
-        val bounds = composeRule.onNodeWithTag("home_daypart_mark").fetchSemanticsNode().boundsInRoot
+    @Test fun `a still icon sits where the mark does, at its size, and never moves`() {
+        composeRule.mainClock.autoAdvance = false
+        scenario.value = Scenario(chapter = HomeDiscoveryChapter.MOMENT, daypart = ContentDaypart.EVENING)
+        render()
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        val markBounds = composeRule.onNodeWithTag("home_daypart_mark").fetchSemanticsNode().boundsInRoot
+        val titleBounds = composeRule.onNodeWithText(title()).fetchSemanticsNode().boundsInRoot
+
+        scenario.value = scenario.value.copy(stillIcon = true)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_daypart_mark").assertDoesNotExist()
+        val iconBounds = composeRule.onNodeWithTag("home_section_icon", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(markBounds, iconBounds)
+        assertEquals(titleBounds, composeRule.onNodeWithText(title()).fetchSemanticsNode().boundsInRoot)
+        val before = pixels("home_section_icon")
+        assertTrue("the icon draws", before.toSet().size > 1)
+        composeRule.mainClock.advanceTimeBy(2_400)
+        composeRule.waitForIdle()
+        assertEquals("a still icon never animates", before, pixels("home_section_icon"))
+    }
+
+    private fun markPixels(): List<Int> = pixels("home_daypart_mark")
+
+    private fun pixels(tag: String): List<Int> {
+        val bounds = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         var pixels = emptyList<Int>()
         composeRule.runOnIdle {
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -309,7 +338,12 @@ class HomeDiscoveryHeaderTest {
                             seeAllContentDescription = description(),
                             onSeeAllClick = { clicks++ },
                             chapter = value.chapter,
-                            daypart = if (value.chapter == HomeDiscoveryChapter.MOMENT) value.daypart else null,
+                            leading =
+                            when {
+                                value.chapter != HomeDiscoveryChapter.MOMENT -> null
+                                value.stillIcon -> HomeHeaderLeading.Still(Icons.Rounded.SportsCricket)
+                                else -> HomeHeaderLeading.Mark(value.daypart)
+                            },
                             modifier = Modifier.offset(y = headerTop.value).width(value.width)
                                 .onSizeChanged { headerHeight = it.height }.testTag("header"),
                         )

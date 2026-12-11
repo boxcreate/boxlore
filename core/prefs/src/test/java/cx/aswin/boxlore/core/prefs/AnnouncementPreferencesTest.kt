@@ -158,6 +158,19 @@ class AnnouncementPreferencesTest {
         repository.finishAnnouncement(spring)
         repository.setAnnouncement(message("spring", at = 60L), nowMs = 60L)
         assertEquals(listOf("Message autumn", "New slot"), queuedTitles())
+
+        // A correction that has already ended takes its waiting copy away, for good.
+        val autumnEnded = message("autumn", at = 70L).let { it.copy(schedule = it.schedule!!.copy(endsAtMs = 65L)) }
+        repository.setAnnouncement(autumnEnded, nowMs = 70L)
+        repository.setAnnouncement(message("autumn", at = 72L), nowMs = 72L)
+        assertEquals(listOf("New slot"), queuedTitles())
+
+        // An ended message another arrival cleans up is remembered too, so a resend without dates stays away.
+        val brief = message("brief", at = 90L).let { it.copy(schedule = it.schedule!!.copy(endsAtMs = 95L)) }
+        repository.setAnnouncement(brief, nowMs = 90L)
+        repository.setAnnouncement(message("next", at = 96L), nowMs = 96L)
+        repository.setAnnouncement(message("brief", at = 97L), nowMs = 97L)
+        assertEquals(listOf("New slot", "Message next"), queuedTitles())
     }
 
     @Test

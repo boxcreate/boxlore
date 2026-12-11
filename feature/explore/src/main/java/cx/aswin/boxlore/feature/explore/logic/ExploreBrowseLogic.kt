@@ -1,15 +1,41 @@
 package cx.aswin.boxlore.feature.explore.logic
 
+import androidx.annotation.StringRes
 import cx.aswin.boxlore.core.catalog.content.CuratedMoods
+import cx.aswin.boxlore.core.catalog.content.SectionRowStrings
+import cx.aswin.boxlore.core.catalog.homesection.HomeSection
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+
+/**
+ * One For you chip: its collection ([vibeId]), the app's translated title ([titleRes]) or the
+ * English one the server sent ([titleFallback]), and the icon name a server row carries.
+ */
+data class ExploreMoodChip(
+    val vibeId: String,
+    @StringRes val titleRes: Int?,
+    val titleFallback: String,
+    val iconName: String? = null,
+)
 
 /**
  * Pure Explore browse helpers extracted from [cx.aswin.boxlore.feature.explore.ExploreViewModel].
  */
 object ExploreBrowseLogic {
-    /** Mood chips for For You — same catalog as Home daypart rails, time-sorted. */
-    fun vibesForHour(hourOfDay: Int): List<Pair<String, String>> = CuratedMoods.forHourOfDay(hourOfDay).map { it.id to it.title }
+    /**
+     * For you's mood chips, one per collection. With Home's stored section from boxlore's server
+     * ([section]), the rows Home draws lead, in Home's order, so Home's See all lands on chips that
+     * match its rows; then the curated moods, the current time of day first, as Home's built-in
+     * rows and Android Auto use them.
+     */
+    fun moodChips(hourOfDay: Int, section: HomeSection? = null): List<ExploreMoodChip> {
+        val sectionChips =
+            section?.drawableRows().orEmpty().map { row ->
+                ExploreMoodChip(row.vibe, SectionRowStrings.forKey(row.titleKey), row.titleFallback, row.icon?.name)
+            }
+        val moodChips = CuratedMoods.forHourOfDay(hourOfDay).map { mood -> ExploreMoodChip(mood.id, mood.titleRes, mood.title) }
+        return (sectionChips + moodChips).distinctBy(ExploreMoodChip::vibeId)
+    }
 
     fun filterPodcastsBySubstring(query: String, podcasts: Collection<Podcast>): List<Podcast> {
         val trimmed = query.trim()

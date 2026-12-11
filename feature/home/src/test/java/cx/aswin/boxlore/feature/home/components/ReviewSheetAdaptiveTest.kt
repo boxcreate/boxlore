@@ -27,6 +27,7 @@ import cx.aswin.boxlore.core.designsystem.components.PromptSheetGate
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.feature.home.PostReviewHost
 import cx.aswin.boxlore.feature.home.ReviewPromptHost
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,7 +83,7 @@ class ReviewSheetAdaptiveTest {
                         Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
                             CompositionLocalProvider(LocalMessageSheetUp provides messageUp.value, LocalPromptSheetGate provides gate) {
                                 if (thanks.value) {
-                                    PostReviewSheet(onDismissRequest = { dismissals++ }, onNavigateToFeedback = {})
+                                    PostReviewHost(show = true, onDismissRequest = { dismissals++ }, onNavigateToFeedback = {})
                                 } else {
                                     ReviewPromptHost(
                                         show = showPrompt.value,
@@ -127,7 +128,14 @@ class ReviewSheetAdaptiveTest {
         assertTrue(gate.promptUp)
         assertEquals(1, displays)
 
-        compose.runOnIdle { showPrompt.value = false }
+        // Choosing Review swaps the prompt for its follow-up, which keeps holding the next message.
+        compose.runOnIdle { thanks.value = true }
+        compose.waitForIdle()
+        assertTrue("The follow-up holds the next message too", gate.promptUp)
+        compose.runOnIdle {
+            thanks.value = false
+            showPrompt.value = false
+        }
         compose.waitForIdle()
         assertFalse(gate.promptUp)
         assertEquals(1, displays)

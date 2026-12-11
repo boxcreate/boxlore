@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
@@ -77,7 +79,10 @@ fun InAppAnnouncementDialog(
         AnalyticsHelper.trackInAppAnnouncementAction(announcement.category, hasImage, kind.name.lowercase(), ref)
         onAction(route)
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(AnnouncementQueue.key(announcement), viewSession) {
+        // A card composed while boxlore is in the background counts as seen only once it can be.
+        lifecycle.withStarted {}
         if (recordView()) AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.

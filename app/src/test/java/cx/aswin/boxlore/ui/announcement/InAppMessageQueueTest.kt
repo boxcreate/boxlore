@@ -240,6 +240,21 @@ class InAppMessageQueueTest {
     }
 
     @Test
+    fun `a message that arrives while boxlore is in the background counts as seen only once boxlore is back`() {
+        compose.setContent { Host() }
+        compose.waitForIdle()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.runOnIdle { queue.value = listOf(message("late", at = 1)) }
+        compose.waitForIdle()
+        assertEquals(0, viewed("late"))
+        assertEquals(0, queue.value!!.single().schedule!!.shows)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertEquals(1, viewed("late"))
+        assertEquals(1, queue.value!!.single().schedule!!.shows)
+    }
+
+    @Test
     fun `the card on screen stays up and counts one view while the window crosses every gate both ways`() {
         // "later" arrived first but starts later, so "first" is up, then the slot's message.
         queue.value = listOf(message("later", at = 1, startsAt = 50_000), message("first", at = 2), slot(at = 3))

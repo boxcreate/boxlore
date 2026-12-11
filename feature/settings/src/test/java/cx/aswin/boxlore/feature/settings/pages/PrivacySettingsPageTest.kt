@@ -10,13 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -31,7 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Privacy's panels are solid and the same at every size; the page keeps its place through resizes. */
+/** Privacy's panels are solid and the same at every size; the page keeps its place and its policy link through resizes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class, qualifiers = "w1400dp-h1400dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -74,5 +78,31 @@ class PrivacySettingsPageTest {
         compose.runOnIdle { window.value = BoxloreTestWindows.TABLET }
         compose.onAllNodesWithTag(PRIVACY_PROMISE_PILL_TAG).onFirst().performScrollTo()
         assertEquals(phonePill, pill())
+    }
+
+    @Test fun `the full privacy policy link opens boxlore's policy before and after resizes`() {
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        val opened = mutableListOf<String>()
+        val links = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        compose.setContent {
+            val size = window.value
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides size, LocalUriHandler provides links) {
+                Box(Modifier.width(size.widthDp.dp).height(size.heightDp.dp)) {
+                    BoxLoreTheme(dynamicColor = false) {
+                        PrivacySettingsPage("test-deletion-id", false, PrivacySettingsActions({}, {}, {}, {}, {}), {})
+                    }
+                }
+            }
+        }
+        val sizes = listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)
+        for (size in sizes) {
+            compose.runOnIdle { window.value = size }
+            compose.onNodeWithTag(PRIVACY_FULL_POLICY_TAG).performScrollTo().performClick()
+        }
+        compose.runOnIdle { assertEquals(sizes.map { "https://boxlore.in/privacy/" }, opened) }
     }
 }

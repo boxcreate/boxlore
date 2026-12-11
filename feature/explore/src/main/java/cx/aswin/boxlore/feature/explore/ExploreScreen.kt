@@ -48,7 +48,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -95,6 +97,7 @@ import cx.aswin.boxlore.feature.explore.logic.ExploreBrowseLogic
 import cx.aswin.boxlore.feature.explore.logic.ExploreCheckedRead
 import cx.aswin.boxlore.feature.explore.logic.ExploreChromeScrollLogic
 import cx.aswin.boxlore.feature.explore.logic.ExploreListRowLogic
+import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
 import cx.aswin.boxlore.feature.explore.logic.ExploreTabPagerLogic
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -220,6 +223,7 @@ fun ExploreContent(
         onBack = leaveTopic,
     ) { paneState, active, onTopicBack ->
         val state = paneState
+        val moods = rememberMoodTitles(state.suggestedVibes)
         val rawDisplayList = if (state.isSearching) state.searchResults else state.trending
         val displayList = remember(rawDisplayList) {
             ExploreBrowseLogic.projectDisplayList(rawDisplayList)
@@ -323,8 +327,8 @@ fun ExploreContent(
                     }
             }
 
-            val distinctVibes = remember(state.suggestedVibes) {
-                LazyListKeyPolicy.deduplicateById(state.suggestedVibes) { it.first }
+            val distinctVibes = remember(moods) {
+                LazyListKeyPolicy.deduplicateById(moods) { it.first }
             }
 
             val alsoFoundDistinct = remember(state.alsoFoundResults, displayList) {
@@ -421,6 +425,9 @@ fun ExploreContent(
                         if (state.currentVibe != null) {
                             exploreTopicResults(
                                 title = state.currentVibe,
+                                titleRes = state.currentVibeTitleRes,
+                                vibeId = state.currentVibeId,
+                                iconName = state.currentVibeIcon,
                                 podcasts = gridItems,
                                 loading = state.isLoading,
                                 onBack = onTopicBack,
@@ -715,7 +722,7 @@ fun ExploreContent(
                             onSearchTabSelected = onSearchTabSelected,
                             category = state.currentCategory,
                             onCategorySelected = onCategorySelected,
-                            moods = state.suggestedVibes,
+                            moods = moods,
                             onMoodSelected = { id, name ->
                                 searchActive = false
                                 focusManager.clearFocus()
@@ -752,5 +759,18 @@ fun ExploreContent(
                 )
             }
         }
+    }
+}
+
+/**
+ * For you's chips as (collection ID, title in the app's language). Titles resolve here, not in the
+ * ViewModel, so an app-language change shows at once; a title the app doesn't ship stays English.
+ */
+@Composable
+private fun rememberMoodTitles(chips: List<ExploreMoodChip>): List<Pair<String, String>> {
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    return remember(chips, resources, configuration) {
+        chips.map { chip -> chip.vibeId to (chip.titleRes?.let(resources::getString) ?: chip.titleFallback) }
     }
 }

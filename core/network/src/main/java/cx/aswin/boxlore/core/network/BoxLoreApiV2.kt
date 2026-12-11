@@ -6,6 +6,7 @@ import cx.aswin.boxlore.core.network.model.BecauseYouLikeResponse
 import cx.aswin.boxlore.core.network.model.BootstrapResponse
 import cx.aswin.boxlore.core.network.model.CuratedCuriosityResponseDto
 import cx.aswin.boxlore.core.network.model.EpisodesResponse
+import cx.aswin.boxlore.core.network.model.HomeSectionResponse
 import cx.aswin.boxlore.core.network.model.RecommendationsV2Request
 import cx.aswin.boxlore.core.network.model.RecommendationsV2Response
 import cx.aswin.boxlore.core.network.model.SearchResponse
@@ -184,6 +185,23 @@ interface BoxLoreApiV2 {
         @Query("country") country: String? = null,
         @Query("languages") languages: String? = null,
     ): Call<TrendingResponse>
+
+    /**
+     * Home's time-of-day section for right now: header, rows with their shows, and when to ask
+     * again. [tz] is the phone's IANA time zone (or `Etc/GMT∓H` for a fixed whole-hour offset);
+     * [country] and [languages] are the content region and languages, as for [getCuratedVibe].
+     * Pass the stored answer's `ETag` as [etag] to get a 304, which is not a successful Retrofit
+     * response: check `code() == 304`. The app keeps its own copy, so the HTTP cache never stores
+     * the answer.
+     */
+    @Headers("Cache-Control: no-store")
+    @GET("v2/home/section")
+    fun getHomeSection(
+        @Query("tz") tz: String,
+        @Query("country") country: String?,
+        @Query("languages") languages: String?,
+        @Header("If-None-Match") etag: String?,
+    ): Call<HomeSectionResponse>
 
     @GET("v2/curated/curiosity-v3")
     fun getCuratedCuriosity(
