@@ -76,6 +76,9 @@ internal class CampaignPageSession(
 
     /** Under `/c/<id>/`: the page gets the bridge and must say hello and ready. */
     private val bridged = isUnderCampaignPath(campaign.pageUrl, campaign.key.id)
+
+    /** A page outside `/c/<id>/`: no bridge, so the app frames it with its own bar and Close. */
+    val isPlainPage: Boolean get() = !bridged
     private var page: CampaignPage? = null
     private var host: CampaignHost? = null
     private var sendEvent: ((String) -> Unit)? = null
