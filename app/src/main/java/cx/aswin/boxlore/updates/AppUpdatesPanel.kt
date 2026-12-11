@@ -185,13 +185,14 @@ private fun UpcomingChanges(notes: String) {
 
 /**
  * The check's result with its next step. A Play build whose check failed (Play won't answer for an
- * install it didn't make, or Play itself is unavailable) leads with opening boxlore's Play page,
- * and keeps Try again under it.
+ * install it didn't make, or Play itself is unavailable), or whose update Play won't install right
+ * now (low storage, or the install isn't allowed in the device's current state), leads with opening
+ * boxlore's Play page, and keeps Try again under it.
  */
 @Composable
 private fun UpdateStatusContent(status: UpdateCheckStatus, onCheck: () -> Unit, onOpenPlay: (() -> Unit)? = null) {
     val checking = status == UpdateCheckStatus.CHECKING || status == UpdateCheckStatus.IDLE
-    val openPlay = onOpenPlay?.takeIf { status == UpdateCheckStatus.FAILED }
+    val openPlay = onOpenPlay?.takeIf { status == UpdateCheckStatus.FAILED || status == UpdateCheckStatus.INCOMPATIBLE }
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -200,7 +201,7 @@ private fun UpdateStatusContent(status: UpdateCheckStatus, onCheck: () -> Unit, 
         Icon(painterResource(R.drawable.ic_boxlore_wordmark_mic), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.height(32.dp).aspectRatio(6213f / 820f))
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                stringResource(if (openPlay != null) R.string.updates_play_check_failed else checkStatusText(status)),
+                stringResource(if (openPlay != null) playStatusText(status) else checkStatusText(status)),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -242,6 +243,8 @@ private fun PlayFallbackActions(onOpenPlay: () -> Unit, onCheck: () -> Unit) {
         TextButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.updates_try_again)) }
     }
 }
+
+private fun playStatusText(status: UpdateCheckStatus): Int = if (status == UpdateCheckStatus.INCOMPATIBLE) R.string.updates_play_blocked else R.string.updates_play_check_failed
 
 private fun checkStatusText(status: UpdateCheckStatus): Int = when (status) {
     UpdateCheckStatus.CURRENT -> R.string.updates_current

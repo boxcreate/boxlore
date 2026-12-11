@@ -101,6 +101,41 @@ class AnnouncementPolicyTest {
         assertNull(FcmPayloadParser.parse(keys - "message_id", none).toAnnouncement().schedule)
     }
 
+    @Test fun `a poll needs its ids, question and two to five different answers, and is never a release card`() {
+        val keys = mapOf(
+            "type" to "poll", "message_id" to "poll-1", "survey_id" to "0190-abc", "question_id" to "q-1",
+            "title" to " How do you find new shows? ", "choices" to """[" Search ","Friends","Charts"]""", "max_shows" to "2",
+            "style" to "tip", "test_mode" to "true",
+        )
+        val poll = PollMessages.parse(keys, nowMs = 5L)!!
+        assertEquals("How do you find new shows?", poll.title)
+        assertEquals("", poll.body, "The line under the question is optional")
+        assertEquals(listOf("Search", "Friends", "Charts"), poll.poll!!.choices)
+        assertEquals("0190-abc" to "q-1", poll.poll!!.surveyId to poll.poll!!.questionId)
+        assertEquals(2, poll.schedule!!.maxShows)
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, poll.schedule!!.endsAtMs)
+        assertNull(poll.style, "Polls always draw the poll look")
+        assertTrue(poll.testOnly)
+        assertFalse(isReleaseAnnouncement(poll))
+        assertTrue(announcementAllowed(poll.copy(testOnly = false), play = true, testBuild = false, installedVersion = 28))
+        assertEquals("One line", PollMessages.parse(keys + ("body" to "One line"))!!.body)
+        // An emoji counts as one character, as the senders count it.
+        val mic = "\uD83C\uDF99"
+        val emojiPoll = keys + ("title" to mic.repeat(PollMessages.MAX_QUESTION_CHARS)) +
+            ("choices" to """["${mic.repeat(PollMessages.MAX_CHOICE_CHARS)}","Fine"]""")
+        assertEquals(PollMessages.MAX_CHOICE_CHARS * 2, PollMessages.parse(emojiPoll)!!.poll!!.choices.first().length)
+
+        listOf(
+            keys - "message_id", keys + ("message_id" to "has space"), keys - "survey_id", keys + ("question_id" to ""),
+            keys - "title", keys + ("title" to "x".repeat(PollMessages.MAX_QUESTION_CHARS + 1)),
+            keys + ("body" to "x".repeat(PollMessages.MAX_BODY_CHARS + 1)), keys + ("type" to "in-app"),
+            keys + ("choices" to """["Only one"]"""), keys + ("choices" to """["1","2","3","4","5","6"]"""),
+            keys + ("choices" to """["Same","Same "]"""), keys + ("choices" to """["Fine"," "]"""), keys + ("choices" to """["Fine",2]"""),
+            keys + ("choices" to """["Fine","${"x".repeat(PollMessages.MAX_CHOICE_CHARS + 1)}"]"""),
+            keys + ("choices" to "Search, Friends"), keys + ("choices" to """{"a":"b"}"""), keys - "choices",
+        ).forEach { broken -> assertNull(PollMessages.parse(broken), broken.toString()) }
+    }
+
     @Test fun `release actions download internally and Github view preserves the announcement`() {
         val value = alert().copy(releaseAlert = true, route = "https://github.com/boxcreate/boxlore/releases/download/v29/app.apk")
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", releaseAnnouncementUrl(value))

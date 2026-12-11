@@ -151,6 +151,24 @@ class PushAnnouncementActionTest {
         assertTrue(waiting("ended").isEmpty())
     }
 
+    @Test fun `a poll joins the in-app queue without a notification, and one that does not read is dropped`() {
+        val poll = mapOf(
+            "type" to "poll",
+            "message_id" to "poll-1",
+            "survey_id" to "survey-1",
+            "question_id" to "q-1",
+            "title" to "How do you find new shows?",
+            "choices" to """["Search","Friends"]""",
+            "fallback_type" to "both",
+            "sound" to "default",
+        )
+        receive(poll)
+        receive(poll - "choices" + ("message_id" to "poll-2"))
+        assertEquals(listOf("q-1"), queued.map { it.poll?.questionId })
+        assertTrue("A poll never notifies", shadowOf(manager).allNotifications.isEmpty())
+        assertTrue(memory.notified.isEmpty())
+    }
+
     @Test fun `a real notification action preserves the configured website destination`() {
         val route = "https://example.org/listen"
         val notification = show(route)

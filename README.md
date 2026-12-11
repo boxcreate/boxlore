@@ -66,6 +66,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>🆕 New:</b>
 <ul align="left">
 <li>The player can now close by itself when nothing is left to play, so you no longer have to swipe the miniplayer away. Turn it on in Settings › Playback › Close player at end of queue.</li>
+<li>boxlore can now send you a quick poll as a message, and you answer it with a single tap.</li>
 </ul>
 <b>⚡ Improved:</b>
 <ul align="left">
@@ -73,7 +74,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.</li>
 <li>Messages from boxlore now have a coloured header with its own look for each kind of message, a label and big buttons within reach. On phones and tablets held upright they slide up from the bottom; on tablets turned sideways and half-open foldables they open as a panel in the middle. Steps in a tip now show as a numbered list. Tapping outside a message no longer closes it by accident; use its close button or its own button instead.</li>
 <li>Messages and notifications can now also open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.</li>
-<li>When boxlore has more than one message for you, they now show one after another, never on top of another prompt or the screen a message just opened, and some only appear for a limited time. A message you've already closed no longer notifies you again.</li>
+<li>When boxlore has more than one message for you, they now show one after another, never on top of another prompt or the screen a message just opened, and some only appear for a limited time. A message you've already closed no longer notifies you again, and Not now sets a message aside, so one meant to show again can come back later.</li>
 <li>Settings › Privacy now ends with a link to the full privacy policy.</li>
 </ul>
 <b>🐛 Fixed:</b>
@@ -86,6 +87,8 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>With the player open over Settings or Echo, Back now closes the player first instead of the page underneath.</li>
 <li>Buttons on messages from boxlore now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows.</li>
 <li>A screen opened from a notification now goes Back to where you were, tapping Home or Library afterwards shows that tab again, and reopening boxlore from Recents no longer opens the screen a second time.</li>
+<li>When Google Play can't install a boxlore update right now, App updates now says so and offers to open Google Play, instead of saying the update needs a newer Android version.</li>
+<li>When your connection drops, for example in airplane mode, boxlore now always notices: Downloads shows that you're offline, and what you changed while offline syncs as soon as you're back online.</li>
 </ul>
 <!-- release-upcoming:end -->
 

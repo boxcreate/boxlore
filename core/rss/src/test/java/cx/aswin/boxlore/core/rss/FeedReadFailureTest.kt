@@ -22,7 +22,7 @@ class FeedReadFailureTest {
 
     @Test
     fun `passing trouble keeps the address`() {
-        for (code in listOf(429, 500, 502, 503)) assertFalse(FeedReadFailure.isAddressGone(FeedHttpException(code)), "HTTP $code")
+        for (code in listOf(426, 429, 500, 502, 503)) assertFalse(FeedReadFailure.isAddressGone(FeedHttpException(code)), "HTTP $code")
         assertFalse(FeedReadFailure.isAddressGone(SocketTimeoutException("slow")))
         assertFalse(FeedReadFailure.isAddressGone(ConnectException("refused")))
         assertFalse(FeedReadFailure.isAddressGone(IOException("connection reset")))

@@ -65,6 +65,15 @@ sealed interface FcmRoute {
 
     data object SupportReply : FcmRoute
 
+    /**
+     * A one-tap poll ([PollMessages]): it only joins the in-app queue and never posts a notification,
+     * whatever else it carries. [poll] is null when it doesn't read, and then it is dropped.
+     */
+    data class Poll(val poll: cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement?) : FcmRoute
+
+    /** A delivery-list message ([TargetedMessages]); [audience] is null when its list doesn't read, and then it is dropped. */
+    data class Targeted(val audience: TargetedMessages.Audience?) : FcmRoute
+
     data class Announcement(val notification: ParsedFcmNotification) : FcmRoute
 
     /** A message type this build does not know and that names no usable fallback. */
@@ -82,13 +91,17 @@ object FcmPayloadParser {
     private val announcementTypes = setOf("push", "in-app", "both")
 
     /**
-     * Routes [data] by its `type`. Known types and a missing type behave as they always have. An
-     * unknown type becomes an ordinary announcement only when it names a [FALLBACK_TYPE_KEY]
-     * (`push`, `in-app` or `both`) and carries its own title and body; it is never a release card.
+     * Routes [data] by its `type`. A poll is routed before anything else reads it, so it never
+     * becomes an announcement or a notification, and a delivery-list message is read as one only on
+     * the phones it is for. Known types and a missing type behave as they always have. An unknown
+     * type becomes an ordinary announcement only when it names a [FALLBACK_TYPE_KEY] (`push`,
+     * `in-app` or `both`) and carries its own title and body; it is never a release card.
      */
-    fun route(data: Map<String, String>, fallbacks: PushTextFallbacks): FcmRoute = when (val type = data["type"]) {
+    fun route(data: Map<String, String>, fallbacks: PushTextFallbacks, nowMs: Long = System.currentTimeMillis()): FcmRoute = when (val type = data["type"]) {
         "new_episode" -> FcmRoute.NewEpisode
         "support_reply" -> FcmRoute.SupportReply
+        PollMessages.TYPE -> FcmRoute.Poll(PollMessages.parse(data, nowMs))
+        TargetedMessages.TYPE -> FcmRoute.Targeted(TargetedMessages.audience(data))
         null, in announcementTypes -> FcmRoute.Announcement(parse(data, fallbacks))
         else -> {
             val fallbackType = data[FALLBACK_TYPE_KEY]?.takeIf { it in announcementTypes }
@@ -148,10 +161,10 @@ object FcmPayloadParser {
         )
     }
 
-    private data class QueueKeys(val messageId: String?, val startsAtMs: Long?, val endsAtMs: Long?, val maxShows: Int)
+    internal data class QueueKeys(val messageId: String?, val startsAtMs: Long?, val endsAtMs: Long?, val maxShows: Int)
 
     /** Dates and a show limit only mean something with a `message_id`; without one the message waits as it always has. */
-    private fun queueKeys(data: Map<String, String>): QueueKeys {
+    internal fun queueKeys(data: Map<String, String>): QueueKeys {
         val messageId = messageId(data) ?: return QueueKeys(null, null, null, 1)
         val maxShows = data["max_shows"]?.trim()?.toIntOrNull()?.takeIf { it in 1..AnnouncementQueue.MAX_SHOWS } ?: 1
         return QueueKeys(messageId, instantMs(data["starts_at"]), instantMs(data["ends_at"]), maxShows)
@@ -208,13 +221,16 @@ object FcmPayloadParser {
 /**
  * The in-app message an on-device preview of [data] shows (the update test build's ADB receiver).
  * [data] is routed as a delivered message is ([FcmPayloadParser.route]), so the preview takes the path
- * a phone takes and draws what it would draw; whatever the message's `type`, its card is previewed.
- * Null when that route shows no card (a new-episode or support push, or a type this build ignores)
- * or the message has no words.
+ * a phone takes and draws what it would draw; whatever the message's `type`, its card is previewed,
+ * a poll its poll sheet, and a delivery-list message the ordinary message its phones show, whatever
+ * its list. Null when that route shows no card (a new-episode or support push, a poll or list that
+ * doesn't read, or a type this build ignores) or the message has no words.
  */
 internal fun previewMessage(data: Map<String, String>, fallbacks: PushTextFallbacks): UserPreferencesRepository.Announcement? =
     when (val routed = FcmPayloadParser.route(data, fallbacks)) {
         is FcmRoute.Announcement -> routed.notification.takeIf { it.title.isNotBlank() && it.body.isNotBlank() }?.toAnnouncement()
+        is FcmRoute.Poll -> routed.poll
+        is FcmRoute.Targeted -> routed.audience?.let { previewMessage(TargetedMessages.ordinary(data, it), fallbacks) }
         // Each route is listed, so a new one has to say what its preview shows.
         FcmRoute.NewEpisode, FcmRoute.SupportReply, is FcmRoute.Ignore -> null
     }

@@ -32,7 +32,9 @@ internal object CampaignNavigationPolicy {
         if (!isMainFrame) return CampaignNavigation.Block
         val uri = runCatching { URI(url) }.getOrNull() ?: return CampaignNavigation.Block
         if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.rawUserInfo != null) return CampaignNavigation.Block
-        if (isUnderCampaignPath(url, campaignId) || isSamePage(url, pageUrl)) return CampaignNavigation.Allow
+        // A bridged page may move within its own /c/<id>/ pages; a plain page stays on its one page.
+        val bridged = isUnderCampaignPath(pageUrl, campaignId)
+        if ((bridged && isUnderCampaignPath(url, campaignId)) || isSamePage(url, pageUrl)) return CampaignNavigation.Allow
         shareLinkEffect(uri)?.let { return CampaignNavigation.Gated(it) }
         if (isShareAddress(uri)) return CampaignNavigation.Block
         return CampaignNavigation.Gated(CampaignEffect.OpenExternal(url))
@@ -46,7 +48,7 @@ internal object CampaignNavigationPolicy {
         val route =
             when (query["type"]) {
                 "podcast" -> CampaignActions.podcastRoute(id)
-                "episode" -> CampaignActions.episodeRoute(id, query["show"], autoplay = false)
+                "episode" -> CampaignActions.episodeRoute(id, query["show"], autoplay = false, times = query.filterKeys { it in CampaignActions.SHARE_TIMES })
                 else -> null
             }
         return route?.let(CampaignEffect::Navigate)

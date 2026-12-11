@@ -125,6 +125,15 @@ class CampaignBridgeTest {
         bridge.onActivation()
         now += CampaignGestureGate.WINDOW_MS + 1
         assertEquals("not_allowed", errorOf(send(open).reply))
+
+        // A tap left unused on one document never carries over to the next; a tap there still works.
+        now += CampaignRateLimits.ACTION_SPACING_MS
+        bridge.onActivation()
+        bridge.onMainFrameNavigation()
+        hello()
+        assertEquals("not_allowed", errorOf(send(open).reply))
+        bridge.onActivation()
+        assertEquals(CampaignEffect.Navigate("podcast/123?entryPoint=campaign"), send(open).effect)
     }
 
     @Test
@@ -318,6 +327,7 @@ class CampaignBridgeTest {
 
         page.url = PLAIN_PAGE
         page.declaredUrl = PLAIN_PAGE
+        page.pageColor = PAGE_COLOR
         page.listener.onMainFrameStarted()
         page.hello()
         page.ready()
@@ -325,12 +335,29 @@ class CampaignBridgeTest {
         assertEquals(CampaignPageStatus.LOADING, session.state.value)
         page.listener.onMainFrameFinished()
         assertEquals(CampaignPageStatus.READY, session.state.value)
+        assertEquals(PAGE_COLOR, session.pageColor.value)
+        page.scrollsUp = true
+        assertTrue(session.canScrollUp)
         session.bindHost(RecordingCampaignHost())
         page.listener.onActivation()
         page.post(call("openScreen", """{"screen":"podcast","id":"9"}"""))
         assertTrue(page.sent.isEmpty())
+        // The page changes its colour as it plays: read again while its route is resumed, the last one kept
+        // while it names none, and left alone once the route is covered.
+        page.pageColor = NIGHT
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS + 1)
+        assertEquals(NIGHT, session.pageColor.value)
+        page.pageColor = null
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS)
+        assertEquals(NIGHT, session.pageColor.value)
+        session.bindHost(null)
+        page.pageColor = PAGE_COLOR
+        scope.advanceTimeBy(CampaignPageSession.PAGE_COLOR_INTERVAL_MS * 3)
+        assertEquals(NIGHT, session.pageColor.value)
 
         session.retry(context, online = false)
+        // A new load forgets the last document's colour until it shows again.
+        assertNull(session.pageColor.value)
         page.listener.onMainFrameFailed(CampaignFailure.OFFLINE)
         page.listener.onMainFrameFinished()
         assertEquals(CampaignPageStatus.OFFLINE, session.state.value)
@@ -399,5 +426,7 @@ class CampaignBridgeTest {
     private companion object {
         const val PAGE = "https://boxlore.in/c/ipl-2027/"
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
+        const val PAGE_COLOR = 0xFFEEEAE1.toInt()
+        const val NIGHT = 0xFF17151D.toInt()
     }
 }

@@ -287,6 +287,7 @@ class PodcastRepositoryShowPagesTest {
             transportFailure(404, fixtureText("fixtures/v2/feed-not-proxied.json")),
         )
         assertEquals(ShowPageFeedPort.Transported.Failed("http_503"), transportFailure(503, "{\"error\":\"feed_unavailable\"}"))
+        assertEquals("an old app is not a gone feed", ShowPageFeedPort.Transported.Failed("http_426"), transportFailure(426, "{\"error\":\"app_update_required\"}"))
     }
 
     @Test

@@ -91,8 +91,16 @@
     get environment() {
       return environment;
     },
+    // The answer carries the environment as it is now; apply it, as a change may have come before hello.
     hello: function (details) {
-      return call('hello', details);
+      return call('hello', details).then(function (result) {
+        if (result && typeof result === 'object' && Object.keys(result).length) {
+          environment = result;
+          apply(environment);
+          window.dispatchEvent(new CustomEvent('boxloreapp:environment', { detail: environment }));
+        }
+        return result;
+      });
     },
     // Waits for the fonts and two frames, so the app reveals a page that has painted.
     ready: function () {

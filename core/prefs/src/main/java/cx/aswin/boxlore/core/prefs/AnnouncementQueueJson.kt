@@ -60,6 +60,13 @@ internal object AnnouncementQueueJson {
             put("max_shows", schedule.maxShows)
             put("shows", schedule.shows)
             put("shown_session", schedule.lastShownSession)
+            put("aside_session", schedule.asideSession)
+            put("answered_session", schedule.answeredSession)
+        }
+        announcement.poll?.let { poll ->
+            put("survey_id", poll.surveyId)
+            put("question_id", poll.questionId)
+            put("choices", JSONArray(poll.choices))
         }
     }
 
@@ -67,10 +74,13 @@ internal object AnnouncementQueueJson {
         val title = json.text("title")
         val body = json.text("body")
         val messageId = json.text("message_id")
-        if (title.isNullOrBlank() || body.isNullOrBlank() || messageId.isNullOrBlank()) return null
+        val poll = poll(json)
+        // A poll's line under the question is optional; every other message needs its words.
+        val wordsMissing = body.isNullOrBlank() && poll == null
+        if (title.isNullOrBlank() || messageId.isNullOrBlank() || wordsMissing) return null
         return Announcement(
             title = title,
-            body = body,
+            body = body.orEmpty(),
             route = json.text("route"),
             imageUrl = json.text("image_url"),
             actionLabel = json.text("action_label"),
@@ -93,8 +103,20 @@ internal object AnnouncementQueueJson {
                 maxShows = json.optInt("max_shows", 1).coerceIn(1, AnnouncementQueue.MAX_SHOWS),
                 shows = json.optInt("shows", 0).coerceAtLeast(0),
                 lastShownSession = json.text("shown_session"),
+                asideSession = json.text("aside_session"),
+                answeredSession = json.text("answered_session"),
             ),
+            poll = poll,
         )
+    }
+
+    /** The stored poll, or null for any other message or one missing its ids or answers. */
+    private fun poll(json: JSONObject): AnnouncementPoll? {
+        val surveyId = json.text("survey_id")?.takeIf(String::isNotBlank) ?: return null
+        val questionId = json.text("question_id")?.takeIf(String::isNotBlank) ?: return null
+        val array = json.optJSONArray("choices") ?: return null
+        val choices = (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+        return AnnouncementPoll(surveyId, questionId, choices).takeIf { choices.size >= 2 }
     }
 
     private fun JSONObject.text(key: String): String? = if (has(key) && !isNull(key)) optString(key) else null

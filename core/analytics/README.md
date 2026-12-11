@@ -25,6 +25,7 @@ It does not configure the PostHog SDK (`:app` does, and installs `AnalyticsBefor
 - `AnalyticsHelper.refreshAnalyticsPolicy` applies the flag whenever PostHog reports loaded flags; `initPolicy` restores the last switch at launch, for the same app version only.
 - `AnalyticsHelper.reloadFeatureFlags` is the only caller of PostHog's flag reload, so every reload applies the switch.
 - `PostHogStartup`: PostHog setup runs off the main thread. Calls made before it finishes are queued in order (bounded) and replayed; `runWhenReady` defers work until setup. If setup throws, `hasFailed` stays set and later calls are dropped.
+- `DistinctIdMemory`: the PostHog distinct id for other modules (`known`, `await`), kept in this module's preferences after setup and identity resets, so it is known before setup finishes; `:app` calls `remember` at startup. It is only read on the phone.
 
 ### Episode identity
 
@@ -51,9 +52,10 @@ It does not configure the PostHog SDK (`:app` does, and installs `AnalyticsBefor
 - API sessions (`trackApiSessionStatus`, `ApiSessionStatus`) and App Check (`trackAppCheckStatus`): categories only, never tokens, IDs or keys.
 - Feeds (`trackFeedFetchResult`, `trackFeedUrlCorrected`, `trackOwnIdsUpgradeCompleted`): never carry a feed address. Catalog code reaches them through `:core:domain`'s `FeedTelemetryPort`, which `:app` wires.
 - Appearance (`trackHomeHeroStyleSelected`, `syncHomeHeroStylePersonProperties`) and recommendations (`trackRecommendationSectionToggled`) report the names listeners see in Settings, not stored keys. `FeatureAdoptionAnalytics.sync` sends the feature-adoption person properties from a `FeatureAdoption` flow `:app` builds.
-- Surveys (`SurveyAnalyticsTracks`): PostHog's standard survey events for boxlore's own NPS card; `surveyCopyOverrides` reads survey wording from a flag payload.
+- Surveys (`SurveyAnalyticsTracks`): PostHog's standard survey events for boxlore's own NPS card and one-tap polls (which add their `message_id`); `surveyCopyOverrides` reads survey wording from a flag payload.
 - Support (`SupportAnalyticsTracks`, `SupportWorldContext`): `supportWorldVariant` reads the support experiment flag once per visit and records an exposure only for a known variant.
 - Unfinished episodes (`TidyUpAnalyticsTracks`, called directly): one `unfinished_tidy_up` per tidy-up action on Home or automatic clean-up run.
+- Update asks (`AppUpdateAskAnalyticsTracks`, called directly): one `app_update_ask_action` when the server's update prompt or page shows, and one per choice on it.
 - Campaigns (`CampaignAnalyticsTracks`, called directly): one `campaign_action` for a shown entry, a page opened or failed, or a refused payload; shares from a page are `share_content` with `campaign_id`; `ENTRY_POINT` (`campaign`) tags plays and visits started on a campaign page.
 - Wear OS (`WatchAnalyticsTracks`, called directly): what the phone sees through the watch link; the watch app sends no events. `WatchListeningSummary` adds up the watch's merges into one `watch_changes_merged` a day, kept in this module's preferences until the day is over; `:app` calls `sendFinished` at startup.
 - Onboarding, growth, discovery, library, queue and playback façades live in their matching `*AnalyticsTracks.kt` files; `GenrePersonaLogic` derives onboarding's genre persona properties.
@@ -65,7 +67,7 @@ It does not configure the PostHog SDK (`:app` does, and installs `AnalyticsBefor
 src/main/java/cx/aswin/boxlore/core/analytics/
   Analytics.kt                     # the interface
   AnalyticsHelper.kt               # PostHog-backed singleton and façades
-  AnalyticsLocalState.kt           # the façade's own state: first-launch mark, levels switch, feature-adoption and watch-day stores
+  AnalyticsLocalState.kt           # the façade's own state: first-launch mark, levels switch, feature-adoption, watch-day and distinct id stores
   FeatureAdoptionAnalytics.kt      # feature-adoption person properties
   WatchListeningSummary.kt         # watch merges added up into one event a day
   AnalyticsEmit.kt                 # levels, recipe IDs, sinks
@@ -75,6 +77,7 @@ src/main/java/cx/aswin/boxlore/core/analytics/
   AnalyticsRedaction.kt            # error message redaction
   EpisodeRecipeIds.kt              # recipe_id / recipe_ids filling
   PostHogStartup.kt                # off-main setup, queue and replay
+  DistinctIdMemory.kt              # last PostHog distinct id, for other modules
   ScreenViews.kt
   PendingEntryPoint.kt
   EntryPointContext.kt             # allowed playback context keys
@@ -96,7 +99,7 @@ src/main/java/cx/aswin/boxlore/core/analytics/
 ## Threading / lifecycle
 
 - `AnalyticsHelper` is process-scoped and callable from any thread; the SDK dispatches internally.
-- Calls made before PostHog setup finishes are queued and replayed in order; feature flags and `getDistinctId()` read as unset until then, and callers fall back.
+- Calls made before PostHog setup finishes are queued and replayed in order; feature flags and `getDistinctId()` read as unset until then (`DistinctIdMemory` keeps the last id), and callers fall back.
 - `ScreenViews` and `PendingEntryPoint` are synchronized; `PlayerSessionAggregator` is not, and the player UI calls it on the main thread.
 - Person properties that follow a setting (the Home hero look) are sent once per process and on each change, so rotation, folding and resizing do not resend them. Feature-adoption values are sent only when they differ from the last values sent on this install, after 5 s without change.
 
@@ -105,7 +108,7 @@ src/main/java/cx/aswin/boxlore/core/analytics/
 Never rename these:
 
 - SharedPreferences file `boxlore_analytics_prefs` (`PrefsFileMigrator.Files.ANALYTICS`, migrated from `boxcast_analytics_prefs`).
-- Keys `is_first_launch`, `analytics_sample_bucket` (this install's sample bucket, kept across a PostHog reset), `analytics_policy` (the last remote switch with its app version) and `feature_adoption_sent` (the feature-adoption values last sent). `AnalyticsPolicy.Store` and `FeatureAdoptionAnalytics.Store` are the storage seams.
+- Keys `is_first_launch`, `analytics_sample_bucket` (this install's sample bucket, kept across a PostHog reset), `analytics_policy` (the last remote switch with its app version), `feature_adoption_sent` (the feature-adoption values last sent) and `last_distinct_id` (the last PostHog distinct id, read by `DistinctIdMemory`). `AnalyticsPolicy.Store`, `FeatureAdoptionAnalytics.Store` and `DistinctIdMemory.Store` are the storage seams.
 - Install attribution keys (`InstallAttribution.Store`): `not_play_attributed` (set once PostHog has taken `not_play`), and `pending_install_channel` with `pending_referrer_raw` (Play's referrer, kept until the installer is known; cleared once its capture is sent, or for an install not from Play).
 - Event and property names are contracts with the glossary and its CSV ([`docs/analytics/event_glossary.csv`](../../docs/analytics/event_glossary.csv)) and the coverage inventory ([`docs/analytics/glossary_emission_coverage.csv`](../../docs/analytics/glossary_emission_coverage.csv)).
 

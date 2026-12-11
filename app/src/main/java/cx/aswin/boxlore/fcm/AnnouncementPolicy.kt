@@ -19,11 +19,20 @@ internal const val MAX_MESSAGE_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
 internal fun ParsedFcmNotification.toAnnouncement(nowMs: Long = System.currentTimeMillis()) = Announcement(
     title, body, route, imageUrl, actionLabel, showActionInApp, nowMs, category,
     presentation, tone, imageStyle, releaseAlert, includePlay, testOnly, releaseVersionCode, releaseUrl, style,
-    schedule = messageId?.let { id ->
-        val cap = (startsAtMs ?: nowMs) + MAX_MESSAGE_WINDOW_MS
-        AnnouncementSchedule(id, startsAtMs, (endsAtMs ?: cap).coerceAtMost(cap), maxShows)
-    },
+    schedule = messageId?.let { id -> messageSchedule(id, startsAtMs, endsAtMs, maxShows, nowMs) },
 )
+
+/** An announcement of type `in-app` or `both` joins the in-app queue. */
+internal val ParsedFcmNotification.showsInApp: Boolean get() = type == "in-app" || type == "both"
+
+/** An announcement of type `push` or `both` posts a system notification. */
+internal val ParsedFcmNotification.showsAsPush: Boolean get() = type == "push" || type == "both"
+
+/** The schedule of message [id] that arrived at [nowMs]: its end is at most [MAX_MESSAGE_WINDOW_MS] after its start. */
+internal fun messageSchedule(id: String, startsAtMs: Long?, endsAtMs: Long?, maxShows: Int, nowMs: Long): AnnouncementSchedule {
+    val cap = (startsAtMs ?: nowMs) + MAX_MESSAGE_WINDOW_MS
+    return AnnouncementSchedule(id, startsAtMs, (endsAtMs ?: cap).coerceAtMost(cap), maxShows)
+}
 
 internal fun isReleaseAnnouncement(announcement: Announcement): Boolean = announcement.releaseAlert ?: (resolveAnnouncementLayout(announcement.category) == AnnouncementLayout.WhatsNew)
 

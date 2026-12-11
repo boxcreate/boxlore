@@ -1,20 +1,14 @@
 package cx.aswin.boxlore.campaign
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,8 +40,8 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneStatusBarsPadding
 
 /**
  * The page's stand-in while it loads: a calm surface with boxlore's loader and the page title, so the
- * hand-off to any page is quiet, and Close when the page has no bar of its own. TalkBack hears the page
- * title (once the campaign is known) and that it is loading.
+ * hand-off to any page is quiet, and Close unless a plain page's grabber closes it. TalkBack hears
+ * the page title (once the campaign is known) and that it is loading.
  */
 @Composable
 internal fun CampaignPagePlaceholder(title: String?, onClose: (() -> Unit)?) {
@@ -82,41 +76,21 @@ internal fun CampaignPagePlaceholder(title: String?, onClose: (() -> Unit)?) {
     }
 }
 
-/** A plain page's bar: Close and the page title, since the page can't offer its own way out. */
-@Composable
-internal fun CampaignPageBar(title: String?, onClose: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .boxlorePaneStatusBarsPadding()
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-            .height(56.dp)
-            .padding(start = 4.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onClose, modifier = Modifier.testTag(CAMPAIGN_CLOSE_TAG)) {
-            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.campaign_page_close))
-        }
-        title?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-            )
-        }
-    }
-}
-
 /**
  * The native state shown instead of the page: offline or error (Try again and Close), ended or
- * unavailable (Close). In tabletop posture it sits in the lower half, by the listener's hands; it
- * scrolls when a short window can't fit it.
+ * unavailable (Close), and the × unless a plain page's grabber is there instead ([showCloseIcon]). In
+ * tabletop posture it sits in the lower half, by the listener's hands; it scrolls ([scroll]) when a
+ * short window can't fit it.
  */
 @Composable
-internal fun CampaignPageState(status: CampaignPageStatus, onRetry: () -> Unit, onClose: () -> Unit, bottomPadding: Float) {
+internal fun CampaignPageState(
+    status: CampaignPageStatus,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    bottomPadding: Float,
+    showCloseIcon: Boolean = true,
+    scroll: ScrollState = rememberScrollState(),
+) {
     val (title, body) =
         when (status) {
             CampaignPageStatus.OFFLINE -> R.string.campaign_page_offline_title to R.string.campaign_page_offline_body
@@ -131,7 +105,7 @@ internal fun CampaignPageState(status: CampaignPageStatus, onRetry: () -> Unit, 
             modifier = Modifier
                 .align(if (tabletop) Alignment.BottomCenter else Alignment.Center)
                 .widthIn(max = CONTENT_MAX_WIDTH)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .boxlorePaneStatusBarsPadding()
                 .padding(start = 24.dp, top = 56.dp, end = 24.dp, bottom = 24.dp + bottomPadding.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,7 +134,7 @@ internal fun CampaignPageState(status: CampaignPageStatus, onRetry: () -> Unit, 
                 }
             }
         }
-        CampaignCloseButton(onClose)
+        if (showCloseIcon) CampaignCloseButton(onClose)
     }
 }
 

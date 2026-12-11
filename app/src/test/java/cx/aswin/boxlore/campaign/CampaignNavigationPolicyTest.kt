@@ -23,7 +23,6 @@ class CampaignNavigationPolicyTest {
         val page = "https://boxlore.in/yearinreview/"
         assertEquals(CampaignNavigation.Allow, decide(page, page = page))
         assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/yearinreview/#slide-3", page = page))
-        assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/c/ipl-2027/", page = page))
         // boxlore.in redirects /yearinreview to /yearinreview/, and /x/index.html or /x.html to /x.
         assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/yearinreview/", page = "https://boxlore.in/yearinreview"))
         assertEquals(CampaignNavigation.Allow, decide("https://boxlore.in/yearinreview", page = "https://boxlore.in/yearinreview/index.html"))
@@ -34,6 +33,8 @@ class CampaignNavigationPolicyTest {
             "https://boxlore.in/yearinreview/more/",
             "https://boxlore.in/yearinreviews/",
             "https://assets.boxlore.in/yearinreview/",
+            // Even the campaign's own /c/ pages: a plain page never turns into a bridged one in place.
+            "https://boxlore.in/c/ipl-2027/",
         ).forEach { url -> assertEquals(url, CampaignNavigation.Gated(CampaignEffect.OpenExternal(url)), decide(url, page = page)) }
         assertEquals(CampaignNavigation.Block, decide("https://user@boxlore.in/yearinreview/", page = page))
         assertEquals(CampaignNavigation.Block, decide("https://boxlore.in/yearinreview/#x", mainFrame = false, page = page))
@@ -47,6 +48,15 @@ class CampaignNavigationPolicyTest {
             decide("https://boxlore.in/share?type=episode&id=7&show=42"),
         )
         assertEquals(CampaignNavigation.Gated(CampaignEffect.Navigate("podcast/42?entryPoint=campaign")), decide("https://aswin.cx/boxlore/share?type=podcast&id=42"))
+        // The ids and times boxlore's own share links carry, kept; anything else dropped.
+        assertEquals(
+            CampaignNavigation.Gated(CampaignEffect.Navigate("episode/4503599627370500?entryPoint=campaign&autoplay=false&podcastId=42&t=90")),
+            decide("https://boxlore.in/share?type=episode&id=4503599627370500&show=42&t=90"),
+        )
+        assertEquals(
+            CampaignNavigation.Gated(CampaignEffect.Navigate("episode/7?entryPoint=campaign&autoplay=false&start=60&end=95")),
+            decide("https://boxlore.in/share?type=episode&id=7&start=60&end=95&t=abc"),
+        )
     }
 
     @Test

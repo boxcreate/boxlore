@@ -57,6 +57,15 @@ internal object CampaignActions {
     private const val ENTRY_POINT = CampaignAnalyticsTracks.ENTRY_POINT
     private val NUMERIC_ID = Regex("^[0-9]{1,12}$")
 
+    /** Episode ids can be as long as a Long, as boxlore's own share links carry them. */
+    private val EPISODE_ID = Regex("^[0-9]{1,19}$")
+
+    /** A share link's position or clip, in whole seconds. */
+    private val SECONDS = Regex("^[0-9]{1,7}$")
+
+    /** The share-link times the episode page reads: a start position, or a clip's start and end. */
+    val SHARE_TIMES = listOf("t", "start", "end")
+
     /** `openScreen({screen, id?, podcastId?})`, or null when the arguments are not usable. */
     fun openScreen(args: JsonObject): CampaignEffect? {
         val id = args.string("id")
@@ -88,12 +97,16 @@ internal object CampaignActions {
 
     fun podcastRoute(podcastId: String): String? = podcastId.takeIf(NUMERIC_ID::matches)?.let { "podcast/$it?entryPoint=$ENTRY_POINT" }
 
-    /** The episode page; [podcastId], when given, must be plain digits too. */
-    fun episodeRoute(episodeId: String, podcastId: String?, autoplay: Boolean): String? {
-        if (!NUMERIC_ID.matches(episodeId)) return null
+    /**
+     * The episode page; [podcastId], when given, must be plain digits too. [times] carries a share
+     * link's `t`, `start` and `end` (whole seconds; others are dropped) so the page seeks as it would.
+     */
+    fun episodeRoute(episodeId: String, podcastId: String?, autoplay: Boolean, times: Map<String, String> = emptyMap()): String? {
+        if (!EPISODE_ID.matches(episodeId)) return null
         if (podcastId != null && !NUMERIC_ID.matches(podcastId)) return null
         val show = podcastId?.let { "&podcastId=$it" }.orEmpty()
-        return "episode/$episodeId?entryPoint=$ENTRY_POINT&autoplay=$autoplay$show"
+        val seek = SHARE_TIMES.mapNotNull { key -> times[key]?.takeIf(SECONDS::matches)?.let { "&$key=$it" } }.joinToString("")
+        return "episode/$episodeId?entryPoint=$ENTRY_POINT&autoplay=$autoplay$show$seek"
     }
 
     private fun navigate(route: String): CampaignEffect? = PushTargetRouteAllowlist.sanitize(route)?.let(CampaignEffect::Navigate)

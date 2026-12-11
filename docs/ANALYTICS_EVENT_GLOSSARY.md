@@ -31,7 +31,7 @@ Aliases (normalized in app; do not add as new enum values): `learn_history` → 
 
 ### surface
 
-`home`, `explore`, `learn`, `library_hub`, `library_subscriptions`, `library_liked`, `library_downloads`, `library_history`, `podcast_detail`, `episode_detail`, `player_full`, `player_mini`, `queue_sheet`, `settings`, `onboarding`, `briefing`, `android_auto`, `system_notification`, `share_sheet`
+`home`, `explore`, `learn`, `library_hub`, `library_subscriptions`, `library_liked`, `library_downloads`, `library_history`, `podcast_detail`, `episode_detail`, `player_full`, `player_mini`, `queue_sheet`, `settings`, `onboarding`, `briefing`, `android_auto`, `system_notification`, `share_sheet`, `campaign` (a campaign page)
 
 ### Listen record
 
@@ -74,7 +74,7 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 
 ### content_type
 
-`podcast`, `episode`, `briefing`, `mixtape`, `announcement`, `listening_story` (the monthly story's share card), `unknown`
+`podcast`, `episode`, `briefing`, `mixtape`, `announcement`, `listening_story` (the monthly story's share card), `page` (a campaign page), `unknown`
 
 ### Other
 
@@ -157,9 +157,9 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 | `show_notification_toggled` | Per-show notification preference changed | podcast_id:string; enabled:bool | — | none |
 | `share_content` | User shared podcast/episode/app | content_type:enum | podcast_id:string; episode_id:string; recipe_id:string; channel:string; surface:string; campaign_id:string | none |
 | `backup_restore_result` | Library backup or restore finished; `action` is `export`, `import` or `auto_backup` (each scheduled backup, with `error_message` `permission_lost`, `folder_missing`, `io_error` or `export_failed`) | action:string; success:bool | item_count:int; format:string; error_message:string | none |
-| `survey shown` | The NPS survey sheet was on screen (PostHog's standard survey event) | $survey_id:string | — | none |
-| `survey sent` | NPS answers so far: the score at once (partial), then the follow-up (completed); answers as `$survey_response_<question_id>` | $survey_id:string; $survey_submission_id:string; $survey_completed:bool; $survey_questions:list | — | logged_by_policy |
-| `survey dismissed` | The NPS survey closed before any answer | $survey_id:string | — | none |
+| `survey shown` | The NPS survey sheet or a one-tap poll was on screen (PostHog's standard survey event) | $survey_id:string | message_id:string (a poll's) | none |
+| `survey sent` | NPS answers so far: the score at once (partial), then the follow-up (completed), or a poll's one answer (completed, the chosen answer exactly as sent); answers as `$survey_response_<question_id>` | $survey_id:string; $survey_submission_id:string; $survey_completed:bool; $survey_questions:list | message_id:string (a poll's) | logged_by_policy |
+| `survey dismissed` | The NPS survey or a one-tap poll closed before any answer | $survey_id:string | message_id:string (a poll's) | none |
 | `engagement_prompt_shown` | A Home review prompt was shown | prompt_type:string; source:string | completed_episodes:int; nps_score:int | none |
 | `store_review_opened` | boxlore launched Play's review flow (Play may still not show the sheet) or opened the store page | method:string; source:string | — | none |
 | `feedback_sent` | In-app feedback form accepted by the server | category:string; with_email:bool; with_diagnostics:bool | — | none |
@@ -196,6 +196,7 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 | `feed_url_corrected` | A followed show's saved feed address was replaced (one event per swap) | show_id:string; reason:enum; step:enum | — | none |
 | `own_ids_upgrade_completed` | The one-time repair after updating from an older build finished (once per install) | outcome:enum; shows_count:int; shows_gave_up_count:int; addresses_swapped_count:int; notifications_reregistered_count:int; runs_count:int; elapsed_hours:float | — | none |
 | `unfinished_tidy_up` | A listener tidied up started episodes left idle (Home card, the unfinished episodes list, the one-time question) or the automatic clean-up ran; one per action, never per episode | action:enum (`mark_all`, `start_over_all`, `swipe_played`, `swipe_not_for_me`, `menu_played`, `menu_not_for_me`, `menu_start_over`, `undo`, `hide_card`, `auto_cleanup_on`, `auto_cleanup_ran`); episode_count:int; source:enum (`card`, `list`, `question`, `auto`) | — | none |
+| `app_update_ask_action` | The update prompt or update page boxlore's server asked for was shown (once per prompt, once per run for the page) or answered | kind:enum (`soft`, `required`); action:enum (`shown`, `update`, `not_now`, `check`, `continue`) | — | none |
 | `campaign_action` | A campaign logo or hero promo was shown (once per campaign id, rev and entry per install), its page opened or failed (once per open), or a campaign payload or its files were refused (once per digest) | action:enum (`shown`, `page_opened`, `page_failed`, `rejected`) | campaign_id:string; campaign_rev:int; entry:enum (`logo`, `hero`); presentation:enum (`fullscreen`); opened_in:enum (`app`, `browser`); reason:enum (`offline`, `http_error`, `timeout`, `renderer_gone`, `no_handshake`, `missing`, `ended`, `webview_unavailable`, `invalid_payload`, `too_big`, `asset_hash`, `asset_size`, `asset_type`, `art_limits`) | none |
 | `support_page_viewed` | Support boxlore development screen opened (one per visit; the `support-world` experiment exposure) | — | support_world:enum; assignment_source:enum; entry_point:string; local_hour:int; weekday:int | none |
 | `support_tier_toggled` | Support tier artifact swiped, picked or lore inspected | tier_title:string; codename:string; amount:string | is_lore_inspect:bool; support_world:enum; assignment_source:enum; tier_index:int | none |
