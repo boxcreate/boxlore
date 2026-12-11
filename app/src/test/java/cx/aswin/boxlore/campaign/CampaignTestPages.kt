@@ -40,6 +40,12 @@ internal class FakeCampaignPage(override val view: View, val listener: CampaignP
     /** What the loaded document names as its own address (`og:url`); null when it names none. */
     var declaredUrl: String? = null
     var imagesAllowed = false
+
+    /** The document's own colour (opaque ARGB), as the page reads it; null when it names none. */
+    var pageColor: Int? = null
+
+    /** Whether the document can still scroll up. */
+    var scrollsUp = false
     var destroyed = false
 
     override fun load(url: String, environment: String, cacheOnly: Boolean) {
@@ -50,6 +56,10 @@ internal class FakeCampaignPage(override val view: View, val listener: CampaignP
     override fun currentUrl(): String? = url
 
     override fun readDeclaredUrl(onResult: (String?) -> Unit) = onResult(declaredUrl)
+
+    override fun readPageColor(onResult: (Int?) -> Unit) = onResult(pageColor)
+
+    override fun canScrollUp(): Boolean = scrollsUp
 
     override fun allowImages() {
         imagesAllowed = true

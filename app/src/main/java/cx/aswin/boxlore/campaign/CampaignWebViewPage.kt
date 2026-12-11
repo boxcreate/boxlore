@@ -23,7 +23,10 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import cx.aswin.boxlore.BuildConfig
 import java.io.InputStream
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -116,6 +119,70 @@ private const val DECLARED_URL_SCRIPT =
         "var l=document.querySelector('link[rel=\"canonical\"]');" +
         "return (m&&m.getAttribute('content'))||(l&&l.href)||null;})()"
 
+/**
+ * Reads the document's own colour candidates, in order: the `theme-color` meta whose media matches,
+ * then the computed background of body, then of html.
+ */
+private const val PAGE_COLOR_SCRIPT =
+    "(function(){var t=null,m=document.querySelectorAll('meta[name=\"theme-color\"]');" +
+        "for(var i=0;i<m.length&&t===null;i++){var q=m[i].getAttribute('media');" +
+        "if(!q||window.matchMedia(q).matches)t=m[i].getAttribute('content');}" +
+        "function bg(e){return e?getComputedStyle(e).backgroundColor:null;}" +
+        "return [t,bg(document.body),bg(document.documentElement)];})()"
+
+/** The page's colour from an `evaluateJavascript` [result] (a JSON array): the first candidate that is an opaque colour. */
+internal fun pageColorFrom(result: String?): Int? {
+    val candidates = runCatching { Json.parseToJsonElement(result.orEmpty()) as? JsonArray }.getOrNull() ?: return null
+    return candidates.firstNotNullOfOrNull { value -> (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::cssColor) }
+}
+
+/**
+ * Opaque ARGB for a CSS `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()` value (commas or
+ * spaces, alpha as a number or a percentage); null when it is transparent or anything else.
+ */
+internal fun cssColor(css: String): Int? {
+    val value = css.trim().lowercase(Locale.ROOT)
+    val rgba =
+        when {
+            value.startsWith("#") -> hexColor(value.substring(1))
+            value.startsWith("rgb") -> functionalColor(value)
+            else -> null
+        }
+    return rgba?.takeIf { it.alpha > 0f }?.let { OPAQUE or (it.red shl 16) or (it.green shl 8) or it.blue }
+}
+
+private class CssRgba(val red: Int, val green: Int, val blue: Int, val alpha: Float)
+
+private fun hexColor(hex: String): CssRgba? {
+    if (hex.any { Character.digit(it, 16) < 0 }) return null
+    val full =
+        when (hex.length) {
+            3, 4 -> hex.map { "$it$it" }.joinToString("")
+            6, 8 -> hex
+            else -> return null
+        }
+    val bytes = full.chunked(2).map { it.toInt(16) }
+    return CssRgba(bytes[0], bytes[1], bytes[2], bytes.getOrNull(3)?.let { it / 255f } ?: 1f)
+}
+
+private val FUNCTIONAL_COLOR = Regex("^rgba?\\((.*)\\)$")
+
+private fun functionalColor(value: String): CssRgba? {
+    val parts = FUNCTIONAL_COLOR.matchEntire(value)?.groupValues?.get(1)?.split(',', '/', ' ')?.filter { it.isNotBlank() } ?: return null
+    if (parts.size !in 3..4) return null
+    val channels = parts.take(3).map { cssNumber(it, percentOf = 255f)?.roundToInt()?.coerceIn(0, 255) ?: return null }
+    val alpha = if (parts.size == 4) cssNumber(parts[3], percentOf = 1f)?.coerceIn(0f, 1f) ?: return null else 1f
+    return CssRgba(channels[0], channels[1], channels[2], alpha)
+}
+
+/** A CSS number, or a percentage of [percentOf]; null when it isn't a finite number. */
+private fun cssNumber(text: String, percentOf: Float): Float? {
+    val number = if (text.endsWith("%")) text.dropLast(1).toFloatOrNull()?.let { it / 100f * percentOf } else text.toFloatOrNull()
+    return number?.takeIf { it.isFinite() }
+}
+
+private const val OPAQUE = 0xFF shl 24
+
 /** The address in an `evaluateJavascript` [result] (a JSON value); null for anything but a string. */
 internal fun declaredUrlFrom(result: String?): String? =
     runCatching { (Json.parseToJsonElement(result.orEmpty()) as? JsonPrimitive)?.takeIf { it.isString }?.content }.getOrNull()
@@ -159,6 +226,12 @@ internal class WebViewCampaignPage(
     override fun readDeclaredUrl(onResult: (String?) -> Unit) {
         webView.evaluateJavascript(DECLARED_URL_SCRIPT) { onResult(declaredUrlFrom(it)) }
     }
+
+    override fun readPageColor(onResult: (Int?) -> Unit) {
+        webView.evaluateJavascript(PAGE_COLOR_SCRIPT) { onResult(pageColorFrom(it)) }
+    }
+
+    override fun canScrollUp(): Boolean = webView.canScrollVertically(-1)
 
     override fun allowImages() {
         webView.settings.blockNetworkImage = false

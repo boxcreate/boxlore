@@ -327,6 +327,7 @@ class CampaignBridgeTest {
 
         page.url = PLAIN_PAGE
         page.declaredUrl = PLAIN_PAGE
+        page.pageColor = PAGE_COLOR
         page.listener.onMainFrameStarted()
         page.hello()
         page.ready()
@@ -334,12 +335,17 @@ class CampaignBridgeTest {
         assertEquals(CampaignPageStatus.LOADING, session.state.value)
         page.listener.onMainFrameFinished()
         assertEquals(CampaignPageStatus.READY, session.state.value)
+        assertEquals(PAGE_COLOR, session.pageColor.value)
+        page.scrollsUp = true
+        assertTrue(session.canScrollUp)
         session.bindHost(RecordingCampaignHost())
         page.listener.onActivation()
         page.post(call("openScreen", """{"screen":"podcast","id":"9"}"""))
         assertTrue(page.sent.isEmpty())
 
         session.retry(context, online = false)
+        // A new load forgets the last document's colour until it shows again.
+        assertNull(session.pageColor.value)
         page.listener.onMainFrameFailed(CampaignFailure.OFFLINE)
         page.listener.onMainFrameFinished()
         assertEquals(CampaignPageStatus.OFFLINE, session.state.value)
@@ -408,5 +414,6 @@ class CampaignBridgeTest {
     private companion object {
         const val PAGE = "https://boxlore.in/c/ipl-2027/"
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
+        const val PAGE_COLOR = 0xFFEEEAE1.toInt()
     }
 }

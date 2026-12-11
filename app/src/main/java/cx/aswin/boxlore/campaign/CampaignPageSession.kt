@@ -71,6 +71,7 @@ internal class CampaignPageSession(
     clock: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
     private val status = MutableStateFlow(CampaignPageStatus.LOADING)
+    private val color = MutableStateFlow<Int?>(null)
     private val generation = MutableStateFlow(0)
     private var environment = JsonObject(emptyMap())
     private val bridge = CampaignBridge(campaign.key.id, clock) { environment }
@@ -78,7 +79,7 @@ internal class CampaignPageSession(
     /** Under `/c/<id>/`: the page gets the bridge and must say hello and ready. */
     private val bridged = isUnderCampaignPath(campaign.pageUrl, campaign.key.id)
 
-    /** A page outside `/c/<id>/`: no bridge, so the app frames it with its own bar and Close. */
+    /** A page outside `/c/<id>/`: no bridge, so the app frames it in its own colour and closes it with a swipe down. */
     val isPlainPage: Boolean get() = !bridged
     private var page: CampaignPage? = null
     private var host: CampaignHost? = null
@@ -95,6 +96,9 @@ internal class CampaignPageSession(
     private var loads = 0
 
     val state: StateFlow<CampaignPageStatus> = status.asStateFlow()
+
+    /** A plain page's own colour (opaque ARGB), read as it shows; null while loading or when it names none. */
+    val pageColor: StateFlow<Int?> = color.asStateFlow()
 
     /** Whether the page view exists (preloaded, or opened earlier in this visit). */
     val hasPage: Boolean get() = page != null
@@ -138,6 +142,9 @@ internal class CampaignPageSession(
         sendEvent?.invoke(CampaignBridgeProtocol.event("environment", next))
     }
 
+    /** Whether the page's document can still scroll up; a downward drag at its top closes a plain page. */
+    val canScrollUp: Boolean get() = page?.canScrollUp() == true
+
     fun bindHost(next: CampaignHost?) {
         host = next
     }
@@ -163,6 +170,7 @@ internal class CampaignPageSession(
         val current = page ?: return
         loads++
         status.value = CampaignPageStatus.LOADING
+        color.value = null
         bridge.onMainFrameNavigation()
         sendEvent = null
         current.load(campaign.pageUrl, environment.toString(), cacheOnly = !online)
@@ -265,15 +273,29 @@ internal class CampaignPageSession(
 
             /**
              * boxlore.in answers any unknown address with its web player, so a plain page that loaded on its own
-             * address shows only once the document names that page as its own; otherwise it is missing.
+             * address shows only once the document names that page as its own; otherwise it is missing. It
+             * shows with its own colour, read just before.
              */
             private fun confirmPlainPage(current: CampaignPage) {
                 val load = loads
                 current.readDeclaredUrl { declared ->
-                    if (load != loads || page !== current || status.value != CampaignPageStatus.LOADING) return@readDeclaredUrl
-                    if (declared != null && isSamePage(declared, campaign.pageUrl)) reveal() else hello(CampaignPageKind.MISSING)
+                    if (!stillLoading(load, current)) return@readDeclaredUrl
+                    if (declared != null && isSamePage(declared, campaign.pageUrl)) {
+                        current.readPageColor { pageColor ->
+                            if (stillLoading(load, current)) {
+                                color.value = pageColor
+                                reveal()
+                            }
+                        }
+                    } else {
+                        hello(CampaignPageKind.MISSING)
+                    }
                 }
             }
+
+            /** The same load of the same page, still waiting to show. */
+            private fun stillLoading(load: Int, current: CampaignPage): Boolean =
+                load == loads && page === current && status.value == CampaignPageStatus.LOADING
 
             override fun onMainFrameFailed(failure: CampaignFailure) {
                 // A web view whose renderer is gone can't be used again; Try again builds a new one.

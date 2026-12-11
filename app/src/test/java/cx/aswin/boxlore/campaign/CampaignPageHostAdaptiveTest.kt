@@ -1,19 +1,28 @@
 package cx.aswin.boxlore.campaign
 
 import android.app.Application
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -52,7 +61,8 @@ import org.robolectric.annotation.GraphicsMode
  * and flat, in both directions. The page is created once, never before its entry is resumed, and a
  * preloaded page attaches without another creation. Each change pushes a new environment; Try
  * again loads once, on a new page after a renderer crash; an offline open loads only the cache and
- * shows the offline state at once.
+ * shows the offline state at once. A plain page has no bar, a grabber and its own colour on the
+ * system bars, and closes once on a swipe down at its top or TalkBack's Close.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1300dp-mdpi", application = Application::class)
@@ -68,6 +78,7 @@ class CampaignPageHostAdaptiveTest {
         override val lifecycle: Lifecycle get() = registry
     }
     private var closes = 0
+    private val shown = mutableStateOf(true)
 
     private val fold = BoxloreFold(BoxloreFoldState.HalfOpened, BoxloreFoldOrientation.Horizontal, BoxloreLayoutBounds(0f, 410f, 673f, 431f), true, true)
 
@@ -97,7 +108,7 @@ class CampaignPageHostAdaptiveTest {
                 val layout = window.value
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalLifecycleOwner provides lifecycle) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
-                        CampaignPageHost(session, RecordingCampaignHost(), isOnline = { online }, onClose = { closes++ })
+                        if (shown.value) CampaignPageHost(session, RecordingCampaignHost(), isOnline = { online }, onClose = { closes++ })
                     }
                 }
             }
@@ -123,8 +134,10 @@ class CampaignPageHostAdaptiveTest {
         compose.runOnIdle { page.handshake() }
         compose.waitForIdle()
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
-        // A bridged page offers its own way out: the app adds no bar over it.
+        // A bridged page offers its own way out and reads the insets: the app frames it with nothing.
         compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).assertDoesNotExist()
 
         (transitions + transitions.reversed()).forEach { layout ->
             window.value = layout
@@ -289,8 +302,7 @@ class CampaignPageHostAdaptiveTest {
         assertEquals(1, closes)
     }
 
-    @Test
-    fun `a plain page keeps the app's Close after it shows, through window changes`() {
+    private fun showPlainPage(color: Int? = INK): Pair<CampaignPageSession, FakeCampaignPage> {
         val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
         resume()
         render(plain)
@@ -299,21 +311,137 @@ class CampaignPageHostAdaptiveTest {
         compose.runOnIdle {
             page.url = PLAIN_PAGE
             page.declaredUrl = PLAIN_PAGE
+            page.pageColor = color
             page.listener.onMainFrameFinished()
         }
         compose.waitForIdle()
         assertEquals(CampaignPageStatus.READY, plain.state.value)
+        return plain to page
+    }
+
+    private fun systemBars() = WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
+
+    /** Each touch action the page's own view received, in order. */
+    private fun recordTouches(page: FakeCampaignPage): MutableList<Int> {
+        val actions = mutableListOf<Int>()
+        compose.runOnIdle {
+            page.view.setOnTouchListener { _, event ->
+                actions += event.actionMasked
+                true
+            }
+        }
+        return actions
+    }
+
+    @Test
+    fun `a plain page has no bar or close icon but a grabber, and its colour sets the system bar icons until it leaves`() {
+        val navigationBefore = systemBars().isAppearanceLightNavigationBars
+        showPlainPage(color = INK)
         compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
-        transitions.forEach { layout ->
+        (transitions + transitions.reversed()).forEach { layout ->
             window.value = layout
             compose.waitForIdle()
-            compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertExists()
+            compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+            compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertExists()
+            assertTrue(pages.created.single().view.isAttachedToWindow)
         }
-        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
+        // A dark page gets light icons, over a light theme.
+        assertFalse(systemBars().isAppearanceLightStatusBars)
+        assertFalse(systemBars().isAppearanceLightNavigationBars)
+
+        shown.value = false
+        compose.waitForIdle()
+        assertTrue(systemBars().isAppearanceLightStatusBars)
+        assertEquals(navigationBefore, systemBars().isAppearanceLightNavigationBars)
+        assertEquals(1, pages.created.single().loads.size)
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun `a swipe down closes a plain page once and the page never sees it as a tap, a short one springs back`() {
+        val (_, page) = showPlainPage()
+        val touches = recordTouches(page)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.1f), durationMillis = 1_000) }
+        compose.waitForIdle()
+        assertEquals(0, closes)
+        assertEquals(MotionEvent.ACTION_CANCEL, touches.last())
+        assertFalse(MotionEvent.ACTION_UP in touches)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
         assertEquals(1, closes)
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(1, closes)
+        assertFalse(page.destroyed)
+    }
+
+    @Test
+    fun `sideways swipes, taps and a page that still scrolls up keep their touches, and nothing closes`() {
+        val (_, page) = showPlainPage()
+        val touches = recordTouches(page)
+
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { click(center) }
+        compose.runOnIdle { page.scrollsUp = true }
+        compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).performTouchInput { swipe(center, center + Offset(0f, height * 0.4f), durationMillis = 100) }
+        compose.waitForIdle()
+
+        assertEquals(0, closes)
+        assertFalse(MotionEvent.ACTION_CANCEL in touches)
+        assertEquals(3, touches.count { it == MotionEvent.ACTION_UP })
+    }
+
+    @Test
+    fun `TalkBack's Close, on the frame or the grabber, closes a plain page in a native state once`() {
+        val plain = CampaignPageSession(testCampaign(pageUrl = PLAIN_PAGE), pages, scope, events)
+        resume()
+        render(plain)
+        compose.waitForIdle()
+        compose.runOnIdle { pages.created.single().listener.onMainFrameFailed(CampaignFailure.HTTP_ERROR) }
+        compose.onNodeWithText("Try again").assertExists()
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).assertExists()
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).assertDoesNotExist()
+
+        val close = compose.onNodeWithTag(CAMPAIGN_FRAME_TAG).fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        assertEquals("Close", close.label)
+        compose.runOnIdle { close.action() }
+        compose.onNodeWithTag(CAMPAIGN_GRABBER_TAG).performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { close.action() }
+
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun `a swipe closes past a quarter or on a downward fling, only when mostly down and the page can't scroll up`() {
+        val slop = 8f
+        assertEquals(CampaignSwipeIntent.UNDECIDED, campaignSwipeIntent(3f, 6f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.CLOSE, campaignSwipeIntent(4f, 9f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(4f, 9f, slop, canScrollUp = true))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(5f, 9f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(20f, 2f, slop, canScrollUp = false))
+        assertEquals(CampaignSwipeIntent.PAGE, campaignSwipeIntent(0f, -20f, slop, canScrollUp = false))
+
+        val fling = 1_000f
+        assertTrue(campaignSwipeCloses(offset = 200f, height = 800f, velocityY = 0f, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 199f, height = 800f, velocityY = 0f, flingVelocity = fling))
+        assertTrue(campaignSwipeCloses(offset = 20f, height = 800f, velocityY = fling, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 600f, height = 800f, velocityY = -fling, flingVelocity = fling))
+        assertFalse(campaignSwipeCloses(offset = 0f, height = 0f, velocityY = 0f, flingVelocity = fling))
+
+        val surface = Color(0xFFFFFBFE)
+        assertEquals(Color(INK), plainFrameColor(CampaignPageStatus.READY, INK, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.READY, null, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.LOADING, INK, surface))
+        assertEquals(surface, plainFrameColor(CampaignPageStatus.ERROR, INK, surface))
+        assertTrue(pageWantsDarkIcons(Color(0xFFEEEAE1)))
+        assertFalse(pageWantsDarkIcons(Color(INK)))
+        assertNotEquals(grabberColorOn(Color(INK)), grabberColorOn(Color(0xFFEEEAE1)))
     }
 
     private companion object {
         const val PLAIN_PAGE = "https://boxlore.in/yearinreview/"
+        const val INK = 0xFF101418.toInt()
     }
 }

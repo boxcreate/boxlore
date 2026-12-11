@@ -117,6 +117,27 @@ class CampaignWebViewSettingsTest {
     }
 
     @Test
+    fun `the page colour is the first opaque one of theme-color, body and html, read from any CSS form`() {
+        val paper = 0xFFEEEAE1.toInt()
+        assertEquals(paper, pageColorFrom("""["#eeeae1","rgb(0, 0, 0)","rgb(255, 255, 255)"]"""))
+        assertEquals(paper, pageColorFrom("""[null,"rgb(238, 234, 225)","rgb(0, 0, 0)"]"""))
+        assertEquals(paper, pageColorFrom("""[null,"rgba(0, 0, 0, 0)","rgb(238, 234, 225)"]"""))
+        assertEquals(paper, pageColorFrom("""["transparent","rgba(0, 0, 0, 0)","rgba(238, 234, 225, 1)"]"""))
+        listOf(null, "", "null", "[]", "[null,null,null]", "[42,{}]", "not json", """["rgba(0, 0, 0, 0)","#0000","transparent"]""")
+            .forEach { assertNull(it, pageColorFrom(it)) }
+
+        assertEquals(0xFFAABBCC.toInt(), cssColor("#ABC"))
+        assertEquals(0xFFAABBCC.toInt(), cssColor(" #aabbcc "))
+        assertEquals(0xFFAABBCC.toInt(), cssColor("#aabbccff"))
+        assertEquals(0xFF112233.toInt(), cssColor("rgb(17 34 51 / 50%)"))
+        assertEquals(0xFF112233.toInt(), cssColor("rgba(17,34,51,.5)"))
+        assertEquals(0xFFFF0000.toInt(), cssColor("rgb(100%, 0%, 0%)"))
+        assertEquals(0xFFFF0000.toInt(), cssColor("rgb(300, -4, 0)"))
+        listOf("#abcd0", "#ggg", "rgb(1, 2)", "rgb(1, 2, x)", "rgba(1, 2, 3, 0)", "hsl(0, 0%, 0%)", "white", "rgb(1, 2, 3, 4, 5)", "#abc0")
+            .forEach { assertNull(it, cssColor(it)) }
+    }
+
+    @Test
     fun `the container counts taps and confirm keys, never drags, long presses or accessibility events`() {
         var activations = 0
         val container = CampaignActivationContainer(context) { activations++ }

@@ -7,14 +7,11 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -64,6 +61,8 @@ import java.util.Locale
  *   and loaded once; a page that already exists (a preload, or a return from a show) attaches at once.
  * - Page actions reach [host] only while the entry is resumed.
  * - The environment (theme, insets, window, fold) is pushed to the page whenever it changes.
+ * - A bridged page has the whole window and its own Close; a plain page sits in [CampaignPageFrame],
+ *   in its own colour once shown, and closes with a swipe down.
  */
 @Composable
 internal fun CampaignPageHost(
@@ -94,11 +93,11 @@ internal fun CampaignPageHost(
         onDispose { session.bindHost(null) }
     }
 
-    // A plain page can't read boxlore's insets or offer Close: it gets the app's bar and sits inside the safe area.
+    // A plain page can't read boxlore's insets or offer Close: it sits inside the safe area, framed in its own colour.
     val plain = session.isPlainPage
-    Column(modifier.fillMaxSize().background(surface)) {
-        if (plain) CampaignPageBar(title = session.campaign.pageTitle, onClose = onClose)
-        Box(Modifier.weight(1f).fillMaxWidth().then(if (plain) Modifier.windowInsetsPadding(PLAIN_PAGE_INSETS) else Modifier)) {
+    val pageColor by session.pageColor.collectAsState()
+    val stateScroll = rememberScrollState()
+    val content: @Composable BoxScope.() -> Unit = {
         if (opened) {
             key(generation) {
                 // Painting a web view redraws it, so it is painted only when the theme's surface changes, never per layout.
@@ -127,9 +126,9 @@ internal fun CampaignPageHost(
             }
             LaunchedEffect(session) { session.start(currentOnline()) }
         }
-        // The plain overload: inside the column's box, the column's scoped one would be picked otherwise.
+        // The plain overload: inside a scoped content lambda, a scoped one could be picked otherwise.
         androidx.compose.animation.AnimatedVisibility(visible = status == CampaignPageStatus.LOADING, enter = EnterTransition.None, exit = fadeOut()) {
-            // The bar above a plain page already names it and closes it.
+            // A plain page's grabber and swipe close it; its placeholder needs neither title nor Close.
             CampaignPagePlaceholder(title = session.campaign.pageTitle.takeUnless { plain }, onClose = onClose.takeUnless { plain })
         }
         if (status != CampaignPageStatus.LOADING && status != CampaignPageStatus.READY) {
@@ -138,15 +137,35 @@ internal fun CampaignPageHost(
                 onRetry = { session.retry(context, currentOnline()) },
                 onClose = onClose,
                 bottomPadding = if (plain) 0f else environment.insets.bottom,
+                showCloseIcon = !plain,
+                scroll = stateScroll,
             )
         }
-        }
+    }
+    if (plain) {
+        CampaignPageFrame(
+            color = plainFrameColor(status, pageColor, surface),
+            canScrollUp = { plainCanScrollUp(status, session.canScrollUp, stateScroll.canScrollBackward) },
+            onClose = onClose,
+            modifier = modifier,
+            content = content,
+        )
+    } else {
+        Box(modifier.fillMaxSize().background(surface), content = content)
     }
 }
 
-/** Below the bar, a plain page keeps clear of the cutout and the gesture or navigation bar. */
-private val PLAIN_PAGE_INSETS: WindowInsets
-    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+/** What can still scroll up under a swipe: the shown page, nothing while it loads, or a native state's column. */
+private fun plainCanScrollUp(status: CampaignPageStatus, page: Boolean, state: Boolean): Boolean =
+    when (status) {
+        CampaignPageStatus.READY -> page
+        CampaignPageStatus.LOADING -> false
+        else -> state
+    }
+
+/** A shown plain page's own colour; boxlore's [surface] while it loads, shows a native state, or names no colour. */
+internal fun plainFrameColor(status: CampaignPageStatus, pageColor: Int?, surface: Color): Color =
+    if (status == CampaignPageStatus.READY && pageColor != null) Color(pageColor) else surface
 
 /** The surface last painted onto the page's view. */
 private class PaintedSurface(var color: Color? = null)
