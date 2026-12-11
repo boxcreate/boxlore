@@ -95,6 +95,8 @@ class CampaignSpecParserTest {
         assertEquals(CampaignFlagRead.NotForThisBuild, read(spec().apply { put("minVersionCode", 41.0) }))
         assertEquals(CampaignFlagRead.NotForThisBuild, read(asJsonString(spec()).replace("\"id\"", "\"minVersionCode\":41.0,\"id\"")))
         assertEquals(40, valid(spec().apply { put("minVersionCode", 40.0) }).spec.minVersionCode)
+        // A minimum that isn't a whole number never skips: it is checked, and rejected.
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { put("minVersionCode", 40.5) })
     }
 
     @Test
@@ -255,6 +257,15 @@ class CampaignSpecParserTest {
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { put("startsAt", "2027-03-14T00:00:00") })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { put("endsAt", "2027-03-14T00:00:00+05:30") })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { put("endsAt", "2027-07-12T00:00:01+05:30") })
+        // Years past epoch milliseconds, or a span that would overflow, are refused, not thrown or wrapped.
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { put("startsAt", "+999999999-01-01T00:00:00Z") })
+        assertEquals(
+            CampaignRejectReason.INVALID_PAYLOAD,
+            rejectedWith {
+                put("startsAt", "-292000000-01-01T00:00:00Z")
+                put("endsAt", "+292000000-01-01T00:00:00Z")
+            },
+        )
         assertEquals(
             CampaignFixtures.STARTS_AT_MS + CampaignSpecParser.MAX_SPAN_MS,
             valid(spec().apply { put("endsAt", "2027-07-12T00:00:00+05:30") }).spec.endsAtMs,

@@ -23,7 +23,18 @@ import java.time.Instant
 class CampaignDebugAccess(
     val repository: () -> CampaignRepository,
     val canApplyNow: Boolean,
-)
+) {
+    /** What the Flags tab shows about the stored campaign right now. */
+    internal suspend fun readout(nowMs: Long): CampaignDebugReadout = campaignDebugReadout(repository().snapshot(), nowMs)
+
+    /** Apply now, then a fresh readout; null when this build doesn't offer it. */
+    internal suspend fun applyNow(nowMs: Long): CampaignDebugReadout? {
+        if (!canApplyNow) return null
+        val campaigns = repository()
+        campaigns.applyNow()
+        return campaignDebugReadout(campaigns.snapshot(), nowMs)
+    }
+}
 
 /** What the Flags tab shows about the stored campaign. */
 internal data class CampaignDebugReadout(
