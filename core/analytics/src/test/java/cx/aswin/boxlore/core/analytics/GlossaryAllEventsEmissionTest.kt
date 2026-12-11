@@ -391,6 +391,7 @@ class GlossaryAllEventsEmissionTest {
                     AnalyticsHelper.trackOwnIdsUpgradeCompleted(UpgradeRepairReport(12, 1, 3, 11, 2, 7_200_000L))
                 },
                 "unfinished_tidy_up" to { TidyUpAnalyticsTracks.trackUnfinishedTidyUp("mark_all", episodeCount = 6, source = "card") },
+                "campaign_action" to { CampaignAnalyticsTracks.trackShown("ipl-2027", rev = 1, entry = "logo") },
                 "support_page_viewed" to {
                     AnalyticsHelper.trackSupportPageViewed()
                 },
