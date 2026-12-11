@@ -39,8 +39,11 @@ sealed interface AnnouncementOutcome {
     /** Dismissed or acted on: it leaves the queue and its id is remembered. */
     data object Finished : AnnouncementOutcome
 
-    /** A poll was answered in [session]: its id is remembered at once, and it stays only for its thank-you. */
-    data class Answered(val session: String) : AnnouncementOutcome
+    /**
+     * A poll asking [questionKey] was answered in [session]: its id is remembered at once, and it stays
+     * only for its thank-you.
+     */
+    data class Answered(val session: String, val questionKey: String? = null) : AnnouncementOutcome
 
     /**
      * Set aside in [session] (Not now, Back or a swipe; a poll closed unanswered): that counted as one of
@@ -77,6 +80,9 @@ object AnnouncementQueue {
     /** How many dismissed or shown-out ids are remembered, so a resent copy never shows again. */
     internal const val MAX_DONE_IDS = 50
 
+    /** Answered questions are kept far longer than message ids, so an old question is not asked again. */
+    internal const val MAX_ANSWERED_QUESTIONS = 1000
+
     /** A stable name for the message within the queue: its id, else the slot and its arrival time. */
     fun key(announcement: Announcement): String = announcement.schedule?.messageId?.let { "id:$it" } ?: "slot:${announcement.timestamp}"
 
@@ -96,8 +102,8 @@ object AnnouncementQueue {
     /**
      * The message whose card is up: [pinnedKey]'s while it is still eligible, so the card on screen
      * stays put while the window changes; otherwise the first eligible message that [goesFirst] (one
-     * that matters right now), else the first eligible one in arrival order. A pinned poll that was
-     * just answered stays up for its thank-you.
+     * that matters right now), else the first eligible one in arrival order. A pinned poll answered in
+     * [session] stays up for its thank-you; one answered in an earlier session never comes back.
      */
     fun next(
         queue: List<Announcement>,
@@ -106,7 +112,7 @@ object AnnouncementQueue {
         session: String,
         goesFirst: (Announcement) -> Boolean = { false },
     ): Announcement? {
-        queue.firstOrNull { it.schedule?.answered == true && key(it) == pinnedKey }?.let { return it }
+        queue.firstOrNull { it.schedule?.answeredSession == session && key(it) == pinnedKey }?.let { return it }
         val eligible = queue.filter { isEligible(it, nowMs, session) }
         return eligible.firstOrNull { key(it) == pinnedKey } ?: eligible.firstOrNull(goesFirst) ?: eligible.firstOrNull()
     }
@@ -157,14 +163,21 @@ object AnnouncementQueue {
 
     /**
      * [queued] after the listener left the message [messageId] as [outcome]; [Finished][AnnouncementOutcome.Finished]
-     * removes it. An answer also drops any other waiting poll that asks the same question.
+     * removes it. An answer also drops every other waiting poll that asks its question, even when the
+     * answered one has already left; the answered id is marked only while it still asks that question.
      */
     internal fun close(queued: List<Announcement>, messageId: String, outcome: AnnouncementOutcome): List<Announcement> = when (outcome) {
         AnnouncementOutcome.Finished -> queued.filterNot { it.schedule?.messageId == messageId }
         is AnnouncementOutcome.Answered -> {
-            val question = queued.firstOrNull { it.schedule?.messageId == messageId }?.poll?.questionKey
-            queued.filterNot { it.schedule?.messageId != messageId && question != null && it.poll?.questionKey == question }
-                .map { it.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) } }
+            val question = outcome.questionKey ?: queued.firstOrNull { it.schedule?.messageId == messageId }?.poll?.questionKey
+            queued.filterNot { question != null && it.poll?.questionKey == question && it.schedule?.messageId != messageId }
+                .map { entry ->
+                    if (question != null && entry.poll?.questionKey != question) {
+                        entry
+                    } else {
+                        entry.withSchedule(messageId) { schedule -> schedule.copy(answeredSession = outcome.session) }
+                    }
+                }
         }
         is AnnouncementOutcome.SetAside -> queued.map { it.withSchedule(messageId) { schedule -> schedule.copy(asideSession = outcome.session) } }
     }
@@ -181,6 +194,7 @@ object AnnouncementQueue {
         else -> AnnouncementPushState.NEW
     }
 
-    /** [ids] with [added] at the end, without repeats, keeping the latest [MAX_DONE_IDS]. */
-    internal fun rememberDone(ids: List<String>, added: Collection<String>): List<String> = (ids.filterNot { it in added } + added).takeLast(MAX_DONE_IDS)
+    /** [ids] with [added] at the end, without repeats, keeping the latest [keep] ([MAX_DONE_IDS] by default). */
+    internal fun rememberDone(ids: List<String>, added: Collection<String>, keep: Int = MAX_DONE_IDS): List<String> =
+        (ids.filterNot { it in added } + added).takeLast(keep)
 }

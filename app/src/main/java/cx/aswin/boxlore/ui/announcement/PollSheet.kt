@@ -88,9 +88,11 @@ internal fun PollMessageHost(
             answeredHere = true
             scope.launch {
                 val saved = announcementWrite(false) {
-                    store.finish(announcement, AnnouncementOutcome.Answered(session))
+                    store.finish(announcement, AnnouncementOutcome.Answered(session, poll.questionKey))
                     true
                 }
+                // Not saved: the question comes back so the answer can be sent again, never lost behind a thank-you.
+                if (!saved) answeredHere = false
                 if (saved) {
                     AnalyticsHelper.trackSurveySent(
                         surveyId = poll.surveyId,

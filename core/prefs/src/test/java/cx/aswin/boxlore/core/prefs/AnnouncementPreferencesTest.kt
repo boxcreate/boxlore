@@ -287,6 +287,7 @@ class AnnouncementPreferencesTest {
         assertTrue(answered.schedule!!.answered)
         assertEquals(answered, AnnouncementQueue.next(listOf(answered), "id:poll-1", 4L, "s2"))
         assertNull(AnnouncementQueue.next(listOf(answered), null, 4L, "s2"))
+        assertNull("A later session never brings the thank-you back", AnnouncementQueue.next(listOf(answered), "id:poll-1", 4L, "s3"))
         repository.setAnnouncement(message("other", at = 5L), nowMs = 5L)
         repository.setAnnouncement(poll, nowMs = 5L)
         assertEquals("Another arrival leaves the thank-you alone", listOf("Edited question", "Message other"), queuedTitles())
@@ -308,6 +309,20 @@ class AnnouncementPreferencesTest {
         val twin = nextQuestion.copy(title = "Twin", timestamp = 10L, schedule = AnnouncementSchedule("poll-4"))
         repository.setAnnouncement(twin, nowMs = 10L)
         repository.finishAnnouncement(nextQuestion, AnnouncementOutcome.Answered("s3"))
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+        // The answer takes its twins away even when the answered copy has already left the queue.
+        val third = nextQuestion.poll!!.copy(questionId = "question-3")
+        val gone = nextQuestion.copy(title = "Gone", poll = third, schedule = AnnouncementSchedule("poll-5"))
+        repository.setAnnouncement(gone.copy(title = "Twin of gone", timestamp = 11L, schedule = AnnouncementSchedule("poll-6")), nowMs = 11L)
+        repository.finishAnnouncement(gone, AnnouncementOutcome.Answered("s3", third.questionKey))
+        assertEquals(listOf("Message other", "Next question"), queuedTitles())
+
+        // Answered questions outlast many more answers than message ids are kept for.
+        repeat(AnnouncementQueue.MAX_DONE_IDS + 1) { n ->
+            val other = nextQuestion.poll!!.copy(questionId = "many-$n")
+            repository.finishAnnouncement(nextQuestion.copy(poll = other, schedule = AnnouncementSchedule("many-$n")), AnnouncementOutcome.Answered("s3", other.questionKey))
+        }
+        repository.setAnnouncement(poll.copy(title = "First question again", timestamp = 12L, schedule = AnnouncementSchedule("poll-7")), nowMs = 12L)
         assertEquals(listOf("Message other", "Next question"), queuedTitles())
 
         // A stored poll missing its ids or answers is skipped; any other message still needs its words.

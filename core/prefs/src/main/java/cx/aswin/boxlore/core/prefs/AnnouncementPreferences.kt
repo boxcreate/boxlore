@@ -129,7 +129,7 @@ internal class AnnouncementPreferences(
             } else {
                 writeQueued(pref, AnnouncementQueue.close(readQueued(pref), messageId, outcome))
                 if (outcome !is AnnouncementOutcome.SetAside) rememberDone(pref, listOf(messageId))
-                if (outcome is AnnouncementOutcome.Answered) pref.addId(AnnouncementKeys.ANSWERED_QUESTIONS, announcement.poll?.questionKey)
+                if (outcome is AnnouncementOutcome.Answered) pref.addAnsweredQuestion(AnnouncementKeys.ANSWERED_QUESTIONS, outcome.questionKey ?: announcement.poll?.questionKey)
             }
         }
     }
@@ -238,8 +238,9 @@ internal class AnnouncementPreferences(
     }
 }
 
-/** Adds [id] to the id list stored under [key] (an answered poll's question, so it never asks again under another id). */
-private fun MutablePreferences.addId(key: Preferences.Key<String>, id: String?) {
-    if (id == null) return
-    this[key] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(AnnouncementQueueJson.decodeIds(this[key]), listOf(id)))
+/** Adds an answered poll's [question] to the list under [key], so it never asks again under another id. */
+private fun MutablePreferences.addAnsweredQuestion(key: Preferences.Key<String>, question: String?) {
+    if (question == null) return
+    val answered = AnnouncementQueueJson.decodeIds(this[key])
+    this[key] = AnnouncementQueueJson.encodeIds(AnnouncementQueue.rememberDone(answered, listOf(question), keep = AnnouncementQueue.MAX_ANSWERED_QUESTIONS))
 }
