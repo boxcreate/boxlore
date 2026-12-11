@@ -87,6 +87,8 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>With the player open over Settings or Echo, Back now closes the player first instead of the page underneath.</li>
 <li>Buttons on messages from boxlore now open the screen they point to, and a button pointing to a screen your version of boxlore doesn't have no longer shows.</li>
 <li>A screen opened from a notification now goes Back to where you were, tapping Home or Library afterwards shows that tab again, and reopening boxlore from Recents no longer opens the screen a second time.</li>
+<li>When Google Play can't install a boxlore update right now, App updates now says so and offers to open Google Play, instead of saying the update needs a newer Android version.</li>
+<li>When your connection drops, for example in airplane mode, boxlore now always notices: Downloads shows that you're offline, and what you changed while offline syncs as soon as you're back online.</li>
 </ul>
 <!-- release-upcoming:end -->
 
