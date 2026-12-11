@@ -41,7 +41,8 @@ internal class CampaignActivationContainer(context: Context, private val onActiv
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_UP && event.keyCode in CONFIRM_KEYS) onActivation()
+        // On the press itself: the page acts on keydown, so the activation must be there before it.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && event.keyCode in CONFIRM_KEYS) onActivation()
         return super.dispatchKeyEvent(event)
     }
 

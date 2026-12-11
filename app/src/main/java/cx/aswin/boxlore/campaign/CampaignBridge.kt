@@ -63,7 +63,9 @@ internal class CampaignBridge(
         val request =
             when (val parsed = CampaignBridgeProtocol.parse(inbound.data)) {
                 CampaignBridgeProtocol.Parsed.Unreadable -> return CampaignBridgeResult.DROPPED
-                is CampaignBridgeProtocol.Parsed.Unsupported -> return refuse(parsed.id, CampaignBridgeError.UNSUPPORTED)
+                // Answering costs from the same budget as any message, so unsupported ones can't flood replies.
+                is CampaignBridgeProtocol.Parsed.Unsupported ->
+                    return refuse(parsed.id, if (limits.allowMessage()) CampaignBridgeError.UNSUPPORTED else CampaignBridgeError.RATE_LIMITED)
                 is CampaignBridgeProtocol.Parsed.Request -> parsed.request
             }
         if (request.type != HELLO && pageKind == null) return CampaignBridgeResult.DROPPED

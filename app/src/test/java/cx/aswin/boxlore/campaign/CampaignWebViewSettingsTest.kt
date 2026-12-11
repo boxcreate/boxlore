@@ -95,6 +95,9 @@ class CampaignWebViewSettingsTest {
         assertEquals(3, font.data.readBytes().size)
 
         assertNull(responder.respond("POST", CampaignFontResponder.FONT_URL))
+        // A page's own form can't leave by POST: the navigation rules only see GETs.
+        assertEquals(403, responder.respond("POST", "https://example.org/collect", isMainFrame = true)?.statusCode)
+        assertNull(responder.respond("GET", "https://boxlore.in/yearinreview/", isMainFrame = true))
         assertNull(responder.respond("GET", CampaignFontResponder.FONT_URL + "?v=2"))
         assertNull(responder.respond("GET", "https://boxlore.in/fonts/Other.woff2"))
         assertNull(responder.respond("GET", "https://boxlore.in/c/ipl-2027/art.webp"))
@@ -160,8 +163,12 @@ class CampaignWebViewSettingsTest {
         container.dispatchTouchEvent(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, 101f, 100f, 0))
         assertEquals(1, activations)
 
+        // The press counts (the page acts on keydown); its release and a held key's repeats don't.
+        container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+        assertEquals(2, activations)
+        container.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
         container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
-        container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A))
+        container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A))
         assertEquals(2, activations)
 
         // Chromium sends a click event after a script's element.click(); it is never an activation.

@@ -119,9 +119,11 @@ fun CampaignLogoSlot(
 /**
  * The campaign's mark in place of the boxlore wordmark: a button named by the payload's label whose
  * action is its tap hint. It plays its animation [ActiveCampaign.Logo.loops] times while Home is
- * on screen and motion is allowed, then rests on the still. `theme` art takes [color], the wordmark's
- * colour (it changes with Marquee's cover); `none` art keeps its own colours, follows the app's
- * light or dark theme and sits on a small solid pill over the cover ([overArtwork]).
+ * on screen and motion is allowed, from its first frame, then rests on the still. The still never
+ * shows before the animation at a boundary ([HomeCampaignLogo.drawsAnimation]). `theme` art takes
+ * [color], the wordmark's colour (it changes with Marquee's cover); `none` art keeps its own
+ * colours, follows the app's light or dark theme and sits on a small solid pill over the cover
+ * ([overArtwork]).
  *
  * The first time it is on screen with nothing over Home (see [LocalHomeCovered]), a plain tooltip
  * under it shows the tap hint, at most twice per campaign version and never after a tap. Played and
@@ -189,7 +191,7 @@ private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, onScreen: 
     val still = logo.art.stillFor(dark)
     val animation = logo.art.animationFor(dark)
     val motionAllowed = LocalCampaignMotionAllowed.current ?: rememberMotionAllowed()
-    if (animation != null && motionAllowed && !logo.played) {
+    if (logo.drawsAnimation(animation != null && motionAllowed) && animation != null) {
         CampaignLogoAnimation(logo, animation, tint.takeIf { theme }, playing = onScreen)
     } else {
         Image(

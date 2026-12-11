@@ -42,18 +42,21 @@ internal object CampaignLogoFixtures {
     )
 
     /**
-     * A one-second, 30 fps Lottie mark on a 200 x 40 canvas: one filled rectangle. [extra] adds
-     * top-level keys (fonts, say); [frames] sets its length.
+     * A one-second, 30 fps Lottie mark on a 200 x 40 canvas: one filled black rectangle. [extra] adds
+     * top-level keys (fonts, say); [frames] sets its length; [litFrom] hides the rectangle before that
+     * frame, like a neon sign switching on.
      */
-    fun lottieJson(frames: Int = 30, extra: String = ""): String =
-        """
+    fun lottieJson(frames: Int = 30, extra: String = "", litFrom: Int? = null): String {
+        val opacity = litFrom?.let { """{"a":1,"k":[{"t":0,"s":[0],"h":1},{"t":$it,"s":[100],"h":1}]}""" } ?: """{"a":0,"k":100}"""
+        return """
         {"v":"5.7.4","fr":30,"ip":0,"op":$frames,"w":200,"h":40,"nm":"mark","ddd":0,"assets":[]$extra,
         "layers":[{"ddd":0,"ind":1,"ty":4,"nm":"shape","sr":1,
-        "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[100,20,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},
+        "ks":{"o":$opacity,"r":{"a":0,"k":0},"p":{"a":0,"k":[100,20,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},
         "ao":0,"shapes":[{"ty":"rc","d":1,"s":{"a":0,"k":[180,30]},"p":{"a":0,"k":[0,0]},"r":{"a":0,"k":4},"nm":"r"},
         {"ty":"fl","c":{"a":0,"k":[0,0,0,1]},"o":{"a":0,"k":100},"r":1,"nm":"f"}],
         "ip":0,"op":$frames,"st":0,"bm":0}],"markers":[]}
         """.trimIndent()
+    }
 }
 
 /** The repository's side of Home's campaigns, with the hint limit and tap rule it keeps. */

@@ -63,6 +63,21 @@ class HomeCampaignLogo(
 
     /** `shown` was reported for this boundary. */
     internal var shownReported: Boolean = false
+
+    /** Whether the animation plays at this boundary: decided when the logo is first drawn, false once the still is. */
+    private var plays: Boolean? = null
+
+    /**
+     * True while the logo draws its animation, false for its still. [animates] says whether it can
+     * now: animation art for the theme, and motion allowed. It plays only if it could from the logo's
+     * first frame, and never once the still has been drawn, so the lit still is never followed by
+     * the animation's first frame.
+     */
+    internal fun drawsAnimation(animates: Boolean): Boolean {
+        if (plays == null) plays = animates
+        if (!animates || played) plays = false
+        return plays == true
+    }
 }
 
 /** Home's campaign logo actions; HomeRoute connects them to the ViewModel and the page. */
