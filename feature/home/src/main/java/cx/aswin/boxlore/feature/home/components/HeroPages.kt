@@ -81,6 +81,9 @@ internal fun rememberHeroCarouselState(pages: HeroPages, heroIndex: MutableIntSt
     return state
 }
 
-/** How long Marquee stays on [page]: the slide as long as a Spotlight card ([MarqueePromoMillis]), a hero item as [marqueeDwellMillis] says. */
-internal fun marqueePageDwellMillis(items: List<SmartHeroItem>, pages: HeroPages, page: Int): Long =
-    if (pages.isPromo(page)) MarqueePromoMillis else marqueeDwellMillis(items[pages.itemIndex(page)])
+/**
+ * How long Marquee stays on [page]: the slide as long as a Spotlight card ([MarqueePromoMillis]) or its
+ * animation's play ([promoPlayMillis]), whichever is longer; a hero item as [marqueeDwellMillis] says.
+ */
+internal fun marqueePageDwellMillis(items: List<SmartHeroItem>, pages: HeroPages, page: Int, promoPlayMillis: Long = 0L): Long =
+    if (pages.isPromo(page)) maxOf(MarqueePromoMillis, promoPlayMillis) else marqueeDwellMillis(items[pages.itemIndex(page)])

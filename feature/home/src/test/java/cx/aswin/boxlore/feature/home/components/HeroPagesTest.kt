@@ -46,10 +46,13 @@ class HeroPagesTest {
         assertEquals(emptyList<Int>(), HeroPages(itemCount = 0, promoAt = 0).nextItemPages(0, 3))
     }
 
-    @Test fun `Marquee stays on the slide as long as on a Spotlight card`() {
+    @Test fun `Marquee stays on the slide as long as on a Spotlight card, or until its animation has played`() {
         val pages = HeroPages(itemCount = spotlight.size, promoAt = 0)
         assertEquals(marqueeDwellMillis(spotlight[0]), marqueePageDwellMillis(spotlight, pages, 0))
         assertEquals(marqueeDwellMillis(spotlight[1]), marqueePageDwellMillis(spotlight, pages, 2))
+        assertEquals("a short play keeps the usual stay", marqueeDwellMillis(spotlight[0]), marqueePageDwellMillis(spotlight, pages, 0, promoPlayMillis = 2_000))
+        assertEquals("three 5 s loops", 15_000L, marqueePageDwellMillis(spotlight, pages, 0, promoPlayMillis = 15_000))
+        assertEquals("only the slide waits for it", marqueeDwellMillis(spotlight[0]), marqueePageDwellMillis(spotlight, pages, 1, promoPlayMillis = 15_000))
     }
 
     @Test fun `the saved card stays the same card as the slide comes, moves and goes`() {

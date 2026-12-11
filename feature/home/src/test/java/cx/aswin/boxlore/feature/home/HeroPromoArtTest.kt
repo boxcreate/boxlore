@@ -11,8 +11,11 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +48,17 @@ class HeroPromoArtTest {
         assertNull("a missing file", decodeHeroPromoArt(File(temp.root, "gone.webp"), cardSidePx = 100))
     }
 
+    @Test fun `an animation of the art's shape is parsed with it, and any other leaves the still`() {
+        val wide = png(800, 450, GREEN)
+        assertNotNull("16:9 art and a 16:9 canvas", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = lottie(1600, 900))?.animation)
+        assertNull("a square canvas would crop differently", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = lottie(900, 900))?.animation)
+        val broken = decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = temp.newFile("broken.json").apply { writeText("{") })
+        assertNotNull("a broken animation keeps the art", broken)
+        assertNull("and draws the still", broken?.animation)
+        assertTrue(sameShape(1920, 1080, 1919, 1080))
+        assertFalse(sameShape(1920, 1080, 1080, 1080))
+    }
+
     @Test fun `Home's slide waits for its art, comes back drawn at once, and stays out when the art fails`() {
         val good = campaign("good", png(64, 64, GREEN))
         val broken = campaign("broken", temp.newFile("broken.webp").apply { writeText("not an image") })
@@ -70,6 +84,7 @@ class HeroPromoArtTest {
         }
         assertEquals("good", slide?.ui?.key)
         assertNotNull("the slide carries its decoded art", slide?.ui?.art)
+        val plays = slide?.plays
 
         campaign.value = null
         composeRule.waitForIdle()
@@ -77,6 +92,10 @@ class HeroPromoArtTest {
         campaign.value = good
         composeRule.waitForIdle()
         assertTrue("back on Home, the slide draws from its first composition ($drawn)", drawn.first())
+        assertSame("and keeps whether its animation has played", plays, slide?.plays)
+        val animated = good.copy(hero = good.hero!!.copy(animation = lottie(64, 64), loops = 3))
+        assertNotEquals("a new animation is new art", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(animated))
+        assertEquals(3, HeroPromoUi.from(animated, slide?.ui?.art)?.loops)
     }
 
     private fun campaign(digest: String, artwork: File) = ActiveCampaign(
@@ -87,6 +106,10 @@ class HeroPromoArtTest {
         presentation = CampaignPresentation.FULLSCREEN,
         pageTitle = "Cricket season",
     )
+
+    private fun lottie(width: Int, height: Int): File = temp.newFile().apply {
+        writeText("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":$width,"h":$height,"layers":[]}""")
+    }
 
     private fun png(width: Int, height: Int, colour: Int): File {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(colour) }

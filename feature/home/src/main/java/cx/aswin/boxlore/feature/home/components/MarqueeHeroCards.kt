@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -197,7 +198,7 @@ internal fun MarqueeHero(
     val onScreen by remember(scroll, halfHeight) { derivedStateOf { scroll() < halfHeight } }
     val settled = pager.settledPage.coerceIn(0, pages.size - 1)
     val rotate = marqueeShouldRotate(pages.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), holding || dragged, onScreen)
-    val dwell = marqueePageDwellMillis(items, pages, settled)
+    val dwell = marqueePageDwellMillis(items, pages, settled, promoPlayMillis(promo))
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(rotate, touches, settled, dwell, lifecycle) {
         if (!rotate) return@LaunchedEffect
@@ -220,7 +221,12 @@ internal fun MarqueeHero(
             if (promo != null && pages.isPromo(page)) {
                 // Marquee shows one card at a time: the slide is on screen once the pager settles on it.
                 ReportPromoShown(promo) { pager.settledPage == page }
-                MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                val cue = remember(promo, pager, page, scroll, halfHeight) {
+                    PromoMotionCue(promo.plays, onScreen = { pager.settledPage == page && onScreen }, settled = { !pager.isScrollInProgress })
+                }
+                CompositionLocalProvider(LocalPromoMotionCue provides cue) {
+                    MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
+                }
                 return@HorizontalPager
             }
             val index = pages.itemIndex(page)

@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.home
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,6 +28,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.core.app.ApplicationProvider
+import com.airbnb.lottie.LottieCompositionFactory
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -159,6 +163,81 @@ class HeroPromoCarouselTest {
             lifecycle.currentState = Lifecycle.State.RESUMED
             composeRule.waitForIdle()
             assertEquals("$surface: resumed", before + 1, shown)
+        }
+    }
+
+    @Test fun `an animated slide plays once on screen with Home resumed, rests on its still and never replays`() {
+        val slide = animatedPromo()
+        promo.value = slide
+        lifecycle.currentState = Lifecycle.State.STARTED
+        render()
+        composeRule.mainClock.autoAdvance = false
+        assertTrue("the still shows first", exists(PromoTags.ARTWORK))
+        assertFalse("Home only started: no animation", exists(PromoTags.ANIMATION))
+
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(3)
+        assertTrue("on screen and resumed: it plays", exists(PromoTags.ANIMATION))
+        lifecycle.currentState = Lifecycle.State.STARTED
+        frames(40)
+        assertTrue("another screen over Home pauses it in place", exists(PromoTags.ANIMATION))
+        assertFalse(slide.plays.played)
+
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(90)
+        assertTrue("its loops are over", slide.plays.played)
+        assertFalse("it rests on the still", exists(PromoTags.ANIMATION))
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithTag("home_hero_row").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_row").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals("back on the slide", 0, sections.heroIndex.intValue)
+        assertFalse("coming back never replays it", exists(PromoTags.ANIMATION))
+    }
+
+    @Test fun `a slide that starts playing and changes window rests on its still there, and one off screen waits`() {
+        val slide = animatedPromo()
+        promo.value = slide
+        style.value = HeroCardStyle.MARQUEE
+        sections.heroIndex.intValue = 1
+        lifecycle.currentState = Lifecycle.State.STARTED
+        render()
+        composeRule.mainClock.autoAdvance = false
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(10)
+        assertFalse("Marquee is on another card: nothing plays", exists(PromoTags.ANIMATION))
+        assertFalse(slide.plays.played)
+
+        sections.heroIndex.intValue = 0
+        style.value = HeroCardStyle.COVER
+        // The new carousel lays out and settles on the slide over a few frames.
+        repeat(60) { if (!exists(PromoTags.ANIMATION)) frames(1) }
+        assertTrue("on the slide it plays", exists(PromoTags.ANIMATION))
+        assertFalse(slide.plays.played)
+        for (layout in listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)) {
+            window.value = layout
+            frames(10)
+            assertTrue("${layout.widthDp}dp: the play is over", slide.plays.played)
+            assertFalse("${layout.widthDp}dp: the still, not a replay", exists(PromoTags.ANIMATION))
+            assertTrue("${layout.widthDp}dp: the slide stays", exists(PromoTags.ARTWORK))
+        }
+    }
+
+    @Test fun `with animations off the slide only ever shows its still`() {
+        Settings.Global.putFloat(ApplicationProvider.getApplicationContext<Context>().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            val slide = animatedPromo()
+            promo.value = slide
+            render()
+            composeRule.mainClock.autoAdvance = false
+            frames(10)
+            assertTrue(exists(PromoTags.ARTWORK))
+            assertFalse(exists(PromoTags.ANIMATION))
+            assertFalse("nothing played", slide.plays.played)
+        } finally {
+            Settings.Global.putFloat(ApplicationProvider.getApplicationContext<Context>().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }
     }
 
@@ -316,6 +395,18 @@ class HeroPromoCarouselTest {
     }
 
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun frames(count: Int) {
+        repeat(count) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.waitForIdle()
+    }
+
+    /** A slide whose art plays a 1 s animation once. */
+    private fun animatedPromo(): HeroPromo {
+        val animation = LottieCompositionFactory.fromJsonStringSync("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":160,"h":90,"layers":[]}""", null).value!!
+        val still = promo(CampaignHeroPosition.FIRST).ui
+        return HeroPromo(still.copy(key = "animated", art = HeroPromoArt(still.art.image, null, animation), loops = 1), onOpen = { opened++ }, onShown = { shown++ })
+    }
 
     private fun promo(position: CampaignHeroPosition) = HeroPromo(
         HeroPromoUi("digest-${position.wire}", HeroPromoArt(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap(), null), 0.5f, 0.5f, 0x1E6B3A, "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position),

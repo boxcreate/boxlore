@@ -14,6 +14,7 @@ import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,13 @@ fun HeroCarousel(
             var onScreen by remember { mutableStateOf(false) }
             val drawInfo = carouselItemDrawInfo
             ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
-            PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
+            // It animates as the main card, not while it peeks, and pauses while the row is moving.
+            val cue = remember(promo, drawInfo, carouselState) {
+                PromoMotionCue(promo.plays, onScreen = { onScreen && PromoMotionRules.isMainCard(drawInfo.size, drawInfo.maxSize) }, settled = { !carouselState.isScrollInProgress })
+            }
+            CompositionLocalProvider(LocalPromoMotionCue provides cue) {
+                PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
+            }
             return@ProvideHeroPeekReveal
         }
         val i = pages.itemIndex(page)

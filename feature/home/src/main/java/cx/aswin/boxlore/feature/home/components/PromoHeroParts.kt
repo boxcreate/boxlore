@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.first
  */
 internal object PromoTags {
     const val ARTWORK = "home_hero_promo_artwork"
+    const val ANIMATION = "home_hero_promo_animation"
     const val LABEL = "home_hero_promo_label"
     const val TITLE = "home_hero_promo_title"
     const val BODY = "home_hero_promo_body"
@@ -87,15 +88,24 @@ internal fun promoAlignment(focusX: Float, focusY: Float): Alignment =
 
 /**
  * The slide's artwork, cropped around its focus. It is already decoded ([HeroPromoUi.art]), so it
- * draws on the card's first frame, and it keeps its own colours in every style.
+ * draws on the card's first frame, and it keeps its own colours in every style. When the art has an
+ * animation and the hero around it says when it may play ([LocalPromoMotionCue]), the animation
+ * plays over it once, cropped the same way ([PromoAnimatedArtwork]), and the words stay above it.
  */
 @Composable
 internal fun PromoArtwork(promo: HeroPromoUi, modifier: Modifier = Modifier) {
+    val alignment = remember(promo.focusX, promo.focusY) { promoAlignment(promo.focusX, promo.focusY) }
+    val animation = promo.art.animation
+    val cue = LocalPromoMotionCue.current
+    if (animation != null && cue != null) {
+        PromoAnimatedArtwork(promo, animation, cue, alignment, modifier)
+        return
+    }
     Image(
         bitmap = promo.art.image,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        alignment = remember(promo.focusX, promo.focusY) { promoAlignment(promo.focusX, promo.focusY) },
+        alignment = alignment,
         modifier = modifier.testTag(PromoTags.ARTWORK),
     )
 }
