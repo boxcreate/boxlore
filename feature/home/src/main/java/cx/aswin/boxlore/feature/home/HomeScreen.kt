@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
 import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
@@ -192,10 +194,13 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
-    /** The app's campaigns; null shows the wordmark. */
+    /** The campaign shown since the last boundary (the hero slide); null shows none. */
+    campaign: ActiveCampaign? = null,
+    /** The app's campaigns (the logo); null shows the wordmark. */
     campaigns: HomeCampaigns? = null,
-    /** Opens the active campaign's page from an entry on Home. */
-    onOpenCampaign: (cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign, cx.aswin.boxlore.core.catalog.campaign.CampaignEntry) -> Unit = { _, _ -> },
+    /** Opens [ActiveCampaign]'s page from an entry on Home. */
+    onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit = { _, _ -> },
+    onCampaignShown: (CampaignEntry) -> Unit = {},
     navController: NavController? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -378,13 +383,14 @@ fun HomeRoute(
                     onLogoShown = viewModel.campaignLogo::onLogoShown,
                     onHintReady = viewModel.campaignLogo::onHintReady,
                     onLogoClick = { logo ->
-                        viewModel.campaignLogo.onLogoClick(logo)?.let { onOpenCampaign(it, cx.aswin.boxlore.core.catalog.campaign.CampaignEntry.LOGO) }
+                        viewModel.campaignLogo.onLogoClick(logo)?.let { onOpenCampaign(it, CampaignEntry.LOGO) }
                     },
                 ),
             )
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
+    val heroPromo = rememberHeroPromo(campaign, openShownCampaign(campaign, onOpenCampaign), onCampaignShown)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -392,6 +398,8 @@ fun HomeRoute(
         LocalHeroCoverShade provides heroCoverShade,
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
+        LocalHeroPromo provides heroPromo,
+        LocalHeroPromoPending provides heroPromoPending(campaign),
     ) {
         HomeScreen(
             uiState = uiState,
@@ -660,6 +668,10 @@ private fun HomeTopBar(
         },
     )
 }
+
+/** The hero slide's open action: the page of [campaign], the one shown since the last boundary. */
+private fun openShownCampaign(campaign: ActiveCampaign?, open: (ActiveCampaign, CampaignEntry) -> Unit): (CampaignEntry) -> Unit =
+    { entry -> campaign?.let { open(it, entry) } }
 
 /**
  * Home. [campaignLogo] replaces the wordmark in the top bar while a campaign with a logo is shown;

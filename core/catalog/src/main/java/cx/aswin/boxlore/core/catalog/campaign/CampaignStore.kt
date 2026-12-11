@@ -87,6 +87,7 @@ class CampaignStore(private val file: File) {
                 put("attemptDay", record.attemptDay)
                 put("attempts", record.attempts)
                 record.art?.let { put("art", it.wire) }
+                record.heroArt?.let { put("heroArt", it.wire) }
                 record.probe?.let { probe ->
                     put("probePassed", probe.passed)
                     probe.webViewVersion?.let { put("probeWebView", it) }
@@ -134,6 +135,7 @@ class CampaignStore(private val file: File) {
                 attemptDay = source.long("attemptDay") ?: -1L,
                 attempts = source.long("attempts")?.toInt() ?: 0,
                 art = CampaignArtCheck.fromWire(source.string("art")),
+                heroArt = CampaignArtCheck.fromWire(source.string("heroArt")),
                 probe = probePassed?.let { CampaignProbe(it, source.long("probeWebView")) },
                 changedWithoutRev = source["changedWithoutRev"]?.jsonPrimitive?.booleanOrNull ?: false,
             )

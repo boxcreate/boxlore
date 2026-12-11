@@ -1,0 +1,190 @@
+package cx.aswin.boxlore.feature.home.components
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
+import androidx.compose.material3.carousel.CarouselState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.airbnb.lottie.LottieComposition
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import cx.aswin.boxlore.feature.home.HeroPromo
+import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
+import kotlinx.coroutines.flow.first
+
+/**
+ * Whether the campaign slide's animation has had its one play. It outlives the cards that draw the
+ * slide (a swipe away, a fold, a resize, another screen over Home), so the slide never plays twice;
+ * a new campaign version brings a fresh one.
+ */
+@Stable
+class HeroPromoPlays {
+    var played by mutableStateOf(false)
+        private set
+
+    fun finish() {
+        played = true
+    }
+}
+
+/** When the slide's animation moves and when the still is drawn instead. */
+internal object PromoMotionRules {
+    /** It moves while the slide is on screen, settled (not mid-swipe) and Home is resumed: the app in front, nothing over Home. */
+    fun plays(onScreen: Boolean, settled: Boolean, resumed: Boolean): Boolean = onScreen && settled && resumed
+
+    /**
+     * The animation draws for a slide that has one, with motion allowed, while its play is still to come
+     * or under way: waiting, it holds its first frame, so the play starts from the frame on screen rather
+     * than jumping from the still to the first frame. Once played, and with motion off, the still is drawn.
+     */
+    fun drawsAnimation(hasAnimation: Boolean, motionAllowed: Boolean, played: Boolean): Boolean = hasAnimation && motionAllowed && !played
+
+    /** In a carousel, the slide is the main card while it is at least nearly the row's full card size, not while it peeks. */
+    fun isMainCard(size: Float, maxSize: Float): Boolean = maxSize > 0f && size >= maxSize * MAIN_CARD_SHARE
+
+    /**
+     * In a carousel, the slide stays on screen while it is laid out and either the row is still moving
+     * (a swipe may snap back to it, shrinking it on the way) or it is the main card. It has left once the
+     * row settles with another card in front, or once it slides out of the row.
+     */
+    fun onScreenInCarousel(size: Float, maxSize: Float, rowMoving: Boolean): Boolean =
+        size > 0f && (rowMoving || isMainCard(size, maxSize))
+
+    /** A play that leaves the screen is over: the slide rests on its still. Pausing mid-swipe or in the background is not leaving. */
+    fun ends(started: Boolean, onScreen: Boolean): Boolean = started && !onScreen
+
+    private const val MAIN_CARD_SHARE = 0.9f
+}
+
+/** How long [promo]'s animation still has to play, so Marquee stays on it until then; 0 once played or without one. */
+/** Whether [settled] is the slide and its animation still has its play to finish. */
+internal fun promoPlayPending(pages: HeroPages, settled: Int, promo: HeroPromo?): Boolean =
+    promo != null && pages.isPromo(settled) && promo.ui.art.animation != null && !promo.plays.played
+
+internal fun promoPlayMillis(promo: HeroPromo?): Long {
+    if (promo == null || promo.plays.played) return 0L
+    val animation = promo.ui.art.animation ?: return 0L
+    return (animation.duration * promo.ui.loops).toLong()
+}
+
+/**
+ * What the hero around the slide knows: whether it has played ([plays]), whether it is still on screen,
+ * and whether its hero has settled with the slide as the main card, the only time it may move. Both are
+ * read from snapshot state.
+ */
+internal class PromoMotionCue(val plays: HeroPromoPlays, val onScreen: () -> Boolean, val settled: () -> Boolean)
+
+/**
+ * The slide's cue in a carousel row: it animates as the main card, not while it peeks, and pauses while
+ * the row moves. A swipe that shrinks it and snaps back only pauses it; settling on another card, or
+ * the slide leaving the row ([attached] false), ends its play.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun carouselPromoCue(plays: HeroPromoPlays, attached: () -> Boolean, drawInfo: CarouselItemDrawInfo, state: CarouselState) =
+    PromoMotionCue(
+        plays,
+        onScreen = { attached() && PromoMotionRules.onScreenInCarousel(drawInfo.size, drawInfo.maxSize, state.isScrollInProgress) },
+        settled = { !state.isScrollInProgress && PromoMotionRules.isMainCard(drawInfo.size, drawInfo.maxSize) },
+    )
+
+/** Provided by the hero around a slide that may animate; without it (previews, skeletons) the still is drawn. */
+internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { null }
+
+/**
+ * The slide's artwork with its [animation] over it. While its play is to come, the animation holds its
+ * first frame from the card's first appearance, and it moves only while it may play. The still is drawn
+ * under it until that first frame is, so there is never a blank frame, and alone once it has played;
+ * both crop around the same focus ([alignment]) at the same size.
+ */
+@Composable
+internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieComposition, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val onScreen = cue.onScreen()
+    // An expanded player or a message over Home leaves Home resumed; covered, the slide waits like it does off screen.
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !LocalHomeCovered.current
+    val playing = PromoMotionRules.plays(onScreen, cue.settled(), resumed)
+    var started by remember(cue.plays) { mutableStateOf(false) }
+    var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
+    val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played)
+    LaunchedEffect(cue.plays, started, onScreen) {
+        if (!PromoMotionRules.ends(started, onScreen)) return@LaunchedEffect
+        // A swipe hands over to its snap between frames; only a slide still gone a frame later has left.
+        withFrameNanos { }
+        if (PromoMotionRules.ends(started, cue.onScreen())) cue.plays.finish()
+    }
+    val hideStill = draws && animationDrawn
+    Box(modifier.testTag(PromoTags.ARTWORK), propagateMinConstraints = true) {
+        Image(
+            bitmap = promo.art.image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = alignment,
+            modifier = Modifier.drawWithContent { if (!hideStill) drawContent() },
+        )
+        if (draws) {
+            PromoAnimation(animation, promo.loops, alignment, playing, cue.plays, onStarted = { started = true }, onDrawn = { animationDrawn = true })
+        }
+    }
+}
+
+/**
+ * Plays [composition] [loops] times while [playing], pausing in place otherwise. It marks [plays]
+ * finished when it ends, or when it leaves composition after starting (a fold or resize swapping the
+ * hero's layout), and its renderer goes with it.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun PromoAnimation(
+    composition: LottieComposition,
+    loops: Int,
+    alignment: Alignment,
+    playing: Boolean,
+    plays: HeroPromoPlays,
+    onStarted: () -> Unit,
+    onDrawn: () -> Unit,
+) {
+    val state = animateLottieCompositionAsState(composition = composition, isPlaying = playing, restartOnPlay = false, iterations = loops)
+    var began by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        // The frame after this one is composed, its first frame has been drawn over the still.
+        withFrameNanos { }
+        onDrawn()
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.isPlaying || state.progress > 0f }.first { it }
+        began = true
+        onStarted()
+        snapshotFlow { state.isAtEnd && !state.isPlaying }.first { it }
+        plays.finish()
+    }
+    DisposableEffect(plays) {
+        onDispose { if (began) plays.finish() }
+    }
+    LottieAnimation(
+        composition = composition,
+        progress = { state.progress },
+        contentScale = ContentScale.Crop,
+        alignment = alignment,
+        modifier = Modifier.testTag(PromoTags.ANIMATION),
+    )
+}

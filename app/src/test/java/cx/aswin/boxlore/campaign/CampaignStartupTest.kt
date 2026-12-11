@@ -1,17 +1,24 @@
 package cx.aswin.boxlore.campaign
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
+import cx.aswin.boxlore.feature.home.HeroPromoArt
+import cx.aswin.boxlore.feature.home.HeroPromoUi
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -106,6 +113,27 @@ class CampaignStartupTest {
     }
 
     @Test
+    fun homeGetsTheActiveCampaignsHeroSlideAndCountsItShownOnce() = runTest {
+        gate.complete(Unit)
+        val (startup, repository) = startup()
+        startup.start(LifecycleRegistry.createUnsafe(owner))
+        startup.onFlagsLoaded(flag = true, payload = payload)
+        runCurrent()
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+
+        assertNull("no slide until its art is decoded", HeroPromoUi.from(repository.activeCampaign.value, art = null))
+        val slide = HeroPromoUi.from(repository.activeCampaign.value, HeroPromoArt(DecodedArt, palette = null))
+        assertEquals("Podcasts for cricket season", slide?.title)
+        assertEquals("See the picks", slide?.cta)
+        assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
+
+        val shown = mutableListOf<String>()
+        repeat(2) { reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry -> shown += "$id|$rev|$entry" } }
+        assertEquals(listOf("ipl-2027|1|hero"), shown)
+    }
+
+    @Test
     fun aLongTimeAwayIsABoundaryAndAnUnknownReadChangesNothing() = runTest {
         gate.complete(Unit)
         val (startup, repository) = startup()
@@ -133,5 +161,19 @@ class CampaignStartupTest {
     private companion object {
         /** 2027-03-14T00:00:00+05:30. */
         const val START_MS = 1_804_962_600_000L
+
+        /** Stands in for the decoded art, which Home decodes on a device. */
+        val DecodedArt =
+            object : ImageBitmap {
+                override val width = 1
+                override val height = 1
+                override val colorSpace = ColorSpaces.Srgb
+                override val hasAlpha = false
+                override val config = ImageBitmapConfig.Argb8888
+
+                override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+
+                override fun prepareToDraw() = Unit
+            }
     }
 }

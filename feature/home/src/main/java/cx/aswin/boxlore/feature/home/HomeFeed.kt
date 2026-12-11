@@ -32,6 +32,7 @@ import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
+import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
 import cx.aswin.boxlore.feature.home.components.HomeLoadingHandoffMillis
 import cx.aswin.boxlore.feature.home.components.HomeLoadingReveal
@@ -132,7 +133,17 @@ internal fun PodcastFeed(
     )
     KeepGridPlaceAcrossColumnChanges(layout.gridState, posterColumns)
     val revealStage = rememberHomeRevealStage(viewportReady = !loadingState.isLoading)
-    val derivedState = rememberPodcastFeedDerivedState(content, feedState, recommendationState, loadingState, revealStage, HomeFeedSpacing.exploreItemCount(posterColumns, tablet))
+    // The campaign slide, while a campaign with a hero entry is showing; it alone is enough for a hero.
+    val promo = LocalHeroPromo.current
+    val derivedState = rememberPodcastFeedDerivedState(
+        content,
+        feedState,
+        recommendationState,
+        loadingState,
+        revealStage,
+        HomeFeedSpacing.exploreItemCount(posterColumns, tablet),
+        hasPromo = promo != null,
+    )
     // Scrolling changes the visible keys often; only a change in the answer recomposes the feed.
     val hasVisibleLoading by remember(
         layout.gridState,
@@ -177,7 +188,7 @@ internal fun PodcastFeed(
             horizontalArrangement = Arrangement.spacedBy(HomeFeedSpacing.GridGap),
             verticalItemSpacing = HomeFeedSpacing.GridGap,
         ) {
-            smartHeroItem(content, playback, callbacks, derivedState, marqueeTopInset)
+            smartHeroItem(content, playback, callbacks, derivedState, marqueeTopInset, promo)
             if (tablet && feedState.briefing != null) {
                 val showLibrary = shouldShowYourShows(content, feedState, loadingState)
                 // Keyed like the section it leads with on phones, so the grid keeps its place across the tablet size.
@@ -256,6 +267,7 @@ private fun rememberPodcastFeedDerivedState(
     loadingState: PodcastFeedLoadingState,
     revealStage: Int,
     exploreCount: Int = HomeFeedSpacing.ExploreGridCap,
+    hasPromo: Boolean = false,
 ): PodcastFeedDerivedState {
     val viewportReady = !loadingState.isLoading
     val discoverItems =
@@ -265,7 +277,7 @@ private fun rememberPodcastFeedDerivedState(
     val discoveryRevealed = revealStage >= HomeRevealStage.DISCOVERY
     return PodcastFeedDerivedState(
         viewportReady = viewportReady,
-        heroLoaded = viewportReady && content.heroItems.list.isNotEmpty() && revealStage >= HomeRevealStage.HERO,
+        heroLoaded = viewportReady && (content.heroItems.list.isNotEmpty() || hasPromo) && revealStage >= HomeRevealStage.HERO,
         hasBecauseYouLike = hasBecauseYouLike(feedState, recommendationState),
         hasRecommendations = recommendationState.isRecommendationsLoading || content.recommendations.list.isNotEmpty(),
         discoverItems = discoverItems,
@@ -293,8 +305,9 @@ private fun LazyStaggeredGridScope.smartHeroItem(
     callbacks: HomeFeedCallbacks,
     derivedState: PodcastFeedDerivedState,
     marqueeTopInset: androidx.compose.ui.unit.Dp?,
+    promo: HeroPromo?,
 ) {
-    if (derivedState.viewportReady && content.heroItems.list.isEmpty()) {
+    if (derivedState.viewportReady && content.heroItems.list.isEmpty() && promo == null) {
         // Without a hero, the rest of Home still starts below Marquee's floating top bar.
         if (marqueeTopInset != null) {
             item(span = StaggeredGridItemSpan.FullLine, key = "hero_top_inset", contentType = "spacer") {
@@ -315,10 +328,12 @@ private fun LazyStaggeredGridScope.smartHeroItem(
                     // Marquee's hero meets Your shows' sheet directly, so its skeleton keeps no strip below.
                     cx.aswin.boxlore.feature.home.components.HeroSkeleton(
                         Modifier.padding(bottom = if (marqueeTopInset != null) 0.dp else cx.aswin.boxlore.feature.home.components.HeroIndicatorStrip),
+                        // Before the items load, no Resume card is known, so the slide's skeleton goes first.
+                        promoAt = promo?.let { HeroPages.promoSlot(content.heroItems.list, it.ui.position) },
                     )
                 },
             ) {
-                SmartHeroCarousel(content.heroItems, playback.player, callbacks)
+                SmartHeroCarousel(content.heroItems, playback.player, callbacks, promo)
             }
         }
     }
@@ -342,9 +357,11 @@ private fun SmartHeroCarousel(
     heroItems: StableHeroList,
     playback: HomePlaybackUi,
     callbacks: HomeFeedCallbacks,
+    promo: HeroPromo?,
 ) {
     HeroCarousel(
         heroItems = heroItems,
+        promo = promo,
         currentPlayingPodcastId = playback.currentPlayingPodcastId,
         currentPlayingEpisodeId = playback.currentPlayingEpisodeId,
         isPlaying = playback.isPlaying,

@@ -1,0 +1,144 @@
+package cx.aswin.boxlore.feature.home
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createComposeRule
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFocus
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The campaign slide's art: decoded at card size with its colours before the slide shows, and a slide left out when it cannot be. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HeroPromoArtTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test fun `the art decodes at card size with its colours, and a broken or missing file gives none`() {
+        val art = decodeHeroPromoArt(png(800, 400, GREEN), cardSidePx = 100)
+        assertNotNull(art)
+        assertEquals("the shorter side is the card's", 100, art!!.image.height)
+        assertEquals("the art keeps its shape", 200, art.image.width)
+        assertEquals("its tone is read with it", GREEN, art.palette?.average)
+
+        val small = decodeHeroPromoArt(png(40, 60, GREEN), cardSidePx = 100)
+        assertEquals("small art is never enlarged", 40, small?.image?.width)
+        val thin = decodeHeroPromoArt(png(9000, 60, GREEN), cardSidePx = 100)
+        assertTrue("a long, thin file is bounded on its longer side too", thin!!.image.width <= MAX_DECODED_SIDE_PX)
+
+        assertNull("a broken file", decodeHeroPromoArt(temp.newFile("broken.webp").apply { writeText("not an image") }, cardSidePx = 100))
+        assertNull("a missing file", decodeHeroPromoArt(File(temp.root, "gone.webp"), cardSidePx = 100))
+    }
+
+    @Test fun `an animation of the art's shape is parsed with it, and any other leaves the still`() {
+        val wide = png(800, 450, GREEN)
+        assertNotNull("16:9 art and a 16:9 canvas", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = lottie(1600, 900))?.animation)
+        assertNull("a square canvas would crop differently", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = lottie(900, 900))?.animation)
+        val broken = decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = temp.newFile("broken.json").apply { writeText("{") })
+        assertNotNull("a broken animation keeps the art", broken)
+        assertNull("and draws the still", broken?.animation)
+        assertTrue(sameShape(1920, 1080, 1919, 1080))
+        assertFalse(sameShape(1920, 1080, 1080, 1080))
+    }
+
+    @Test fun `Home's slide waits for its art, comes back drawn at once, and stays out when the art fails`() {
+        val good = campaign("good", png(64, 64, GREEN))
+        val broken = campaign("broken", temp.newFile("broken.webp").apply { writeText("not an image") })
+        runBlocking { HeroPromoArtCache.load(HeroPromoArtCache.keyOf(broken)!!, broken.hero!!.artwork, 100) }
+        val campaign = mutableStateOf<ActiveCampaign?>(broken)
+        var slide: HeroPromo? = null
+        val drawn = mutableListOf<Boolean>()
+        composeRule.setContent {
+            slide = rememberHeroPromo(campaign.value, onOpen = {}, onShown = {})
+            drawn += slide != null
+        }
+        composeRule.waitForIdle()
+        assertNull("art that fails to decode leaves the slide out", slide)
+
+        campaign.value = good
+        composeRule.waitForIdle()
+        // The art decodes off the main thread; Home's slide waits for it.
+        repeat(100) {
+            if (slide == null) {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertEquals("good", slide?.ui?.key)
+        assertNotNull("the slide carries its decoded art", slide?.ui?.art)
+        val plays = slide?.plays
+
+        campaign.value = null
+        composeRule.waitForIdle()
+        drawn.clear()
+        campaign.value = good
+        composeRule.waitForIdle()
+        assertTrue("back on Home, the slide draws from its first composition ($drawn)", drawn.first())
+        assertSame("and keeps whether its animation has played", plays, slide?.plays)
+
+        // Another campaign in between (A, B, A): A still keeps whether it played.
+        campaign.value = this.campaign("other", png(64, 64, GREEN))
+        composeRule.waitForIdle()
+        repeat(100) {
+            if (slide?.ui?.key != "other") {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertEquals("other", slide?.ui?.key)
+        campaign.value = good
+        composeRule.waitForIdle()
+        repeat(100) {
+            if (slide?.ui?.key != "good") {
+                Thread.sleep(20)
+                composeRule.waitForIdle()
+            }
+        }
+        assertSame("a campaign that comes back after another keeps whether it played", plays, slide?.plays)
+        val animated = good.copy(hero = good.hero!!.copy(animation = lottie(64, 64), loops = 3))
+        assertNotEquals("a new animation is new art", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(animated))
+        assertEquals(3, HeroPromoUi.from(animated, slide?.ui?.art)?.loops)
+    }
+
+    private fun campaign(digest: String, artwork: File) = ActiveCampaign(
+        key = CampaignSpecKey("ipl-2027", 1, digest),
+        logo = null,
+        hero = ActiveCampaign.Hero(artwork, CampaignFocus.CENTER, null, "Cricket season", "Podcasts for cricket season", null, "See the picks", CampaignHeroPosition.FIRST),
+        pageUrl = "https://boxlore.in/c/ipl-2027/",
+        presentation = CampaignPresentation.FULLSCREEN,
+        pageTitle = "Cricket season",
+    )
+
+    private fun lottie(width: Int, height: Int): File = temp.newFile().apply {
+        writeText("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":$width,"h":$height,"layers":[]}""")
+    }
+
+    private fun png(width: Int, height: Int, colour: Int): File {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(colour) }
+        return temp.newFile().apply { outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    private companion object {
+        const val GREEN = 0xFF1E8B3A.toInt()
+    }
+}

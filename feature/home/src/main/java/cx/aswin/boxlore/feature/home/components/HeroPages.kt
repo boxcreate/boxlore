@@ -1,0 +1,89 @@
+package cx.aswin.boxlore.feature.home.components
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.CarouselState
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.snapshotFlow
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.HeroType
+import cx.aswin.boxlore.feature.home.SmartHeroItem
+import kotlinx.coroutines.flow.drop
+
+/**
+ * The hero's pages: [itemCount] hero items with the campaign slide at [promoAt] (null without one).
+ * Pages are what the carousel and Marquee's pager show and what `HomeSectionsUiState.heroIndex`
+ * saves; item indices are what playback, details and swipe analytics report, so the slide never
+ * shifts a show's carousel position.
+ */
+@Immutable
+internal data class HeroPages(val itemCount: Int, val promoAt: Int?) {
+    val size: Int get() = itemCount + if (promoAt != null) 1 else 0
+
+    fun isPromo(page: Int): Boolean = page == promoAt
+
+    /** The hero item on [page], which is not the slide: pages after the slide are one item back. */
+    fun itemIndex(page: Int): Int = if (promoAt != null && page > promoAt) page - 1 else page
+
+    /** The page that shows hero item [index]. */
+    fun pageOf(index: Int): Int = if (promoAt != null && index >= promoAt) index + 1 else index
+
+    /** Up to [count] hero item pages after [page], wrapping round, never the slide or [page] itself. */
+    fun nextItemPages(page: Int, count: Int): List<Int> = (1 until size).map { (page + it) % size }.filterNot(::isPromo).take(count)
+
+    companion object {
+        fun of(items: List<SmartHeroItem>, promo: HeroPromoUi?): HeroPages = HeroPages(items.size, promo?.let { promoSlot(items, it.position) })
+
+        /**
+         * Where the slide goes: first, or with [CampaignHeroPosition.AFTER_RESUME] right after a
+         * leading Resume card (single or collection), so one-tap Resume stays first. Without one, first.
+         */
+        fun promoSlot(items: List<SmartHeroItem>, position: CampaignHeroPosition): Int {
+            val leadingResume = items.firstOrNull()?.type.let { it == HeroType.RESUME || it == HeroType.RESUME_GRID }
+            return if (position == CampaignHeroPosition.AFTER_RESUME && leadingResume) 1 else 0
+        }
+
+        /**
+         * The page [index] becomes when the slide moves from [from] to [to] (null: none), so the
+         * listener stays on the same card: removing the slide moves every later page back one (the
+         * slide's own page then shows the card after it), and adding it moves every page from its
+         * slot on forward one. A listener on the slide when it moves stays on it.
+         */
+        fun shiftIndex(index: Int, from: Int?, to: Int?): Int {
+            if (from != null && to != null && index == from) return to
+            var page = index
+            if (from != null && page > from) page -= 1
+            if (to != null && page >= to) page += 1
+            return page.coerceAtLeast(0)
+        }
+    }
+}
+
+/**
+ * The carousel's state, starting on the page the listener is on ([heroIndex], shared with Marquee's
+ * pager so folding or unfolding keeps it). Only a scroll the listener makes moves it: a row that
+ * can't bring the card to its start (the last cards of a wide row) still shows it, and keeps it for
+ * Marquee when the phone folds again.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberHeroCarouselState(pages: HeroPages, heroIndex: MutableIntState?): CarouselState {
+    val state = rememberCarouselState(initialItem = (heroIndex?.intValue ?: 0).coerceIn(0, pages.size - 1)) { pages.size }
+    if (heroIndex != null) {
+        LaunchedEffect(state, heroIndex) {
+            snapshotFlow { state.isScrollInProgress }.drop(1).collect { scrolling -> if (!scrolling) heroIndex.intValue = state.currentItem }
+        }
+    }
+    return state
+}
+
+/**
+ * How long Marquee stays on [page]: the slide as long as a Spotlight card ([MarqueePromoMillis]) or its
+ * animation's play ([promoPlayMillis]), whichever is longer; a hero item as [marqueeDwellMillis] says.
+ */
+internal fun marqueePageDwellMillis(items: List<SmartHeroItem>, pages: HeroPages, page: Int, promoPlayMillis: Long = 0L): Long =
+    if (pages.isPromo(page)) maxOf(MarqueePromoMillis, promoPlayMillis) else marqueeDwellMillis(items[pages.itemIndex(page)])

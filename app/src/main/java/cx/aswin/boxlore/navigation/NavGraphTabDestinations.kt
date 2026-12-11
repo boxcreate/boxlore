@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import cx.aswin.boxlore.campaign.markCampaignShown
 import cx.aswin.boxlore.campaign.openCampaignPage
 import cx.aswin.boxlore.core.playback.hasNonLoreQueue
 import cx.aswin.boxlore.feature.briefing.BriefingRoute
@@ -69,6 +70,8 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
     // Home
     // -----------------------------------------------------------------------
     composable("home") {
+        // Changes only at a presentation boundary, never while Home is on screen.
+        val campaign by container.campaigns.activeCampaign.collectAsStateWithLifecycle()
         // Notifications are asked for only where the listener shows intent: a show's bell and the import card.
         HomeRoute(
             podcastRepository = podcastRepository,
@@ -127,8 +130,10 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
             onBriefingClick = { region ->
                 w.navigate("briefing?region=$region")
             },
+            campaign = campaign,
             campaigns = container.homeCampaigns,
-            onOpenCampaign = { campaign, entry -> w.openCampaignPage(campaign, entry) },
+            onOpenCampaign = { active, entry -> w.openCampaignPage(active, entry) },
+            onCampaignShown = { entry -> w.markCampaignShown(entry) },
         )
     }
 }

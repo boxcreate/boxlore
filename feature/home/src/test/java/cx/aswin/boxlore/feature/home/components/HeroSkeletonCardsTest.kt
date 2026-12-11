@@ -8,17 +8,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.home.HeroPromoArt
+import cx.aswin.boxlore.feature.home.HeroPromoUi
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import org.junit.Assert.assertEquals
@@ -152,5 +156,106 @@ class HeroSkeletonCardsTest {
         }
     }
 
+    @Test fun `every hero style has a campaign slide skeleton of its own at the slide's page`() {
+        val promoAt = mutableStateOf(0)
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalHeroCardStyle provides style.value) {
+                    HeroSkeleton(Modifier.width(360.dp), promoAt = promoAt.value)
+                }
+            }
+        }
+        HeroCardStyle.entries.forEach { entry ->
+            style.value = entry
+            promoAt.value = 0
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(PromoTags.skeleton(entry))
+                .assertExists("$entry's campaign slide loads on another style's skeleton; give it its own in PromoHeroSkeletonCard")
+            // After a Resume card the first card is the style's own; the slide is the peek beside it.
+            promoAt.value = 1
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(skeletonTag(entry)).assertExists("$entry: the first card before the slide")
+        }
+    }
+
+    @Test fun `campaign slide skeletons put the call to action where the slide does`() {
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                Column {
+                    Box(Modifier.size(320.dp, homeHeroHeight()).testTag("card")) { PromoHeroCard(style.value, PROMO, onOpen = {}) }
+                    Box(Modifier.size(320.dp, homeHeroHeight()).testTag("skeleton")) { PromoHeroSkeletonCard(style.value) }
+                }
+            }
+        }
+        HeroCardStyle.entries.forEach { entry ->
+            style.value = entry
+            composeRule.waitForIdle()
+            val card = bounds("card")
+            val cta = bounds(PromoTags.CTA)
+            val skeleton = bounds("skeleton")
+            val pill = bounds(PromoSkeletonCta)
+            assertEquals("$entry call to action top", cta.top - card.top, pill.top - skeleton.top, 1f)
+            assertEquals("$entry call to action bottom", cta.bottom - card.top, pill.bottom - skeleton.top, 1f)
+            assertEquals("$entry call to action start", cta.left - card.left, pill.left - skeleton.left, 1f)
+        }
+    }
+
+    @Test fun `campaign slide skeletons follow Block's short body and Halo's Cover swap in both directions`() {
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                    Column {
+                        Box(Modifier.size(320.dp, homeHeroHeight()).testTag("card")) { PromoHeroCard(style.value, PROMO, onOpen = {}) }
+                        Box(Modifier.size(320.dp, homeHeroHeight()).testTag("skeleton")) { PromoHeroSkeletonCard(style.value) }
+                    }
+                }
+            }
+        }
+        for (entry in listOf(HeroCardStyle.BLOCK, HeroCardStyle.HALO)) {
+            style.value = entry
+            for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.SPLIT_HALF, BoxloreTestWindows.PHONE)) {
+                window.value = layout
+                composeRule.waitForIdle()
+                val label = "$entry at ${layout.widthDp}x${layout.heightDp}"
+                val short = layout.heightDp < 480f
+                composeRule.onNodeWithTag(PromoTags.skeleton(entry)).assertExists(label)
+                if (entry == HeroCardStyle.BLOCK) assertBlockPromoSkeleton(label, short) else assertHaloPromoSkeleton(label, short)
+                assertTrue("$label: the skeleton's call to action is 48dp or more", bounds(PromoSkeletonCta).height >= 48f - 0.5f)
+            }
+        }
+    }
+
+    private fun assertBlockPromoSkeleton(label: String, short: Boolean) {
+        val artwork = bounds(PromoTags.ARTWORK)
+        val placeholder = composeRule.onAllNodesWithTag(PromoSkeletonArtwork, useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals("$label: the skeleton's short body", short, placeholder.isNotEmpty())
+        if (!short) return
+        assertEquals("$label artwork start", artwork.left - bounds("card").left, placeholder.first().boundsInRoot.left - bounds("skeleton").left, 1f)
+        assertEquals("$label artwork size", artwork.width, placeholder.first().boundsInRoot.width, 1f)
+    }
+
+    private fun assertHaloPromoSkeleton(label: String, short: Boolean) {
+        val ring = composeRule.onAllNodesWithTag(PromoSkeletonArtwork, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        val loadedHalo = composeRule.onAllNodesWithTag(PromoTags.card(HeroCardStyle.HALO), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        assertEquals("$label: the loading cookie follows the loaded slide", loadedHalo, ring)
+        assertEquals("$label: Halo's ring only on full-height heroes", !short, loadedHalo)
+    }
+
     private fun bounds(tag: String): Rect = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private companion object {
+        val PROMO = HeroPromoUi(
+            key = "digest",
+            art = HeroPromoArt(ImageBitmap(8, 8), palette = null),
+            focusX = 0.5f,
+            focusY = 0.5f,
+            seed = null,
+            label = "Cricket season",
+            title = "Podcasts for cricket season",
+            body = "Hear the shows fans love this season.",
+            cta = "See the picks",
+            position = CampaignHeroPosition.FIRST,
+        )
+    }
 }

@@ -17,7 +17,7 @@ data class ActiveCampaign(
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
-        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork)
+        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation)
 
     data class Logo(
         val still: File,
@@ -41,6 +41,10 @@ data class ActiveCampaign(
         val body: String?,
         val cta: String,
         val position: CampaignHeroPosition,
+        /** The Lottie to play over [artwork]; null when there is none or its check kept only the still. */
+        val animation: File? = null,
+        /** How many times [animation] plays, 1 to 3. */
+        val loops: Int = 1,
     )
 
     companion object {
@@ -76,6 +80,9 @@ data class ActiveCampaign(
                         body = hero.body?.resolve(languageTag),
                         cta = hero.cta.resolve(languageTag),
                         position = hero.position,
+                        // A missing or unchecked animation draws the still; it never hides the hero.
+                        animation = hero.animation?.takeIf { record.heroArt == CampaignArtCheck.FULL }?.let { fileFor(it.lottie) },
+                        loops = hero.animation?.loops ?: 1,
                     )
                 }
             return ActiveCampaign(

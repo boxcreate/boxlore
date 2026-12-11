@@ -13,10 +13,13 @@ import androidx.compose.material3.carousel.CarouselItemScope
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -25,16 +28,23 @@ import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.feature.home.HeroPromo
+import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.StableHeroList
 import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
 import kotlin.math.floor
-import kotlinx.coroutines.flow.drop
 
+/**
+ * Home's hero: the hero items in the listener's style, with the campaign slide ([promo]) at its page
+ * ([HeroPages]) while a campaign with a hero entry is showing. Playback, details and swipe analytics
+ * count hero items only, so the slide never shifts a show's carousel position.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongMethod", "LongParameterList") // The carousel's slots (the slide, collections, single episodes) and their callbacks.
 fun HeroCarousel(
     heroItems: StableHeroList,
     onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
@@ -46,26 +56,24 @@ fun HeroCarousel(
     currentPlayingEpisodeId: String? = null,
     isPlaying: Boolean = false,
     modifier: Modifier = Modifier,
+    promo: HeroPromo? = null,
 ) {
-    if (heroItems.list.isEmpty()) return
+    val pages = remember(heroItems.list, promo?.ui) { HeroPages.of(heroItems.list, promo?.ui) }
+    if (pages.size == 0) return
     val style = HeroCardStyle.sanitize(LocalHeroCardStyle.current)
     val playing = HeroPlayingState(currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying)
 
     val maxScrolledIndex = rememberHeroSwipeTelemetry(heroItems.list.size)
+    val sections = LocalHomeSectionsUiState.current
+    // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
+    // A slide still decoding (after the process is recreated) is coming, not gone: its place is kept.
+    if (!LocalHeroPromoPending.current) sections?.syncHeroPromo(pages.promoAt)
     if (style == HeroCardStyle.MARQUEE) {
-        MarqueeCarousel(heroItems, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
+        MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
     }
-    // The card the listener is on, shared with Marquee's pager so folding or unfolding keeps it.
-    val heroIndex = LocalHomeSectionsUiState.current?.heroIndex
-    val carouselState = rememberCarouselState(initialItem = (heroIndex?.intValue ?: 0).coerceIn(0, heroItems.list.lastIndex)) { heroItems.list.size }
-    if (heroIndex != null) {
-        // Only a scroll the listener makes moves it: a row that can't bring the card to its start (the
-        // last cards of a wide row) still shows it, and keeps it for Marquee when the phone folds again.
-        LaunchedEffect(carouselState, heroIndex) {
-            snapshotFlow { carouselState.isScrollInProgress }.drop(1).collect { scrolling -> if (!scrolling) heroIndex.intValue = carouselState.currentItem }
-        }
-    }
+    key(pages.promoAt) {
+    val carouselState = rememberHeroCarouselState(pages, sections?.heroIndex)
 
     val rowMode = heroRowMode(LocalBoxloreWindowLayout.current)
     Column(modifier.fillMaxWidth()) {
@@ -79,7 +87,21 @@ fun HeroCarousel(
             .fillMaxWidth()
             .height(homeHeroHeight())
             .testTag("home_hero_row"),
-    ) { i ->
+    ) { page ->
+        // A peeking card shows its artwork or colour; its words and buttons fade in as it slides into place.
+        ProvideHeroPeekReveal(carouselItemDrawInfo, cutByRowEdge = rowMode == HeroRowMode.Row) {
+        if (promo != null && pages.isPromo(page)) {
+            // The carousel keeps some cards composed but unplaced (no size) or slid out of the row.
+            var onScreen by remember { mutableStateOf(false) }
+            val drawInfo = carouselItemDrawInfo
+            ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
+            val cue = remember(promo, drawInfo, carouselState) { carouselPromoCue(promo.plays, { onScreen }, drawInfo, carouselState) }
+            CompositionLocalProvider(LocalPromoMotionCue provides cue) {
+                PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
+            }
+            return@ProvideHeroPeekReveal
+        }
+        val i = pages.itemIndex(page)
         val item = heroItems.list[i]
         val onCollectionPlayback = collectionPlaybackAction(
             item.type,
@@ -96,8 +118,6 @@ fun HeroCarousel(
             onDispose {}
         }
 
-        // A peeking card shows its artwork or colour; its words and buttons fade in as it slides into place.
-        ProvideHeroPeekReveal(carouselItemDrawInfo, cutByRowEdge = rowMode == HeroRowMode.Row) {
         when {
             HeroCardStyle.usesArtworkColors(style) ->
                 FullArtworkHeroItem(style, item, i, onCollectionPlayback, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, playing)
@@ -138,6 +158,7 @@ fun HeroCarousel(
     // HeroPageIndicator(count = heroItems.list.size, current = carouselState.currentItem)
     Spacer(Modifier.height(HeroIndicatorStrip))
     }
+    }
 }
 
 private fun collectionPlaybackBundle(type: cx.aswin.boxlore.feature.home.HeroType, position: Int) = android.os.Bundle().apply {
@@ -175,6 +196,8 @@ internal fun heroPlayAction(
 @Suppress("LongParameterList")
 private fun MarqueeCarousel(
     heroItems: StableHeroList,
+    pages: HeroPages,
+    promo: HeroPromo?,
     playing: HeroPlayingState,
     onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
     onDetailsClick: (Podcast) -> Unit,
@@ -185,6 +208,8 @@ private fun MarqueeCarousel(
 ) {
     MarqueeHero(
             heroItems = heroItems,
+            pages = pages,
+            promo = promo,
             playing = playing,
             playAction = { item, position -> heroPlayAction(item, position, playing, onPlayClick, onTogglePlayback) },
             collectionPlayback = { item, position ->

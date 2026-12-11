@@ -16,6 +16,15 @@ internal object CampaignFixtures {
     val DARK_STILL = file("still-dark", "image/png")
     val HERO = file("hero-art", "image/webp")
 
+    /** A 16:9 Lottie that keeps every rule: one shape moving across the canvas for 2 s. */
+    const val HERO_LOTTIE_JSON =
+        """{"v":"5.7.4","fr":30,"ip":0,"op":60,"w":1920,"h":1080,"ddd":0,"assets":[],"layers":[""" +
+            """{"ddd":0,"ind":1,"ty":4,"nm":"ball","ip":0,"op":60,"st":0,"ks":{"o":{"a":0,"k":100},""" +
+            """"p":{"a":1,"k":[{"t":0,"s":[100,540,0],"i":{"x":[0.5],"y":[1]},"o":{"x":[0.5],"y":[0]}},{"t":60,"s":[1820,540,0]}]}},""" +
+            """"shapes":[{"ty":"el","p":{"a":0,"k":[0,0]},"s":{"a":0,"k":[80,80]}},{"ty":"fl","c":{"a":0,"k":[1,0.8,0,1]},"o":{"a":0,"k":100}}]}]}"""
+
+    val HERO_LOTTIE = FixtureFile("hero-motion", HERO_LOTTIE_JSON.toByteArray(), "application/json")
+
     data class FixtureFile(val name: String, val bytes: ByteArray, val contentType: String) {
         val sha256: String get() = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         val url: String get() = "https://boxlore.in/c/$ID/assets/$name"
@@ -25,7 +34,7 @@ internal object CampaignFixtures {
 
     fun file(name: String, contentType: String = "application/json") = FixtureFile(name, "$name:${"x".repeat(64)}".toByteArray(), contentType)
 
-    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO)
+    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE)
 
     /** A fresh, mutable spec; numbers are doubles, the way PostHog's maps carry them. */
     fun spec(rev: Int = 1, title: String = "Best podcasts for this IPL"): MutableMap<String, Any?> =
@@ -62,6 +71,10 @@ internal object CampaignFixtures {
                     "title" to mutableMapOf("en" to title),
                 ),
         )
+
+    /** [spec] whose hero plays [lottie] [loops] times over its artwork. */
+    fun withHeroAnimation(spec: MutableMap<String, Any?> = spec(), lottie: FixtureFile = HERO_LOTTIE, loops: Double = 2.0): MutableMap<String, Any?> =
+        spec.apply { section("hero")["animation"] = mutableMapOf("lottie" to lottie.asset(), "loops" to loops) }
 
     @Suppress("UNCHECKED_CAST")
     fun MutableMap<String, Any?>.section(key: String): MutableMap<String, Any?> = getValue(key) as MutableMap<String, Any?>

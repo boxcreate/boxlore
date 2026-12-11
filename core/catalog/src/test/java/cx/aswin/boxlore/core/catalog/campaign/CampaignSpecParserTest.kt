@@ -4,6 +4,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.section
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withHeroAnimation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -289,8 +290,9 @@ class CampaignSpecParserTest {
 
     @Test
     fun allFilesTogetherStayWithinTheTotalCap() {
-        fun withSizes(lottie: Int, hero: Int) = spec().apply {
+        fun withSizes(lottie: Int, hero: Int) = withHeroAnimation().apply {
             section("logo").section("lottie")["bytes"] = lottie.toDouble()
+            section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
             section("hero").section("artwork")["bytes"] = hero.toDouble()
             section("logo").section("still")["bytes"] = CampaignSpecParser.MAX_STILL_BYTES.toDouble()
             section("logo")["tint"] = "none"
@@ -299,10 +301,34 @@ class CampaignSpecParserTest {
                 "lottie" to CampaignFixtures.file("lottie-dark").asset().apply { put("bytes", CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()) },
             )
         }
-        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - 2 * CampaignSpecParser.MAX_STILL_BYTES - CampaignSpecParser.MAX_LOTTIE_BYTES
+        // The hero animation counts too: two logo stills, the dark logo animation and the hero's.
+        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - 2 * CampaignSpecParser.MAX_STILL_BYTES - 2 * CampaignSpecParser.MAX_LOTTIE_BYTES
 
         assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withSizes(lottie = CampaignSpecParser.MAX_LOTTIE_BYTES, hero = atCap - CampaignSpecParser.MAX_LOTTIE_BYTES)))
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withSizes(lottie = CampaignSpecParser.MAX_LOTTIE_BYTES, hero = atCap - CampaignSpecParser.MAX_LOTTIE_BYTES + 1)))
+    }
+
+    @Test
+    fun theHeroAnimationIsOptionalAndAnyBrokenRuleInItRejectsTheWholeSpec() {
+        assertNull(valid().spec.hero!!.animation, "without one, the hero draws its still")
+        with(valid(withHeroAnimation()).spec) {
+            val lottie = CampaignFixtures.HERO_LOTTIE
+            assertEquals(
+                CampaignHeroAnimation(CampaignAsset(lottie.url, lottie.sha256, lottie.bytes.size, CampaignAssetKind.LOTTIE), loops = 2),
+                hero!!.animation,
+            )
+            assertEquals(listOf(CampaignFixtures.STILL, CampaignFixtures.LOTTIE, CampaignFixtures.HERO, lottie).map { it.sha256 }, assets.map { it.sha256 })
+        }
+        assertEquals(1, valid(withHeroAnimation().apply { section("hero").section("animation").remove("loops") }).spec.hero!!.animation!!.loops)
+
+        fun brokenAnimation(change: MutableMap<String, Any?>.() -> Unit) = rejected(withHeroAnimation().apply { section("hero").section("animation").change() })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 0.0) })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 4.0) })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { remove("lottie") })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["bytes"] = (CampaignSpecParser.MAX_LOTTIE_BYTES + 1).toDouble() })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["url"] = "https://boxlore.in/c/other-one/motion.json" })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["sha256"] = CampaignFixtures.HERO.sha256 })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(spec().apply { section("hero")["animation"] = "yes" }))
     }
 
     @Test

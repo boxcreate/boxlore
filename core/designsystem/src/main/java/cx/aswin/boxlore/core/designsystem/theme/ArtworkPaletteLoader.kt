@@ -71,7 +71,11 @@ private fun Bitmap.averageColour(): Int {
 }
 
 /**
- * The seed colour of an artwork bitmap already in hand (a share card's cover, say), read the same
- * way as a page's palette. Null when the cover has no meaningful colour. The bitmap is left as is.
+ * The palette of an artwork bitmap already in hand (a share card's cover, or a stored campaign
+ * image), read the same way as a page's. Null when the art has no meaningful colour. The bitmap is
+ * left as is.
  */
-internal fun artworkSeedOf(bitmap: Bitmap): Int? = readOnScreenPalette(bitmap)?.seed
+fun artworkPaletteOf(bitmap: Bitmap): ArtworkPalette? = readOnScreenPalette(bitmap)
+
+/** The seed colour [artworkPaletteOf] reads from [bitmap]. */
+internal fun artworkSeedOf(bitmap: Bitmap): Int? = artworkPaletteOf(bitmap)?.seed

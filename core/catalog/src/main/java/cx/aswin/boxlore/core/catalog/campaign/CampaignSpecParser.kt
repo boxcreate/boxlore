@@ -130,7 +130,14 @@ object CampaignSpecParser {
             body = CampaignSpecParts.optText(source, "body", HERO_BODY_LENGTH),
             cta = CampaignSpecParts.text(source, "cta", HERO_CTA_LENGTH),
             position = CampaignHeroPosition.entries.firstOrNull { it.wire == positionRaw } ?: CampaignHeroPosition.FIRST,
+            animation = source.optObj("animation")?.let { heroAnimation(it, id) },
         )
+    }
+
+    private fun heroAnimation(source: JsonObject, id: String): CampaignHeroAnimation {
+        val loops = source.optInt("loops") ?: 1
+        require(loops in 1..MAX_LOOPS) { "loops out of range" }
+        return CampaignHeroAnimation(CampaignSpecParts.asset(source.obj("lottie"), id, CampaignAssetKind.LOTTIE, MAX_LOTTIE_BYTES), loops)
     }
 
     private fun page(source: JsonObject): CampaignPage {
@@ -146,7 +153,7 @@ object CampaignSpecParser {
 
     /** One size per hash, and all files together within [MAX_TOTAL_ASSET_BYTES]. */
     private fun checkFiles(spec: CampaignSpec) {
-        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork)
+        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.lottie)
         val bySha = all.groupBy { it.sha256 }
         require(bySha.values.all { same -> same.map { it.bytes to it.kind }.toSet().size == 1 }) { "one hash, two files" }
         require(spec.assets.sumOf { it.bytes.toLong() } <= MAX_TOTAL_ASSET_BYTES) { "files too big together" }

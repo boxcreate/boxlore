@@ -62,6 +62,7 @@ private fun CampaignRecord.debugLine(nowMs: Long): String =
     listOfNotNull(
         "${key.id} rev ${key.rev} · ${key.digest.take(SHORT_DIGEST)} · ${status.wire}",
         "art ${art?.wire ?: "unchecked"}",
+        spec.hero?.animation?.let { "hero animation ${heroArt?.wire ?: "unchecked"}" },
         "probe ${probe?.let { if (it.passed) "passed" else "failed" } ?: "not run"}",
         "attempts $attempts",
         missingUntilMs.takeIf { it > nowMs }?.let { "missing until ${Instant.ofEpochMilli(it)}" },

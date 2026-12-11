@@ -12,8 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
+import cx.aswin.boxlore.feature.home.components.HeroPages
 
 /**
  * Where the listener is inside Your shows and the Brief: the Daily and Offline mix rails' scroll, each
@@ -24,6 +26,7 @@ import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
  * activity is recreated.
  */
 @Stable
+@Suppress("LongParameterList") // One saved value per section, restored together by [Saver].
 internal class HomeSectionsUiState(
     val dailyRail: LazyListState,
     val offlineRail: LazyListState,
@@ -34,6 +37,7 @@ internal class HomeSectionsUiState(
     mixMenuOpen: Boolean,
     pinMenuShowId: String?,
     heroIndex: Int = 0,
+    heroPromoSlot: Int = UnknownPromoSlot,
 ) {
     /** Most recently used last; at most [MaxShowLists] shows, so unsubscribed shows don't pile up. */
     private val showLists = object : LinkedHashMap<String, ScrollState>(16, 0.75f, true) {
@@ -52,6 +56,27 @@ internal class HomeSectionsUiState(
      * different views of the same items, so both start from it and write back when they settle.
      */
     val heroIndex: MutableIntState = mutableIntStateOf(heroIndex)
+
+    private val promoSlot = mutableIntStateOf(heroPromoSlot)
+
+    /** The campaign slide's page when [heroIndex] was last set: [NoPromoSlot] without one, [UnknownPromoSlot] before the hero showed. */
+    val heroPromoSlot: Int get() = promoSlot.intValue
+
+    /**
+     * Keeps [heroIndex] on the same card when the campaign slide appears, moves or goes at a
+     * presentation boundary ([HeroPages.shiftIndex]). The first hero Home shows takes the slide's
+     * slot as it is, so a new Home starts on its first page. Called while the hero composes, before
+     * it reads [heroIndex]; both are snapshot state, so a discarded composition discards the move too.
+     */
+    fun syncHeroPromo(promoAt: Int?) {
+        val slot = promoAt ?: NoPromoSlot
+        val from = Snapshot.withoutReadObservation { promoSlot.intValue }
+        if (slot == from) return
+        promoSlot.intValue = slot
+        if (from == UnknownPromoSlot) return
+        val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+        heroIndex.intValue = HeroPages.shiftIndex(index, from.takeIf { it >= 0 }, promoAt)
+    }
 
     /** The show whose Pin/Unpin menu is open, or null. */
     val pinMenu: MutableState<String?> = mutableStateOf(pinMenuShowId)
@@ -84,6 +109,8 @@ internal class HomeSectionsUiState(
 
     companion object {
         private const val MaxShowLists = 20
+        const val NoPromoSlot = -1
+        const val UnknownPromoSlot = -2
 
         fun initial() = HomeSectionsUiState(LazyListState(), LazyListState(), emptyMap(), null, DailyBriefingCardState.NORMAL, false, false, null)
 
@@ -96,7 +123,7 @@ internal class HomeSectionsUiState(
                     state.dailyRail.firstVisibleItemIndex, state.dailyRail.firstVisibleItemScrollOffset,
                     state.offlineRail.firstVisibleItemIndex, state.offlineRail.firstVisibleItemScrollOffset,
                     ArrayList(state.showLists.keys), ArrayList(state.showLists.values.map { it.value }),
-                    state.briefFor, state.step.name, state.expanded, state.mixMenu.value, state.pinMenu.value, state.heroIndex.intValue,
+                    state.briefFor, state.step.name, state.expanded, state.mixMenu.value, state.pinMenu.value, state.heroIndex.intValue, state.heroPromoSlot,
                 )
             },
             restore = { saved ->
@@ -114,6 +141,7 @@ internal class HomeSectionsUiState(
                     mixMenuOpen = list[9] as Boolean,
                     pinMenuShowId = list[10] as String?,
                     heroIndex = list[11] as Int,
+                    heroPromoSlot = list.getOrNull(12) as? Int ?: UnknownPromoSlot,
                 )
             },
         )

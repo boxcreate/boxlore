@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey and review prompt, and debug screen. It presents injected core data; settings, catalog, ranking, playback, downloads and storage live elsewhere.
+Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the selected show), Brief card, discovery sections, campaign logo, NPS survey, review prompt and debug screen. It presents injected core data; settings, catalog, ranking and playback live elsewhere.
 
 ## Public API
 
@@ -13,7 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- Campaign logo: `HomeCampaigns` (port), `LocalHomeCovered` and `LottieCampaignArtDecoder` (art check), wired by `:app`. `CampaignLogo` takes the wordmark's place, plays its loops, rests on the still (still only with motion off) and changes only at boundaries; nothing plays or hints while Home is covered.
+- Campaign logo: the `HomeCampaigns` port, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignLogo` replaces the wordmark, plays its loops, rests on the still, changes only at boundaries and waits while Home is covered.
 
 ## Your shows
 
@@ -48,14 +48,15 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 - **Duotone** (`DuotoneHeroCards.kt`): the cover redrawn in two tones of one colour, with the words on it.
 - **Tide** (`TideHeroCards.kt`): the whole cover above a wavy panel with a Play disc ringed by progress.
 - **Halo** (`HaloHeroCards.kt`): a cookie-shaped cover inside a progress ring on a tinted card.
-- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, the next cards' covers beside Play. It scrolls under the bar, its words fading there; Home's body overlaps its foot with a rounded edge, and the cover softens behind the title (`MarqueeBackdrop`). Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
+- **Marquee** (`Marquee*.kt`): one full-width card under a frosted top bar, next covers beside Play. Its words fade under the bar as Home scrolls; cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
 
 Shared rules:
 
-- Every style shares ordering, playback, details and analytics callbacks. Colours follow the listener's choice (`LocalHeroCoverShade`).
-- Every Home hero style ships its own loading skeleton in `HeroSkeletonCards.kt`; `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without one.
-- `homeHeroStyle` shows Cover instead of Marquee on tablets; the saved choice is unchanged. `homeHeroHeight` fits the hero above a tabletop fold, and on sideways phones and split halves shortens to a text-size floor that keeps titles, Play and Marquee's words clear. Below `ShortHeroHeight`, Halo shows as Cover and artwork styles keep titles to two lines.
-- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, whole cards in a row on tablets and sideways phones, and one full-width card in panes too narrow to peek. A small end padding avoids a material3 carousel crash at some widths (`HeroCarouselEndTest`).
+- Styles share ordering, playback, details and analytics callbacks; colours follow `LocalHeroCoverShade`.
+- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload text and pre-decoded art (`HeroPromoArt`), first or after a leading Resume card (`HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Its animation plays once when settled, resting on the still (`PromoHeroMotion.kt`).
+- Every style ships its own loading and slide skeletons (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
+- `homeHeroStyle` shows Cover for Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
+- `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, a row of whole cards on tablets and sideways phones, and one full-width card in narrow panes; a small end padding avoids a material3 crash (`HeroCarouselEndTest`).
 
 ## Discovery and switchable sections
 
@@ -106,7 +107,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
   NpsSurvey*.kt, ReviewPromptRecorder.kt
   UnfinishedTidyUp.kt, HomeUnfinishedTidyUp.kt
   TabletHomeLeadingSections.kt
-  campaign/                     # campaign logo, its port and art check
+  campaign/                     # campaign logo, port, art check
   Debug*.kt, AdaptiveLearnerDebugSection.kt
   components/                   # hero styles, Your shows, discovery, Brief card, sheets
   logic/                        # pure helpers, e.g. HomeYourShowsRanker, HomeShowsOrderLogic,
@@ -117,7 +118,7 @@ src/main/java/cx/aswin/boxlore/feature/home/
 ## Dependencies
 
 - → `:core:model`, `:core:domain`, `:core:catalog` (which exposes `:core:prefs`), `:core:downloads`, `:core:playback`, `:core:network`, `:core:designsystem`, `:core:analytics`, `:core:ranking`, `:core:rss`.
-- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaign logo), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi and Mockito.
+- Libraries: Compose, Material 3, Navigation, lifecycle, Media3, Coil, Haze (Marquee's frosted bar), Lottie (campaigns), Kotlin serialization; tests add JUnit 5, Turbine, Robolectric, Roborazzi, Mockito.
 - Feature modules never depend on other features or call PostHog directly; analytics go through `:core:analytics`.
 - ViewModels and assemblers must not depend on `BoxLoreDatabase` directly.
 
@@ -143,8 +144,8 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 | Ranking budget and order | `HomeRankingBudgetTest`, `HomeShowsOrderLogicTest`, `HomeUiAssemblyLogicTest` |
 | Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
 | Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
-| Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest` |
-| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest` |
+| Hero styles | `HomeHeroCardTest`, `BlockHeroColorsTest`, `CoverHeroCardsTest`, `DuotoneHeroCardsTest`, `TideHeroCardsTest`, `HaloHeroCardsTest`, `MarqueeHeroCardsTest`, `ShortHeroCardsTest`, `PromoHeroCardsTest` |
+| Hero skeletons and carousel | `HeroSkeletonCardsTest`, `HomeHeroSkeletonTest`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromoCarouselTest`, `HeroPagesTest`, `HeroPromoArtTest` |
 | Discovery and sections | `HomeDiscoverySectionsFeedTest`, `HomeDiscoveryFeedSpacingTest`, `HomeRecommendationsApplyTest`, `BecauseYouLikeRotationLogicTest` |
 | Brief | `HomeViewModelBriefingTest`, `HomeBriefingRefreshTest`, `DailyBriefingCardTest` |
 | NPS and review prompt | `NpsSurveyControllerTest`, `NpsSurveySheetAdaptiveTest`, `ReviewPromptRecorderTest`, `HomeListeningHistoryItemTest` |
