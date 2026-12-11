@@ -66,6 +66,11 @@ data class CampaignRecord(
     val attemptDay: Long = -1L,
     val attempts: Int = 0,
     val art: CampaignArtCheck? = null,
+    /**
+     * The hero animation's own check ([CampaignLottieRules]): [CampaignArtCheck.FULL] plays it, anything
+     * else draws the hero's still. Null when the hero has no animation or it is not checked yet.
+     */
+    val heroArt: CampaignArtCheck? = null,
     val probe: CampaignProbe? = null,
     /** The digest changed while id and rev stayed the same (the Debug tab warns). */
     val changedWithoutRev: Boolean = false,

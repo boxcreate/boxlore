@@ -5,6 +5,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.STARTS_AT_MS
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withHeroAnimation
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -39,8 +40,9 @@ class CampaignRepositoryTest {
     private val assetDir get() = File(dir, "assets")
     private val assets get() = CampaignAssetStore(assetDir)
 
-    private fun storeFixture(asset: CampaignAsset): CampaignFetchResult {
-        val fixture = CampaignFixtures.ALL_FILES.first { it.sha256 == asset.sha256 }
+    private fun storeFixture(asset: CampaignAsset): CampaignFetchResult = store(CampaignFixtures.ALL_FILES.first { it.sha256 == asset.sha256 })
+
+    private fun store(fixture: CampaignFixtures.FixtureFile): CampaignFetchResult {
         val temp = assets.newTempFile().apply { writeBytes(fixture.bytes) }
         return CampaignFetchResult.Stored(assets.add(temp, fixture.sha256, fixture.contentType))
     }
@@ -383,6 +385,31 @@ class CampaignRepositoryTest {
         repository.armAndShow(spec(rev = 2))
         assertEquals(1, repository.activeCampaign.value?.key?.rev, "the armed one keeps showing")
         assertEquals(CampaignRejectReason.ART_LIMITS, rejections.single().third)
+    }
+
+    @Test
+    fun theHeroAnimationHasItsOwnCheckAndBreakingItKeepsTheHeroStillWithoutRefusingTheSpec() = runTest {
+        val repository = repository()
+        repository.armAndShow(withHeroAnimation())
+        val hero = requireNotNull(repository.activeCampaign.value?.hero)
+        assertEquals(CampaignFixtures.HERO_LOTTIE.bytes.toList(), hero.animation?.readBytes()?.toList())
+        assertEquals(2, hero.loops)
+
+        val broken = CampaignFixtures.file("hero-motion-broken")
+        fetch = { asset -> if (asset.sha256 == broken.sha256) store(broken) else storeFixture(asset) }
+        val next = withHeroAnimation(spec(rev = 2), lottie = broken)
+        repository.armAndShow(next)
+        val shown = requireNotNull(repository.activeCampaign.value)
+        assertEquals(2, shown.key.rev, "a hero animation that breaks a rule never refuses the campaign")
+        assertNull(shown.hero?.animation, "the hero draws its still")
+        assertNotNull(shown.logo?.lottie, "the logo keeps its own check")
+        assertTrue(rejections.isEmpty())
+
+        val nextProcess = repository()
+        nextProcess.boundary()
+        assertEquals(2, nextProcess.activeCampaign.value?.key?.rev)
+        assertNull(nextProcess.activeCampaign.value?.hero?.animation, "the stored check holds in the next launch")
+        assertEquals(CampaignArtCheck.STILL_ONLY, nextProcess.snapshot().records.single { it.key.digest == valid(next).digest }.heroArt)
     }
 
     @Test

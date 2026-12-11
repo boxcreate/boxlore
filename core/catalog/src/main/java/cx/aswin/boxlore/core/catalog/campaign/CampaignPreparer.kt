@@ -55,15 +55,21 @@ internal class CampaignPreparer(
         return null
     }
 
-    /** Runs the art check and the web view probe; arms [record] when both pass. */
-    private suspend fun arm(start: CampaignState, record: CampaignRecord, decoder: CampaignArtDecoder): Long? {
-        val art = decoder.validate(record.spec, storedFiles(record.spec))
-        if (art == CampaignArtCheck.BROKEN) return reject(start, record, CampaignRejectReason.ART_LIMITS)
+    /**
+     * Runs the art check and the web view probe; arms [record] when both pass. The hero animation has a
+     * check of its own: breaking it draws the hero's still and never refuses the spec.
+     */
+    private suspend fun arm(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder): Long? {
+        val stored = storedFiles(pending.spec)
+        val art = decoder.validate(pending.spec, stored)
+        if (art == CampaignArtCheck.BROKEN) return reject(start, pending, CampaignRejectReason.ART_LIMITS)
+        val heroArt = pending.spec.hero?.animation?.let { CampaignLottieRules.checkHero(stored[it.lottie.sha256]) }
+        val record = pending.copy(heroArt = heroArt)
         val known = record.probe
         val probe = if (known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion()) known else webViewProbe.probe()
         val state =
             if (probe.passed) {
-                CampaignLifecycle.arm(start, record.key, art, probe)
+                CampaignLifecycle.arm(CampaignLifecycle.replace(start, record), record.key, art, probe)
             } else {
                 CampaignLifecycle.replace(start, record.copy(art = art, probe = probe))
             }

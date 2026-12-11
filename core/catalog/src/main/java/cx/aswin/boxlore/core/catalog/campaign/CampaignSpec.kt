@@ -28,7 +28,10 @@ data class CampaignSpec(
                     addAll(logo.light.files)
                     logo.dark?.let { addAll(it.files) }
                 }
-                hero?.let { add(it.artwork) }
+                hero?.let { hero ->
+                    add(hero.artwork)
+                    hero.animation?.let { add(it.lottie) }
+                }
             }.distinctBy { it.sha256 }
 }
 
@@ -98,7 +101,12 @@ data class CampaignHero(
     val body: CampaignText?,
     val cta: CampaignText,
     val position: CampaignHeroPosition,
+    /** Optional motion over [artwork]; the artwork stays the fallback and its first and last frame. */
+    val animation: CampaignHeroAnimation? = null,
 )
+
+/** A Lottie that plays over the hero artwork [loops] times (1 to 3), then rests on the artwork. */
+data class CampaignHeroAnimation(val lottie: CampaignAsset, val loops: Int)
 
 data class CampaignFocus(val x: Double, val y: Double) {
     companion object {
