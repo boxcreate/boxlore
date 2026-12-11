@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -66,7 +65,6 @@ import cx.aswin.boxlore.core.playback.stopAndClearQueue
 import cx.aswin.boxlore.core.playback.togglePlayPause
 import cx.aswin.boxlore.core.prefs.PrefsFileMigrator
 import cx.aswin.boxlore.fcm.FcmTopicHelper
-import cx.aswin.boxlore.fcm.isUpdaterAnnouncementAction
 import cx.aswin.boxlore.fcm.shouldSuppressAnnouncement
 import cx.aswin.boxlore.feature.home.ModeSwitchState
 import cx.aswin.boxlore.feature.onboarding.generateRecommendationsFromOpml
@@ -80,8 +78,6 @@ import cx.aswin.boxlore.navigation.NavHostActions
 import cx.aswin.boxlore.navigation.NavHostSession
 import cx.aswin.boxlore.navigation.NavOpmlCallbacks
 import cx.aswin.boxlore.navigation.NavSettingsState
-import cx.aswin.boxlore.navigation.dispatchPushAction
-import cx.aswin.boxlore.navigation.externalPushActionIntent
 import cx.aswin.boxlore.navigation.isLaunchLandingBackRoute
 import cx.aswin.boxlore.navigation.navigateHomeFromLaunchSubscriptions
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
@@ -92,7 +88,9 @@ import cx.aswin.boxlore.navigation.shouldShowBottomNav
 import cx.aswin.boxlore.navigation.shouldShowPlayerChrome
 import cx.aswin.boxlore.navigation.snapshotNavBackStack
 import cx.aswin.boxlore.ui.announcement.FeatureAnnouncementOverlay
-import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
+import cx.aswin.boxlore.ui.announcement.canOpenAnnouncementAction
+import cx.aswin.boxlore.ui.announcement.inAppMessageStore
+import cx.aswin.boxlore.ui.announcement.openAnnouncementAction
 import cx.aswin.boxlore.ui.libraryimport.LibraryImportViewModel
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialog
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialogActions
@@ -109,7 +107,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -127,45 +124,8 @@ fun BoxLoreAppRoot(
     warmStartIntent: MutableState<android.content.Intent?>,
     onPlaybackRepositoryReady: (PlaybackRepository) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val navController = rememberNavController()
     val tabletNavigation = cx.aswin.boxlore.navigation.rememberTabletDetailNavigation(navController)
-
-    val currentWarmIntent = warmStartIntent.value
-    LaunchedEffect(currentWarmIntent) {
-        val intent = currentWarmIntent ?: return@LaunchedEffect
-        val rawTarget = intent.data?.toString() ?: intent.getStringExtra("target_route")
-        runCatching {
-            dispatchPushAction(
-                target = rawTarget,
-                handleDeepLink = { deepLinkIntent ->
-                    val uri = deepLinkIntent.data
-                    AnalyticsHelper.trackDeepLinkOpened(
-                        linkScheme = uri?.scheme ?: "unknown",
-                        isFirstOpen = false,
-                        linkHost = uri?.host,
-                        coldStart = false,
-                    )
-                    tabletNavigation.handleDeepLink(if (intent.data != null) intent else deepLinkIntent)
-                },
-                navigate = { route ->
-                    // A reply notification opens Feedback over whatever detail the tablet had open.
-                    if (cx.aswin.boxlore.navigation.pushClosesDetails(route)) tabletNavigation.closeDetails()
-                    tabletNavigation.navigate(navController, route)
-                },
-                openExternal = { activity.startActivity(externalPushActionIntent(it)) },
-                openUpdater = { download ->
-                    if (download) {
-                        application.container.appUpdates.openAndDownload()
-                    } else {
-                        application.container.appUpdates.open(checkNow = true)
-                    }
-                },
-            )
-        }.onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
-        intent.removeExtra("target_route")
-        warmStartIntent.value = null
-    }
 
     // A sign-in link opens Account & sync, which shows the sign-in and the first sync.
     val accountPageRequest by application.container.emailLinkSignIn.accountPageRequests.collectAsState()
@@ -188,7 +148,7 @@ fun BoxLoreAppRoot(
     // A notification's open-player request reaches the players until one acts on it, so a player
     // composed again after a rotation or window change never replays it.
     var handledPlayerOpenRequest by rememberSaveable { mutableLongStateOf(0L) }
-    val playerOpenRequest = expandPlayerTrigger.takeIf { it != handledPlayerOpenRequest } ?: 0L
+    val playerOpenRequest = cx.aswin.boxlore.pendingPlayerOpenRequest(expandPlayerTrigger, handledPlayerOpenRequest)
     val onPlayerOpenRequestHandled: (Long) -> Unit = { handledPlayerOpenRequest = it }
 
     val navBackStackEntry = navController.currentBackStackEntryAsState().value
@@ -262,6 +222,41 @@ fun BoxLoreAppRoot(
                 echoLanguageTag = { application.container.appLanguage.shownTranslationTag() },
             )
         }
+
+    // Push taps, outside links and in-app announcement buttons share one router above both tablet panes.
+    // A player link on a cold start waits for the last session to come back ([sessionRestored]).
+    // It opens only while a player is on screen ([playerShownNow], set once the page's chrome is known).
+    val sessionRestored = remember { kotlinx.coroutines.CompletableDeferred<Unit>() }
+    val playerShownNow = remember { mutableStateOf(false) }
+    val playerLink = remember(playbackRepository, sessionRestored, activity) {
+        cx.aswin.boxlore.navigation.PlayerLinkState(
+            hasEpisode = { playbackRepository.playerState.value.currentEpisode != null },
+            playerShown = { playerShownNow.value },
+            sessionRestored = sessionRestored,
+            requestOpen = { (activity as? cx.aswin.boxlore.MainActivity)?.requestPlayerOpen() },
+        )
+    }
+    val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates, playerLink, onboardingViewModel)
+    val currentWarmIntent = warmStartIntent.value
+    LaunchedEffect(currentWarmIntent) {
+        val intent = currentWarmIntent ?: return@LaunchedEffect
+        val trackedLinks = appLinks.copy(
+            handleDeepLink = { link ->
+                val uri = link.data
+                AnalyticsHelper.trackDeepLinkOpened(
+                    linkScheme = uri?.scheme ?: "unknown",
+                    isFirstOpen = false,
+                    linkHost = uri?.host,
+                    coldStart = false,
+                )
+                appLinks.handleDeepLink(link)
+            },
+        )
+        runCatching { cx.aswin.boxlore.navigation.openIntentLink(intent, trackedLinks) }
+            .onFailure { Log.w("BoxLoreAppRoot", "Unable to open notification target", it) }
+        intent.removeExtra(cx.aswin.boxlore.navigation.TARGET_ROUTE_EXTRA)
+        warmStartIntent.value = null
+    }
 
     val currentIntent = intentState.value
     val hasDeepLink = currentIntent?.data != null
@@ -459,7 +454,24 @@ fun BoxLoreAppRoot(
             FontRoundness.axisValue(fontRoundnessKey)
         }
     val hasSeenMarkPlayedTip by userPrefs.hasSeenMarkPlayedTip.collectAsState(initial = true)
-    val activeAnnouncement by userPrefs.activeAnnouncementStream.collectAsState(initial = null)
+    val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
+    val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
+    // Home's survey and review prompt and the message sheet take turns: neither opens over the other.
+    val promptSheets = remember { cx.aswin.boxlore.core.designsystem.components.PromptSheetGate() }
+    // The updater covers the screen, so the next message waits while it is open.
+    val updaterOpen by application.container.appUpdates.visible.collectAsState()
+    // A message's button that opened something leaves it on screen: the next message waits for the next session.
+    var messageActedInSession by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(
+        queue = announcementQueue,
+        session = announcementSession,
+        held = updaterOpen || promptSheets.promptUp || messageActedInSession == announcementSession,
+        // The Android Auto tip matters while the phone is in the car, so it goes ahead of other messages.
+        goesFirst = cx.aswin.boxlore.ui.announcement.AndroidAutoTip::isAlert,
+    )
+    LaunchedEffect(announcementSession) {
+        cx.aswin.boxlore.ui.announcement.announcementWrite(Unit) { userPrefs.pruneAnnouncements(System.currentTimeMillis(), announcementSession) }
+    }
     val dismissedFeatureVersion by userPrefs.dismissedFeatureVersion.collectAsState(initial = "")
     val legacyRssRepairInProgress by container.legacyRssRepair.inProgress.collectAsStateWithLifecycle()
 
@@ -522,14 +534,18 @@ fun BoxLoreAppRoot(
     fun performJsonImport(uri: android.net.Uri) = importViewModel.importJson(uri)
 
     LaunchedEffect(Unit) {
-        if (playbackRepository.restoreLastSession()) {
-            val state = playbackRepository.playerState.value
-            AnalyticsHelper.trackSessionRestorePrompt(
-                action = "restored",
-                episodeId = state.currentEpisode?.id,
-                podcastId = state.currentPodcast?.id,
-                positionSeconds = state.position / 1000f,
-            )
+        try {
+            if (playbackRepository.restoreLastSession()) {
+                val state = playbackRepository.playerState.value
+                AnalyticsHelper.trackSessionRestorePrompt(
+                    action = "restored",
+                    episodeId = state.currentEpisode?.id,
+                    podcastId = state.currentPodcast?.id,
+                    positionSeconds = state.position / 1000f,
+                )
+            }
+        } finally {
+            sessionRestored.complete(Unit)
         }
     }
 
@@ -554,6 +570,8 @@ fun BoxLoreAppRoot(
 
     val artworkNavigation = remember { cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors() }
     val windowLayout = LocalBoxloreWindowLayout.current
+    val playerShown = playerHostShown(windowLayout, showBottomNav, shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching), tabletNavigation.hasDetail)
+    playerShownNow.value = playerShown // Kept current in composition, as rememberUpdatedState does.
     BoxLoreTheme(
         darkTheme = darkTheme,
         dynamicColor = useDynamicColor,
@@ -564,6 +582,12 @@ fun BoxLoreAppRoot(
     ) {
         cx.aswin.boxlore.updates.AppUpdatesHost(application.container.appUpdates, activity) {
         val feedbackReplyWaiting by application.container.supportRepository.replyWaiting.collectAsState()
+        CompositionLocalProvider(
+            cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate provides promptSheets,
+            // Until the queue loads a recreated screen's card may be on its way back, so Home's prompts wait too.
+            cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp provides
+                (onboardingCompleted && cx.aswin.boxlore.ui.announcement.messageSheetMayBeUp(announcementQueue, activeAnnouncement)),
+        ) {
         CompositionLocalProvider(cx.aswin.boxlore.core.designsystem.components.LocalFeedbackReplyWaiting provides feedbackReplyWaiting, LocalBoxloreWindowLayout provides windowLayout, cx.aswin.boxlore.core.designsystem.components.LocalArtworkRecoveryGeneration provides artworkRecoveryGeneration, LocalNavigationStyle provides navigationStyle, cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors provides artworkNavigation) {
             // The API session's Turnstile check runs here (sign-in and step-ups), on any screen; invisible unless Turnstile asks for a tap.
             application.apiSessions?.let { sessions ->
@@ -575,42 +599,20 @@ fun BoxLoreAppRoot(
             }
 
             if (onboardingCompleted && activeAnnouncement != null) {
-                val announcement = activeAnnouncement!!
-                val suppressWhatsNewOnPlay =
-                    remember(announcement) {
-                        activity.shouldSuppressAnnouncement(announcement)
-                    }
-                if (suppressWhatsNewOnPlay) {
-                    LaunchedEffect(announcement.timestamp, announcement.category) {
-                        userPrefs.clearAnnouncement()
-                    }
-                } else {
-                    InAppAnnouncementDialog(
-                        announcement = announcement,
-                        onDismiss = { scope.launch { userPrefs.clearAnnouncement() } },
-                        onAction = { route ->
-                            if (cx.aswin.boxlore.fcm.shouldDismissAnnouncementForAction(announcement, route)) scope.launch { userPrefs.clearAnnouncement() }
-                            if (isUpdaterAnnouncementAction(announcement, route)) {
-                                if (route == "boxlore://updates/download") {
-                                    application.container.appUpdates.openAndDownload()
-                                } else {
-                                    application.container.appUpdates.open(checkNow = true)
-                                }
-                            } else {
-                                try {
-                                val intent =
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(route),
-                                    )
-                                activity.startActivity(intent)
-                            } catch (e: Exception) {
-                                Log.e("Announcement", "Failed to open route", e)
-                            }
-                            }
-                        },
-                    )
-                }
+                cx.aswin.boxlore.ui.announcement.InAppMessageHost(
+                    announcement = activeAnnouncement,
+                    session = announcementSession,
+                    store = remember(userPrefs) { userPrefs.inAppMessageStore() },
+                    isSuppressed = activity::shouldSuppressAnnouncement,
+                    // The card stays up when its button opened nothing.
+                    onAction = { announcement, route -> openAnnouncementAction(announcement, route, appLinks) },
+                    canOpen = { canOpenAnnouncementAction(it, appLinks) },
+                    // A player button needs an episode and a player on screen, an Echo button needs Echo closed.
+                    canOpenKey = (currentEpisode != null && playerShown) to (currentRoute == cx.aswin.boxlore.navigation.ECHO_ROUTE),
+                    // Links resolve once the primary graph is set; the card waits until then.
+                    linksReady = navBackStackEntry != null,
+                    onActionEnded = { messageActedInSession = announcementSession },
+                )
             }
 
             if (showFeatureDialog) {
@@ -981,6 +983,7 @@ fun BoxLoreAppRoot(
                     onChooseAnotherFile = { opmlImportState = OpmlImportState.ShowSelector },
                 ),
             )
+        }
         }
         }
     }

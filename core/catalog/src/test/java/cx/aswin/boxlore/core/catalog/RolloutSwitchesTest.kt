@@ -10,6 +10,7 @@ class RolloutSwitchesTest {
         val switches = RolloutSwitches()
 
         assertFalse(switches.feedFirst())
+        assertFalse(switches.homeServerRows())
         assertTrue(switches.upgradeRepair())
         assertTrue(switches.addressCheck())
     }

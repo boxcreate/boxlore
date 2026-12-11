@@ -191,6 +191,7 @@ class SupportRepository(
             diagnostics = feedback.diagnostics,
             logs = feedback.logs,
             requestId = feedback.requestId,
+            source = feedback.source,
         )
         val response = call { api.startThread(request) } ?: return@withContext SendResult.Failed
         when {
@@ -288,6 +289,9 @@ private const val MAX_TOPICS = 5
 private const val MAX_CATEGORIES = 12
 private const val MAX_CATEGORY_LABEL = 40
 private val CATEGORY_ID = Regex("[a-z0-9_]{1,32}")
+
+/** Whether [id] has the shape of a support category id, the same check the server's own list passes. */
+fun isValidSupportCategoryId(id: String): Boolean = CATEGORY_ID.matches(id)
 
 /** FCM topic names. */
 private val TOPIC = Regex("[A-Za-z0-9\\-_.~%]{1,900}")

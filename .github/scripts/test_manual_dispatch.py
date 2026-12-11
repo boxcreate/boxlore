@@ -2,9 +2,11 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -57,6 +59,49 @@ class ManualDispatchTest(unittest.TestCase):
         self.assertEqual(plan["data"]["route"], "boxlore://podcast/123")
         self.assertIn("image", plan["data"])
 
+    def test_style_is_optional_validated_and_sent_only_when_chosen(self):
+        plain = sender.notification_plan(args())
+        self.assertNotIn("style", plain["data"])
+        for style in sender.STYLES:
+            with self.subTest(style=style):
+                self.assertEqual(style, sender.notification_plan(args("--style", style))["data"]["style"])
+        with self.assertRaisesRegex(ValueError, "supported style"):
+            sender.notification_plan(args("--style", "poll"))
+
+    def test_queue_keys_are_optional_validated_and_sent_only_when_set(self):
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        plain = sender.notification_plan(args(), now=now)
+        self.assertFalse(set(sender.SCHEDULE_FIELDS) & set(plain["data"]), "messages without the keys keep their payload and digest")
+        keys = {"message_id": "winter:tip-1", "starts_at": "2026-12-20T00:00:00Z", "ends_at": "2027-01-10T00:00:00Z", "max_shows": "2"}
+        flags = [part for field, value in keys.items() for part in ("--" + field.replace("_", "-"), value)]
+        data = sender.notification_plan(args("--dry-run", "true", *flags), now=now)["data"]
+        self.assertEqual(keys, {field: data[field] for field in sender.SCHEDULE_FIELDS})
+        packed = sender.notification_plan(args("--dry-run", "true", "--schedule", ",".join(keys.values())), now=now)["data"]
+        self.assertEqual(data, packed)
+        only_id = sender.notification_plan(args("--dry-run", "true", "--type", "push", "--schedule", "winter:tip-1,,,"), now=now)["data"]
+        self.assertEqual("winter:tip-1", only_id["message_id"])
+        self.assertFalse({"starts_at", "ends_at", "max_shows"} & set(only_id))
+        # The workflow passes it as one argument, so an id starting with a hyphen still parses.
+        hyphen = sender.notification_plan(args("--dry-run", "true", "--type", "push", "--schedule=-winter,,,"), now=now)["data"]
+        self.assertEqual("-winter", hyphen["message_id"])
+        for extra, message in (
+            (("--max-shows", "2"), "Add a message_id"),
+            (("--message-id", "has space"), "message_id takes"),
+            (("--message-id", "x" * 65), "message_id takes"),
+            (("--message-id", "a", "--starts-at", "2026-12-20"), "UTC time"),
+            (("--message-id", "a", "--starts-at", "2026-02-30T00:00:00Z"), "real date"),
+            (("--message-id", "a", "--starts-at", "2026-12-20T00:00:00Z", "--ends-at", "2026-12-20T00:00:00Z"), "after starts_at"),
+            (("--message-id", "a", "--ends-at", "2026-12-01T00:00:00Z"), "already passed"),
+            (("--message-id", "a", "--ends-at", "2027-01-09T00:00:01Z"), "at most 30 days"),
+            (("--message-id", "a", "--starts-at", "2026-12-20T00:00:00Z", "--ends-at", "2027-01-19T00:00:01Z"), "at most 30 days"),
+            (("--message-id", "a", "--max-shows", "4"), "max_shows"),
+            (("--message-id", "a", "--schedule", "b"), "set twice"),
+            (("--schedule", "a,,,1,extra"), "schedule takes"),
+            (("--type", "push", "--message-id", "a", "--max-shows", "2"), "only apply to in-app"),
+        ):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, message):
+                sender.notification_plan(args("--dry-run", "true", *extra), now=now)
+
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()
         arguments.body = "é" * 1100
@@ -69,6 +114,42 @@ class ManualDispatchTest(unittest.TestCase):
         arguments.body += "x"
         with self.assertRaises(ValueError):
             sender.notification_plan(arguments)
+
+    def test_a_cards_plain_screen_goes_out_in_the_form_older_versions_open(self):
+        script = Path(sender.__file__)
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "preview.json"
+            subprocess.run(
+                [sys.executable, str(script), "--title", "t", "--body", "b", "--type", "in-app", "--route", "settings?page=account",
+                 "--preview-only", "true", "--preview-output", str(output)],
+                check=True, capture_output=True,
+            )
+            self.assertEqual(json.loads(output.read_text())["data"]["route"], "boxlore://settings?page=account")
+        # A colon later in a plain screen (a Feedback source or prompt) is not a scheme. Notifications open
+        # plain screens on every version; links with a scheme stay as written.
+        source = "feedback?category=feature&source=wear:dec"
+        prompt = "feedback?category=bug&prompt=Quick question: what broke?"
+        for route, kind, expected in (
+            ("library", "both", "boxlore://library"),
+            (source, "both", "boxlore://" + source),
+            (prompt, "in-app", "boxlore://" + prompt),
+            ("podcast/123:4", "both", "boxlore://podcast/123:4"),
+            ("library", "push", "library"),
+            ("boxlore://library", "in-app", "boxlore://library"),
+            ("boxcast://episode/1", "both", "boxcast://episode/1"),
+            ("https://boxlore.in/", "both", "https://boxlore.in/"),
+            ("", "both", ""),
+        ):
+            with self.subTest(route=route, kind=kind):
+                data = sender.notification_plan(sender.openable_link(args("--type", kind, "--route", route)))["data"]
+                self.assertEqual(data.get("route", ""), expected)
+
+    def test_a_feedback_link_names_a_category_the_server_lists(self):
+        for route, kind in (("feedback?category=playback&prompt=How%20is%20playback%3F", "both"), ("boxlore://feedback?category=general", "push")):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "category"):
+                sender.openable_link(args("--type", kind, "--route", route))
+        self.assertEqual(sender.openable_link(args("--route", "feedback?category=audio&source=q1")).route, "boxlore://feedback?category=audio&source=q1")
+        self.assertEqual(sender.openable_link(args("--type", "push", "--route", "feedback?prompt=Hi")).route, "feedback?prompt=Hi")
 
     def test_release_url_requires_release_alert_before_transport(self):
         transport = Mock()

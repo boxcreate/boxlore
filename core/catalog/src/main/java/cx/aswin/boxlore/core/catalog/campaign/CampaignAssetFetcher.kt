@@ -110,8 +110,8 @@ class CampaignAssetFetcher(
                 else -> CampaignFetchResult.Stored(store.add(temp, asset.sha256, contentType))
             }
         } finally {
-            // A temp file left behind is swept by the store's next retainOnly.
-            Files.deleteIfExists(temp.toPath())
+            // Best effort: a failed delete never replaces the result; the store's next retainOnly sweeps it.
+            runCatching { Files.deleteIfExists(temp.toPath()) }
         }
     }
 

@@ -42,13 +42,21 @@ object FcmTopicHelper {
     }
 }
 
+/**
+ * Joined by every build that opens a message button's link in each form messages use, whatever the
+ * audience. Older builds never join it, so a message sent to an audience and this topic together reaches
+ * only builds that can open its link. The name never changes: builds that open more later join another
+ * topic beside it.
+ */
+internal const val CLIENT_CAPS_TOPIC = "client_caps_1"
+
 internal fun announcementTopics(debug: Boolean, isolated: Boolean, play: Boolean): Pair<Set<String>, Set<String>> {
     val all = setOf("all_users", "prod_users", "debug_users", "test_users", "play_users", "direct_users")
-    val subscribed = when {
+    val audiences = when {
         isolated -> setOf("test_users")
         debug -> setOf("all_users", "debug_users")
         play -> setOf("all_users", "prod_users", "play_users")
         else -> setOf("all_users", "prod_users", "direct_users")
     }
-    return subscribed to (all - subscribed)
+    return (audiences + CLIENT_CAPS_TOPIC) to (all - audiences)
 }

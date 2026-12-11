@@ -23,6 +23,7 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -187,6 +188,8 @@ private fun DebugScreenPagerPage(
             DebugTabScrollPane(bottomContentPadding = state.scrollBottomPadding) {
                 val npsSurveyStatus by viewModel.npsSurveyStatus.collectAsStateWithLifecycle()
                 val campaign by viewModel.campaign.collectAsStateWithLifecycle()
+                // Flags can load after the screen opened, so each visit to this tab reads the campaign again.
+                LaunchedEffect(Unit) { viewModel.refreshCampaign() }
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     FlagsCacheSection(
                         onResetFeatureFlag = viewModel::resetFeatureFlag,

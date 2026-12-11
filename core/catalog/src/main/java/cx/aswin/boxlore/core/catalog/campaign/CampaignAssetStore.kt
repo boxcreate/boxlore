@@ -10,9 +10,9 @@ import java.nio.file.StandardCopyOption
  * added ([CampaignAssetFetcher] checks size and hash before [add]).
  */
 class CampaignAssetStore(private val directory: File) {
-    /** The stored file for [asset] when its size matches, else null. */
+    /** The stored file for [asset] when its kind and size match, else null. */
     fun fileFor(asset: CampaignAsset): File? =
-        EXTENSIONS.values.toSet().asSequence()
+        asset.kind.contentTypes.mapNotNull { EXTENSIONS[it] }.asSequence()
             .map { File(directory, "${asset.sha256}.$it") }
             .firstOrNull { it.isFile && it.length() == asset.bytes.toLong() }
 

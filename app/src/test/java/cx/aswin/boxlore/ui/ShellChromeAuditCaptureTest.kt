@@ -16,6 +16,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +33,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
+import androidx.test.core.app.ApplicationProvider
+import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.designsystem.component.AppLoreNavigationActionSize
 import cx.aswin.boxlore.core.designsystem.component.AppNavigationBarHorizontalInset
 import cx.aswin.boxlore.core.designsystem.component.NavigationStyle
 import cx.aswin.boxlore.core.designsystem.component.appMiniPlayerTopOffset
 import cx.aswin.boxlore.core.designsystem.component.navigationChromeMetrics
+import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
@@ -58,6 +62,7 @@ import cx.aswin.boxlore.feature.player.v2.PlayerSheetScaffold
 import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
 import cx.aswin.boxlore.session.turnstile.CHALLENGE_CARD_TAG
 import cx.aswin.boxlore.session.turnstile.TurnstileStepUpSheet
+import cx.aswin.boxlore.ui.announcement.AndroidAutoTip
 import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialog
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportDialogActions
@@ -198,11 +203,25 @@ class ShellChromeAuditCaptureTest(configuration: PhoneGoldenConfiguration) {
     /** The announcement card with a long German title and body. */
     @Test fun announcementCard() = render("announcement-card", include = !isRailOnlySize, dialog = true) {
         Home()
-        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     @Test fun announcementFullscreen() = render("announcement-fullscreen", include = !isRailOnlySize, dialog = true) {
-        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {})
+        InAppAnnouncementDialog(germanAnnouncement().copy(presentation = "fullscreen"), onDismiss = {}, onAction = {}, canOpen = { true })
+    }
+
+    /** A question: Echo stands in the header with its feet on the label. */
+    @Test fun announcementQuestion() = render("announcement-question", include = !isRailOnlySize, dialog = true) {
+        Home()
+        CompositionLocalProvider(LocalEchoMotion provides false) {
+            InAppAnnouncementDialog(questionAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
+        }
+    }
+
+    /** The Android Auto tip: its list lines as numbered steps, and its guide button. */
+    @Test fun announcementTip() = render("announcement-tip", include = !isRailOnlySize, dialog = true) {
+        Home()
+        InAppAnnouncementDialog(tipAnnouncement(), onDismiss = {}, onAction = {}, canOpen = { true })
     }
 
     /** The connection check with Cloudflare's box still blank, as it is while the page loads. */
@@ -301,6 +320,28 @@ class ShellChromeAuditCaptureTest(configuration: PhoneGoldenConfiguration) {
     }
 
     @After fun cancelScope() = scope.cancel()
+
+    private fun questionAnnouncement() = germanAnnouncement().copy(
+        title = "How did your chat with Echo go?",
+        body = "You set up boxlore with Echo. Tell us what worked and what felt off.",
+        category = "Quick question",
+        style = "question",
+        route = "boxlore://feedback",
+        actionLabel = "Tell us",
+        showActionInApp = true,
+    )
+
+    private fun tipAnnouncement() = with(ApplicationProvider.getApplicationContext<Application>()) {
+        germanAnnouncement().copy(
+            title = getString(R.string.android_auto_tip_title),
+            body = getString(R.string.android_auto_tip_body),
+            category = AndroidAutoTip.CATEGORY,
+            route = AndroidAutoTip.GUIDE_URL,
+            actionLabel = getString(R.string.android_auto_tip_action),
+            showActionInApp = true,
+            presentation = "fullscreen",
+        )
+    }
 
     private fun germanAnnouncement() = Announcement(
         title = "Neu in boxlore: Wiedergabelisten, Schlaf-Timer und eine überarbeitete Bibliothek für alle Geräte",

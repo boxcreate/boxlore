@@ -364,6 +364,14 @@ class AnalyticsTracksFacadeTest {
     }
 
     @Test
+    fun aMessagesNotificationNamesTheMessageWhenItArrivesAndWhenItIsTapped() {
+        AnalyticsHelper.trackNotificationReceived("both", messageId = "web-beta-2026-12-10")
+        AnalyticsHelper.trackNotificationTapped("both", messageId = "web-beta-2026-12-10")
+        AnalyticsHelper.trackNotificationReceived("new_episode", "p1", "e1")
+        assertEquals(listOf("web-beta-2026-12-10", "web-beta-2026-12-10", null), recorder.map { it.second["message_id"] })
+    }
+
+    @Test
     fun homeMixEventsIncludeSelectedMode() {
         AnalyticsHelper.trackPlayMixClicked(count = 5, mixMode = "offline")
         AnalyticsHelper.trackHomeMixModeChanged("daily")

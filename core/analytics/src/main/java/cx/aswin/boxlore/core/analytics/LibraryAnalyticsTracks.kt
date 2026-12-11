@@ -204,6 +204,7 @@ internal object LibraryAnalyticsTracks {
         podcastId: String? = null,
         episodeId: String? = null,
         targetRoute: String? = null,
+        messageId: String? = null,
     ) {
         AnalyticsEmit.event(
             "notification_tapped",
@@ -212,17 +213,19 @@ internal object LibraryAnalyticsTracks {
                 podcastId?.let { put("podcast_id", it) }
                 episodeId?.let { put("episode_id", it) }
                 targetRoute?.let { put("target_route", it) }
+                messageId?.let { put("message_id", it) }
             },
         )
     }
 
-    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null,) {
+    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null,) {
         AnalyticsEmit.event(
             "notification_received",
             buildMap {
                 put("notification_type", notificationType)
                 podcastId?.let { put("podcast_id", it) }
                 episodeId?.let { put("episode_id", it) }
+                messageId?.let { put("message_id", it) }
             },
         )
     }

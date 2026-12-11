@@ -140,21 +140,16 @@ class DebugViewModel(
         }
     }
 
+    /** Reads the stored campaign again; the Flags tab calls it each time it opens. */
     fun refreshCampaign() {
         val access = campaigns ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            _campaign.value = campaignDebugReadout(access.repository().snapshot(), System.currentTimeMillis())
-        }
+        viewModelScope.launch(Dispatchers.IO) { _campaign.value = access.readout(System.currentTimeMillis()) }
     }
 
     /** Skips the download delay, finishes pending work and applies a presentation boundary now. */
     fun applyCampaignNow() {
-        val access = campaigns?.takeIf { it.canApplyNow } ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val repository = access.repository()
-            repository.applyNow()
-            _campaign.value = campaignDebugReadout(repository.snapshot(), System.currentTimeMillis())
-        }
+        val access = campaigns ?: return
+        viewModelScope.launch(Dispatchers.IO) { access.applyNow(System.currentTimeMillis())?.let { _campaign.value = it } }
     }
 
     fun refreshLearnerSnapshot() {

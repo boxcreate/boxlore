@@ -9,12 +9,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -104,18 +106,23 @@ internal fun releaseNotesInline(text: String, linkStyle: SpanStyle): AnnotatedSt
     append(text.substring(offset))
 }
 
+/** A block's text style: titles by Markdown heading level, body text for everything else. */
+@Composable
+@ReadOnlyComposable
+internal fun releaseNotesTextStyle(heading: Int): TextStyle = when (heading) {
+    1 -> MaterialTheme.typography.titleLarge
+    2 -> MaterialTheme.typography.titleMedium
+    in 3..6 -> MaterialTheme.typography.titleSmall
+    else -> MaterialTheme.typography.bodyLarge
+}
+
 @Composable
 internal fun ReleaseNotesMarkdown(notes: String, stripPrLinks: Boolean = true) {
     val blocks = remember(notes, stripPrLinks) { releaseNotesBlocks(notes, stripPrLinks) }
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         blocks.forEach { block ->
-            val style = when (block.heading) {
-                1 -> MaterialTheme.typography.titleLarge
-                2 -> MaterialTheme.typography.titleMedium
-                in 3..6 -> MaterialTheme.typography.titleSmall
-                else -> MaterialTheme.typography.bodyLarge
-            }
+            val style = releaseNotesTextStyle(block.heading)
             if (block.callout) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                     Text(releaseNotesInline(block.text, SpanStyle(color = colors.onPrimaryContainer)), Modifier.fillMaxWidth().padding(16.dp), style = MaterialTheme.typography.bodyLarge)

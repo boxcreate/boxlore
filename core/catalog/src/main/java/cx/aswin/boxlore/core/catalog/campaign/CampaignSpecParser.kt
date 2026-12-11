@@ -54,7 +54,8 @@ object CampaignSpecParser {
         require(minVersionCode == null || minVersionCode >= 1) { "bad minVersionCode" }
         val startsAt = instant(source.string("startsAt"))
         val endsAt = instant(source.string("endsAt"))
-        require(endsAt > startsAt && endsAt - startsAt <= MAX_SPAN_MS) { "bad dates" }
+        val span = runCatching { Math.subtractExact(endsAt, startsAt) }.getOrNull()
+        require(span != null && span in 1..MAX_SPAN_MS) { "bad dates" }
         val entries = entries(source)
         val spec =
             CampaignSpec(
@@ -72,10 +73,10 @@ object CampaignSpecParser {
         return spec
     }
 
-    /** ISO-8601 with an explicit offset (`Z` or `+05:30`). */
+    /** ISO-8601 with an explicit offset (`Z` or `+05:30`), within epoch-millisecond range. */
     private fun instant(raw: String): Long {
-        val parsed = runCatching { OffsetDateTime.parse(raw, DateTimeFormatter.ISO_OFFSET_DATE_TIME) }.getOrNull()
-        return requireNotNull(parsed) { "dates need an explicit offset" }.toInstant().toEpochMilli()
+        val parsed = runCatching { OffsetDateTime.parse(raw, DateTimeFormatter.ISO_OFFSET_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
+        return requireNotNull(parsed) { "dates need an explicit offset and a reachable year" }
     }
 
     /** A non-empty array of strings; names this build doesn't know are dropped. */
