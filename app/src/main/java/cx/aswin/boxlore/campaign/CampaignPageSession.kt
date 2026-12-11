@@ -67,7 +67,8 @@ internal class CampaignPageSession(
     private val factory: CampaignPageFactory,
     private val scope: CoroutineScope,
     private val events: CampaignSessionEvents,
-    clock: () -> Long = System::currentTimeMillis,
+    // Monotonic, so a wall-clock change never stretches or skips the activation window and action limit.
+    clock: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) {
     private val status = MutableStateFlow(CampaignPageStatus.LOADING)
     private val generation = MutableStateFlow(0)
@@ -165,8 +166,8 @@ internal class CampaignPageSession(
         bridge.onMainFrameNavigation()
         sendEvent = null
         current.load(campaign.pageUrl, environment.toString(), cacheOnly = !online)
-        // A cache-only load answers at once; only a network load needs the time limit.
-        schedule(if (online) LOAD_TIMEOUT_MS else null, CampaignFailure.TIMEOUT)
+        // A cache-only load usually answers at once, but a stuck cached page still ends in a state.
+        schedule(LOAD_TIMEOUT_MS, if (online) CampaignFailure.TIMEOUT else CampaignFailure.OFFLINE)
     }
 
     private fun schedule(afterMs: Long?, failure: CampaignFailure) {

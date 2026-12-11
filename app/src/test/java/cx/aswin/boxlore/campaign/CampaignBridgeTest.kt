@@ -125,6 +125,15 @@ class CampaignBridgeTest {
         bridge.onActivation()
         now += CampaignGestureGate.WINDOW_MS + 1
         assertEquals("not_allowed", errorOf(send(open).reply))
+
+        // A tap left unused on one document never carries over to the next; a tap there still works.
+        now += CampaignRateLimits.ACTION_SPACING_MS
+        bridge.onActivation()
+        bridge.onMainFrameNavigation()
+        hello()
+        assertEquals("not_allowed", errorOf(send(open).reply))
+        bridge.onActivation()
+        assertEquals(CampaignEffect.Navigate("podcast/123?entryPoint=campaign"), send(open).effect)
     }
 
     @Test

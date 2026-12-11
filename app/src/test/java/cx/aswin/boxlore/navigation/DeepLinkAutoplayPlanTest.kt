@@ -47,7 +47,7 @@ class DeepLinkAutoplayPlanTest {
 
         listOf(null, "share", "episode_info").forEach { entryPoint ->
             val plan = deepLinkAutoplayPlan("5001", autoplay = "true", t = null, start = null, success = page, currentEpisodeId = null, entryPoint = entryPoint)
-            assertNull(entryPoint, plan?.playEntryPoint)
+            assertEquals(entryPoint, DeepLinkAutoplayPlan(startEpisode = true, seekToMs = null, playAfterSeek = true), plan)
         }
     }
 

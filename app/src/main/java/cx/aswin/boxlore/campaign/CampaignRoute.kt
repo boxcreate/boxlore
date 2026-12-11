@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -29,9 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -152,9 +151,7 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
             },
         )
     val navController = w.navController
-    val close = remember(backStackEntry) {
-        { if (navController.currentBackStackEntry?.id == backStackEntry.id) navController.popBackStack() }
-    }
+    val close = remember(backStackEntry) { { navController.closeCampaignPage(backStackEntry) } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     CampaignRouteBody(state, onClose = { close() }) { session -> CampaignRoutePage(w, session, entry, close) }
 }
@@ -167,9 +164,6 @@ private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, e
         CampaignAnalyticsTracks.trackPageOpened(campaign.key.id, campaign.key.rev, entry, campaign.presentation.wire, "app")
     }
     val context = LocalContext.current
-    val playerVisible by remember(w.playbackRepository) {
-        w.playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = false)
     val host = remember(session) {
         CampaignRouteHost(
             campaign = campaign,
@@ -189,8 +183,12 @@ private fun CampaignRoutePage(w: NavGraphWiring, session: CampaignPageSession, e
     CampaignPageHost(
         session = session,
         host = host,
-        miniPlayerVisible = playerVisible,
         isOnline = { CampaignDeviceState.read(context).online },
         onClose = { close() },
     )
+}
+
+/** Pops the campaign page [entry] only while it is on top, so a second close (a double tap, Back racing Close) does nothing. */
+internal fun NavController.closeCampaignPage(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }

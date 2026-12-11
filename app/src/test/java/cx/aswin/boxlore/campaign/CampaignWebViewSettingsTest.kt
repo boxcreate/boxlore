@@ -131,6 +131,11 @@ class CampaignWebViewSettingsTest {
         tap(container, down, 100f, 100f, down + 50, 300f, 100f)
         tap(container, down, 100f, 100f, down + 5_000, 100f, 100f)
         assertEquals(1, activations)
+        // Out past the slop and back before lifting is still a drag.
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 100f, 100f, 0))
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down + 20, MotionEvent.ACTION_MOVE, 300f, 100f, 0))
+        container.dispatchTouchEvent(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, 101f, 100f, 0))
+        assertEquals(1, activations)
 
         container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
         container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A))

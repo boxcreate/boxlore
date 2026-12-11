@@ -31,7 +31,7 @@ Aliases (normalized in app; do not add as new enum values): `learn_history` → 
 
 ### surface
 
-`home`, `explore`, `learn`, `library_hub`, `library_subscriptions`, `library_liked`, `library_downloads`, `library_history`, `podcast_detail`, `episode_detail`, `player_full`, `player_mini`, `queue_sheet`, `settings`, `onboarding`, `briefing`, `android_auto`, `system_notification`, `share_sheet`
+`home`, `explore`, `learn`, `library_hub`, `library_subscriptions`, `library_liked`, `library_downloads`, `library_history`, `podcast_detail`, `episode_detail`, `player_full`, `player_mini`, `queue_sheet`, `settings`, `onboarding`, `briefing`, `android_auto`, `system_notification`, `share_sheet`, `campaign` (a campaign page)
 
 ### Listen record
 
@@ -74,7 +74,7 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 
 ### content_type
 
-`podcast`, `episode`, `briefing`, `mixtape`, `announcement`, `listening_story` (the monthly story's share card), `unknown`
+`podcast`, `episode`, `briefing`, `mixtape`, `announcement`, `listening_story` (the monthly story's share card), `page` (a campaign page), `unknown`
 
 ### Other
 

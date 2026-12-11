@@ -48,7 +48,9 @@ internal object CampaignWebViewPage : CampaignPageFactory {
         val webView = CampaignWebView(wrapper, listener::onActivation)
         CampaignWebViewSettings.apply(webView, context)
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
-        val fonts = CampaignFontResponder { openAppFont(context.applicationContext) }
+        // The client outlives this Activity's context: capture the application context, not the Activity.
+        val appContext = context.applicationContext
+        val fonts = CampaignFontResponder { openAppFont(appContext) }
         webView.webViewClient = CampaignWebViewClient(listener, fonts)
         webView.webChromeClient = CampaignChromeClient
         if (bridged) {

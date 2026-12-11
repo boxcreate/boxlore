@@ -47,9 +47,10 @@ internal class CampaignBridge(
     var pageKind: CampaignPageKind? = null
         private set
 
-    /** A main-frame navigation began: the next page must say hello again. */
+    /** A main-frame navigation began: the next page must say hello again and gets no earlier tap. */
     fun onMainFrameNavigation() {
         pageKind = null
+        gestures.clear()
     }
 
     fun onActivation() = gestures.record()

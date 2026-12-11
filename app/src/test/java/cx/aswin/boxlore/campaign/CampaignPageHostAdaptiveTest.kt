@@ -97,7 +97,7 @@ class CampaignPageHostAdaptiveTest {
                 val layout = window.value
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalLifecycleOwner provides lifecycle) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
-                        CampaignPageHost(session, RecordingCampaignHost(), miniPlayerVisible = false, isOnline = { online }, onClose = { closes++ })
+                        CampaignPageHost(session, RecordingCampaignHost(), isOnline = { online }, onClose = { closes++ })
                     }
                 }
             }

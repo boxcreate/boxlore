@@ -28,6 +28,8 @@ internal class CampaignActivationContainer(context: Context, private val onActiv
                 down?.recycle()
                 down = MotionEvent.obtain(event)
             }
+            // A finger that moved past the slop is a drag, even if it comes back before lifting.
+            MotionEvent.ACTION_MOVE -> down?.let { start -> if (!isTap(start, event, touchSlop)) clearDown() }
             MotionEvent.ACTION_UP -> {
                 val start = down
                 if (start != null && isTap(start, event, touchSlop)) onActivation()

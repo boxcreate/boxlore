@@ -43,11 +43,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.BuildConfig
-import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
-import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.core.designsystem.theme.LocalFontRoundness
@@ -71,7 +69,6 @@ import java.util.Locale
 internal fun CampaignPageHost(
     session: CampaignPageSession,
     host: CampaignHost,
-    miniPlayerVisible: Boolean,
     isOnline: () -> Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,7 +81,7 @@ internal fun CampaignPageHost(
     val status by session.state.collectAsState()
     val generation by session.pageGeneration.collectAsState()
     var pageBounds by remember { mutableStateOf<BoxloreLayoutBounds?>(null) }
-    val environment = rememberCampaignEnvironment(pageBounds, miniPlayerVisible)
+    val environment = rememberCampaignEnvironment(pageBounds)
     val currentHost by rememberUpdatedState(host)
     val currentOnline by rememberUpdatedState(isOnline)
     val context = LocalContext.current
@@ -162,7 +159,7 @@ private fun View.paint(color: Color) {
 
 /** What the page may know about boxlore's look right now, measured for the page's own [page] bounds. */
 @Composable
-internal fun rememberCampaignEnvironment(page: BoxloreLayoutBounds?, miniPlayerVisible: Boolean): CampaignEnvironment {
+internal fun rememberCampaignEnvironment(page: BoxloreLayoutBounds?): CampaignEnvironment {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -173,17 +170,21 @@ internal fun rememberCampaignEnvironment(page: BoxloreLayoutBounds?, miniPlayerV
     val safe = WindowInsets.safeDrawing
     val safeLeft = with(density) { safe.getLeft(this, direction).toDp().value }
     val safeRight = with(density) { safe.getRight(this, direction).toDp().value }
+    val safeBottom = with(density) { safe.getBottom(this).toDp().value }
     val insets =
         CampaignInsets(
             top = (boxlorePaneTopInset().value - bounds.top).coerceAtLeast(0f),
             right = (safeRight - (window.widthDp - bounds.right)).coerceAtLeast(0f),
-            bottom = appBottomChromeContentPadding(miniPlayerVisible, boxlorePaneBottomInset()).value,
+            // The page has the whole window: only the system's gesture or navigation bar is below it.
+            bottom = (safeBottom - (window.heightDp - bounds.bottom)).coerceAtLeast(0f),
             left = (safeLeft - bounds.left).coerceAtLeast(0f),
         )
     val dark = LocalEffectiveDarkTheme.current
     val style = LocalSurfaceStyle.current
     val context = LocalContext.current
-    val reducedMotion = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    // Read again on every resume: the listener may have turned animations off while away.
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val reducedMotion = remember(context, resumed) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     return CampaignEnvironment(
         versionName = BuildConfig.VERSION_NAME,
         dark = dark,
