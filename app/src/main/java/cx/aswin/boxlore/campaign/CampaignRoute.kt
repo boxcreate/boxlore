@@ -26,6 +26,7 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.navigation.CAMPAIGN_ROUTE_PREFIX
 import cx.aswin.boxlore.navigation.NavGraphWiring
 import cx.aswin.boxlore.navigation.externalPushActionIntent
+import cx.aswin.boxlore.navigation.snapshotNavBackStack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,10 +34,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-
-/** How long a restored route waits for the first presentation boundary before deciding without it. */
-private const val FIRST_BOUNDARY_WAIT_MS = 5_000L
 
 /**
  * The full-screen campaign route. It is not a deep link and not a push target: only
@@ -143,7 +140,8 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
                         presentedCampaign = {
                             // Built off the main thread: the repository opens its files.
                             val campaigns = withContext(Dispatchers.IO) { container.campaigns }
-                            withTimeoutOrNull(FIRST_BOUNDARY_WAIT_MS) { campaigns.presentedCampaign.first() } ?: campaigns.activeCampaign.value
+                            // However long the first boundary takes (a download may hold the repository): only its answer can end the page.
+                            campaigns.presentedCampaign.first()
                         },
                         sessionFor = { container.campaignPages.sessionFor(it) },
                     )
@@ -197,4 +195,4 @@ internal fun NavController.closeCampaignPage(entry: NavBackStackEntry) {
 
 /** Whether another screen sits on top of the campaign page [entry]; false once it is closed (popped) or while it is on top. */
 internal fun NavController.isCampaignPageCovered(entry: NavBackStackEntry): Boolean =
-    currentBackStackEntry?.id != entry.id && currentBackStack.value.any { it.id == entry.id }
+    currentBackStackEntry?.id != entry.id && snapshotNavBackStack(this).any { it.id == entry.id }

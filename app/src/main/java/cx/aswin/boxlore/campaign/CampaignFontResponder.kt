@@ -9,11 +9,13 @@ import java.io.InputStream
  * - exactly `GET` [FONT_URL] gets boxlore's own Google Sans Flex from the APK, so the page's first
  *   paint uses the app's font (with its roundness axis) and no font request leaves the phone. The
  *   address and the bytes are both fixed; the page can't name another file;
- * - anything that is not https is refused with an empty answer.
+ * - anything that is not https is refused with an empty answer, and so is a main-frame request that
+ *   isn't a GET: a form posted elsewhere would skip the navigation rules, which only see GETs.
  * Everything else (null) goes to the network as usual.
  */
 internal class CampaignFontResponder(private val openFont: () -> InputStream) {
-    fun respond(method: String?, url: String): WebResourceResponse? {
+    fun respond(method: String?, url: String, isMainFrame: Boolean = false): WebResourceResponse? {
+        if (isMainFrame && method != "GET") return refused()
         if (method == "GET" && url == FONT_URL) {
             val font = runCatching(openFont).getOrNull() ?: return refused()
             return WebResourceResponse(FONT_TYPE, null, font)

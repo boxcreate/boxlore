@@ -232,6 +232,8 @@ class CampaignBridgeTest {
         assertEquals("rate_limited", errorOf(send(call("close")).reply))
         repeat(CampaignRateLimits.MAX_MESSAGES - 3) { assertTrue(okOf(send(call("getEnvironment")).reply)) }
         assertEquals("rate_limited", errorOf(send(call("getEnvironment")).reply))
+        // An envelope of another version spends from the same budget.
+        assertEquals("rate_limited", errorOf(send("""{"v":2,"id":"x","type":"close"}""").reply))
         now += CampaignRateLimits.MESSAGE_WINDOW_MS
         assertTrue(okOf(send(call("getEnvironment")).reply))
     }
@@ -310,6 +312,24 @@ class CampaignBridgeTest {
         assertTrue(session.attach(context) === second.view)
         second.handshake()
         assertEquals(CampaignPageStatus.READY, session.state.value)
+
+        // Offline, a cached load that never answers still ends, in the offline state; one that shows stays shown.
+        val cached = CampaignPageSession(testCampaign(), pages, scope, events) { now }
+        cached.attach(context)
+        cached.start(online = false)
+        scope.advanceTimeBy(CampaignPageSession.LOAD_TIMEOUT_MS - 1)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.LOADING, cached.state.value)
+        scope.advanceTimeBy(2)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.OFFLINE, cached.state.value)
+        val shown = CampaignPageSession(testCampaign(), pages, scope, events) { now }
+        shown.attach(context)
+        shown.start(online = false)
+        pages.created.last().handshake()
+        scope.advanceTimeBy(CampaignPageSession.LOAD_TIMEOUT_MS + 1)
+        scope.runCurrent()
+        assertEquals(CampaignPageStatus.READY, shown.state.value)
     }
 
     @Test
