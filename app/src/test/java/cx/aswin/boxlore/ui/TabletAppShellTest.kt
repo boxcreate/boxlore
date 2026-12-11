@@ -80,6 +80,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Suppress("LargeClass") // One shell fixture walks every window change; splitting it would copy the fixture.
 class TabletAppShellTest {
     @get:Rule val fixture = PhoneGoldenRule(PhoneGoldenConfiguration(1_600, 1_400, false))
     private val window = mutableStateOf(BoxloreWindowLayout(1_280f, 800f))
