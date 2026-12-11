@@ -96,10 +96,15 @@ internal fun CampaignPageHost(
     Box(modifier.fillMaxSize().background(surface)) {
         if (opened) {
             key(generation) {
+                // Painting a web view redraws it, so it is painted only when the theme's surface changes, never per layout.
+                val painted = remember { PaintedSurface() }
                 AndroidView(
                     factory = { viewContext -> session.attach(viewContext) ?: View(viewContext) },
                     update = { view ->
-                        view.paint(surface)
+                        if (painted.color != surface) {
+                            view.paint(surface)
+                            painted.color = surface
+                        }
                         // Until the page is revealed, accessibility services skip it like the eye does.
                         view.importantForAccessibility =
                             if (status == CampaignPageStatus.READY) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -130,6 +135,9 @@ internal fun CampaignPageHost(
         }
     }
 }
+
+/** The surface last painted onto the page's view. */
+private class PaintedSurface(var color: Color? = null)
 
 /** The page and its web view take the page surface, so even an empty frame matches. */
 private fun View.paint(color: Color) {

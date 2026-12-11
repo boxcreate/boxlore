@@ -78,6 +78,7 @@ import cx.aswin.boxlore.navigation.NavHostActions
 import cx.aswin.boxlore.navigation.NavHostSession
 import cx.aswin.boxlore.navigation.NavOpmlCallbacks
 import cx.aswin.boxlore.navigation.NavSettingsState
+import cx.aswin.boxlore.navigation.isFullWindowRoute
 import cx.aswin.boxlore.navigation.isLaunchLandingBackRoute
 import cx.aswin.boxlore.navigation.navigateHomeFromLaunchSubscriptions
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
@@ -570,7 +571,9 @@ fun BoxLoreAppRoot(
 
     val artworkNavigation = remember { cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors() }
     val windowLayout = LocalBoxloreWindowLayout.current
-    val playerShown = playerHostShown(windowLayout, showBottomNav, shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching), tabletNavigation.hasDetail)
+    // A full-window route (a campaign page) keeps the mini player and player pane off it, like account and support.
+    val playerChromeAllowed = shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching) && !isFullWindowRoute(currentRoute)
+    val playerShown = playerHostShown(windowLayout, showBottomNav, playerChromeAllowed, tabletNavigation.hasDetail)
     playerShownNow.value = playerShown // Kept current in composition, as rememberUpdatedState does.
     BoxLoreTheme(
         darkTheme = darkTheme,
@@ -642,7 +645,7 @@ fun BoxLoreAppRoot(
                         appBottomChromeContentPadding(
                             style = navigationStyle,
                             isMiniPlayerVisible = currentEpisode != null &&
-                                shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching) &&
+                                playerChromeAllowed &&
                                 !cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePlayerPaneVisible.current &&
                                 dockedPlayerCoversPane(
                                     cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds.current,
@@ -720,7 +723,7 @@ fun BoxLoreAppRoot(
             TabletAppShell(
                 navigation = tabletNavigation,
                 navigationVisible = showBottomNav,
-                playerAllowed = shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching),
+                playerAllowed = playerChromeAllowed,
                 hasEpisode = currentEpisode != null,
                 activeTab = activeTab,
                 onNavigateTab = { tab, revealedPrimary -> navController.selectBottomNavTab(tab, activeTab, revealedPrimary) },
@@ -745,7 +748,7 @@ fun BoxLoreAppRoot(
                         style = navigationStyle,
                         navigationVisible = showBottomNav,
                         hasEpisode = currentEpisode != null,
-                        suppressed = !shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching),
+                        suppressed = !playerChromeAllowed,
                         widthDp = maxWidth.value,
                     ),
                     episodeId = currentEpisode?.id,
@@ -845,7 +848,7 @@ fun BoxLoreAppRoot(
                     watchTakeover = cx.aswin.boxlore.wearlink.rememberWatchTakeover(container.phoneWearLink),
                 )
 
-                if (!windowLayout.usesTabletLayout && !tabletNavigation.hasDetail && shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching)) {
+                if (!windowLayout.usesTabletLayout && !tabletNavigation.hasDetail && playerChromeAllowed) {
                     PlayerSheetScaffold(
                         playbackRepository = playbackRepository,
                         downloadRepository = downloadRepository,

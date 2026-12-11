@@ -96,7 +96,7 @@ internal fun ownerBottomNavTab(route: String): String? = when {
  *
  * Rules:
  * - Hidden if onboarding is not completed.
- * - Hidden while on the player or onboarding routes.
+ * - Hidden while on the player, onboarding or a full-window route ([isFullWindowRoute]).
  * - Hidden if the current destination was opened from onboarding (e.g. account setup).
  */
 internal fun shouldShowBottomNav(
@@ -108,8 +108,12 @@ internal fun shouldShowBottomNav(
     return onboardingCompleted &&
         !route.startsWith("player") &&
         route != "onboarding" &&
+        !isFullWindowRoute(route) &&
         !isFromOnboarding
 }
+
+/** A route that takes the whole window (a campaign page): no navigation bar, rail or player chrome over it. */
+internal fun isFullWindowRoute(route: String?): Boolean = route.isCampaignRoute()
 
 /** Restored playback may become available during sign-in; account UI still owns the viewport. */
 internal fun shouldShowPlayerChrome(isAccountActive: Boolean, isFromOnboarding: Boolean, isSupportActive: Boolean, isModeSwitching: Boolean): Boolean =
