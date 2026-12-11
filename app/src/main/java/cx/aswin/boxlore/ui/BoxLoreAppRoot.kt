@@ -239,8 +239,9 @@ fun BoxLoreAppRoot(
     }
     val appLinks = cx.aswin.boxlore.navigation.rememberAppLinkTargets(activity, tabletNavigation, application.container.appUpdates, playerLink, onboardingViewModel)
     val currentWarmIntent = warmStartIntent.value
-    // The link MainActivity.onCreate handed over before the first frame is the cold start's.
-    val linkOpener = remember { cx.aswin.boxlore.navigation.IntentLinkOpener(launchLink = warmStartIntent.value) }
+    // MainActivity knows which link the screen was created with; a link that reached the pending slot
+    // later (while the tablet notice held the first frame, say) is a warm one.
+    val linkOpener = remember { cx.aswin.boxlore.navigation.IntentLinkOpener.forLaunch(activity as? cx.aswin.boxlore.MainActivity) }
     LaunchedEffect(currentWarmIntent) {
         val intent = currentWarmIntent ?: return@LaunchedEffect
         runCatching { linkOpener.open(intent, appLinks) }

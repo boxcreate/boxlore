@@ -69,6 +69,14 @@ internal object AnalyticsLocalState {
     @Volatile
     var firstLaunchProcess = false
 
+    private val firstLaunchClaimed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** True once per process, for the first screen of the install's first launch; false for every later one. */
+    fun claimFirstLaunch(): Boolean = firstLaunchProcess && firstLaunchClaimed.compareAndSet(false, true)
+
+    /** Tests only: forget the claim. */
+    internal fun resetFirstLaunchClaim() = firstLaunchClaimed.set(false)
+
     /** Sets the first-seen person properties on the very first launch, once. */
     fun noteFirstLaunch(context: Context) {
         val prefs = prefs(context)

@@ -33,6 +33,12 @@ class MainActivity : ComponentActivity() {
     private val intentState = mutableStateOf<android.content.Intent?>(null)
     private val warmStartIntent = mutableStateOf<android.content.Intent?>(null)
 
+    /** The link this screen was created with, and whether that creation was the install's first launch. */
+    internal var launchLink: android.content.Intent? = null
+        private set
+    internal var launchFirstOpen = false
+        private set
+
     private var expandPlayerTrigger by mutableLongStateOf(0L)
 
     /** Analytics: deduplicate cold vs warm starts (retained for parity). */
@@ -220,6 +226,10 @@ class MainActivity : ComponentActivity() {
 
         // Cold-start deep links / push routes must use the same handleDeepLink path as warm starts.
         if (link != null) warmStartIntent.value = link
+        // Known here, before any later link can reach the pending slot (one through onNewIntent while the
+        // tablet notice holds the first frame, say), and claimed once per process for the first open.
+        launchLink = link
+        launchFirstOpen = savedInstanceState == null && cx.aswin.boxlore.core.analytics.AnalyticsHelper.claimFirstLaunch()
 
         try {
             enableEdgeToEdge()

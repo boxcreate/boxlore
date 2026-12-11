@@ -116,7 +116,12 @@ internal data class IntentLinkOpened(val scheme: String, val host: String?, val 
 internal fun openIntentLink(intent: Intent, targets: AppLinkTargets, onLink: (IntentLinkOpened) -> Unit = {}): Boolean {
     val data = intent.data
     val origin = if (data != null) LinkOrigin.External else LinkOrigin.Trusted
-    val action = parseAppAction(data?.toString() ?: intent.getStringExtra(TARGET_ROUTE_EXTRA), origin) ?: return false
+    val action = parseAppAction(data?.toString() ?: intent.getStringExtra(TARGET_ROUTE_EXTRA), origin)
+    if (action == null) {
+        // An outside link boxlore won't open (an Echo link from outside, say) still counts, as not opened.
+        if (data != null) onLink(IntentLinkOpened(data.scheme ?: "unknown", data.host, opened = false))
+        return false
+    }
     // boxlore://player and boxlore://updates name their screen as the host, as a link's own URI does.
     val uri = (action as? AppAction.Link)?.uri ?: data
     return dispatchAppAction(action, targets) { opened ->
@@ -126,18 +131,25 @@ internal fun openIntentLink(intent: Intent, targets: AppLinkTargets, onLink: (In
 
 /**
  * Opens each link MainActivity hands the router ([openIntentLink]) and sends it as `deep_link_opened`.
- * [launchLink] is the link the screen was created with, so it is the one that counts as a cold start,
- * and as a first open when [firstLaunch] says this process is boxlore's first launch on this install.
+ * [launchLink] is the link MainActivity.onCreate was created with, so it is the one that counts as a
+ * cold start; [launchFirstOpen] says that creation was this install's first launch (claimed once per
+ * process, so a later screen in the same process never counts again).
  */
 internal class IntentLinkOpener(
     private val launchLink: Intent?,
-    private val firstLaunch: () -> Boolean = { AnalyticsHelper.isFirstLaunchProcess },
+    private val launchFirstOpen: Boolean,
 ) {
+    companion object {
+        /** The opener for [activity]'s screen, from what it knew when it was created. */
+        fun forLaunch(activity: cx.aswin.boxlore.MainActivity?) =
+            IntentLinkOpener(launchLink = activity?.launchLink, launchFirstOpen = activity?.launchFirstOpen == true)
+    }
+
     fun open(intent: Intent, targets: AppLinkTargets): Boolean = openIntentLink(intent, targets) { link ->
         AnalyticsHelper.trackDeepLinkOpened(
             linkScheme = link.scheme,
             // A later link in the same process, a widget tap included, never opened boxlore for the first time.
-            isFirstOpen = intent === launchLink && firstLaunch(),
+            isFirstOpen = intent === launchLink && launchFirstOpen,
             linkHost = link.host,
             coldStart = intent === launchLink,
             opened = link.opened,

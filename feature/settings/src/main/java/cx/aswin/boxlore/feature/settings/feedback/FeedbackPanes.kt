@@ -47,6 +47,9 @@ private val THREAD_ID = Regex("[0-9a-f]{24}")
  * checked on its own, and a part that fails is dropped.
  */
 data class FeedbackTopic(val category: String?, val prompt: String?, val source: String?) {
+    /** Whether the link picks a category for the form. */
+    val picksCategory: Boolean get() = category != null
+
     companion object {
         /** The usable parts of a link's values; null when none is usable. */
         fun from(category: String?, prompt: String?, source: String?): FeedbackTopic? {

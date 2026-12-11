@@ -124,7 +124,7 @@ internal fun limitedMessage(current: String, next: String, limit: Int): String =
  * it; until then the form shows (and sends) the first choice.
  */
 internal fun FeedbackUiState.withTopic(topic: FeedbackTopic): FeedbackUiState {
-    val category = topic.category?.takeUnless { isDraftRestored } ?: return copy(prompt = topic.prompt)
+    val category = topic.category.takeUnless { isDraftRestored } ?: return copy(prompt = topic.prompt)
     return copy(categoryId = category, prompt = topic.prompt).withShownChoiceDiagnostics()
 }
 
@@ -283,7 +283,7 @@ class FeedbackViewModel internal constructor(
         }
         topic?.let { linked ->
             _uiState.update { it.withTopic(linked) }
-            diagnosticsFollowLink = linked.category != null && !_uiState.value.isDraftRestored
+            diagnosticsFollowLink = linked.picksCategory && !_uiState.value.isDraftRestored
         }
     }
 

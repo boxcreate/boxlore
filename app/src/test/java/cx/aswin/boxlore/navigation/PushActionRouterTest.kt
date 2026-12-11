@@ -337,7 +337,7 @@ class PushActionRouterTest {
         fun links() = events.filter { it.first == "deep_link_opened" }.map { it.second }
         try {
             val launch = Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://player?panel=queue"))
-            val opener = IntentLinkOpener(launchLink = launch, firstLaunch = { true })
+            val opener = IntentLinkOpener(launchLink = launch, launchFirstOpen = true)
             assertTrue("It waits for the last session", opener.open(launch, targets))
             assertTrue("Whether it opened isn't known yet", links().isEmpty())
             // No episode comes back, so the player link opened nothing, and says so.
@@ -355,13 +355,20 @@ class PushActionRouterTest {
             assertTrue(opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "boxlore://podcast/8"), targets))
             // A notification's player or updater link counts as its tap.
             opener.open(Intent().putExtra(TARGET_ROUTE_EXTRA, "boxlore://updates"), targets)
+            // An outside link boxlore won't open (Echo only starts from boxlore's own links) counts as not opened.
+            assertFalse(opener.open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://echo")), targets))
 
             // Every outside link counts, the screens it names included; a notification's plain route counts as its tap.
             val links = links()
-            assertEquals(listOf("player", "podcast", "player", "updates", "podcast"), links.map { it["link_host"] })
-            assertEquals(listOf(false, true, false, true, true), links.map { it["opened"] })
-            assertEquals("Only the link the screen was created with is a cold start", listOf(true, false, false, false, false), links.map { it["cold_start"] })
-            assertEquals("Later links in the first launch's process are not its first open", listOf(true, false, false, false, false), links.map { it["is_first_open"] })
+            assertEquals(listOf("player", "podcast", "player", "updates", "podcast", "echo"), links.map { it["link_host"] })
+            assertEquals(listOf(false, true, false, true, true, false), links.map { it["opened"] })
+            assertEquals("Only the link the screen was created with is a cold start", listOf(true, false, false, false, false, false), links.map { it["cold_start"] })
+            assertEquals("Later links in the first launch's process are not its first open", listOf(true, false, false, false, false, false), links.map { it["is_first_open"] })
+
+            // A screen created without a link (from the launcher, or behind the tablet notice) treats its first link as warm.
+            IntentLinkOpener(launchLink = null, launchFirstOpen = true).open(Intent(Intent.ACTION_VIEW, Uri.parse("boxlore://podcast/9")), targets)
+            assertEquals(false, links().last()["cold_start"])
+            assertEquals(false, links().last()["is_first_open"])
             assertTrue(links.all { it["link_scheme"] == "boxlore" })
             assertTrue("Never the path or query", links.none { link -> link.values.any { "7" in it.toString() || "queue" in it.toString() } })
         } finally {
