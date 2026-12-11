@@ -2,6 +2,7 @@ package cx.aswin.boxlore
 
 import android.content.Context
 import cx.aswin.boxlore.campaign.AndroidCampaignWebViewProbe
+import cx.aswin.boxlore.campaign.CampaignPages
 import cx.aswin.boxlore.connectivity.AndroidConnectivityObserver
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.analytics.EpisodeRecipeIdLookup
@@ -400,6 +401,9 @@ class AppContainer(
             languageTag = { appLanguage.shownTranslationTag() },
         )
     }
+
+    /** Campaign page sessions and the one preloaded page; built on first use, on the main thread. */
+    internal val campaignPages: CampaignPages by lazy { CampaignPages(appContext, campaigns) }
 
     init {
         // Briefing chapters run outside PodcastRepository (features, playback); they use the same

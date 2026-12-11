@@ -67,6 +67,7 @@ internal fun resolveBottomNavTab(currentRoute: String?, backStack: List<androidx
             route.startsWith("debug") ||
             route.startsWith("podcast") ||
             route.startsWith("episode") ||
+            route.startsWith(CAMPAIGN_ROUTE_PREFIX) ||
             route.startsWith("briefing") -> resolveBottomNavTabFromBackStack(backStack)
         else -> "home"
     }
@@ -95,7 +96,7 @@ internal fun ownerBottomNavTab(route: String): String? = when {
  *
  * Rules:
  * - Hidden if onboarding is not completed.
- * - Hidden while on the player or onboarding routes.
+ * - Hidden while on the player, onboarding or a full-window route ([isFullWindowRoute]).
  * - Hidden if the current destination was opened from onboarding (e.g. account setup).
  */
 internal fun shouldShowBottomNav(
@@ -107,8 +108,12 @@ internal fun shouldShowBottomNav(
     return onboardingCompleted &&
         !route.startsWith("player") &&
         route != "onboarding" &&
+        !isFullWindowRoute(route) &&
         !isFromOnboarding
 }
+
+/** A route that takes the whole window (a campaign page): no navigation bar, rail or player chrome over it. */
+internal fun isFullWindowRoute(route: String?): Boolean = route.isCampaignRoute()
 
 /** Restored playback may become available during sign-in; account UI still owns the viewport. */
 internal fun shouldShowPlayerChrome(isAccountActive: Boolean, isFromOnboarding: Boolean, isSupportActive: Boolean, isModeSwitching: Boolean): Boolean =
@@ -245,6 +250,8 @@ internal fun getRouteIndex(route: String?): Int {
     if (route.startsWith("explore")) return 1
     if (route == "library" || route.startsWith(NavRoutes.LIBRARY_SUBSCRIPTIONS)) return 2
     if (route.startsWith("learn")) return 3
+    // Above every tab and below the screens a campaign page opens, so both directions slide as details.
+    if (route.startsWith(CAMPAIGN_ROUTE_PREFIX)) return 9
     if (route.startsWith("podcast/")) return 10
     if (route.startsWith("episode/")) return 11
     if (route.startsWith("briefing")) return 11
@@ -253,10 +260,16 @@ internal fun getRouteIndex(route: String?): Int {
 }
 
 internal fun isTabToTab(fromRoute: String?, toRoute: String?): Boolean {
+    if (fromRoute.isCampaignRoute() || toRoute.isCampaignRoute()) return false
     val fromIndex = getRouteIndex(fromRoute)
     val toIndex = getRouteIndex(toRoute)
     return fromIndex < 10 && toIndex < 10
 }
+
+/** The campaign page route (`campaign/…`): a full-screen detail, never a tab. */
+internal const val CAMPAIGN_ROUTE_PREFIX = "campaign/"
+
+private fun String?.isCampaignRoute(): Boolean = this?.startsWith(CAMPAIGN_ROUTE_PREFIX) == true
 
 internal fun navEnterTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.EnterTransition {
     val fromIndex = getRouteIndex(fromRoute)
@@ -575,6 +588,7 @@ internal suspend fun resolveLocalOrFallbackPodcast(
     )
 }
 
+@Suppress("LongParameterList") // The link's arguments, the page's state and the players it starts.
 internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository,
     queueManager: cx.aswin.boxlore.core.playback.QueueManager,
@@ -584,6 +598,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     t: Long?,
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
+    entryPoint: String? = null,
 ) {
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
@@ -592,6 +607,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
         start = start,
         success = success,
         currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id,
+        entryPoint = entryPoint,
     ) ?: return
     if (plan.startEpisode) {
         val podcast = resolveLocalOrFallbackPodcast(
@@ -600,16 +616,17 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
             podcastTitle = success.podcastTitle,
             fallbackImageUrl = success.episode.podcastImageUrl ?: "",
         )
-        queueManager.playEpisode(success.episode, podcast)
+        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint))
     }
     plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
 }
 
 /**
  * What a deep link's `autoplay`, `t` and `start` do once its episode page has loaded: start the
- * page's episode unless the player already has it, then seek.
+ * page's episode unless the player already has it, then seek. [playEntryPoint] is the entry point
+ * the play is logged with (`campaign` from a campaign page), or null for the player's own.
  */
-internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean)
+internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean, val playEntryPoint: String? = null)
 
 /**
  * The [DeepLinkAutoplayPlan] for the link to [episodeId], or null when [success] belongs to another
@@ -623,6 +640,7 @@ internal fun deepLinkAutoplayPlan(
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
     currentEpisodeId: String?,
+    entryPoint: String? = null,
 ): DeepLinkAutoplayPlan? {
     if (success.requestedEpisodeId != episodeId) return null
     val play = autoplay == "true"
@@ -631,5 +649,7 @@ internal fun deepLinkAutoplayPlan(
         start != null && start > 0L -> start * 1000L
         else -> null
     }
-    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play)
+    // Plays started from a campaign page say so; other links keep the entry point the player gives them.
+    val playEntryPoint = entryPoint?.takeIf { it == cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks.ENTRY_POINT }
+    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
 }

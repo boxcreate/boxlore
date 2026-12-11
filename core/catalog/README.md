@@ -91,7 +91,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `crosspromo.CrossPromotionDetector` finds episodes promoting another show, `CrossPromotionResolver` resolves it.
 - `EngagementPromptCoordinator`: at most one proactive prompt per session, at a finish moment.
 - `privacy.ConsentManager`: crash-reporting and analytics consent.
-- `campaign.CampaignRepository`: the `campaign` flag's checked spec and files across launches, changing at presentation boundaries.
+- `campaign.CampaignRepository`: the flag's checked spec and files across launches; `activeCampaign` changes at boundaries, `presentedCampaign` awaits the first.
 
 ### Shared wiring and ports
 
@@ -126,7 +126,7 @@ src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawab
 
 - Instances are application-scoped, built by `AppContainer` (workers and services: `SharedAppDependenciesHolder`).
 - Repository APIs are `suspend`, doing network and database work on IO.
-- `PodcastRepository` is built on the main thread, so its preferences and clients open lazily.
+- `PodcastRepository` is built on the main thread, so preferences and clients open lazily.
 - `SubscriptionForegroundSync`'s timer pauses outside the foreground (manual and ingest passes don't). Only `NewEpisodeCheckGate` opens it: on screen, once when Android Auto opens New episodes or Shows; never widgets or the watch.
 - Sync pushes run one at a time (`pushMutex`); address and renumbering read-modify-writes are single transactions.
 
@@ -155,7 +155,7 @@ Never rename these:
 
 ## Testing notes
 
-Tests in `src/test` use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `src/test/resources/fixtures/v2`.
+Tests use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `src/test/resources/fixtures/v2`.
 
 | Area | Test classes |
 | :--- | :--- |

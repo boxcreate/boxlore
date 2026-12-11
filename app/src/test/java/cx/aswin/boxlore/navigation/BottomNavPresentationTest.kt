@@ -53,6 +53,11 @@ class BottomNavPresentationTest {
         assertFalse(shouldShowBottomNav(onboardingCompleted = true, currentRoute = "onboarding", isFromOnboarding = false))
         assertFalse(shouldShowBottomNav(onboardingCompleted = true, currentRoute = "player", isFromOnboarding = false))
         assertFalse(shouldShowBottomNav(onboardingCompleted = true, currentRoute = "player/queue", isFromOnboarding = false))
+        // A campaign page takes the whole window: no bar, rail or player chrome over it.
+        assertFalse(shouldShowBottomNav(onboardingCompleted = true, currentRoute = "campaign/year-one?entry=logo", isFromOnboarding = false))
+        assertTrue(isFullWindowRoute("campaign/year-one?entry=hero"))
+        assertFalse(isFullWindowRoute("home"))
+        assertFalse(isFullWindowRoute(null))
     }
 
     @Test

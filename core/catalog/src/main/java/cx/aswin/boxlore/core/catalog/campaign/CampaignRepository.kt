@@ -2,9 +2,12 @@ package cx.aswin.boxlore.core.catalog.campaign
 
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -41,10 +44,18 @@ class CampaignRepository(
     private var stoppedAtMs: Long? = null
     private var skipDelay = false
     private val active = MutableStateFlow<ActiveCampaign?>(null)
+    private val presented = MutableStateFlow(false)
     private val preparer = CampaignPreparer(files, source, webViewProbe, events, random, clock, ::save)
 
     /** The campaign shown since the last presentation boundary; null shows the normal wordmark and hero. */
     val activeCampaign: StateFlow<ActiveCampaign?> = active.asStateFlow()
+
+    /**
+     * [activeCampaign], from this process's first presentation boundary on. Before that boundary
+     * [activeCampaign] is null whatever the last launch armed, so a route restored after process
+     * death takes its first value from here instead.
+     */
+    val presentedCampaign: Flow<ActiveCampaign?> = presented.filter { it }.map { active.value }
 
     /** Applies one flag read; see [CampaignFlagRead.interpret]. */
     suspend fun onFlagsLoaded(read: CampaignFlagRead) {
@@ -138,6 +149,7 @@ class CampaignRepository(
         boundaries++
         val record = state().armed?.takeIf { CampaignLifecycle.showable(it, clock(), versionCode) }
         active.value = record?.let { ActiveCampaign.from(it, languageTag(), files::fileFor) }
+        presented.value = true
     }
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */

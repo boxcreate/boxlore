@@ -8,6 +8,9 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -119,9 +122,13 @@ class CampaignRepositoryTest {
 
         language = "pt-BR"
         val nextProcess = repository()
+        val waiting = async { nextProcess.presentedCampaign.first() }
+        runCurrent()
+        assertFalse(waiting.isCompleted, "a restored route waits for the first boundary")
         nextProcess.onActivityCreated(restoredState = true)
 
         val active = requireNotNull(nextProcess.activeCampaign.value)
+        assertEquals(valid().digest, waiting.await()?.key?.digest)
         assertEquals(valid().digest, active.key.digest)
         assertEquals("boxlore, temporada de críquete", active.logo?.label)
         assertEquals(CampaignFixtures.LOTTIE.bytes.toList(), active.logo?.lottie?.readBytes()?.toList())

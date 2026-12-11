@@ -222,6 +222,8 @@ internal object DiscoveryAnalyticsTracks {
         genreFilter?.let { props["genre_filter"] = it }
         scrollDepth?.let { props["scroll_depth"] = it }
         searchQuery?.let { props["search_query"] = it }
+        // The screen the show was opened from (a campaign page, Home…), while the show's page is the current screen.
+        ScreenViews.trail.takeIf { it.current in PODCAST_DETAIL_SCREENS }?.previous?.let { props["previous_screen"] = it }
         AnalyticsEmit.event("podcast_detail_viewed", props)
     }
 
@@ -302,4 +304,7 @@ internal object DiscoveryAnalyticsTracks {
     fun trackProxyFallbackTriggered(imageHost: String, proxyWidth: Int, sampleMultiplier: Int = 10,) {
         PhaseCAnalyticsTracks.trackProxyFallbackTriggered(imageHost, proxyWidth, sampleMultiplier)
     }
+
+    /** The screen names a show's page registers (`TrackScreenView` in `:feature:info`). */
+    private val PODCAST_DETAIL_SCREENS = setOf("podcast_detail", "podcast_showcase")
 }

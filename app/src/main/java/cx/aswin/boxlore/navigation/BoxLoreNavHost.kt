@@ -12,6 +12,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import cx.aswin.boxlore.BoxLoreApplication
+import cx.aswin.boxlore.campaign.addCampaignDestination
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors
 import cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors
 
@@ -44,6 +45,7 @@ private fun rememberIsOnline(application: BoxLoreApplication): Boolean {
  *  - podcast/{podcastId}  (+ deep links: boxlore://, boxcast://, https share links in WebAppLinks)
  *  - episode/{episodeId}/...  (full path + deep links)
  *  - episode/{episodeId}      (simplified deep-link route)
+ *  - campaign/{campaignId}    (no deep link; opened only by openCampaignPage)
  */
 @Composable
 fun BoxLoreNavHost(
@@ -145,6 +147,7 @@ fun BoxLoreNavHost(
         addExploreDestination(wiring)
         addLibraryDestinations(wiring)
         addPlaylistDestinations(wiring)
+        addCampaignDestination(wiring)
         addPodcastDestination(wiring)
         addEpisodeFullPathDestination(wiring)
         addEpisodeDeepLinkDestination(wiring)

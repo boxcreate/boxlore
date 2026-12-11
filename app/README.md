@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`:app`, the application shell and only production composition root, owns `BoxLoreApplication`, `MainActivity`, `AppContainer`, the navigation host and adaptive shell, push and App Link entry points, announcements, updates, the library import overlay, API-session setup and WorkManager jobs needing the whole graph. Screens and engines live in `:feature:*` and `:core:*`; `:app` only wires them.
+`:app`, the shell and only production composition root, owns `BoxLoreApplication`, `MainActivity`, `AppContainer`, navigation and the adaptive shell, push and App Link entry points, announcements, campaigns, updates, the import overlay, API sessions and whole-graph jobs; screens and engines live in `:feature:*` and `:core:*`.
 
 ## Public API
 
@@ -16,26 +16,26 @@
 ## Composition root and startup
 
 - `AppContainer`, created once in `BoxLoreApplication.onCreate`, wires every repository in [object graph order](../ARCHITECTURE.md#identity-and-storage).
-- `ui/rememberOnboardingViewModel` (the `OnboardingViewModel` all onboarding flows share), `ui/rememberLibraryImportViewModel` (imports and their overlay) and `ui/rememberShellPendingDialogs` (the pending Lore queue question) live in the activity's `ViewModelStore`; never create them with `remember`.
-- The one `PlaybackRepository` is built lazily; Cast state waits in `DeferredCastSessionState` until then, so widget, worker and notification starts never build playback on the main thread.
-- The container gives core modules ports, not reverse dependencies: `feedTelemetry` for feed events, `rolloutSwitches`, and a `DownloadServiceLauncherHolder` starting `MediaDownloadService`.
-- `onCreate` order: API sessions, the Coil image loader (before widgets and services), Media3 Cast from `BoxLoreCastOptionsProvider`, `UserPreferencesRepository`, the container and its holders. PostHog starts later (`PostHogStartup`), after `AnalyticsHelper.initPolicy`.
-- `StartupWorkGate` holds optional work (cloud sync, Smart Downloads reconciliation, address repair scheduling, foreground subscription sync, legacy RSS repair, first widget preview) until the first screen commits, one initializer at a time.
-- Home releases the gate two frames after its content, other routes after two frames, a headless worker or widget launch at the first idle main queue; an early Activity stop also releases it, recreation doesn't.
-- The theme fast cache fills missing DataStore appearance keys off the main thread, never overwriting existing choices.
-- `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows before the root composes; update and survey prompts wait behind it.
+- `ui/rememberOnboardingViewModel`, `ui/rememberLibraryImportViewModel` and `ui/rememberShellPendingDialogs` live in the activity's `ViewModelStore`; never create them with `remember`.
+- The one `PlaybackRepository` is built lazily; Cast state waits in `DeferredCastSessionState`, so widget, worker and notification starts never build it on the main thread.
+- The container gives core modules ports (`feedTelemetry`, `rolloutSwitches`, `DownloadServiceLauncherHolder`), not reverse dependencies.
+- `onCreate` order: API sessions, the Coil image loader, Media3 Cast from `BoxLoreCastOptionsProvider`, `UserPreferencesRepository`, the container and its holders. PostHog starts later (`PostHogStartup`), after `AnalyticsHelper.initPolicy`.
+- `StartupWorkGate` holds optional work (sync, Smart Downloads, repairs, the first widget preview) until the first screen commits, one initializer at a time.
+- Home releases the gate two frames after its content, other routes after two frames, headless launches at the first idle main queue; an early Activity stop releases it, recreation doesn't.
+- The theme fast cache fills missing appearance keys off the main thread, never overwriting choices.
+- `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows before the root composes; update and survey prompts wait.
 
 ## Navigation and adaptive shell
 
-- `MainActivity` owns edge-to-edge setup, the splash (`SplashHoldPolicy`), the single window and posture collector, `SafeUriHandler` as `LocalUriHandler`, email-link intents and the import overlay.
-- `resolveStartDestination` picks the cold-start route: incomplete onboarding, offline Downloads, **Open app to**, then Home. Deep links and push `target_route` win over Open app to; a landing it opened goes Back to Home.
+- `MainActivity` owns edge-to-edge, the splash (`SplashHoldPolicy`), the window and posture collector, `SafeUriHandler` as `LocalUriHandler`, email-link intents and the import overlay.
+- `resolveStartDestination` picks the cold-start route: incomplete onboarding, offline Downloads, **Open app to**, then Home. Deep links and push `target_route` win over Open app to, whose landing goes Back to Home.
 - Floating and Classic navigation share Home, Explore, Library and Lore (`learn`). Reselecting Explore while it shows opens search (`ExploreSearchRequestKey`).
 - `AdaptivePlayerChrome` compacts the Floating bar and docks the mini player while browsing; Lore forces compact. Screens read `LocalAdaptivePlayerCompactProgress` ([product surfaces](../ARCHITECTURE.md#product-surfaces)).
-- `TabletAppShell` keeps both NavHosts (`TabletDetailNavigation`) alive while resizing, with a rail on tablets and a player and detail pane in split windows and half-open folds; a hidden detail host drops to CREATED and ignores Back.
+- `TabletAppShell` keeps both NavHosts (`TabletDetailNavigation`) alive while resizing, with a rail on tablets and player and detail panes in split windows and half-open folds; a hidden detail host drops to CREATED, ignoring Back.
 - `ArtworkNavigationHostTheme` lets detail destinations publish artwork colours per back-stack entry; regular pages use the saved theme from their first frame, even during predictive Back.
 - Email sign-in opens Settings on Account (`ACCOUNT_PAGE_ROUTE`) once per request; Account and onboarding hide the player overlay.
 - Window gates, state retention and transition coverage follow the [adaptive UI and state contract](../ARCHITECTURE.md#adaptive-ui-and-state).
-- `AppLanguageController` (`AppContainer.appLanguage`) applies the App language: per-app on Android 13+; on 12/12L a stored choice applied in `MainActivity.attachBaseContext`, where notifications, widgets and Android Auto keep the phone's language ([translating](../docs/i18n/TRANSLATING.md)).
+- `AppLanguageController` (`AppContainer.appLanguage`) applies the App language: per-app on Android 13+, else a stored choice in `MainActivity.attachBaseContext`, where notifications, widgets and Android Auto keep the phone's language ([translating](../docs/i18n/TRANSLATING.md)).
 
 ## Push, links and sharing
 
@@ -44,26 +44,28 @@
 - `MainActivity` handles email sign-in links (`AppContainer.emailLinkSignIn`): clears the intent data, refuses replay across recreation and asks for the address (`CrossDeviceEmailDialog`) on another device.
 - `BoxLoreFcmService` saves each new-episode push as unique `NewEpisodeDeliveryWorker` work before any network call. Download scheduling and notification display fail independently.
 - `NewEpisodePushHydration` matches a push by GUID or enclosure, then catalog key, then show and recipe ID; unmatched, the notification opens the push's own IDs.
-- New-episode notifications, tagged by show ID, group under `boxlore_new_episodes` (silent summary from two; at most 16, newest replacing oldest). Taps open `MainActivity` with `target_route`, one PendingIntent per show; without quota it posts with no tap action.
+- New-episode notifications, tagged by show ID, group under `boxlore_new_episodes` (silent summary from two; at most 16, newest replacing oldest). Taps open `MainActivity` with `target_route`, one PendingIntent per show; no quota, no tap action.
 - `dispatchAppAction` opens pushes, launch links and announcement buttons: routes navigate, `player` opens the player, `echo` starts Echo, other links use Navigation (URI-only Intents), the updater or browser; `sanitizeLaunchIntent` drops Navigation's extras.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
 - Announcements are Compose sheets with a Markdown subset (HTML stays text); `poll` pushes stay in-app. Only release alerts get channel and version filters.
-- A `message_id` notification is tagged with it; taps carry it. `MessagePushes` holds it in `MessageNotificationWorker` until `starts_at` and drops it after `ends_at` or a finished card; a resend only quietly replaces a copy still showing. The next card waits while the updater or a Home prompt is up (`PromptSheetGate`), or until the next session once a card's button opened something.
-- `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (a `TIP` announcement if opened while driving, else a notification when a drive starts mid-playback), never after Android Auto opened boxlore's lists; its record (`boxlore_android_auto_tip`) isn't backed up.
+- A `message_id` notification is tagged with it and taps carry it; `MessagePushes` holds it in `MessageNotificationWorker` until `starts_at`, drops it after `ends_at` or a finished card, and a resend only replaces a showing copy. The next card waits while the updater or a Home prompt is up (`PromptSheetGate`), or until the next session once a card's button opened something.
+- `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (an announcement while driving, else a notification), never after Android Auto opened boxlore; `boxlore_android_auto_tip` isn't backed up.
 - `SupportPushTopicSync` syncs support topics on each conversation refresh. A reply push opens `feedback?thread=<id>`, closing any tablet detail first.
-- `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries registrations missing their short wait.
+- `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
+- `campaign/` opens the active campaign's `boxlore.in` page full-window via `openCampaignPage` (route `campaign/{campaignId}`; browser without WebView). Only the page and its `#` links load; share links open their show or episode, others go out.
+- Only `/c/<id>/` pages get the `BoxloreCampaign` bridge (origin-locked `hello` handshake, actions after real taps) and `shell.js`; others get their colour, safe area and swipe-down close once their `og:url` or canonical link names them. `CampaignPageSession` survives resizing and recreation.
 
 ## In-app updates
 
 - `InstallChannel` picks the flow and API channel header: Play builds and installs use Play Core (`PlayAppUpdateHelper`), others a versioned `update.json` from GitHub's Latest release.
-- Foreground checks are rate-limited with failure backoff, except Settings → Check for updates; background checks never prompt or download.
-- Direct updates download, verify and install separately, rechecking checksum, package, version, minimum Android and signer at each handoff; sessions survive permission screens and restarts, outside backups.
-- `ServerUpdateAsks` prompts at most daily per version and shows the update page only online, after this process's `required` ask. `UpdatePageGate` holds messages and polls behind it; a release message defers the prompt.
-- Build types: `release` is the direct APK with the installer and `REQUEST_INSTALL_PACKAGES` (`src/direct`); `playRelease` the Play AAB without either; `updateTest` isolated, unpublished ([isolated testing](../docs/TESTING.md#isolated-update-and-announcement-testing)).
+- Foreground checks are rate-limited with failure backoff; Settings → Check for updates bypasses it. Background checks never prompt or download.
+- Direct updates download, verify and install as separate steps, rechecking checksum, package, version, minimum Android and signer at each handoff; sessions survive permission screens and restarts.
+- `ServerUpdateAsks` prompts daily at most per version; the update page shows only online after a `required` ask, holding messages and polls (`UpdatePageGate`); a release message defers the prompt.
+- Build types: `release` is the direct APK with the installer and `REQUEST_INSTALL_PACKAGES` (`src/direct`); `playRelease` is the Play AAB without either; `updateTest` is isolated and never published ([isolated testing](../docs/TESTING.md#isolated-update-and-announcement-testing)).
 
 ## API sessions
 
-- `ApiSessionSetup.install` starts the `:core:network` session manager behind the splash, sets client headers (`ClientFormFactor`), supplies App Check (`FirebaseAppCheckTokenSource`) to the session exchange only, and forwards foreground and connectivity ([`core/network`](../core/network/README.md)).
+- `ApiSessionSetup.install` starts the `:core:network` session manager behind the splash, sets client headers (`ClientFormFactor`), supplies App Check (`FirebaseAppCheckTokenSource`) to the session exchange only, and forwards foreground and connectivity.
 - `session/turnstile` runs the check (sign-in without App Check, or a route asking for verification) while on screen: an invisible, origin-locked WebView, in the shared sheet when it needs interaction. Failure, timeout or Skip continues without it; a remote switch stops step-ups.
 
 ## Sync, switches and repair jobs
@@ -72,10 +74,10 @@
 - Feed fix switches (`FeedFixSwitches`) fail open: a fix runs unless its switch is on.
 - Job pause switches (`SavedKillSwitch`) follow the live answer and save it; until then the saved answer decides (none: the job runs).
 - Rollouts (`ProcessRolloutSwitch`: `feed_first`, `home_server_rows`) fail closed (saved answer, else off), fixed per process. `RolloutFlagMemory` saves answers when flags load; all reach `:core:catalog` via `AppContainer.rolloutSwitches`.
-- `UpgradeRepairWorker.scheduleIfNeeded` runs on every launch (headless too) and enqueues the feed address repair only while stored state says work is left; a restore enqueues it again.
+- `UpgradeRepairWorker.scheduleIfNeeded` runs every launch (headless too) and enqueues the feed address repair only while work is left, and again after a restore.
 - `PodcastNotificationRegistrationWorker` re-registers a Podcast Index show's notifications after its saved address changes.
-- `LegacyRssRepairLaunchGate` enables the legacy RSS repair only for upgraded installs of allow-listed versions; fresh installs settle without changes and anything else fails closed.
-- `AutoDownloadLifecycle` scans cached release claims only in the foreground; background discovery keeps its own consent.
+- `LegacyRssRepairLaunchGate` enables legacy RSS repair only for upgraded installs of allow-listed versions; anything else, fresh installs included, fails closed.
+- `AutoDownloadLifecycle` scans cached release claims only while the process is in the foreground; background discovery keeps its own consent.
 - `AutoBackupWorker` writes JSON backups to the picked folder, pruning older `boxlore_auto_backup_*` files; folder loss isn't retried.
 
 ## Internal structure
@@ -84,7 +86,7 @@
 src/main/java/cx/aswin/boxlore/
   BoxLoreApplication.kt  AppContainer.kt  MainActivity.kt  LegacyWorkerFactory.kt
   analytics/      PostHogWiring, FeatureAdoptionWiring
-  campaign/       CampaignStartup, AndroidCampaignWebViewProbe
+  campaign/       CampaignStartup, page route, session, bridge, preloader
   connectivity/   AndroidConnectivityObserver
   language/       AppLanguageController
   fcm/            BoxLoreFcmService, FcmPayloadParser, NewEpisodePushHydration,
@@ -134,6 +136,7 @@ Shared contracts are in [identity and storage](../ARCHITECTURE.md#identity-and-s
 - FCM topics: `client_caps_1`, joined beside the audience by builds that open every message link form.
 - `noBackupFilesDir` files: `feed_first_flag`, `home_server_rows_flag`, `home_section_v1.json`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
 - Routes: `ACCOUNT_PAGE_ROUTE` (`settings?page=account`), `tablet_context_root`, and every route in `PushTargetRouteAllowlist`.
+- Campaign page contract: `BoxloreCampaign`, `window.boxloreApp` (version 1) and the font address.
 - Backup and device transfer include Room, SharedPreferences and `files/datastore/`, excluding WorkManager's database, API session, NPS store, update state, background download consent and `auto_backup` (`res/xml/data_extraction_rules.xml`).
 - `generateLocaleConfig` (`res/resources.properties`) and `localeFilters` define the app's languages; debug adds en-XA and ar-XB pseudo-locales.
 - Build config reads `BOXLORE_API_BASE_URL`, `BOXLORE_PUBLIC_KEY` (both accept `BOXCAST_*` fallbacks) and `BOXLORE_CAST_RECEIVER_ID`; debug builds may read `BOXLORE_APPCHECK_DEBUG_SECRET` from `local.properties`.
@@ -153,6 +156,7 @@ JVM tests use `:core:testing` fixtures, Robolectric and real NavHosts.
 | Switches and analytics | `FeedFirstSwitchTest`, `SavedKillSwitchTest`, `RolloutFlagMemoryTest`, `PostHogWiringTest` |
 | Updates | `UpdateCheckerTest`, `AppUpdatesTest`, `AppUpdatesPanelTest`, `UpdateSessionTest`, `ApkIdentityTest`, `ServerUpdateAsksTest`, `ServerUpdateAskHostTest` |
 | API sessions | `ApiSessionAppTest`, `TurnstileStepUpControllerTest`, `TurnstileStepUpHostAdaptiveTest` |
+| Campaign pages | `campaign/Campaign*Test` |
 | Library import | `ImportFlowModelTest`, `ImportDialogAdaptiveTest`, `ImportAccountHandoffTest` |
 | Backup rules | `BackgroundCheckBackupRulesTest` |
 

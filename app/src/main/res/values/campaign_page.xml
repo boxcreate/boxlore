@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A campaign page is a boxlore page (from boxlore.in) opened full screen from Home. Its own
+         words come from the page; these are only the native states shown before or instead of it. -->
+    <!-- Closes the page and returns to where it was opened (an icon button and a text button). -->
+    <string name="campaign_page_close">Close</string>
+    <!-- Loads the page again from the offline or error state. -->
+    <string name="campaign_page_try_again">Try again</string>
+    <!-- Spoken after the page's title while its placeholder shows. -->
+    <string name="campaign_page_loading">Loading</string>
+    <!-- No connection and no saved copy of the page. Try again and Close sit below. -->
+    <string name="campaign_page_offline_title">You’re offline</string>
+    <string name="campaign_page_offline_body">Connect to the internet to open this page.</string>
+    <!-- The page didn't load or didn't respond. Try again and Close sit below. -->
+    <string name="campaign_page_error_title">Couldn’t open this page</string>
+    <string name="campaign_page_error_body">Try again in a moment.</string>
+    <!-- The page says it has ended; it won't come back. Only Close sits below. -->
+    <string name="campaign_page_ended_title">This page is no longer available</string>
+    <!-- There is no page at this address. Only Close sits below. -->
+    <string name="campaign_page_unavailable_title">This page isn’t available</string>
+</resources>

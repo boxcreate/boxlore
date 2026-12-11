@@ -337,6 +337,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
         val autoplay = args.getString("autoplay") ?: "true"
         val podcastIdArg = args.getString("podcastId") ?: ""
         val podcastTitleArg = args.getString("podcastTitle") ?: ""
+        val entryPointArg = args.getString("entryPoint")
 
         val deepLinkEpisodeDeps = cx.aswin.boxlore.feature.info.InfoSharedDeps(
             podcastRepository = podcastRepository,
@@ -372,6 +373,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
                 t = t,
                 start = start,
                 success = success,
+                entryPoint = entryPointArg,
             )
         }
 
