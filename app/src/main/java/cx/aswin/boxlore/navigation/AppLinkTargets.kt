@@ -100,30 +100,34 @@ internal fun tabletLinkTargets(
     openUpdater = openUpdater,
 )
 
-/** A link [openIntentLink] handled: its [scheme], its [host] (never its path or query) and whether it [opened]. */
+/**
+ * A link [openIntentLink] handled: its [scheme], its [host] (never its path or query) and whether it
+ * [opened], known only once a player link has waited for the last session.
+ */
 internal data class IntentLinkOpened(val scheme: String, val host: String?, val opened: Boolean)
 
 /**
  * Opens what a launch or notification Intent points to. Its data URI is an outside link; a
  * [TARGET_ROUTE_EXTRA] comes from boxlore's own notifications. Returns false when nothing opened.
- * [onLink] hears every outside link boxlore reads, whatever it asks for, and a notification's link
- * that names a URI; a notification's plain route is counted as its tap instead.
+ * [onLink] hears, once its outcome is known, every outside link boxlore reads, whatever it asks for,
+ * and a notification's link to a page or a website. A notification's player, updater or Echo link, or
+ * plain route, is counted as its tap instead.
  */
 internal fun openIntentLink(intent: Intent, targets: AppLinkTargets, onLink: (IntentLinkOpened) -> Unit = {}): Boolean {
     val data = intent.data
     val origin = if (data != null) LinkOrigin.External else LinkOrigin.Trusted
     val action = parseAppAction(data?.toString() ?: intent.getStringExtra(TARGET_ROUTE_EXTRA), origin) ?: return false
-    val opened = dispatchAppAction(action, targets)
     // boxlore://player and boxlore://updates name their screen as the host, as a link's own URI does.
     val uri = (action as? AppAction.Link)?.uri ?: data
-    if (uri != null) onLink(IntentLinkOpened(uri.scheme ?: "unknown", uri.host, opened))
-    return opened
+    return dispatchAppAction(action, targets) { opened ->
+        if (uri != null) onLink(IntentLinkOpened(uri.scheme ?: "unknown", uri.host, opened))
+    }
 }
 
 /**
  * Opens each link MainActivity hands the router ([openIntentLink]) and sends it as `deep_link_opened`.
- * [launchLink] is the link the screen was created with, so it is the one that counts as a cold start;
- * [firstLaunch] says whether this is boxlore's first launch on this install.
+ * [launchLink] is the link the screen was created with, so it is the one that counts as a cold start,
+ * and as a first open when [firstLaunch] says this process is boxlore's first launch on this install.
  */
 internal class IntentLinkOpener(
     private val launchLink: Intent?,
@@ -132,7 +136,8 @@ internal class IntentLinkOpener(
     fun open(intent: Intent, targets: AppLinkTargets): Boolean = openIntentLink(intent, targets) { link ->
         AnalyticsHelper.trackDeepLinkOpened(
             linkScheme = link.scheme,
-            isFirstOpen = firstLaunch(),
+            // A later link in the same process, a widget tap included, never opened boxlore for the first time.
+            isFirstOpen = intent === launchLink && firstLaunch(),
             linkHost = link.host,
             coldStart = intent === launchLink,
             opened = link.opened,

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -139,6 +140,10 @@ class TargetedMessageDeliveryTest {
         val other = FakeDependencies(id = OTHER_ID)
         assertEquals(ListenableWorker.Result.success(), worker(payload(), other).doWork())
         assertTrue(other.delivered.isEmpty())
+
+        // A listed phone whose release rules hold the copy back shows nothing, as the FCM service's would.
+        val heldBack = FakeDependencies(id = LISTED_ID, shows = false)
+        assertEquals(ListenableWorker.Result.success(), worker(payload(), heldBack).doWork())
         assertEquals("Received once, by the phone that shows it", listOf(listReceived("in-app")), received())
     }
 
@@ -167,11 +172,11 @@ class TargetedMessageDeliveryTest {
         val open = payload(shownAs = "both") - "ends_at"
 
         val release = open + mapOf("release_alert" to "true", "release_version_code" to "1")
-        deliver.deliver(parse(release), ordinary(release), now)
+        assertFalse("An old release: held back", deliver.deliver(parse(release), ordinary(release), now))
         assertTrue("An old release: not queued", prefs.announcementQueueStream.first().isEmpty())
         assertNull("An old release: not posted", posted())
 
-        deliver.deliver(parse(open), ordinary(open), now)
+        assertTrue(deliver.deliver(parse(open), ordinary(open), now))
         assertEquals(listOf("winter-tip"), prefs.announcementQueueStream.first().map { it.schedule?.messageId })
         assertNotNull(posted())
     }
@@ -224,7 +229,8 @@ class TargetedMessageDeliveryTest {
                 this.nowMs = { nowMs }
             }
 
-    private class FakeDependencies(private val id: String?) : TargetedMessageWorker.Dependencies {
+    /** A phone with PostHog id [id]; with [shows] false the release rules hold every copy back. */
+    private class FakeDependencies(private val id: String?, private val shows: Boolean = true) : TargetedMessageWorker.Dependencies {
         val delivered = mutableListOf<Pair<ParsedFcmNotification, Long>>()
         val data = mutableListOf<Map<String, String>>()
         var idReads = 0
@@ -234,9 +240,11 @@ class TargetedMessageDeliveryTest {
             return id
         }
 
-        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long) {
+        override suspend fun deliver(parsed: ParsedFcmNotification, data: Map<String, String>, receivedAtMs: Long): Boolean {
+            if (!shows) return false
             delivered += parsed to receivedAtMs
             this.data += data
+            return true
         }
     }
 }
