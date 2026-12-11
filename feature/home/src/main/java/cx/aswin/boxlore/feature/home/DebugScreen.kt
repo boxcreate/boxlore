@@ -65,7 +65,8 @@ import kotlinx.coroutines.delay
  * Full-screen debug tools: sleep-prompt testing (including a night-window bypass), a live
  * playback state readout, a DB inspector, and misc flag/cache resets. Reached via a long-press
  * on the Home avatar; available in all builds, matching the previous dialog's behavior. The Flags tab can
- * reset the NPS survey's timing so the next finished episode asks it again.
+ * reset the NPS survey's timing so the next finished episode asks it again, and shows the stored
+ * campaign ([campaigns]), with Apply now where the build allows it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +78,7 @@ fun DebugScreen(
     adaptiveRankingRepository: AdaptiveRankingRepository,
     engagementPromptCoordinator: EngagementPromptCoordinator,
     onBack: () -> Unit,
+    campaigns: CampaignDebugAccess? = null,
     bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -93,6 +95,7 @@ fun DebugScreen(
                     userPrefs = userPreferencesRepository,
                     adaptiveRankingRepository = adaptiveRankingRepository,
                     engagementCoordinator = engagementPromptCoordinator,
+                    campaigns = campaigns,
                 ) as T
             },
         )
@@ -155,6 +158,7 @@ fun DebugScreen(
                 history = history,
                 podcasts = podcasts,
                 scrollBottomPadding = scrollBottomPadding,
+                canApplyCampaignNow = campaigns?.canApplyNow == true,
             ),
             modifier = Modifier.padding(paddingValues),
         )

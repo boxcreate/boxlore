@@ -18,8 +18,10 @@ import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import cx.aswin.boxlore.analytics.PostHogWiring
+import cx.aswin.boxlore.campaign.CampaignStartup
 import cx.aswin.boxlore.core.catalog.EngagementPromptCoordinator
 import cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
 import cx.aswin.boxlore.core.downloads.DownloadsDependenciesHolder
 import cx.aswin.boxlore.core.network.FirebaseAuthAuthenticator
 import cx.aswin.boxlore.core.network.NetworkModule
@@ -43,6 +45,16 @@ class BoxLoreApplication :
     Configuration.Provider {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val startupWorkGate = StartupWorkGate()
+
+    /** Feeds the stored campaign its flag reads, presentation boundaries and startup-gated work. */
+    internal val campaignStartup: CampaignStartup by lazy {
+        CampaignStartup(
+            repository = { container.campaigns },
+            scope = applicationScope,
+            versionCode = BuildConfig.VERSION_CODE,
+            awaitStartupReady = { startupWorkGate.awaitReady() },
+        )
+    }
 
     @Volatile
     private var castSessionGeneration = 0L
@@ -229,6 +241,7 @@ class BoxLoreApplication :
         cx.aswin.boxlore.analytics.FeatureAdoptionWiring.start(this, applicationScope, container, userPreferencesRepository) { startupWorkGate.awaitReady() }
         setUpEngagementPrompts()
         scheduleOptionalStartup()
+        campaignStartup.start(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
 
         // Live learner signal log: on by default in debug; release stays off unless the
         // user explicitly opts in via the debug-screen toggle (persisted true).
@@ -485,6 +498,7 @@ class BoxLoreApplication :
                     // LEGACY(own-ids): staged feed-first rollout; remove at S7 with rememberRolloutAnswers.
                     { rememberRolloutAnswers() },
                     { cx.aswin.boxlore.core.analytics.AnalyticsHelper.refreshAnalyticsPolicy() },
+                    { readCampaignFlag() },
                 )
             // Drops events this install doesn't send and tags every event, SDK lifecycle ones included.
             addBeforeSend(cx.aswin.boxlore.core.analytics.AnalyticsBeforeSend(environment))
@@ -502,6 +516,17 @@ class BoxLoreApplication :
      */
     private fun rememberRolloutAnswers() {
         container.rolloutFlagMemory.onFlagsLoaded { flag -> PostHog.getFeatureFlag(flag, null, false) }
+    }
+
+    /**
+     * Hands the `campaign` flag to [campaignStartup] each time flags load. Both reads send no
+     * exposure event; a null flag means unknown (not loaded, or a failed load after a reset), not off.
+     */
+    private fun readCampaignFlag() {
+        campaignStartup.onFlagsLoaded(
+            flag = PostHog.getFeatureFlag(CampaignFlagRead.FLAG, null, false),
+            payload = PostHog.getFeatureFlagPayload(CampaignFlagRead.FLAG, null),
+        )
     }
 
     @Suppress("TooGenericExceptionCaught")

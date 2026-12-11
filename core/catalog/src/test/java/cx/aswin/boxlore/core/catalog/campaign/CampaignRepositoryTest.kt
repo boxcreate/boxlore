@@ -1,0 +1,451 @@
+package cx.aswin.boxlore.core.catalog.campaign
+
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.ENDS_AT_MS
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.STARTS_AT_MS
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+/** Learning, downloading, arming and presentation boundaries, with a fake clock, files and checks. */
+class CampaignRepositoryTest {
+    @TempDir
+    lateinit var dir: File
+
+    private var now = STARTS_AT_MS + TimeUnit.DAYS.toMillis(1)
+    private var delayMs = 0L
+    private var language: String? = null
+    private var art = CampaignArtCheck.FULL
+    private var webView = 100L
+    private var probePasses = true
+    private var probes = 0
+    private val fetched = mutableListOf<String>()
+    private var fetch: (CampaignAsset) -> CampaignFetchResult = ::storeFixture
+    private val rejections = mutableListOf<Triple<String?, Int?, CampaignRejectReason>>()
+
+    private val assetDir get() = File(dir, "assets")
+    private val assets get() = CampaignAssetStore(assetDir)
+
+    private fun storeFixture(asset: CampaignAsset): CampaignFetchResult {
+        val fixture = CampaignFixtures.ALL_FILES.first { it.sha256 == asset.sha256 }
+        val temp = assets.newTempFile().apply { writeBytes(fixture.bytes) }
+        return CampaignFetchResult.Stored(assets.add(temp, fixture.sha256, fixture.contentType))
+    }
+
+    private fun repository(decoder: CampaignArtDecoder? = CampaignArtDecoder { _, _ -> art }) =
+        CampaignRepository(
+            store = CampaignStore(File(dir, CampaignStore.FILE_NAME)),
+            files = assets,
+            source = { asset, _ ->
+                fetched += asset.url
+                fetch(asset)
+            },
+            artDecoder = decoder,
+            webViewProbe =
+            object : CampaignWebViewProbe {
+                override fun currentVersion(): Long = webView
+
+                override fun probe(): CampaignProbe {
+                    probes++
+                    return CampaignProbe(probePasses, webView)
+                }
+            },
+            events = { id, rev, reason -> rejections += Triple(id, rev, reason) },
+            versionCode = CampaignFixtures.VERSION_CODE,
+            languageTag = { language },
+            clock = { now },
+            random = object : Random() {
+                override fun nextBits(bitCount: Int): Int = 0
+
+                override fun nextLong(until: Long): Long = delayMs
+            },
+        )
+
+    /** Learns and arms [payload], then applies a boundary. */
+    private suspend fun CampaignRepository.armAndShow(payload: Any? = spec()) {
+        onFlagsLoaded(read(payload))
+        runPendingWork()
+        boundary()
+    }
+
+    /** A fresh Activity: a presentation boundary. */
+    private suspend fun CampaignRepository.boundary() = onActivityCreated(restoredState = false)
+
+    private suspend fun CampaignRepository.status(digest: String) = snapshot().records.single { it.key.digest == digest }.status
+
+    @Test
+    fun aFirstLaunchShowsNothing() = runTest {
+        val repository = repository()
+        repository.boundary()
+
+        assertNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun anArmedSpecShowsOnlyFromTheNextBoundary() = runTest {
+        val repository = repository()
+        repository.boundary()
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        assertNull(repository.activeCampaign.value, "arming never changes what is on screen")
+
+        repository.onActivityCreated(restoredState = true)
+        assertNull(repository.activeCampaign.value, "a recreated Activity is not a boundary")
+
+        repository.onAppStopped()
+        now += RETURN_MS - 1
+        repository.onAppStarted()
+        assertNull(repository.activeCampaign.value, "a short trip away is not a boundary")
+
+        repository.onAppStopped()
+        now += RETURN_MS
+        repository.onAppStarted()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+    }
+
+    @Test
+    fun theNextLaunchShowsWhatTheLastLaunchArmedBeforeFlagsLoad() = runTest {
+        repository().armAndShow()
+
+        language = "pt-BR"
+        val nextProcess = repository()
+        nextProcess.onActivityCreated(restoredState = true)
+
+        val active = requireNotNull(nextProcess.activeCampaign.value)
+        assertEquals(valid().digest, active.key.digest)
+        assertEquals("boxlore, temporada de críquete", active.logo?.label)
+        assertEquals(CampaignFixtures.LOTTIE.bytes.toList(), active.logo?.lottie?.readBytes()?.toList())
+        assertEquals(CampaignPresentation.FULLSCREEN, active.presentation)
+        assertEquals(3, fetched.size, "files download once")
+    }
+
+    @Test
+    fun anUnknownReadKeepsTheCampaignAndOffWithdrawsItAtTheNextBoundary() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+
+        repository.onFlagsLoaded(CampaignFlagRead.Unknown)
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value, "null (a reset, a failed load, a disabled flag) keeps it")
+
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        assertNotNull(repository.activeCampaign.value, "never mid-view")
+        repository.boundary()
+        assertNull(repository.activeCampaign.value)
+        assertEquals(CampaignStatus.WITHDRAWN, repository.status(valid().digest))
+    }
+
+    @Test
+    fun theSameContentAfterAWithdrawalReArmsWithoutDownloading() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        repository.runPendingWork()
+
+        repository.onFlagsLoaded(valid())
+        repository.boundary()
+
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals(3, fetched.size)
+    }
+
+    @Test
+    fun anInvalidPayloadWithdrawsAndIsReportedOncePerDigest() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        val broken = spec().apply { remove("page") }
+
+        repository.onFlagsLoaded(read(broken))
+        repository.onFlagsLoaded(read(broken))
+        repository.boundary()
+
+        assertNull(repository.activeCampaign.value)
+        assertEquals(listOf(Triple(null, null, CampaignRejectReason.INVALID_PAYLOAD)), rejections)
+
+        repository.onFlagsLoaded(read(spec().apply { put("rev", 0.0) }))
+        assertEquals(2, rejections.size)
+
+        // A rejection that can't be saved isn't reported; the next read saves and reports it once.
+        val stateFile = File(dir, CampaignStore.FILE_NAME).apply { delete() }
+        File(stateFile, "blocker").apply { parentFile.mkdirs() }.writeText("x")
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        assertEquals(2, rejections.size)
+        stateFile.deleteRecursively()
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
+        assertEquals(3, rejections.size)
+    }
+
+    @Test
+    fun aSpecForANewerBuildWithdrawsSilently() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+
+        repository.onFlagsLoaded(read(spec().apply { put("schema", 2.0) }))
+        repository.boundary()
+
+        assertNull(repository.activeCampaign.value)
+        assertTrue(rejections.isEmpty())
+    }
+
+    @Test
+    fun changedContentWithTheSameRevIsNewAndTheArmedOneShowsUntilItArms() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        val edited = valid(spec(title = "Podcasts for the IPL"))
+
+        repository.onFlagsLoaded(edited)
+        repository.boundary()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertTrue(repository.snapshot().records.single { it.key == CampaignSpecKey(edited.spec.id, 1, edited.digest) }.changedWithoutRev)
+
+        repository.runPendingWork()
+        repository.boundary()
+        assertEquals(edited.digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals("Podcasts for the IPL", repository.activeCampaign.value?.pageTitle)
+        assertEquals(3, fetched.size, "a text-only change downloads nothing")
+        assertEquals(listOf(edited.digest), repository.snapshot().records.map { it.key.digest })
+    }
+
+    @Test
+    fun aRollbackToTheArmedSpecWithdrawsTheNewerPendingOne() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        val edited = valid(spec(title = "Podcasts for the IPL"))
+
+        repository.onFlagsLoaded(edited)
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        repository.boundary()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest)
+        assertEquals(CampaignStatus.WITHDRAWN, repository.status(edited.digest))
+
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        repository.onFlagsLoaded(edited)
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        repository.boundary()
+        assertEquals(valid().digest, repository.activeCampaign.value?.key?.digest, "a re-armed spec also withdraws the pending one")
+        assertEquals(CampaignStatus.WITHDRAWN, repository.status(edited.digest))
+    }
+
+    @Test
+    fun aMissingPageHidesTheEntriesForADayAndEndedLastsUntilNewContent() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        val digest = valid().digest
+
+        repository.onPageSignal(digest, CampaignPageSignal.MISSING)
+        assertNotNull(repository.activeCampaign.value)
+        repository.boundary()
+        assertNull(repository.activeCampaign.value)
+        now += TimeUnit.HOURS.toMillis(24)
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+
+        repository.onPageSignal(digest, CampaignPageSignal.ENDED)
+        repository.onFlagsLoaded(valid())
+        repository.boundary()
+        assertNull(repository.activeCampaign.value)
+
+        repository.armAndShow(spec(rev = 2))
+        assertEquals(2, repository.activeCampaign.value?.key?.rev)
+    }
+
+    @Test
+    fun theCampaignsDatesAreCheckedAtEachBoundary() = runTest {
+        now = STARTS_AT_MS - 1
+        val repository = repository()
+        repository.armAndShow()
+        assertNull(repository.activeCampaign.value)
+
+        now = STARTS_AT_MS
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+
+        now = ENDS_AT_MS
+        repository.boundary()
+        assertNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun eachEntryIsMarkedShownOncePerIdAndRev() = runTest {
+        val repository = repository()
+        assertFalse(repository.markShown(CampaignEntry.LOGO), "nothing on screen")
+        repository.armAndShow()
+
+        assertTrue(repository.markShown(CampaignEntry.LOGO))
+        assertFalse(repository.markShown(CampaignEntry.LOGO))
+        assertTrue(repository.markShown(CampaignEntry.HERO))
+        repository.noteHintShown()
+        assertEquals(2, repository.noteHintShown())
+
+        val nextProcess = repository()
+        nextProcess.boundary()
+        assertFalse(nextProcess.markShown(CampaignEntry.LOGO))
+    }
+
+    @Test
+    fun theDownloadDelayIsDrawnOnceAndSurvivesProcessDeath() = runTest {
+        delayMs = TimeUnit.HOURS.toMillis(3)
+        val repository = repository()
+        repository.onFlagsLoaded(valid())
+
+        assertEquals(TimeUnit.HOURS.toMillis(3), repository.runPendingWork())
+        assertTrue(fetched.isEmpty())
+
+        delayMs = TimeUnit.HOURS.toMillis(11)
+        now += TimeUnit.HOURS.toMillis(1)
+        assertEquals(TimeUnit.HOURS.toMillis(2), repository().runPendingWork())
+
+        now += TimeUnit.HOURS.toMillis(2)
+        val nextProcess = repository()
+        assertNull(nextProcess.runPendingWork())
+        nextProcess.boundary()
+        assertNotNull(nextProcess.activeCampaign.value)
+    }
+
+    @Test
+    fun applyNowSkipsTheDownloadDelay() = runTest {
+        delayMs = TimeUnit.HOURS.toMillis(3)
+        val repository = repository()
+        repository.onFlagsLoaded(valid())
+
+        repository.applyNow()
+
+        assertNotNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun downloadsTryAtMostThreeTimesADay() = runTest {
+        fetch = { CampaignFetchResult.Failed("HTTP 503") }
+        val repository = repository()
+        repository.onFlagsLoaded(valid())
+
+        assertEquals(CampaignPreparer.RETRY_MS, repository.runPendingWork())
+        assertEquals(CampaignPreparer.RETRY_MS, repository.runPendingWork())
+        assertNull(repository.runPendingWork())
+        assertNull(repository.runPendingWork())
+        assertEquals(3, fetched.size)
+
+        now += TimeUnit.DAYS.toMillis(1)
+        fetch = ::storeFixture
+        repository.runPendingWork()
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun aFileThatBreaksARuleRejectsTheSpecOnce() = runTest {
+        fetch = { CampaignFetchResult.Rejected(CampaignRejectReason.ASSET_HASH) }
+        val repository = repository()
+        repository.onFlagsLoaded(valid())
+
+        repository.runPendingWork()
+        repository.runPendingWork()
+        repository.onFlagsLoaded(valid())
+        repository.runPendingWork()
+        repository.boundary()
+
+        assertNull(repository.activeCampaign.value)
+        assertEquals(1, fetched.size)
+        assertEquals(listOf(Triple(CampaignFixtures.ID, 1, CampaignRejectReason.ASSET_HASH)), rejections)
+        assertEquals(CampaignStatus.REJECTED, repository.status(valid().digest))
+    }
+
+    @Test
+    fun aFailedAnimationCheckKeepsTheStillAndBrokenArtRejects() = runTest {
+        art = CampaignArtCheck.STILL_ONLY
+        val repository = repository()
+        repository.armAndShow()
+        val logo = requireNotNull(repository.activeCampaign.value?.logo)
+        assertNull(logo.lottie)
+        assertEquals(CampaignFixtures.STILL.bytes.toList(), logo.still.readBytes().toList())
+
+        art = CampaignArtCheck.BROKEN
+        repository.armAndShow(spec(rev = 2))
+        assertEquals(1, repository.activeCampaign.value?.key?.rev, "the armed one keeps showing")
+        assertEquals(CampaignRejectReason.ART_LIMITS, rejections.single().third)
+    }
+
+    @Test
+    fun aWebViewThatFailsTheProbeLeavesTheSpecUnarmedUntilTheWebViewChanges() = runTest {
+        probePasses = false
+        val repository = repository()
+        repository.armAndShow()
+        repository.runPendingWork()
+        assertNull(repository.activeCampaign.value)
+        assertEquals(1, probes, "the same web view is not probed again")
+
+        webView = 101L
+        probePasses = true
+        repository.runPendingWork()
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun anArmedSpecIsProbedAgainWhenTheWebViewUpdates() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+
+        webView = 102L
+        probePasses = false
+        repository.runPendingWork()
+        repository.boundary()
+
+        assertEquals(2, probes)
+        assertNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun withoutAnArtDecoderNothingDownloadsOrArms() = runTest {
+        val repository = repository(decoder = null)
+        repository.armAndShow()
+
+        assertNull(repository.activeCampaign.value)
+        assertTrue(fetched.isEmpty())
+        assertEquals(CampaignStatus.PENDING, repository.status(valid().digest))
+
+        // Clean-up still runs: a week after the end the record is gone.
+        now = ENDS_AT_MS + TimeUnit.DAYS.toMillis(7)
+        repository.runPendingWork()
+        assertTrue(repository.snapshot().records.isEmpty())
+    }
+
+    @Test
+    fun filesGoOnceNothingNeedsThemAndRecordsWeekAfterTheEnd() = runTest {
+        val repository = repository()
+        repository.armAndShow()
+        repository.onPageSignal(valid().digest, CampaignPageSignal.ENDED)
+
+        repository.runPendingWork()
+        assertEquals(3, assetDir.list()?.size, "the campaign on screen keeps its files")
+
+        repository.boundary()
+        repository.runPendingWork()
+        assertEquals(0, assetDir.list()?.size)
+
+        repository.armAndShow(spec(rev = 2))
+        repository.onFlagsLoaded(CampaignFlagRead.Off)
+        now = ENDS_AT_MS + TimeUnit.DAYS.toMillis(7)
+        repository.boundary()
+        repository.runPendingWork()
+        assertTrue(repository.snapshot().records.isEmpty())
+        assertEquals(0, assetDir.list()?.size)
+    }
+
+    private companion object {
+        val RETURN_MS = CampaignRepository.AWAY_BOUNDARY_MS
+    }
+}
