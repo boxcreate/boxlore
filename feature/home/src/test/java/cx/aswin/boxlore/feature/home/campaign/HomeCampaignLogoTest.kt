@@ -100,14 +100,14 @@ class HomeCampaignLogoTest {
     @After
     fun tearDown() = scope.cancel()
 
-    /** The presenter Home uses, fed by a repository with [campaign] armed and decoded in time. */
-    private fun presenter(campaign: ActiveCampaign? = campaign()): HomeCampaignLogoPresenter {
+    /** The presenter Home uses, fed by a repository with [campaign] armed and its art (or [art]) decoded in time. */
+    private fun presenter(campaign: ActiveCampaign? = campaign(), art: CampaignLogoArt? = null): HomeCampaignLogoPresenter {
         source.present(campaign)
         return HomeCampaignLogoPresenter(
             scope = scope,
             // Home's first snapshot comes after the boundary's decode, as caches take longer to restore.
             firstSnapshot = { yield() },
-            decoder = { CampaignLogoArt(still, still.takeIf { campaign?.logo?.tint == CampaignLogoTint.NONE }, animation, null) },
+            decoder = { shown -> art ?: CampaignLogoArt(still, still.takeIf { shown.logo?.tint == CampaignLogoTint.NONE }, animation, null) },
             decodeDispatcher = Dispatchers.Unconfined,
             onFirstShown = {},
         ).also { it.start(source) }
@@ -226,6 +226,71 @@ class HomeCampaignLogoTest {
         assertTrue(exists(CAMPAIGN_LOGO_STILL_TAG))
         assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
         assertFalse(presenter.logo.value!!.played)
+    }
+
+    /**
+     * A neon-style mark, unlit on its first frame: the boundary's crossfade goes from the wordmark to
+     * that first frame, never to the lit still; it plays and rests on the still. With motion off the
+     * still shows from the boundary on, and stays when motion is allowed again.
+     */
+    @Test
+    fun `an animating logo comes in on its first frame and rests on the still, the still never comes first`() {
+        composeRule.mainClock.autoAdvance = false
+        val neon = LottieCompositionFactory.fromJsonStringSync(CampaignLogoFixtures.lottieJson(litFrom = 3), null).value!!
+        val presenter = presenter(campaign = null, art = CampaignLogoArt(solid(Color.Red), solid(Color.Red), neon, null))
+        composeRule.setContent {
+            CompositionLocalProvider(LocalCampaignMotionAllowed provides motion.value) {
+                BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                    Box(Modifier.testTag("slot").background(Color.White).padding(FRAME_PADDING_PX.dp)) {
+                        CampaignLogoSlot(presenter.logo.collectAsState().value, Color.Green, overArtwork = false, HomeCampaignCallbacks())
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        source.present(campaign(tint = CampaignLogoTint.NONE))
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(48L)
+        assertEquals("mid-crossfade", SlotArt.FIRST_FRAME, slotArt())
+        composeRule.mainClock.advanceTimeBy(400L)
+        assertEquals("playing", SlotArt.LIT, slotArt())
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        assertEquals("at rest", SlotArt.STILL, slotArt())
+        assertTrue(presenter.logo.value!!.played)
+
+        motion.value = false
+        source.present(campaign(tint = CampaignLogoTint.NONE, rev = 2))
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+        assertEquals("motion off: the still from the boundary", SlotArt.STILL, slotArt())
+        motion.value = true
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        assertEquals("motion back on: still the still", SlotArt.STILL, slotArt())
+        assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+    }
+
+    private enum class SlotArt { STILL, LIT, FIRST_FRAME, OTHER }
+
+    /** What the slot draws: the red still, the animation's black lit mark, its blank first frame, or something else. */
+    private fun slotArt(): SlotArt {
+        val pixels = composeRule.onNodeWithTag("slot").captureToImage().toPixelMap()
+        var still = 0
+        var lit = 0
+        for (x in 0 until pixels.width) {
+            for (y in 0 until pixels.height) {
+                val c = pixels[x, y]
+                val high = maxOf(c.red, c.green, c.blue)
+                if (c.red - maxOf(c.green, c.blue) > 0.3f) still++
+                if (high < 0.6f && high - minOf(c.red, c.green, c.blue) < 0.1f) lit++
+            }
+        }
+        return when {
+            still > 0 -> SlotArt.STILL
+            lit > 0 -> SlotArt.LIT
+            exists(CAMPAIGN_LOGO_ANIMATION_TAG) -> SlotArt.FIRST_FRAME
+            else -> SlotArt.OTHER
+        }
     }
 
     @Test
