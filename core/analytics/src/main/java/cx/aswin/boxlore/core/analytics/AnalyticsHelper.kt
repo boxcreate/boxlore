@@ -902,14 +902,16 @@ object AnalyticsHelper : Analytics {
         searchMode,
     )
 
-    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null,) = LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId)
+    fun trackNotificationReceived(notificationType: String, podcastId: String? = null, episodeId: String? = null, messageId: String? = null,) =
+        LibraryAnalyticsTracks.trackNotificationReceived(notificationType, podcastId, episodeId, messageId)
 
     fun trackNotificationTapped(
         notificationType: String = "unknown",
         podcastId: String? = null,
         episodeId: String? = null,
         targetRoute: String? = null,
-    ) = LibraryAnalyticsTracks.trackNotificationTapped(notificationType, podcastId, episodeId, targetRoute)
+        messageId: String? = null,
+    ) = LibraryAnalyticsTracks.trackNotificationTapped(notificationType, podcastId, episodeId, targetRoute, messageId)
 
     fun trackQueueModified(
         action: String,

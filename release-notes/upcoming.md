@@ -32,6 +32,7 @@ Announcement title:
 - On Home, swiping to the Jump back in and New episodes cards in the Cover style no longer flips their colours as they arrive: each episode's colour is there from the start, and only its words and buttons fade in.
 - Messages from boxlore now have a coloured header with its own look for each kind of message, a label and big buttons within reach. On phones and tablets held upright they slide up from the bottom; on tablets turned sideways and half-open foldables they open as a panel in the middle. Steps in a tip now show as a numbered list. Tapping outside a message no longer closes it by accident; use its close button or its own button instead.
 - Messages and notifications can now also open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.
+- When boxlore has more than one message for you, they now show one after another, never on top of another prompt or the screen a message just opened, and some only appear for a limited time. A message you've already closed no longer notifies you again.
 - Settings › Privacy now ends with a link to the full privacy policy.
 
 ## Fixed

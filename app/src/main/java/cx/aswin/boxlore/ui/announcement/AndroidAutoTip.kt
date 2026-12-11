@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
  * ([the guide][GUIDE_URL]).
  *
  * - [Trigger.APP_OPENED]: boxlore opened on the phone while it shows on a car's screen. The full-screen
- *   alert appears straight away.
+ *   alert appears straight away, ahead of other waiting messages ([isAlert]), since it matters now.
  * - [Trigger.DRIVE_STARTED]: the player was running when a drive started. A notification opens the
  *   guide, and the alert waits for the next time boxlore opens.
  *
@@ -74,6 +74,10 @@ internal class AndroidAutoTip(
 
         /** The announcement category that picks the tip layout ([AnnouncementLayout.Tip]). */
         const val CATEGORY = "TIP"
+
+        /** Whether [announcement] is the tip's alert: in the slot, with the tip's category and guide. */
+        fun isAlert(announcement: UserPreferencesRepository.Announcement): Boolean =
+            announcement.schedule == null && announcement.category == CATEGORY && announcement.route == GUIDE_URL
 
         private const val PREFS = "boxlore_android_auto_tip"
         private const val KEY_SHOWN = "shown"

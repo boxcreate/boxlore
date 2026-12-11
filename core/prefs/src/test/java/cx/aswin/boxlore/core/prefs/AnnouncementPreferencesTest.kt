@@ -9,7 +9,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,8 +80,9 @@ class AnnouncementPreferencesTest {
         repository.setAnnouncement(announcement.copy(style = null))
         assertNull(repository.activeAnnouncementStream.first()!!.style)
 
-        repository.clearAnnouncement()
+        repository.finishAnnouncement(repository.activeAnnouncementStream.first()!!)
         assertNull(repository.activeAnnouncementStream.first())
+        assertEquals(emptyList<UserPreferencesRepository.Announcement>(), repository.announcementQueueStream.first())
     }
 
     @Test
@@ -96,7 +99,8 @@ class AnnouncementPreferencesTest {
         assertNull(restored.releaseAlert)
         assertEquals(false, restored.includePlay)
         assertNull("A message stored before types existed derives its type from its category", restored.style)
-        repository.clearAnnouncement()
+        assertEquals("An older build's stored message joins the queue as it is", listOf(restored), repository.announcementQueueStream.first())
+        repository.finishAnnouncement(restored)
         assertNull(repository.activeAnnouncementStream.first())
         assertEquals("classic", repository.themeBrandStream.first())
         assertEquals(listOf("123"), repository.subscriptionManualOrderStream.first())
@@ -118,5 +122,166 @@ class AnnouncementPreferencesTest {
             ),
         )
         assertNull(repository.activeAnnouncementStream.first())
+    }
+
+    // ---- Queue ----
+
+    private fun message(id: String?, at: Long, title: String = "Message $id") = UserPreferencesRepository.Announcement(
+        title = title,
+        body = "Body",
+        route = null,
+        imageUrl = null,
+        actionLabel = null,
+        showActionInApp = false,
+        timestamp = at,
+        category = "ANNOUNCEMENT",
+        schedule = id?.let { AnnouncementSchedule(it) },
+    )
+
+    private suspend fun queuedTitles() = repository.announcementQueueStream.first().map { it.title }
+
+    @Test
+    fun messagesWithAnIdQueueInArrivalOrderAndOnlyTheSameIdUpdatesOne() = runTest {
+        repository.setAnnouncement(message("spring", at = 10L), nowMs = 10L)
+        repository.setAnnouncement(message(null, at = 20L, title = "Slot"), nowMs = 20L)
+        repository.setAnnouncement(message("autumn", at = 30L), nowMs = 30L)
+        assertEquals(listOf("Message spring", "Slot", "Message autumn"), queuedTitles())
+
+        // An update keeps its place; a message without an id replaces only the slot, as before.
+        repository.setAnnouncement(message("spring", at = 40L, title = "Spring, updated"), nowMs = 40L)
+        repository.setAnnouncement(message(null, at = 50L, title = "New slot"), nowMs = 50L)
+        assertEquals(listOf("Spring, updated", "Message autumn", "New slot"), queuedTitles())
+        assertEquals("New slot", repository.activeAnnouncementStream.first()!!.title)
+
+        // Finishing one leaves the rest, and a resent copy of a finished id stays away.
+        val spring = repository.announcementQueueStream.first().first()
+        repository.finishAnnouncement(spring)
+        repository.setAnnouncement(message("spring", at = 60L), nowMs = 60L)
+        assertEquals(listOf("Message autumn", "New slot"), queuedTitles())
+
+        // A correction that has already ended takes its waiting copy away, for good.
+        val autumnEnded = message("autumn", at = 70L).let { it.copy(schedule = it.schedule!!.copy(endsAtMs = 65L)) }
+        repository.setAnnouncement(autumnEnded, nowMs = 70L)
+        repository.setAnnouncement(message("autumn", at = 72L), nowMs = 72L)
+        assertEquals(listOf("New slot"), queuedTitles())
+
+        // An ended message another arrival cleans up is remembered too, so a resend without dates stays away.
+        val brief = message("brief", at = 90L).let { it.copy(schedule = it.schedule!!.copy(endsAtMs = 95L)) }
+        repository.setAnnouncement(brief, nowMs = 90L)
+        repository.setAnnouncement(message("next", at = 96L), nowMs = 96L)
+        repository.setAnnouncement(message("brief", at = 97L), nowMs = 97L)
+        assertEquals(listOf("New slot", "Message next"), queuedTitles())
+    }
+
+    @Test
+    fun aViewCountsOncePerSessionUntilTheShowLimitAndSpentMessagesAreCleanedUp() = runTest {
+        val twice = message("twice", at = 1L).let { it.copy(schedule = it.schedule!!.copy(maxShows = 2)) }
+        val ending = message("ending", at = 2L).let { it.copy(schedule = it.schedule!!.copy(endsAtMs = 100L)) }
+        repository.setAnnouncement(twice, nowMs = 1L)
+        repository.setAnnouncement(ending, nowMs = 2L)
+
+        assertTrue(repository.recordAnnouncementView(twice, "first"))
+        assertFalse("A window change in the same session is not a second view", repository.recordAnnouncementView(twice, "first"))
+        assertTrue(repository.recordAnnouncementView(twice, "second"))
+        val stored = repository.announcementQueueStream.first().first()
+        assertEquals(2, stored.schedule!!.shows)
+        assertTrue("It stays up for the rest of the session that used its last show", AnnouncementQueue.isEligible(stored, 50L, "second"))
+        assertFalse(AnnouncementQueue.isEligible(stored, 50L, "third"))
+
+        repository.pruneAnnouncements(nowMs = 100L, session = "third")
+        assertEquals(emptyList<String>(), queuedTitles())
+        repository.setAnnouncement(twice, nowMs = 101L)
+        assertEquals("A shown-out id is remembered", emptyList<String>(), queuedTitles())
+
+        // The slot's message counts once per session too, and a message that replaced it starts over.
+        val slot = message(null, at = 102L, title = "Slot")
+        repository.setAnnouncement(slot, nowMs = 102L)
+        assertTrue(repository.recordAnnouncementView(slot, "third"))
+        assertFalse(repository.recordAnnouncementView(slot, "third"))
+        assertTrue(repository.recordAnnouncementView(slot, "fourth"))
+        val replacement = message(null, at = 103L, title = "New slot")
+        repository.setAnnouncement(replacement, nowMs = 103L)
+        assertFalse("A replaced message is gone, so it counts nothing", repository.recordAnnouncementView(slot, "fifth"))
+        assertTrue(repository.recordAnnouncementView(replacement, "fourth"))
+    }
+
+    @Test
+    fun theQueueKeepsTheNewestTenWithoutDroppingTheSlotAndReadsBackEveryField() = runTest {
+        repository.setAnnouncement(message(null, at = 0L, title = "Slot"), nowMs = 0L)
+        (1..10).forEach { repository.setAnnouncement(message("m$it", at = it.toLong()), nowMs = it.toLong()) }
+        assertEquals("The slot stays although it is oldest", listOf("Slot") + (2..10).map { "Message m$it" }, queuedTitles())
+        repository.finishAnnouncement(repository.activeAnnouncementStream.first()!!)
+        repository.setAnnouncement(message("m11", at = 11L), nowMs = 11L)
+        assertEquals((2..11).map { "Message m$it" }, queuedTitles())
+        repository.setAnnouncement(message(null, at = 12L, title = "Slot"), nowMs = 12L)
+        assertEquals("A new slot message makes room by dropping the oldest with an id", (3..11).map { "Message m$it" } + "Slot", queuedTitles())
+
+        val queueKey = stringPreferencesKey("announcement_queue")
+        context.userPreferencesDataStore.edit { it[queueKey] = "{not json" }
+        assertEquals("An unreadable queue never hides the slot", listOf("Slot"), queuedTitles())
+
+        val full = UserPreferencesRepository.Announcement(
+            title = "Full",
+            body = "Every field",
+            route = "boxlore://home",
+            imageUrl = "https://example.com/a.jpg",
+            actionLabel = "Open",
+            showActionInApp = false,
+            timestamp = 13L,
+            category = "TIP",
+            presentation = "fullscreen",
+            tone = "tertiary",
+            imageStyle = "cover",
+            releaseAlert = false,
+            includePlay = true,
+            testOnly = true,
+            releaseVersionCode = 31,
+            releaseUrl = "https://github.com/boxcreate/boxlore/releases/tag/v31",
+            style = "tip",
+            schedule = AnnouncementSchedule("full", startsAtMs = 5L, endsAtMs = 500L, maxShows = 3, shows = 1, lastShownSession = "s1"),
+        )
+        repository.setAnnouncement(full, nowMs = 13L)
+        suspend fun queued() = repository.announcementQueueStream.first().filter { it.schedule != null }
+        assertEquals(listOf(full), queued())
+
+        // Unreadable entries are skipped one by one; the readable one stays.
+        val stored = context.userPreferencesDataStore.data.first()[queueKey]!!.removeSurrounding("[", "]")
+        context.userPreferencesDataStore.edit {
+            it[queueKey] = """[{"title":"No id","body":"Body"},$stored,"text",{"title":"","body":"Body","message_id":"blank"}]"""
+        }
+        assertEquals(listOf(full), queued())
+    }
+
+    @Test
+    fun eligibilityFollowsTheWindowAndNextKeepsThePinnedMessage() {
+        val early = message("early", at = 1L).let { it.copy(schedule = it.schedule!!.copy(startsAtMs = 100L, endsAtMs = 200L)) }
+        val later = message("later", at = 2L)
+        val queue = listOf(early, later)
+        assertEquals("later", AnnouncementQueue.next(queue, null, 99L, "s")!!.schedule!!.messageId)
+        assertEquals("early", AnnouncementQueue.next(queue, null, 100L, "s")!!.schedule!!.messageId)
+        assertEquals("The card on screen stays up", "later", AnnouncementQueue.next(queue, "id:later", 150L, "s")!!.schedule!!.messageId)
+        assertEquals("later", AnnouncementQueue.next(queue, "id:early", 200L, "s")!!.schedule!!.messageId)
+        assertTrue(AnnouncementQueue.isEligible(message(null, at = 3L), Long.MAX_VALUE, "any"))
+
+        // A message the caller puts first comes ahead of older ones, but never swaps the card on screen.
+        val urgent = message(null, at = 4L, title = "Urgent")
+        val waiting = listOf(early, later, urgent)
+        assertEquals("Urgent", AnnouncementQueue.next(waiting, null, 150L, "s") { it.title == "Urgent" }!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, null, 150L, "s")!!.title)
+        assertEquals("Message early", AnnouncementQueue.next(waiting, "id:early", 150L, "s") { it.title == "Urgent" }!!.title)
+    }
+
+    @Test
+    fun aMessageIdIsNotifiedOnceAndAFinishedOneNeverAgain() = runTest {
+        assertEquals(AnnouncementPushState.NEW, repository.announcementPushState("spring"))
+        repository.rememberAnnouncementNotified("spring")
+        repository.rememberAnnouncementNotified("spring")
+        assertEquals(AnnouncementPushState.NOTIFIED, repository.announcementPushState("spring"))
+        assertEquals("Other ids are untouched", AnnouncementPushState.NEW, repository.announcementPushState("summer"))
+
+        val spring = message("spring", at = 10L)
+        repository.setAnnouncement(spring, nowMs = 10L)
+        repository.finishAnnouncement(spring)
+        assertEquals("A finished card wins", AnnouncementPushState.DONE, repository.announcementPushState("spring"))
     }
 }

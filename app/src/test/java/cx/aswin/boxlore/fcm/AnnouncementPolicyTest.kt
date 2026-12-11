@@ -74,6 +74,33 @@ class AnnouncementPolicyTest {
         assertFalse(announcementAllowed(fallback(payload + ("test_mode" to "true")), play = false, testBuild = false, installedVersion = 28))
     }
 
+    @Test fun `message keys give a schedule only with a valid id, read the window and cap it at 30 days`() {
+        val none = PushTextFallbacks("", "", "")
+        val keys = mapOf("message_id" to "tip:2026-12.a_b", "starts_at" to "2026-12-20T00:00:00Z", "ends_at" to "2027-03-01T00:00:00Z", "max_shows" to "3")
+        val parsed = FcmPayloadParser.parse(keys, none)
+        val start = java.time.Instant.parse("2026-12-20T00:00:00Z").toEpochMilli()
+        val schedule = parsed.toAnnouncement(nowMs = 5L).schedule!!
+        assertEquals("tip:2026-12.a_b", schedule.messageId)
+        assertEquals(start, schedule.startsAtMs)
+        assertEquals(start + MAX_MESSAGE_WINDOW_MS, schedule.endsAtMs, "ends_at past 30 days from the start is cut back")
+        assertEquals(3, schedule.maxShows)
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(keys - "starts_at", none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
+        val openEnded = FcmPayloadParser.parse(keys - "ends_at", none).toAnnouncement(nowMs = 5L).schedule!!
+        assertEquals(start + MAX_MESSAGE_WINDOW_MS, openEnded.endsAtMs, "Without ends_at it ends 30 days after its start")
+        assertEquals(5L + MAX_MESSAGE_WINDOW_MS, FcmPayloadParser.parse(mapOf("message_id" to "a"), none).toAnnouncement(nowMs = 5L).schedule!!.endsAtMs)
+
+        // A malformed id leaves the message as it always was: the single slot, no window, no limit.
+        listOf("", "has space", "x".repeat(65), "emoji\u2728").forEach { id ->
+            val plain = FcmPayloadParser.parse(keys + ("message_id" to id), none)
+            assertNull(plain.toAnnouncement().schedule, id)
+            assertNull(plain.startsAtMs, id)
+        }
+        val loose = FcmPayloadParser.parse(mapOf("message_id" to "a", "starts_at" to "soon", "max_shows" to "4"), none)
+        assertNull(loose.startsAtMs)
+        assertEquals(1, loose.maxShows)
+        assertNull(FcmPayloadParser.parse(keys - "message_id", none).toAnnouncement().schedule)
+    }
+
     @Test fun `release actions download internally and Github view preserves the announcement`() {
         val value = alert().copy(releaseAlert = true, route = "https://github.com/boxcreate/boxlore/releases/download/v29/app.apk")
         assertEquals("https://github.com/boxcreate/boxlore/releases/tag/v29", releaseAnnouncementUrl(value))

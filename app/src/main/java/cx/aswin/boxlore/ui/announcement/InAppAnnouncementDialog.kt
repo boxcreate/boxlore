@@ -18,11 +18,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.analytics.AnnouncementRef
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.prefs.AnnouncementQueue
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.util.isInstalledFromPlayStore
 
@@ -31,8 +34,12 @@ import cx.aswin.boxlore.util.isInstalledFromPlayStore
  * A custom button shows only when [canOpen] accepts its link; the buttons are worked out again when
  * [canOpenKey], the state [canOpen] reads, changes. The card waits for [linksReady], so it is first seen,
  * and counted as viewed, with the buttons it keeps.
+ * [recordView] counts the view and says whether it is the first in this session; only then is
+ * `viewed` sent, so a window change or a recreated screen never sends it twice. A new [viewSession]
+ * with the card still up counts it again, once, so the card counts in every session it is seen in.
  */
 @Composable
+@Suppress("LongParameterList", "kotlin:S107") // The message, its callbacks and link checks, and how its view counts.
 fun InAppAnnouncementDialog(
     announcement: Announcement,
     onDismiss: () -> Unit,
@@ -40,13 +47,17 @@ fun InAppAnnouncementDialog(
     canOpen: (route: String) -> Boolean,
     canOpenKey: Any? = null,
     linksReady: Boolean = true,
+    recordView: suspend () -> Boolean = { true },
+    viewSession: Any? = null,
 ) {
     if (!linksReady) return
     TrackScreenView("in_app_announcement", send = {}) // feature_announcement_action viewed is its view
     val actions = remember(announcement, canOpenKey) { announcementActions(announcement, canOpen) }
     val fullscreen = announcement.presentation == "fullscreen"
     val colors = announcementColors(MaterialTheme.colorScheme, announcement.tone)
-    val ref = remember(announcement) { AnnouncementRef(announcement.timestamp.toString(), announcement.title, announcement.presentation) }
+    val ref = remember(announcement) {
+        AnnouncementRef(announcement.timestamp.toString(), announcement.title, announcement.presentation, announcement.schedule?.messageId)
+    }
     val hasImage = !announcement.imageUrl.isNullOrBlank()
     // Whether the alert shows a button that does something, from the buttons it actually draws.
     val hasAction = actions.isNotEmpty()
@@ -65,8 +76,11 @@ fun InAppAnnouncementDialog(
         AnalyticsHelper.trackInAppAnnouncementAction(announcement.category, hasImage, kind.name.lowercase(), ref)
         onAction(route)
     }
-    LaunchedEffect(announcement.timestamp) {
-        AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(AnnouncementQueue.key(announcement), viewSession) {
+        // A card composed while boxlore is in the background counts as seen only once it can be.
+        lifecycle.withStarted {}
+        if (recordView()) AnalyticsHelper.trackInAppAnnouncementViewed(announcement.category, hasImage, hasAction, ref)
     }
     // Hoisted so the body keeps its scroll when the window crosses into or out of the tablet layout.
     val bodyScroll = rememberScrollState()
