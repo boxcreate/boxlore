@@ -456,6 +456,7 @@ fun BoxLoreAppRoot(
     val hasSeenMarkPlayedTip by userPrefs.hasSeenMarkPlayedTip.collectAsState(initial = true)
     val announcementSession = cx.aswin.boxlore.ui.announcement.rememberAnnouncementSession()
     val announcementQueue by userPrefs.announcementQueueStream.collectAsState(initial = null)
+    var unsavedEndings by cx.aswin.boxlore.ui.announcement.rememberUnsavedEndings(announcementSession)
     // Home's survey and review prompt and the message sheet take turns: neither opens over the other.
     val promptSheets = remember { cx.aswin.boxlore.core.designsystem.components.PromptSheetGate() }
     // The updater covers the screen, so the next message waits while it is open.
@@ -465,6 +466,7 @@ fun BoxLoreAppRoot(
     val activeAnnouncement = cx.aswin.boxlore.ui.announcement.rememberUpAnnouncement(
         queue = announcementQueue,
         session = announcementSession,
+        unsavedEndings = unsavedEndings,
         held = updaterOpen || promptSheets.promptUp || messageActedInSession == announcementSession,
         // The Android Auto tip matters while the phone is in the car, so it goes ahead of other messages.
         goesFirst = cx.aswin.boxlore.ui.announcement.AndroidAutoTip::isAlert,
@@ -604,6 +606,7 @@ fun BoxLoreAppRoot(
                     session = announcementSession,
                     store = remember(userPrefs) { userPrefs.inAppMessageStore() },
                     isSuppressed = activity::shouldSuppressAnnouncement,
+                    onUnsavedEnding = { unsavedEndings = unsavedEndings + cx.aswin.boxlore.core.prefs.AnnouncementQueue.key(it) },
                     // The card stays up when its button opened nothing.
                     onAction = { announcement, route -> openAnnouncementAction(announcement, route, appLinks) },
                     canOpen = { canOpenAnnouncementAction(it, appLinks) },

@@ -1,4 +1,4 @@
-"""Preview, validate or send a legacy-compatible manual announcement.
+"""Preview, validate or send a legacy-compatible manual announcement or one-tap poll.
 
 Preview mode has no Firebase dependency. Test mode only accepts debug_users or test_users;
 it never silently redirects a request intended for a production audience.
@@ -20,6 +20,16 @@ AUDIENCES = ("all_users", "debug_users", "prod_users", "test_users", "direct_use
 STYLES = ("question", "tip", "important", "update", "general")
 # Optional in-app queue keys. Each is sent only when set, so other messages keep their payload and digest.
 SCHEDULE_FIELDS = ("message_id", "starts_at", "ends_at", "max_shows")
+# A one-tap poll's keys (type "poll"): the PostHog API survey, its question and the answers to offer.
+POLL_FIELDS = ("survey_id", "question_id", "choices")
+POLL_QUESTION_MAX = 70
+POLL_CHOICE_MAX = 60
+POLL_BODY_MAX = 120
+POLL_CHOICES = range(2, 6)
+# The manual form's title and message defaults (send-notification.yml): never a poll's question or line.
+FORM_DEFAULT_TITLE = "boxlore Update"
+FORM_DEFAULT_BODY = "Check out the new features!"
+MESSAGE_TYPES = ("push", "in-app", "both", "poll")
 MESSAGE_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 MAX_WINDOW = timedelta(days=30)
@@ -42,19 +52,50 @@ def instant(value, field):
         raise ValueError(f"{field} must be a real date and time") from None
 
 
-def schedule_values(args):
-    """The four queue keys from their own flags, or from --schedule "message_id,starts_at,ends_at,max_shows"."""
-    values = {field: str(getattr(args, field, "") or "").strip() for field in SCHEDULE_FIELDS}
+def packed_values(args):
+    """--schedule as "message_id,starts_at,ends_at,max_shows", or as a JSON object with those keys and a poll's."""
     packed = str(getattr(args, "schedule", "") or "").strip()
-    if packed:
-        parts = [part.strip() for part in packed.split(",")]
-        if len(parts) > len(SCHEDULE_FIELDS):
-            raise ValueError("schedule takes message_id,starts_at,ends_at,max_shows")
-        for field, value in zip(SCHEDULE_FIELDS, parts):
-            if value and values[field] and values[field] != value:
-                raise ValueError(f"{field} is set twice with different values")
-            values[field] = values[field] or value
+    if not packed:
+        return {}
+    if packed[0] in "{[":
+        try:
+            values = json.loads(packed)
+        except json.JSONDecodeError:
+            raise ValueError("schedule must be message_id,starts_at,ends_at,max_shows or a JSON object") from None
+        if not isinstance(values, dict):
+            raise ValueError("schedule must be message_id,starts_at,ends_at,max_shows or a JSON object")
+        unknown = sorted(set(values) - set(SCHEDULE_FIELDS + POLL_FIELDS))
+        if unknown:
+            raise ValueError(f"schedule doesn't take {', '.join(unknown)}")
+        return {field: value if field == "choices" else str(value).strip() for field, value in values.items() if value not in (None, "")}
+    parts = [part.strip() for part in packed.split(",")]
+    if len(parts) > len(SCHEDULE_FIELDS):
+        raise ValueError("schedule takes message_id,starts_at,ends_at,max_shows")
+    return dict(zip(SCHEDULE_FIELDS, parts))
+
+
+def same_value(field, first, second):
+    """Whether two spellings of [field] say the same thing: answers compare as answers, not as text."""
+    if field == "choices":
+        return poll_choices(first) == poll_choices(second)
+    return first == second
+
+
+def merged_values(args, fields):
+    """[fields] from their own flags, filled in from --schedule; the same field set twice must agree."""
+    values = {field: str(getattr(args, field, "") or "").strip() for field in fields}
+    for field, value in packed_values(args).items():
+        if field not in fields or value in ("", []):
+            continue
+        if values[field] and not same_value(field, values[field], value):
+            raise ValueError(f"{field} is set twice with different values")
+        values[field] = values[field] or value
     return values
+
+
+def schedule_values(args):
+    """The four queue keys from their own flags, or from --schedule."""
+    return merged_values(args, SCHEDULE_FIELDS)
 
 
 def schedule_data(args, message_type, now):
@@ -83,6 +124,54 @@ def schedule_data(args, message_type, now):
     return data
 
 
+def poll_choices(value):
+    """2 to 5 different answers, each one line of up to POLL_CHOICE_MAX characters, from a list or a JSON array."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError:
+            raise ValueError('choices must be a JSON array of answers, like ["Search","Friends"]') from None
+    if not isinstance(value, list) or not all(isinstance(choice, str) for choice in value):
+        raise ValueError('choices must be a JSON array of answers, like ["Search","Friends"]')
+    choices = [choice.strip() for choice in value]
+    if len(choices) not in POLL_CHOICES:
+        raise ValueError("A poll offers 2 to 5 answers")
+    if any(not choice or "\n" in choice or len(choice) > POLL_CHOICE_MAX for choice in choices):
+        raise ValueError(f"Each answer is one line of 1 to {POLL_CHOICE_MAX} characters")
+    if len(set(choices)) != len(choices):
+        raise ValueError("Each answer must be different")
+    return choices
+
+
+def poll_data(args, test_mode, now):
+    """A poll's payload: in-app only, no style, link or release keys, and never a fallback type."""
+    values = merged_values(args, POLL_FIELDS)
+    if not all(values[field] for field in POLL_FIELDS):
+        raise ValueError("A poll needs survey_id, question_id and choices")
+    for field in ("survey_id", "question_id"):
+        if not MESSAGE_ID.fullmatch(values[field]):
+            raise ValueError(f"{field} takes 1 to 64 letters, digits, dots, underscores, colons or hyphens")
+    question = args.title.strip()
+    if not question or len(question) > POLL_QUESTION_MAX or question == FORM_DEFAULT_TITLE:
+        raise ValueError(f"Put the poll's question in the title, up to {POLL_QUESTION_MAX} characters")
+    body = args.body.strip()
+    if body == FORM_DEFAULT_BODY:
+        raise ValueError("Clear the form's default message, or put one short line under the question")
+    if "\\n" in body or "\n" in body or len(body) > POLL_BODY_MAX:
+        raise ValueError(f"The line under the question is one line of up to {POLL_BODY_MAX} characters, or blank")
+    if any(getattr(args, field, "") for field in ("route", "image", "release_url")) or "true" in (getattr(args, "release_alert", "false"), getattr(args, "include_play", "false")):
+        raise ValueError("A poll takes a question and answers only: clear route, image and the release fields")
+    schedule = schedule_data(args, "poll", now)
+    if "message_id" not in schedule:
+        raise ValueError("A poll needs a message_id")
+    data = {"title": question, "type": "poll", **schedule, "survey_id": values["survey_id"], "question_id": values["question_id"]}
+    data["choices"] = json.dumps(poll_choices(values["choices"]), ensure_ascii=False, separators=(",", ":"))
+    if body:
+        data["body"] = body
+    data["test_mode"] = str(test_mode).lower()
+    return data
+
+
 def notification_plan(args, now=None):
     """Pure validation and payload construction, shared by previews and sends."""
     topic = getattr(args, "target", "all_users")
@@ -91,8 +180,12 @@ def notification_plan(args, now=None):
     test_mode = boolean(getattr(args, "test_mode", "false"), "test_mode")
     if test_mode and topic not in ("debug_users", "test_users"):
         raise ValueError("Test mode only permits debug_users or test_users. Change the target before retrying.")
-    if args.type not in ("push", "in-app", "both"):
-        raise ValueError("Message type must be push, in-app or both")
+    if args.type not in MESSAGE_TYPES:
+        raise ValueError("Message type must be push, in-app, both or poll")
+    if args.type == "poll":
+        return finished_plan(args, topic, test_mode, poll_data(args, test_mode, now or datetime.now(timezone.utc)))
+    if any(merged_values(args, POLL_FIELDS).values()):
+        raise ValueError("survey_id, question_id and choices only apply to polls")
     if not args.title.strip() or not args.body.strip():
         raise ValueError("Add a title and message before previewing or sending")
     if getattr(args, "image", ""):
@@ -150,6 +243,11 @@ def notification_plan(args, now=None):
         raise ValueError("Choose all_users to include Google Play installs")
     if data["release_alert"] == "true" and topic not in ("direct_users", "debug_users", "test_users") and data["include_play"] != "true":
         raise ValueError("Release alerts must target direct_users unless Google Play is explicitly included")
+    return finished_plan(args, topic, test_mode, data)
+
+
+def finished_plan(args, topic, test_mode, data):
+    """The plan for [data] once it fits a topic message."""
     size = sum(len(key.encode("utf-8")) + len(value.encode("utf-8")) for key, value in data.items())
     if size > TOPIC_PAYLOAD_LIMIT:
         raise ValueError(
@@ -247,6 +345,7 @@ def argument_parser():
         ("action-label", "View"), ("show-action-in-push", "true"),
         ("show-action-in-app", "true"), ("category", "ANNOUNCEMENT"),
         ("message-id", ""), ("starts-at", ""), ("ends-at", ""), ("max-shows", ""), ("schedule", ""),
+        ("survey-id", ""), ("question-id", ""), ("choices", ""),
     ):
         parser.add_argument("--" + name, default=default)
     return parser

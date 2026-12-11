@@ -71,7 +71,11 @@ class ManualDispatchTest(unittest.TestCase):
     def test_queue_keys_are_optional_validated_and_sent_only_when_set(self):
         now = datetime(2026, 12, 10, tzinfo=timezone.utc)
         plain = sender.notification_plan(args(), now=now)
-        self.assertFalse(set(sender.SCHEDULE_FIELDS) & set(plain["data"]), "messages without the keys keep their payload and digest")
+        self.assertFalse(set(sender.SCHEDULE_FIELDS + sender.POLL_FIELDS) & set(plain["data"]), "messages without the keys keep their payload and digest")
+        # Digests reviewed before polls existed still approve the same messages.
+        self.assertEqual("9d271d109426fe6b5bcc25273c4dca68b3dd50f35eac7432d93deacf756f30f0", sender.plan_digest(sender.notification_plan(args("--dry-run", "true"), now=now)))
+        queued = args("--dry-run", "true", "--schedule", "winter:tip-1,2026-12-20T00:00:00Z,2027-01-10T00:00:00Z,2", "--style", "tip")
+        self.assertEqual("94e36e08ca6d991cc02cf209f3f2ef6d2565797cc2ddea73b8014d24888587fd", sender.plan_digest(sender.notification_plan(queued, now=now)))
         keys = {"message_id": "winter:tip-1", "starts_at": "2026-12-20T00:00:00Z", "ends_at": "2027-01-10T00:00:00Z", "max_shows": "2"}
         flags = [part for field, value in keys.items() for part in ("--" + field.replace("_", "-"), value)]
         data = sender.notification_plan(args("--dry-run", "true", *flags), now=now)["data"]
@@ -101,6 +105,54 @@ class ManualDispatchTest(unittest.TestCase):
         ):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, message):
                 sender.notification_plan(args("--dry-run", "true", *extra), now=now)
+
+    def test_a_poll_is_in_app_only_with_its_ids_question_and_answers(self):
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        packed = json.dumps({"message_id": "poll-1", "max_shows": 2, "survey_id": "0190-abc", "question_id": "q-1", "choices": [" Search ", "Friends"]})
+
+        def poll(*extra, body="", title="How do you find new shows?"):
+            return sender.argument_parser().parse_args(["--title", title, "--body", body, "--type", "poll", "--dry-run", "true", *extra])
+
+        data = sender.notification_plan(poll("--schedule", packed, "--style", "tip"), now=now)["data"]
+        self.assertEqual({
+            "title": "How do you find new shows?", "type": "poll", "message_id": "poll-1", "max_shows": "2",
+            "survey_id": "0190-abc", "question_id": "q-1", "choices": '["Search","Friends"]', "test_mode": "false",
+        }, data, "Only the poll's keys go out: no style, sound, link, release keys or fallback type")
+        flags = sender.notification_plan(poll("--message-id", "poll-1", "--max-shows", "2", "--survey-id", "0190-abc", "--question-id", "q-1", "--choices", '["Search","Friends"]'), now=now)["data"]
+        self.assertEqual(data, flags)
+        both = poll("--schedule", packed, "--choices", '["Search", "Friends "]')
+        self.assertEqual(data, sender.notification_plan(both, now=now)["data"], "The same answers given twice agree")
+        self.assertEqual("One line", sender.notification_plan(poll("--schedule", packed, body="One line"), now=now)["data"]["body"])
+        self.assertEqual("debug_users", sender.notification_plan(poll("--schedule", packed, "--test-mode", "true", "--target", "debug_users"), now=now)["topic"])
+
+        def with_keys(**change):
+            return json.dumps({**json.loads(packed), **change})
+
+        for extra, message in (
+            (("--schedule", with_keys(message_id="", max_shows="")), "needs a message_id"),
+            (("--schedule", with_keys(survey_id="")), "needs survey_id"),
+            (("--schedule", with_keys(question_id="has space")), "question_id takes"),
+            (("--schedule", with_keys(choices=["Only one"])), "2 to 5 answers"),
+            (("--schedule", with_keys(choices=["1", "2", "3", "4", "5", "6"])), "2 to 5 answers"),
+            (("--schedule", with_keys(choices=["Same", "Same "])), "must be different"),
+            (("--schedule", with_keys(choices=["Fine", "x" * 61])), "1 to 60 characters"),
+            (("--schedule", with_keys(choices=["Fine", "Two\nlines"])), "1 to 60 characters"),
+            (("--schedule", with_keys(choices="Search, Friends")), "JSON array"),
+            (("--schedule", with_keys(colour="red")), "doesn't take colour"),
+            (("--schedule", "[1]"), "JSON object"),
+            (("--schedule", packed, "--route", "boxlore://home"), "question and answers only"),
+            (("--schedule", packed, "--release-alert", "true"), "question and answers only"),
+            (("--schedule", packed, "--test-mode", "true"), "only permits debug_users"),
+            (("--schedule", packed, "--choices", '["Search","Charts"]'), "choices is set twice"),
+        ):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, message):
+                sender.notification_plan(poll(*extra), now=now)
+        defaults = ((sender.FORM_DEFAULT_TITLE, ""), ("Fine", sender.FORM_DEFAULT_BODY))
+        for title, body in (("x" * 71, ""), ("", ""), ("Fine", "x" * 121), ("Fine", "Two\\nlines"), *defaults):
+            with self.subTest(title=title, body=body), self.assertRaisesRegex(ValueError, "question in the title|one line|line under the question"):
+                sender.notification_plan(poll("--schedule", packed, title=title, body=body), now=now)
+        with self.assertRaisesRegex(ValueError, "only apply to polls"):
+            sender.notification_plan(args("--dry-run", "true", "--schedule", packed), now=now)
 
     def test_unicode_size_limit_counts_utf8_keys_and_values(self):
         arguments = args()

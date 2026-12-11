@@ -50,6 +50,7 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         when (val route = FcmPayloadParser.route(data, PushTextFallbacks.from(this))) {
             FcmRoute.NewEpisode -> handleNewEpisodeMessage(data, message.priority == RemoteMessage.PRIORITY_HIGH)
             FcmRoute.SupportReply -> handleSupportReply(data)
+            is FcmRoute.Poll -> route.poll?.let(::handlePoll)
             is FcmRoute.Announcement -> handleAnnouncement(route.notification, type, data)
             is FcmRoute.Ignore -> android.util.Log.w("BoxLoreFcmService", "Ignored message type ${route.type}")
         }
@@ -81,6 +82,12 @@ class BoxLoreFcmService : FirebaseMessagingService() {
         } catch (e: Exception) {
             android.util.Log.e("BoxLoreFcmService", "Failed to show push notification", e)
         }
+    }
+
+    /** A poll only joins the in-app queue: it never posts a notification. */
+    private fun handlePoll(poll: UserPreferencesRepository.Announcement) {
+        if (applicationContext.shouldSuppressAnnouncement(poll)) return
+        queueInApp(poll)
     }
 
     /** The boxlore team replied: Home shows it, and a notification opens the conversation. */
