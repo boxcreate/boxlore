@@ -47,14 +47,14 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 - **Duotone** (`DuotoneHeroCards.kt`): the cover redrawn in two tones of one colour, with the words on it.
 - **Tide** (`TideHeroCards.kt`): the whole cover above a wavy panel with a Play disc ringed by progress.
 - **Halo** (`HaloHeroCards.kt`): a cookie-shaped cover inside a progress ring on a tinted card.
-- **Marquee** (`Marquee*.kt`): one full-width card under a floating, frosted top bar, with the next cards' covers beside Play. Its words fade under the bar as Home scrolls; cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
+- **Marquee** (`Marquee*.kt`): one full-width card under a frosted top bar, next covers beside Play. Its words fade under the bar as Home scrolls; cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
 
 Shared rules:
 
 - Styles share ordering, playback, details and analytics callbacks; colours follow `LocalHeroCoverShade`.
-- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload text and art pre-decoded at card size (`HeroPromoArt`; else none), first or after a leading Resume card (`HeroPages`); analytics positions skip it and `HomeSectionsUiState` keeps the listener's card.
-- Every style ships its own loading skeleton and slide skeleton (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
-- `homeHeroStyle` shows Cover instead of Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
+- With a campaign hero entry (`HomeRoute`'s `campaign`), every style draws its slide (`PromoHeroCards.kt`) from payload text and pre-decoded art (`HeroPromoArt`), first or after a leading Resume card (`HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Its animation plays once when settled, resting on the still (`PromoHeroMotion.kt`).
+- Every style ships its own loading and slide skeletons (`HeroSkeletonCards.kt`, `PromoHeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without both.
+- `homeHeroStyle` shows Cover for Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
 - `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, a row of whole cards on tablets and sideways phones, and one full-width card in narrow panes; a small end padding avoids a material3 crash (`HeroCarouselEndTest`).
 
 ## Discovery and switchable sections

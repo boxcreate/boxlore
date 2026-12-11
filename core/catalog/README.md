@@ -88,10 +88,10 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 ### Content, cross-promotion, campaigns
 
 - `content.ContentOrchestrator`, `ContentContextEngine` and `ServerGroupedSectionProvider` assemble slates from content catalog v3; `content.CuratedMoods`: curated-mood IDs.
-- `crosspromo.CrossPromotionDetector` finds episodes promoting another show, `CrossPromotionResolver` resolves it.
+- `crosspromo.CrossPromotionDetector` finds and `CrossPromotionResolver` resolves episodes promoting another show.
 - `EngagementPromptCoordinator`: at most one proactive prompt per session, at a finish moment.
 - `privacy.ConsentManager`: crash-reporting and analytics consent.
-- `campaign.CampaignRepository`: the `campaign` flag's checked spec and files across launches; `activeCampaign` and `presentedCampaign` change at presentation boundaries.
+- `campaign.CampaignRepository`: the `campaign` flag's spec and files; `activeCampaign`/`presentedCampaign` change at boundaries. Failing `CampaignLottieRules`, hero animations show stills.
 
 ### Shared wiring and ports
 
