@@ -1,5 +1,8 @@
 package cx.aswin.boxlore.campaign
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -14,6 +17,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebViewProbe
+import cx.aswin.boxlore.feature.home.HeroPromoArt
 import cx.aswin.boxlore.feature.home.HeroPromoUi
 import java.io.File
 import java.security.MessageDigest
@@ -118,7 +122,8 @@ class CampaignStartupTest {
         startup.onActivityCreated(restoredState = false)
         runCurrent()
 
-        val slide = HeroPromoUi.from(repository.activeCampaign.value)
+        assertNull("no slide until its art is decoded", HeroPromoUi.from(repository.activeCampaign.value, art = null))
+        val slide = HeroPromoUi.from(repository.activeCampaign.value, HeroPromoArt(DecodedArt, palette = null))
         assertEquals("Podcasts for cricket season", slide?.title)
         assertEquals("See the picks", slide?.cta)
         assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
@@ -156,5 +161,19 @@ class CampaignStartupTest {
     private companion object {
         /** 2027-03-14T00:00:00+05:30. */
         const val START_MS = 1_804_962_600_000L
+
+        /** Stands in for the decoded art, which Home decodes on a device. */
+        val DecodedArt =
+            object : ImageBitmap {
+                override val width = 1
+                override val height = 1
+                override val colorSpace = ColorSpaces.Srgb
+                override val hasAlpha = false
+                override val config = ImageBitmapConfig.Argb8888
+
+                override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+
+                override fun prepareToDraw() = Unit
+            }
     }
 }

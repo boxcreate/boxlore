@@ -218,7 +218,8 @@ internal fun MarqueeHero(
             val upNext = marqueeUpNext(items, pages, page)
             val goTo: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
             if (promo != null && pages.isPromo(page)) {
-                ReportPromoShown(promo)
+                // Marquee shows one card at a time: the slide is on screen once the pager settles on it.
+                ReportPromoShown(promo) { pager.settledPage == page }
                 MarqueePromoCard(promo.ui, promo.onOpen, upNext, goTo, active = pager.settledPage == page)
                 return@HorizontalPager
             }

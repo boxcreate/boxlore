@@ -60,11 +60,11 @@ internal fun BlockHeroColors(imageUrl: String?, content: @Composable () -> Unit)
     BlockPaletteColors(mode, rememberHeroArtworkPalette(imageUrl, mode), content)
 }
 
-/** [BlockHeroColors] for the campaign slide: its seed, or its artwork's colours ([rememberPromoPalette]). */
+/** [BlockHeroColors] for the campaign slide: its seed, or its artwork's colours ([promoPalette]). */
 @Composable
 internal fun PromoBlockColors(promo: HeroPromoUi, content: @Composable () -> Unit) {
     val mode = HeroCoverShade.forStyle(HeroCardStyle.BLOCK, LocalHeroCoverShade.current)
-    BlockPaletteColors(mode, rememberPromoPalette(promo, mode), content)
+    BlockPaletteColors(mode, promoPalette(promo, mode), content)
 }
 
 @Composable

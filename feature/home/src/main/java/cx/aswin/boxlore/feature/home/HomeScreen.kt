@@ -415,19 +415,6 @@ private fun homeScrollFraction(
     return (gridState.firstVisibleItemScrollOffset / collapseThresholdPx).coerceIn(0f, 1f)
 }
 
-/**
- * The hero slide of the campaign shown since the last presentation boundary, opening its page and
- * reporting its showing for the hero entry; null without a campaign hero.
- */
-@Composable
-private fun rememberHeroPromo(campaign: ActiveCampaign?, onOpen: (CampaignEntry) -> Unit, onShown: (CampaignEntry) -> Unit): HeroPromo? {
-    val open by rememberUpdatedState(onOpen)
-    val shown by rememberUpdatedState(onShown)
-    return remember(campaign) {
-        HeroPromoUi.from(campaign)?.let { ui -> HeroPromo(ui, onOpen = { open(CampaignEntry.HERO) }, onShown = { shown(CampaignEntry.HERO) }) }
-    }
-}
-
 /** The listener's Home section switches; null while they load, which hides the greeting. */
 internal val LocalHomeDiscoverySections = staticCompositionLocalOf<DiscoverySections?> { DiscoverySections() }
 

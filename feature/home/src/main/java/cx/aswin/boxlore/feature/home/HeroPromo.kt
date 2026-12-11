@@ -1,22 +1,30 @@
 package cx.aswin.boxlore.feature.home
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalResources
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
-import java.io.File
 
 /**
- * The campaign slide in the Home hero, all from the campaign's payload: its stored artwork (no words
- * drawn in it), label, title, optional body, call to action and colour seed. It changes only at a
- * presentation boundary, like the campaign it comes from.
+ * The campaign slide in the Home hero, all from the campaign's payload: its artwork (no words drawn
+ * in it), already decoded with its colours, label, title, optional body, call to action and colour
+ * seed. It changes only at a presentation boundary, like the campaign it comes from.
  */
 @Immutable
 data class HeroPromoUi(
     /** The campaign spec's digest: a new one is new content. */
     val key: String,
-    val artwork: File,
+    val art: HeroPromoArt,
     /** Where the art's subject sits, 0 to 1 across and down; every crop keeps it in view. */
     val focusX: Float,
     val focusY: Float,
@@ -28,16 +36,13 @@ data class HeroPromoUi(
     val cta: String,
     val position: CampaignHeroPosition,
 ) {
-    /** The artwork as Coil and the palette picker load it. */
-    val artworkPath: String get() = artwork.absolutePath
-
     companion object {
-        /** The hero slide of [campaign], or null when it has no hero entry. */
-        fun from(campaign: ActiveCampaign?): HeroPromoUi? {
+        /** The hero slide of [campaign] drawn with [art], or null when it has no hero entry or its art is not decoded. */
+        fun from(campaign: ActiveCampaign?, art: HeroPromoArt?): HeroPromoUi? {
             val hero = campaign?.hero ?: return null
             return HeroPromoUi(
                 key = campaign.key.digest,
-                artwork = hero.artwork,
+                art = art ?: return null,
                 focusX = hero.focus.x.toFloat(),
                 focusY = hero.focus.y.toFloat(),
                 seed = hero.seed,
@@ -57,3 +62,34 @@ class HeroPromo(val ui: HeroPromoUi, val onOpen: () -> Unit, val onShown: () -> 
 
 /** The campaign slide Home's hero shows; null while no campaign with a hero entry is showing. */
 val LocalHeroPromo = staticCompositionLocalOf<HeroPromo?> { null }
+
+/**
+ * The hero slide of the campaign shown since the last presentation boundary, opening its page and
+ * reporting its showing for the hero entry. Null without a campaign hero, and until its art is
+ * decoded at card size, so the slide never draws without it; art that fails to decode leaves the
+ * slide out.
+ */
+@Composable
+internal fun rememberHeroPromo(campaign: ActiveCampaign?, onOpen: (CampaignEntry) -> Unit, onShown: (CampaignEntry) -> Unit): HeroPromo? {
+    val open by rememberUpdatedState(onOpen)
+    val shown by rememberUpdatedState(onShown)
+    val art = rememberHeroPromoArt(campaign)
+    return remember(campaign, art) {
+        HeroPromoUi.from(campaign, art)?.let { ui -> HeroPromo(ui, onOpen = { open(CampaignEntry.HERO) }, onShown = { shown(CampaignEntry.HERO) }) }
+    }
+}
+
+/** [campaign]'s hero art: at once when already decoded, otherwise once decoded off the main thread. */
+@Composable
+private fun rememberHeroPromoArt(campaign: ActiveCampaign?): HeroPromoArt? {
+    val file = campaign?.hero?.artwork
+    val key = campaign?.let(HeroPromoArtCache::keyOf)
+    // The largest card (Marquee's, across a phone's whole width and most of its height) is never longer than the display.
+    val metrics = LocalResources.current.displayMetrics
+    val cardSide = maxOf(metrics.widthPixels, metrics.heightPixels)
+    var art by remember(key) { mutableStateOf(key?.let(HeroPromoArtCache::get)) }
+    LaunchedEffect(key) {
+        if (key != null && file != null && art == null) art = HeroPromoArtCache.load(key, file, cardSide)
+    }
+    return art
+}

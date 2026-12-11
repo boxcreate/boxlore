@@ -14,8 +14,11 @@ import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -85,8 +88,11 @@ fun HeroCarousel(
         // A peeking card shows its artwork or colour; its words and buttons fade in as it slides into place.
         ProvideHeroPeekReveal(carouselItemDrawInfo, cutByRowEdge = rowMode == HeroRowMode.Row) {
         if (promo != null && pages.isPromo(page)) {
-            ReportPromoShown(promo)
-            PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape))
+            // The carousel keeps some cards composed but unplaced (no size) or slid out of the row.
+            var onScreen by remember { mutableStateOf(false) }
+            val drawInfo = carouselItemDrawInfo
+            ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
+            PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it })
             return@ProvideHeroPeekReveal
         }
         val i = pages.itemIndex(page)

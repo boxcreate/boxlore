@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,6 +21,7 @@ import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.TestFixtures
+import cx.aswin.boxlore.feature.home.HeroPromoArt
 import cx.aswin.boxlore.feature.home.HeroPromoUi
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.SmartHeroItem
@@ -245,7 +247,7 @@ class HeroSkeletonCardsTest {
     private companion object {
         val PROMO = HeroPromoUi(
             key = "digest",
-            artwork = java.io.File("hero.webp"),
+            art = HeroPromoArt(ImageBitmap(8, 8), palette = null),
             focusX = 0.5f,
             focusY = 0.5f,
             seed = null,

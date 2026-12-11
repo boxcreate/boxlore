@@ -1,10 +1,12 @@
 package cx.aswin.boxlore.feature.home
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -18,7 +20,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
@@ -33,7 +40,6 @@ import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalMarqueeAutoAdvance
 import cx.aswin.boxlore.feature.home.components.PromoTags
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +67,12 @@ class HeroPromoCarouselTest {
     private val played = mutableListOf<Int>()
     private val details = mutableListOf<Int>()
     private var opened = 0
+    private var shown = 0
+    private val lifecycleOwner = object : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+    private val lifecycle get() = lifecycleOwner.registry
 
     @Test fun `first puts the slide before the Resume card in the compact peek and the tablet row`() {
         render()
@@ -115,22 +127,58 @@ class HeroPromoCarouselTest {
         assertEquals("Marquee plays it at position 1", listOf(0, 1), played)
     }
 
-    @Test fun `the listener keeps their card as the slide comes and goes at a boundary`() {
+    @Test fun `the listener keeps their card as the slide comes and goes at a boundary in the tablet row`() {
         window.value = BoxloreTestWindows.TABLET
-        sections.heroIndex.intValue = 2
+        assertCardKeptAsTheSlideComesAndGoes()
+    }
+
+    @Test fun `the listener keeps their Marquee card as the slide comes and goes at a boundary on a phone`() {
+        style.value = HeroCardStyle.MARQUEE
+        assertCardKeptAsTheSlideComesAndGoes()
+    }
+
+    @Test fun `the slide reports shown once it is on screen with Home resumed, in the carousel and in Marquee`() {
+        lifecycle.currentState = Lifecycle.State.STARTED
         render()
-        assertEquals("the slide first, then Show 0, then the listener's Show 1", "Show 1", shownInOrder().first())
-        promo.value = null
+        assertEquals("the slide is on screen in the compact peek", PROMO, shownInOrder().first())
+        assertEquals("Home only started", 0, shown)
+        lifecycle.currentState = Lifecycle.State.RESUMED
         composeRule.waitForIdle()
-        assertEquals("withdrawn: one page back", 1, sections.heroIndex.intValue)
-        assertEquals("the same show leads the row", "Show 1", shownInOrder().first())
-        promo.value = promo(CampaignHeroPosition.FIRST)
+        assertEquals("compact peek, resumed", 1, shown)
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitForIdle()
-        assertEquals("a new campaign: one page on", 2, sections.heroIndex.intValue)
-        assertEquals("the same show leads the row", "Show 1", shownInOrder().first())
-        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        assertEquals("once while it stays", 1, shown)
+        for ((surface, layout, heroStyle) in listOf(Triple("Marquee", BoxloreTestWindows.PHONE, HeroCardStyle.MARQUEE), Triple("tablet row", BoxloreTestWindows.TABLET, HeroCardStyle.COVER))) {
+            val before = shown
+            lifecycle.currentState = Lifecycle.State.STARTED
+            style.value = heroStyle
+            window.value = layout
+            composeRule.waitForIdle()
+            assertEquals("$surface: the slide is the listener's card", PROMO, shownInOrder().first())
+            assertEquals("$surface: Home only started", before, shown)
+            lifecycle.currentState = Lifecycle.State.RESUMED
+            composeRule.waitForIdle()
+            assertEquals("$surface: resumed", before + 1, shown)
+        }
+    }
+
+    @Test fun `the slide reports nothing while the carousel or Marquee keeps it off screen`() {
+        sections.heroIndex.intValue = 3
+        render()
+        assertFalse("the compact peek is on Show 2, far from the slide", PROMO in shownInOrder())
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitForIdle()
-        assertEquals("the slide moved behind Resume: the same show", "Show 1", shownInOrder().first())
+        assertEquals("compact peek: off screen", 0, shown)
+
+        style.value = HeroCardStyle.MARQUEE
+        composeRule.waitForIdle()
+        assertEquals("Marquee: off screen", 0, shown)
+        repeat(3) {
+            composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { swipeRight() }
+            composeRule.waitForIdle()
+        }
+        assertEquals("back on the slide", 0, sections.heroIndex.intValue)
+        assertEquals("Marquee: on screen", 1, shown)
     }
 
     @Test fun `the slide and the listener's card survive phone, tablet, fold and split windows and back`() {
@@ -194,10 +242,33 @@ class HeroPromoCarouselTest {
         assertFalse("no campaign, no hero items: no hero", exists("home_hero_row"))
     }
 
+    /**
+     * The slide comes, goes, returns and moves behind Resume at boundaries while the listener is on
+     * Show 1: their card stays the same.
+     */
+    private fun assertCardKeptAsTheSlideComesAndGoes() {
+        sections.heroIndex.intValue = 2
+        render()
+        assertEquals("the slide first, then Show 0, then the listener's Show 1", "Show 1", shownInOrder().first())
+        promo.value = null
+        composeRule.waitForIdle()
+        assertEquals("withdrawn: one page back", 1, sections.heroIndex.intValue)
+        assertEquals("withdrawn: the same show", "Show 1", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.FIRST)
+        composeRule.waitForIdle()
+        assertEquals("a new campaign: one page on", 2, sections.heroIndex.intValue)
+        assertEquals("a new campaign: the same show", "Show 1", shownInOrder().first())
+        promo.value = promo(CampaignHeroPosition.AFTER_RESUME)
+        composeRule.waitForIdle()
+        assertEquals("the slide moved behind Resume: the same page", 2, sections.heroIndex.intValue)
+        assertEquals("the slide moved behind Resume: the same show", "Show 1", shownInOrder().first())
+    }
+
     private fun render() {
         composeRule.setContent {
             val layout: BoxloreWindowLayout = window.value
             CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycleOwner,
                 LocalBoxloreWindowLayout provides layout,
                 LocalHomeSectionsUiState provides sections,
                 LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
@@ -247,8 +318,9 @@ class HeroPromoCarouselTest {
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun promo(position: CampaignHeroPosition) = HeroPromo(
-        HeroPromoUi("digest-${position.wire}", File("hero.webp"), 0.5f, 0.5f, 0x1E6B3A, "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position),
+        HeroPromoUi("digest-${position.wire}", HeroPromoArt(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap(), null), 0.5f, 0.5f, 0x1E6B3A, "Cricket season", PROMO, "Hear the shows fans love.", "See the picks", position),
         onOpen = { opened++ },
+        onShown = { shown++ },
     )
 
     private fun item(type: HeroType, index: Int) = SmartHeroItem(

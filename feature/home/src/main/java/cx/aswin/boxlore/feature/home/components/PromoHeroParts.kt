@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.home.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,12 +15,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -37,13 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil.compose.AsyncImage
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkShade
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /**
@@ -79,11 +85,14 @@ internal fun Modifier.promoAction(promo: HeroPromoUi, onOpen: () -> Unit): Modif
 internal fun promoAlignment(focusX: Float, focusY: Float): Alignment =
     BiasAlignment(horizontalBias = focusX.coerceIn(0f, 1f) * 2f - 1f, verticalBias = focusY.coerceIn(0f, 1f) * 2f - 1f)
 
-/** The slide's stored artwork, cropped around its focus. It keeps its own colours in every style. */
+/**
+ * The slide's artwork, cropped around its focus. It is already decoded ([HeroPromoUi.art]), so it
+ * draws on the card's first frame, and it keeps its own colours in every style.
+ */
 @Composable
 internal fun PromoArtwork(promo: HeroPromoUi, modifier: Modifier = Modifier) {
-    AsyncImage(
-        model = promo.artwork,
+    Image(
+        bitmap = promo.art.image,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         alignment = remember(promo.focusX, promo.focusY) { promoAlignment(promo.focusX, promo.focusY) },
@@ -93,25 +102,24 @@ internal fun PromoArtwork(promo: HeroPromoUi, modifier: Modifier = Modifier) {
 
 /**
  * The palette the slide's colours come from: its [seed] when the payload gives one, otherwise the
- * artwork's own colours once read ([artwork]).
+ * artwork's own colours ([artwork]).
  */
 internal fun promoPalette(seed: Int?, artwork: ArtworkPalette?): ArtworkPalette? =
     seed?.let { (it or OpaqueAlpha).let { colour -> ArtworkPalette(seed = colour, average = colour) } } ?: artwork
 
-/** [promoPalette] for [promo] in the listener's hero colour [mode]; the artwork is read only for Artwork colours. */
-@Composable
-internal fun rememberPromoPalette(promo: HeroPromoUi, mode: String): ArtworkPalette? {
-    val artwork = rememberHeroArtworkPalette(if (promo.seed == null) promo.artworkPath else null, mode)
-    return remember(promo.seed, artwork) { promoPalette(promo.seed, artwork) }
-}
+/**
+ * [promoPalette] for [promo] in the listener's hero colour [mode]: the artwork's colours count only for
+ * Artwork colours, as a cover's do. They were read with the art, so the card is in them from its first frame.
+ */
+internal fun promoPalette(promo: HeroPromoUi, mode: String): ArtworkPalette? =
+    promoPalette(promo.seed, promo.art.palette.takeIf { mode == HeroCoverShade.ARTWORK })
 
 /** The slide's shade, as podcast cards take theirs ([coverShade]) from the listener's colour choice. */
 @Composable
 internal fun rememberPromoShade(promo: HeroPromoUi): ArtworkShade {
     val mode = HeroCoverShade.sanitize(LocalHeroCoverShade.current)
     val primary = MaterialTheme.colorScheme.primary
-    val palette = rememberPromoPalette(promo, mode)
-    return remember(mode, palette, primary) { coverShade(mode, palette, primary) }
+    return remember(promo, mode, primary) { coverShade(mode, promoPalette(promo, mode), primary) }
 }
 
 /**
@@ -194,14 +202,25 @@ internal fun promoCtaHeight(): Dp {
     return (with(LocalDensity.current) { line.toDp() } + 20.dp).coerceAtLeast(48.dp)
 }
 
-/** Sends [HeroPromo.onShown] once the slide is on screen with Home resumed; the app counts it once per campaign. */
+/**
+ * Sends [HeroPromo.onShown] once the slide is on screen ([onScreen], read from snapshot state) with
+ * Home resumed; never for a slide its hero keeps composed but unplaced or scrolled away. The app counts
+ * it once per campaign.
+ */
 @Composable
-internal fun ReportPromoShown(promo: HeroPromo) {
+internal fun ReportPromoShown(promo: HeroPromo, onScreen: () -> Boolean) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val visible by rememberUpdatedState(onScreen)
     LaunchedEffect(promo.ui.key, lifecycle) {
-        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        combine(lifecycle.currentStateFlow, snapshotFlow { visible() }) { state, shown -> shown && state.isAtLeast(Lifecycle.State.RESUMED) }
+            .first { it }
         promo.onShown()
     }
+}
+
+/** Tells [onChange] whether any of this element is inside the window: placed, and not scrolled or slid out of its hero. */
+internal fun Modifier.onScreenChanged(onChange: (Boolean) -> Unit): Modifier = onGloballyPositioned { coordinates ->
+    onChange(coordinates.isAttached && !coordinates.boundsInWindow().isEmpty)
 }
 
 private const val OpaqueAlpha = 0xFF shl 24

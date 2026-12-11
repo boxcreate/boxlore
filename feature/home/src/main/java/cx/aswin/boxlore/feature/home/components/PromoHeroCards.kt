@@ -190,9 +190,8 @@ internal fun CoverPromoCard(promo: HeroPromoUi, onOpen: () -> Unit, modifier: Mo
 private fun DuotonePromoCard(promo: HeroPromoUi, onOpen: () -> Unit, modifier: Modifier) {
     val mode = HeroCoverShade.sanitize(LocalHeroCoverShade.current)
     val primary = MaterialTheme.colorScheme.primary
-    val palette = rememberPromoPalette(promo, mode)
-    val shade = remember(mode, palette, primary) { coverShade(mode, palette, primary) }
-    val tones = remember(mode, palette, primary) { duotoneTones(mode, palette, primary) }
+    val shade = remember(promo, mode, primary) { coverShade(mode, promoPalette(promo, mode), primary) }
+    val tones = remember(promo, mode, primary) { duotoneTones(mode, promoPalette(promo, mode), primary) }
     PromoCard(promo, onOpen, tones.shadow, shade.content, PromoTags.card(HeroCardStyle.DUOTONE), modifier) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val short = maxHeight < ShortHeroHeight
@@ -286,7 +285,8 @@ internal fun MarqueePromoCard(
     active: Boolean = false,
 ) {
     val shade = rememberPromoShade(promo)
-    val tone = rememberMarqueeLook(promo.artworkPath).topContent
+    // The art's tone was read with it, so the top bar's words take the right colour from the first frame.
+    val tone = remember(promo) { marqueeTopContent(promo.art.palette?.average) }
     Box(
         modifier.fillMaxSize().clipToBounds().background(shade.deep).promoAction(promo, onOpen)
             .expressiveClickable(onClick = onOpen).testTag(PromoTags.card(HeroCardStyle.MARQUEE)),
