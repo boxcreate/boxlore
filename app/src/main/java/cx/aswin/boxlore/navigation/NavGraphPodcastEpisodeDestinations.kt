@@ -337,8 +337,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
         val autoplay = args.getString("autoplay") ?: "true"
         val podcastIdArg = args.getString("podcastId") ?: ""
         val podcastTitleArg = args.getString("podcastTitle") ?: ""
-        // Plays started from a campaign page say so; other links keep the entry point they had.
-        val campaignPlay = args.getString("entryPoint")?.takeIf { it == cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks.ENTRY_POINT }
+        val entryPointArg = args.getString("entryPoint")
 
         val deepLinkEpisodeDeps = cx.aswin.boxlore.feature.info.InfoSharedDeps(
             podcastRepository = podcastRepository,
@@ -374,7 +373,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
                 t = t,
                 start = start,
                 success = success,
-                entryPointContext = entryPointBundle(campaignPlay),
+                entryPoint = entryPointArg,
             )
         }
 

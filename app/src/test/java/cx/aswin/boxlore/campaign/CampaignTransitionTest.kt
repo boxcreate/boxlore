@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -19,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
@@ -34,6 +38,7 @@ import cx.aswin.boxlore.navigation.navExitTransition
 import cx.aswin.boxlore.navigation.navPopEnterTransition
 import cx.aswin.boxlore.navigation.navPopExitTransition
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +59,8 @@ import org.robolectric.annotation.GraphicsMode
  * The campaign route slides like a detail screen both ways (Home to the page and the page to a
  * show, episode or briefing forward; popping back reverse; never a tab-to-tab slide), and in a
  * real NavHost the page survives opening a show on top, resizes and folds while it is open, and
- * Back: the same page view returns, loaded once, and Back closes it once.
+ * Back: the same page view returns, loaded once, and Back closes it once. A route restored before
+ * the first presentation boundary waits behind the placeholder, through resizes, for that boundary.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1300dp-mdpi", application = Application::class)
@@ -66,6 +72,10 @@ class CampaignTransitionTest {
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 740f))
     private lateinit var nav: NavHostController
     private val campaignRoute = CampaignRoute.of("ipl-2027", CampaignEntry.LOGO)
+    private var now = 1_000_000L
+
+    /** What the route's ViewModel hears once the first presentation boundary has run. */
+    private var presented: suspend () -> ActiveCampaign? = { testCampaign() }
 
     @After
     fun tearDown() = scope.cancel()
@@ -131,7 +141,7 @@ class CampaignTransitionTest {
     }
 
     @Test
-    fun `the page's close and Back each pop the page once`() {
+    fun `a page that asks to close twice in one frame pops only itself`() {
         render()
         compose.runOnIdle {
             nav.navigate("podcast/1")
@@ -142,11 +152,60 @@ class CampaignTransitionTest {
         compose.runOnIdle {
             page.handshake()
             page.post("""{"v":1,"id":"x1","type":"close"}""")
+            // Past the action spacing, so the second close reaches the route and only its pop-once guard stops it.
+            now += CampaignRateLimits.ACTION_SPACING_MS
             page.post("""{"v":1,"id":"x2","type":"close"}""")
         }
         compose.waitForIdle()
+        assertTrue(page.sent.none { "rate_limited" in it })
         assertEquals(PODCAST, nav.currentDestination?.route)
         assertEquals("home", nav.previousBackStackEntry?.destination?.route)
+    }
+
+    @Test
+    fun `a restored route waits for the first boundary through resizes, then opens the page still running`() {
+        val boundary = CompletableDeferred<ActiveCampaign?>()
+        presented = { boundary.await() }
+        render()
+        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.waitForIdle()
+
+        listOf(
+            BoxloreWindowLayout(600f, 900f),
+            BoxloreWindowLayout(840f, 600f),
+            BoxloreWindowLayout(673f, 841f, listOf(TABLETOP)),
+            BoxloreWindowLayout(360f, 740f),
+        ).forEach { layout ->
+            window.value = layout
+            compose.waitForIdle()
+            compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertExists()
+            compose.onNodeWithTag(CAMPAIGN_STATE_TAG).assertDoesNotExist()
+            assertTrue(pages.created.isEmpty())
+        }
+
+        compose.runOnIdle { boundary.complete(testCampaign()) }
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle { page.handshake() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(CAMPAIGN_PAGE_TAG).assertExists()
+        compose.onNodeWithTag(CAMPAIGN_PLACEHOLDER_TAG).assertDoesNotExist()
+        assertEquals(1, page.loads.size)
+    }
+
+    @Test
+    fun `a restored route whose campaign is gone at the first boundary shows the ended state, and Close leaves`() {
+        presented = { testCampaign(id = "another-campaign") }
+        render()
+        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(CAMPAIGN_STATE_TAG).assertExists()
+        assertTrue(pages.created.isEmpty())
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals("home", nav.currentDestination?.route)
     }
 
     private fun render() {
@@ -166,10 +225,17 @@ class CampaignTransitionTest {
                         ) {
                             composable("home") { Text("home") }
                             composable(CampaignRoute.PATTERN) { entry ->
-                                val model = viewModel { CampaignPageViewModel(CampaignPageSession(testCampaign(), pages, scope, RecordingCampaignEvents())) }
+                                val model = viewModel {
+                                    CampaignPageViewModel(entry.arguments?.getString("campaignId").orEmpty(), presented) { campaign ->
+                                        CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
+                                    }
+                                }
                                 val close = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() }
-                                val host = CampaignRouteHost(testCampaign(), navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
-                                CampaignPageHost(model.session!!, host, miniPlayerVisible = false, isOnline = { true }, onClose = { close() })
+                                val state by model.state.collectAsState()
+                                CampaignRouteBody(state, onClose = { close() }) { session ->
+                                    val host = CampaignRouteHost(session.campaign, navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
+                                    CampaignPageHost(session, host, miniPlayerVisible = false, isOnline = { true }, onClose = { close() })
+                                }
                             }
                             composable(
                                 PODCAST,

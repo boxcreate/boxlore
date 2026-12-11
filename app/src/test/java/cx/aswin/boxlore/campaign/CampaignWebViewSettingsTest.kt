@@ -3,11 +3,14 @@ package cx.aswin.boxlore.campaign
 import android.app.Application
 import android.content.MutableContextWrapper
 import android.content.res.Configuration
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -27,8 +30,8 @@ import org.robolectric.annotation.Config
 /**
  * The campaign web view's settings and its native helpers. Robolectric's web view records settings
  * but runs no Chromium: the `X-Requested-With` allowlist and algorithmic darkening are only set where
- * the installed web view supports them, which Robolectric's doesn't, and font rendering and the
- * TalkBack activation path need a real phone.
+ * the installed web view supports them, which Robolectric's doesn't, and font rendering and
+ * Chromium's own accessibility tree (the clicks TalkBack performs on it) need a real phone.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -108,7 +111,7 @@ class CampaignWebViewSettingsTest {
     }
 
     @Test
-    fun `the container counts taps, confirm keys and accessibility clicks, never drags or long presses`() {
+    fun `the container counts taps and confirm keys, never drags, long presses or accessibility events`() {
         var activations = 0
         val container = CampaignActivationContainer(context) { activations++ }
         val child = View(context)
@@ -127,9 +130,32 @@ class CampaignWebViewSettingsTest {
         container.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A))
         assertEquals(2, activations)
 
+        // Chromium sends a click event after a script's element.click(); it is never an activation.
         container.onRequestSendAccessibilityEvent(child, AccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED))
-        container.onRequestSendAccessibilityEvent(child, AccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED))
-        assertEquals(3, activations)
+        assertEquals(2, activations)
+    }
+
+    @Test
+    fun `only a click an accessibility service performs on the page, or on the web view, is an activation`() {
+        var activations = 0
+        val performed = mutableListOf<Pair<Int, Int>>()
+        val page =
+            object : AccessibilityNodeProvider() {
+                override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean = performed.add(virtualViewId to action)
+            }
+        val provider = ActivatingNodeProvider(page) { activations++ }
+
+        provider.performAction(7, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        provider.performAction(7, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+        assertEquals(0, activations)
+        assertTrue(provider.performAction(7, AccessibilityNodeInfo.ACTION_CLICK, null))
+        assertEquals(1, activations)
+        assertEquals(listOf(7 to AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, 7 to AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, 7 to AccessibilityNodeInfo.ACTION_CLICK), performed)
+
+        val webView = CampaignWebView(context) { activations++ }
+        webView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        webView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
+        assertEquals(2, activations)
     }
 
     private fun tap(view: View, downAt: Long, x: Float, y: Float, upAt: Long, upX: Float, upY: Float) {

@@ -25,7 +25,7 @@ import cx.aswin.boxlore.BuildConfig
 import java.io.InputStream
 
 /**
- * Builds the real campaign page: a locked-down web view ([CampaignWebViewSettings]) inside a
+ * Builds the real campaign page: a locked-down [CampaignWebView] ([CampaignWebViewSettings]) inside a
  * [CampaignActivationContainer], the bridge as a web message listener that only
  * `https://boxlore.in` can post to (never `addJavascriptInterface`), and the bundled shell
  * (`assets/campaign/shell.js`) registered as a document-start script for that origin, again before
@@ -40,7 +40,7 @@ internal object CampaignWebViewPage : CampaignPageFactory {
         check(CampaignWebViewSettings.supports(WebViewFeature.WEB_MESSAGE_LISTENER)) { "web message listener" }
         check(CampaignWebViewSettings.supports(WebViewFeature.DOCUMENT_START_SCRIPT)) { "document start script" }
         val wrapper = MutableContextWrapper(context)
-        val webView = WebView(wrapper)
+        val webView = CampaignWebView(wrapper, listener::onActivation)
         CampaignWebViewSettings.apply(webView, context)
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val fonts = CampaignFontResponder { openAppFont(context.applicationContext) }
