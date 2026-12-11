@@ -1,8 +1,10 @@
 package cx.aswin.boxlore.feature.home.campaign
 
 import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
@@ -79,8 +81,29 @@ object CampaignArtFiles : CampaignLogoDecoder {
      * cache, so a later boundary with the same files doesn't parse it again; null skips the cache.
      */
     fun readAnimation(file: File, cacheKey: String?): LottieComposition? = guarded {
-        LottieCompositionFactory.fromJsonInputStreamSync(file.inputStream(), cacheKey).value
+        LottieCompositionFactory.fromJsonInputStreamSync(file.inputStream(), cacheKey).value?.takeIf(::decodeEmbeddedImages)
     }
+
+    /**
+     * Decodes each picture the file carries inside itself (a `data:` base64 URI) onto its asset, at the
+     * asset's size. Lottie decodes these only through a drawable's callback, which Compose's
+     * LottieAnimation doesn't have, so an undecoded picture would be drawn as a missing bitmap and
+     * crash Home. False when a picture isn't embedded or doesn't decode, so the logo shows its still.
+     */
+    private fun decodeEmbeddedImages(composition: LottieComposition): Boolean =
+        composition.images.values.all { asset ->
+            if (asset.bitmap != null) return@all true
+            val source = asset.fileName.orEmpty()
+            val start = source.indexOf(BASE64_MARK)
+            if (!source.startsWith(DATA_URI) || start < 0) return@all false
+            val bytes = Base64.decode(source.substring(start + BASE64_MARK.length), Base64.DEFAULT)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@all false
+            asset.bitmap = if (bitmap.width == asset.width && bitmap.height == asset.height) bitmap else bitmap.scale(asset.width, asset.height)
+            true
+        }
+
+    private const val DATA_URI = "data:"
+    private const val BASE64_MARK = "base64,"
 
     private inline fun <T> guarded(block: () -> T?): T? =
         try {
