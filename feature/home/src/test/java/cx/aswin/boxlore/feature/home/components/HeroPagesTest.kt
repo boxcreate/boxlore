@@ -29,6 +29,12 @@ class HeroPagesTest {
         assertEquals(0, HeroPages.promoSlot(emptyList(), CampaignHeroPosition.AFTER_RESUME))
     }
 
+    @Test fun `a slide the listener's rules moved to the end is the last page, whatever its position`() {
+        assertEquals(3, HeroPages.promoSlot(listOf(item(HeroType.RESUME)) + spotlight, CampaignHeroPosition.AFTER_RESUME, atEnd = true))
+        assertEquals(2, HeroPages.promoSlot(spotlight, CampaignHeroPosition.FIRST, atEnd = true))
+        assertEquals(0, HeroPages.promoSlot(emptyList(), CampaignHeroPosition.FIRST, atEnd = true))
+    }
+
     @Test fun `hero item positions never count the slide`() {
         val pages = HeroPages(itemCount = 3, promoAt = 1)
         assertEquals(4, pages.size)
@@ -71,6 +77,50 @@ class HeroPagesTest {
         assertEquals(0, HeroPages.shiftIndex(1, from = 0, to = 1))
         assertEquals(1, HeroPages.shiftIndex(0, from = 0, to = 1))
         assertEquals(0, HeroPages.shiftIndex(1, from = 1, to = 0))
+        // Sent to the end: the listener on it sees the card after it, as when it goes; others keep theirs.
+        assertEquals(0, HeroPages.shiftIndex(0, from = 0, to = 4, leaveSlide = true))
+        assertEquals(1, HeroPages.shiftIndex(2, from = 0, to = 4, leaveSlide = true))
+    }
+
+    @Test fun `a listener on a slide at the end stays on it as the hero's items change round it`() {
+        val sections = HomeSectionsUiState.initial()
+        sections.syncHeroPromo(4, atEnd = true)
+        sections.heroIndex.intValue = 4
+        sections.syncHeroPromo(5, atEnd = true)
+        assertEquals("a new hero item before it", 5, sections.heroIndex.intValue)
+        sections.syncHeroPromo(3, atEnd = true)
+        assertEquals("two fewer", 3, sections.heroIndex.intValue)
+
+        // After Resume with Resume the only item: slot 1 is also the hero's end, and the slide is not sent anywhere.
+        val resume = HomeSectionsUiState.initial()
+        resume.syncHeroPromo(1)
+        resume.heroIndex.intValue = 1
+        resume.syncHeroPromo(2)
+        assertEquals(2, resume.heroIndex.intValue)
+    }
+
+    @Test fun `Undo brings a listener moved off the slide by its × back onto it, and only them`() {
+        for (closed in listOf<Pair<Int?, Boolean>>(4 to true, null to false)) {
+            val sections = HomeSectionsUiState.initial()
+            sections.syncHeroPromo(0, key = "slide")
+            sections.syncHeroPromo(closed.first, atEnd = closed.second, key = "slide".takeIf { closed.first != null })
+            assertEquals("$closed: the card after it", 0, sections.heroIndex.intValue)
+            sections.syncHeroPromo(0, key = "slide")
+            assertEquals("$closed: Undo, back on the slide", 0, sections.heroIndex.intValue)
+        }
+
+        val swiped = HomeSectionsUiState.initial()
+        swiped.syncHeroPromo(0, key = "slide")
+        swiped.syncHeroPromo(4, atEnd = true, key = "slide")
+        swiped.heroIndex.intValue = 2
+        swiped.syncHeroPromo(0, key = "slide")
+        assertEquals("moved on since: keeps their show", 3, swiped.heroIndex.intValue)
+
+        val other = HomeSectionsUiState.initial()
+        other.syncHeroPromo(0, key = "slide")
+        other.syncHeroPromo(null)
+        other.syncHeroPromo(0, key = "another campaign")
+        assertEquals("a different slide arriving keeps their show", 1, other.heroIndex.intValue)
     }
 
     @Test fun `Home's saved card follows the slide, also after a process-death restore`() {

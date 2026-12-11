@@ -87,7 +87,7 @@ internal fun marqueeBarFrostStops(fadeFrom: Float): List<Pair<Float, Float>> {
 }
 
 private val MarqueeFrostTail = listOf(0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f)
-private val MarqueeBarFrostReach = 40.dp
+internal val MarqueeBarFrostReach = 40.dp
 
 /** The fade starts this far above the bar's foot, so the bar's edge and the frost's never line up. */
 private val MarqueeBarFrostLead = 20.dp

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The × on a campaign's hero card or Home pill, for screen readers. %1$s is the campaign's title or label. -->
+    <string name="home_campaign_close_hide">Hide %1$s</string>
+    <string name="home_campaign_close_end">Move %1$s to the end</string>
+    <string name="home_campaign_close_down">Move %1$s further down</string>
+    <!-- The snackbar after a campaign's ×, with Undo. -->
+    <string name="home_campaign_hidden">Hidden from Home</string>
+    <string name="home_campaign_moved_end">Moved to the end</string>
+    <string name="home_campaign_moved_down">Moved further down Home</string>
+    <string name="home_campaign_undo">Undo</string>
+    <!-- The Home pill's click action for screen readers, when the campaign gives none. -->
+    <string name="home_campaign_open">Open</string>
+</resources>

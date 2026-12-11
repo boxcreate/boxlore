@@ -2,6 +2,7 @@ package cx.aswin.boxlore.core.catalog.campaign
 
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -18,6 +19,9 @@ import kotlinx.serialization.json.doubleOrNull
 object CampaignLottieRules {
     /** The hero's canvas, at most this long on its longer side (hero art is about 16:9). */
     const val MAX_HERO_CANVAS_PX = 2048
+
+    /** A pill animation's canvas, at most this long on either side. */
+    const val MAX_PILL_CANVAS_PX = 2048
     const val MAX_LOOP_MS = 5_000.0
     const val MAX_FRAME_RATE = 60.0
 
@@ -28,6 +32,7 @@ object CampaignLottieRules {
     private const val CAMERA_LAYER = 13
     private const val MERGE_PATHS = "mm"
     private const val THREE_D = 1
+    private const val ASPECT_TOLERANCE = 0.01
 
     private val json = Json { isLenient = false }
 
@@ -37,11 +42,57 @@ object CampaignLottieRules {
         return if (accepts(text, MAX_HERO_CANVAS_PX)) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
     }
 
+    /**
+     * [CampaignArtCheck.FULL] when every Lottie of [pill] keeps the rules ([acceptsPill]), else
+     * [CampaignArtCheck.STILL_ONLY] (the pill draws its stills); null for a pill without animation.
+     * [files] maps each asset's hash to its stored file.
+     */
+    fun checkPill(pill: CampaignPill, files: Map<String, File>): CampaignArtCheck? {
+        val animations = pill.animations.takeIf { it.isNotEmpty() } ?: return null
+        val all = animations.all { (asset, aspect) -> files[asset.sha256]?.let { stored -> guarded { stored.readText() } }?.let { acceptsPill(it, aspect) } == true }
+        return if (all) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
+    }
+
     /** Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way. */
     fun accepts(text: String, maxCanvasPx: Int): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
-        return timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
+        return accepts(root, maxCanvasPx)
     }
+
+    private fun accepts(root: JsonObject, maxCanvasPx: Int): Boolean {
+        // Fonts or glyphs mean text, which draws differently from phone to phone; type must become shapes.
+        val fonts = (root["fonts"] as? JsonObject)?.get("list") as? JsonArray
+        val chars = root["chars"] as? JsonArray
+        return timingAndCanvasFit(root, maxCanvasPx) && fonts.isNullOrEmpty() && chars.isNullOrEmpty() && firstMatching(root, ::breaksARule) == null
+    }
+
+    /**
+     * A pill animation: the hero's rules on a canvas of at most [MAX_PILL_CANVAS_PX] a side, the
+     * width over height of its still ([aspectRatio], within 1%), and every animated value's last
+     * keyframe kept ([lastKeyframesKept]).
+     */
+    fun acceptsPill(text: String, aspectRatio: Double): Boolean {
+        val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
+        val width = root.int("w") ?: return false
+        val height = root.int("h") ?: return false
+        val ratio = width.toDouble() / height
+        return accepts(root, MAX_PILL_CANVAS_PX) && abs(ratio - aspectRatio) <= aspectRatio * ASPECT_TOLERANCE && lastKeyframesKept(root)
+    }
+
+    /**
+     * Whether Android draws every animated value's last keyframe. It drops a last keyframe that has a
+     * start value (`s`) but neither an end value (`e`) nor a hold (`h: 1`), so its value would show only
+     * when the keyframe before it happens to end there; holding it keeps the final frame the still.
+     * Lottie reads keyframes from any `k` that lists them, whatever the property's `a` says, and a
+     * quoted hold ("1") as a hold, so these are read the same way.
+     */
+    internal fun lastKeyframesKept(root: JsonElement): Boolean =
+        firstMatching(root) { property ->
+            val keyframes = property["k"] as? JsonArray ?: return@firstMatching false
+            val last = keyframes.lastOrNull() as? JsonObject ?: return@firstMatching false
+            if (keyframes.size < 2 || last["t"] == null || last["s"] == null) return@firstMatching false
+            last.code("h") != 1 && last["e"] == null
+        } == null
 
     /**
      * Whether [text] has a precomp layer. Lottie builds a precomp's layers again for every reference, so a
@@ -65,19 +116,6 @@ object CampaignLottieRules {
             outPoint > inPoint &&
             loopMs <= MAX_LOOP_MS
     }
-
-    /** Fonts or glyphs mean text, which draws differently from phone to phone; type must become shapes. */
-    private fun hasText(root: JsonObject): Boolean {
-        val fonts = (root["fonts"] as? JsonObject)?.get("list") as? JsonArray
-        val chars = root["chars"] as? JsonArray
-        return !fonts.isNullOrEmpty() || !chars.isNullOrEmpty()
-    }
-
-    /**
-     * The first object anywhere in [root] that uses something the rules leave out, or null. Walked with
-     * a stack, so a deeply nested file never overflows it.
-     */
-    internal fun unsupported(root: JsonElement): JsonObject? = firstMatching(root, ::breaksARule)
 
     /** The first object anywhere in [root] that [matches], walked with a stack so deep nesting never overflows it. */
     private fun firstMatching(root: JsonElement, matches: (JsonObject) -> Boolean): JsonObject? {

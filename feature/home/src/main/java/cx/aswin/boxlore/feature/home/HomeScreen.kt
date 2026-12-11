@@ -55,6 +55,8 @@ import cx.aswin.boxlore.feature.home.campaign.CampaignLogoSlot
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
+import cx.aswin.boxlore.feature.home.campaign.rememberHomePill
 import cx.aswin.boxlore.feature.home.components.ChangeRecommendationPodcastSheet
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroCoverShade
@@ -194,9 +196,9 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
-    /** The campaign shown since the last boundary (the hero slide); null shows none. */
+    /** The campaign shown since the last boundary (the hero slide and the pill); null shows none. */
     campaign: ActiveCampaign? = null,
-    /** The app's campaigns (the logo); null shows the wordmark. */
+    /** The app's campaigns (the logo, and where the hero and pill are); null shows the wordmark and no slide or pill. */
     campaigns: HomeCampaigns? = null,
     /** Opens [ActiveCampaign]'s page from an entry on Home. */
     onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit = { _, _ -> },
@@ -390,7 +392,11 @@ fun HomeRoute(
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
-    val heroPromo = rememberHeroPromo(campaign, openShownCampaign(campaign, onOpenCampaign), onCampaignShown)
+    // Where the hero is and whether the pill shows: at boundaries, and at once after a ×.
+    val campaignState = collectHomeCampaignState(campaigns)
+    val campaignActions = rememberHomeCampaignActions(campaign, campaigns, campaignState.boundary, onOpenCampaign, onCampaignShown, snackbarHostState)
+    val heroPromo = rememberHeroPromo(campaign, campaignState.presence, campaignActions, campaignState.boundary)
+    val homePill = rememberHomePill(campaign, campaignState.presence, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
@@ -399,6 +405,7 @@ fun HomeRoute(
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
         LocalHeroPromo provides heroPromo,
+        LocalHomePill provides homePill,
         LocalHeroPromoPending provides heroPromoPending(campaign),
     ) {
         HomeScreen(
@@ -668,10 +675,6 @@ private fun HomeTopBar(
         },
     )
 }
-
-/** The hero slide's open action: the page of [campaign], the one shown since the last boundary. */
-private fun openShownCampaign(campaign: ActiveCampaign?, open: (ActiveCampaign, CampaignEntry) -> Unit): (CampaignEntry) -> Unit =
-    { entry -> campaign?.let { open(it, entry) } }
 
 /**
  * Home. [campaignLogo] replaces the wordmark in the top bar while a campaign with a logo is shown;

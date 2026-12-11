@@ -34,7 +34,18 @@ internal object CampaignFixtures {
 
     fun file(name: String, contentType: String = "application/json") = FixtureFile(name, "$name:${"x".repeat(64)}".toByteArray(), contentType)
 
-    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE)
+    /** A 5:1 pill Lottie that keeps every rule: one shape crossing the canvas, its last keyframe held. */
+    const val PILL_LOTTIE_JSON =
+        """{"v":"5.7.4","fr":30,"ip":0,"op":60,"w":1500,"h":300,"ddd":0,"assets":[],"layers":[""" +
+            """{"ddd":0,"ind":1,"ty":4,"nm":"ball","ip":0,"op":60,"st":0,"ks":{"o":{"a":0,"k":100},""" +
+            """"p":{"a":1,"k":[{"t":0,"s":[100,150,0],"i":{"x":[0.5],"y":[1]},"o":{"x":[0.5],"y":[0]}},{"t":60,"s":[1400,150,0],"h":1}]}},""" +
+            """"shapes":[{"ty":"el","p":{"a":0,"k":[0,0]},"s":{"a":0,"k":[80,80]}},{"ty":"fl","c":{"a":0,"k":[1,0.2,0.6,1]},"o":{"a":0,"k":100}}]}]}"""
+
+    val PILL_STILL = file("pill-art", "image/webp")
+    val PILL_LOTTIE = FixtureFile("pill-motion", PILL_LOTTIE_JSON.toByteArray(), "application/json")
+    val PILL_THUMB = file("pill-thumb", "image/png")
+
+    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE, PILL_STILL, PILL_LOTTIE, PILL_THUMB)
 
     /** A fresh, mutable spec; numbers are doubles, the way PostHog's maps carry them. */
     fun spec(rev: Int = 1, title: String = "Best podcasts for this IPL"): MutableMap<String, Any?> =
@@ -75,6 +86,29 @@ internal object CampaignFixtures {
     /** [spec] whose hero plays [lottie] [loops] times over its artwork. */
     fun withHeroAnimation(spec: MutableMap<String, Any?> = spec(), lottie: FixtureFile = HERO_LOTTIE, loops: Double = 2.0): MutableMap<String, Any?> =
         spec.apply { section("hero")["animation"] = mutableMapOf("lottie" to lottie.asset(), "loops" to loops) }
+
+    /**
+     * [spec] with an animated ART pill (with a thumbnail) and the hero [rules]; [listed] also puts
+     * `pill` in its entries, so it shows from the start.
+     */
+    fun withPill(
+        spec: MutableMap<String, Any?> = spec(),
+        listed: Boolean = true,
+        rules: Map<String, Any?> = emptyMap(),
+    ): MutableMap<String, Any?> = spec.apply {
+        if (listed) put("entries", (getValue("entries") as List<*>) + "pill")
+        section("hero").putAll(rules)
+        put(
+            "pill",
+            mutableMapOf(
+                "layout" to "art",
+                "label" to mutableMapOf("en" to "boxlore's year one, as a story"),
+                "edgeColor" to "#120B18",
+                "art" to mutableMapOf("still" to PILL_STILL.asset(), "lottie" to PILL_LOTTIE.asset(), "aspectRatio" to 5.0),
+                "thumbnail" to mutableMapOf("still" to PILL_THUMB.asset()),
+            ),
+        )
+    }
 
     @Suppress("UNCHECKED_CAST")
     fun MutableMap<String, Any?>.section(key: String): MutableMap<String, Any?> = getValue(key) as MutableMap<String, Any?>

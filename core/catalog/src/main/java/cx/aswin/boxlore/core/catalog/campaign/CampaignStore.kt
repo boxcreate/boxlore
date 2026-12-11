@@ -13,7 +13,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
@@ -73,7 +72,30 @@ class CampaignStore(private val file: File) {
                 }
                 put("shown", buildJsonArray { state.shown.sorted().forEach { add(JsonPrimitive(it)) } })
                 put("hints", buildJsonObject { state.hintsShown.forEach { (digest, count) -> put(digest, count) } })
+                put("listeners", buildJsonObject { state.listeners.forEach { (id, listener) -> put(id, encodeListener(listener)) } })
             }
+
+        private fun encodeListener(listener: CampaignListener): JsonObject =
+            buildJsonObject {
+                put("sessions", listener.sessions)
+                put("opened", listener.opened)
+                put("hero", listener.hero.wire)
+                put("pillHidden", listener.pillHidden)
+                put("capReported", listener.capReported)
+            }
+
+        /** A stored listener; each field this build can't read is its default, never a crash. */
+        private fun decodeListener(source: JsonObject): CampaignListener =
+            CampaignListener(
+                sessions = source.long("sessions")?.toInt()?.coerceAtLeast(0) ?: 0,
+                opened = source.flag("opened"),
+                hero = CampaignHeroOutcome.fromWire(source.string("hero")) ?: CampaignHeroOutcome.FIRST,
+                pillHidden = source.flag("pillHidden"),
+                capReported = source.flag("capReported"),
+            )
+
+        /** [key] as a boolean; false when missing or not a boolean (an object or array included). */
+        private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
 
         private fun encodeRecord(record: CampaignRecord): JsonObject =
             buildJsonObject {
@@ -88,6 +110,7 @@ class CampaignStore(private val file: File) {
                 put("attempts", record.attempts)
                 record.art?.let { put("art", it.wire) }
                 record.heroArt?.let { put("heroArt", it.wire) }
+                record.pillArt?.let { put("pillArt", it.wire) }
                 record.probe?.let { probe ->
                     put("probePassed", probe.passed)
                     probe.webViewVersion?.let { put("probeWebView", it) }
@@ -114,6 +137,10 @@ class CampaignStore(private val file: File) {
                 (source["hints"] as? JsonObject).orEmpty().mapNotNull { (digest, count) ->
                     (count as? JsonPrimitive)?.intOrNull?.let { digest to it }
                 }.toMap(),
+                listeners =
+                (source["listeners"] as? JsonObject).orEmpty().mapNotNull { (id, listener) ->
+                    (listener as? JsonObject)?.let { id to decodeListener(it) }
+                }.toMap(),
             )
         }
 
@@ -124,7 +151,7 @@ class CampaignStore(private val file: File) {
             val digest = source.string("digest") ?: return null
             val status = CampaignStatus.fromWire(source.string("status")) ?: return null
             if (spec.id != source.string("id") || CampaignJson.sha256Hex(specJson) != digest) return null
-            val probePassed = source["probePassed"]?.jsonPrimitive?.booleanOrNull
+            val probePassed = (source["probePassed"] as? JsonPrimitive)?.booleanOrNull
             return CampaignRecord(
                 key = CampaignSpecKey(spec.id, spec.rev, digest),
                 json = specJson,
@@ -136,8 +163,9 @@ class CampaignStore(private val file: File) {
                 attempts = source.long("attempts")?.toInt() ?: 0,
                 art = CampaignArtCheck.fromWire(source.string("art")),
                 heroArt = CampaignArtCheck.fromWire(source.string("heroArt")),
+                pillArt = CampaignArtCheck.fromWire(source.string("pillArt")),
                 probe = probePassed?.let { CampaignProbe(it, source.long("probeWebView")) },
-                changedWithoutRev = source["changedWithoutRev"]?.jsonPrimitive?.booleanOrNull ?: false,
+                changedWithoutRev = source.flag("changedWithoutRev"),
             )
         }
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
 import cx.aswin.boxlore.feature.home.components.HeroPages
+import cx.aswin.boxlore.feature.home.components.HeroSlideMove
 
 /**
  * Where the listener is inside Your shows and the Brief: the Daily and Offline mix rails' scroll, each
@@ -38,6 +39,7 @@ internal class HomeSectionsUiState(
     pinMenuShowId: String?,
     heroIndex: Int = 0,
     heroPromoSlot: Int = UnknownPromoSlot,
+    heroPromoAtEnd: Boolean = false,
 ) {
     /** Most recently used last; at most [MaxShowLists] shows, so unsubscribed shows don't pile up. */
     private val showLists = object : LinkedHashMap<String, ScrollState>(16, 0.75f, true) {
@@ -58,25 +60,77 @@ internal class HomeSectionsUiState(
     val heroIndex: MutableIntState = mutableIntStateOf(heroIndex)
 
     private val promoSlot = mutableIntStateOf(heroPromoSlot)
+    private val promoAtEnd = mutableStateOf(heroPromoAtEnd)
+
+    /** The slide's key, and the card a × or rules moved the listener to off it, until the slide next changes. Not saved: Undo is not. */
+    private val promoKey = mutableStateOf<String?>(null)
+    private val leftSlide = mutableStateOf<Pair<String?, Int>?>(null)
 
     /** The campaign slide's page when [heroIndex] was last set: [NoPromoSlot] without one, [UnknownPromoSlot] before the hero showed. */
     val heroPromoSlot: Int get() = promoSlot.intValue
 
     /**
-     * Keeps [heroIndex] on the same card when the campaign slide appears, moves or goes at a
-     * presentation boundary ([HeroPages.shiftIndex]). The first hero Home shows takes the slide's
-     * slot as it is, so a new Home starts on its first page. Called while the hero composes, before
-     * it reads [heroIndex]; both are snapshot state, so a discarded composition discards the move too.
+     * Keeps [heroIndex] on the same card when the campaign slide ([key]) appears, moves or goes
+     * ([HeroPages.shiftIndex]); a listener on the slide stays on it as the hero's items change round
+     * it. When it leaves the listener's screen, sent to the hero's end ([atEnd] turning true) or
+     * gone, they see the card after it; if it comes back (Undo) while they are still there, they are
+     * back on it. The first hero Home shows takes the slide's slot as it is, so a new Home starts on
+     * its first page. Called while the hero composes, before it reads [heroIndex]; all of it is
+     * snapshot state, so a discarded composition discards the move too.
      */
-    fun syncHeroPromo(promoAt: Int?) {
+    fun syncHeroPromo(promoAt: Int?, atEnd: Boolean = false, key: String? = null) {
         val slot = promoAt ?: NoPromoSlot
         val from = Snapshot.withoutReadObservation { promoSlot.intValue }
-        if (slot == from) return
+        val wasAtEnd = Snapshot.withoutReadObservation { promoAtEnd.value }
+        val lastKey = Snapshot.withoutReadObservation { promoKey.value }
+        if (key != null) promoKey.value = key
+        if (slot == from && atEnd == wasAtEnd) return
         promoSlot.intValue = slot
+        promoAtEnd.value = atEnd
         if (from == UnknownPromoSlot) return
         val index = Snapshot.withoutReadObservation { heroIndex.intValue }
-        heroIndex.intValue = HeroPages.shiftIndex(index, from.takeIf { it >= 0 }, promoAt)
+        val left = Snapshot.withoutReadObservation { leftSlide.value }
+        val move = HeroSlideMove(from.takeIf { it >= 0 }, wasAtEnd, promoAt, atEnd)
+        val back = move.to?.takeIf { move.returns && left == (key to index) }
+        val next = back ?: move.shift(index)
+        leftSlide.value = if (back == null && move.sendsAway(index)) lastKey to next else null
+        heroIndex.intValue = next
     }
+
+    /**
+     * The page of [pages] that shows [heroIndex]. While the slide's art is still decoding ([pending]) the
+     * hero is drawn without it, but [heroIndex] keeps counting it at its page so the listener's place is
+     * kept for when it shows: later pages are one back, and a listener on the slide sees the card after it.
+     */
+    fun heroPage(pages: HeroPages, pending: Boolean): Int {
+        val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+        val held = heldPromoSlot(pages, pending)
+        val page = if (held != null && index > held) index - 1 else index
+        return page.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+    }
+
+    /**
+     * Saves [page] of [pages] as the listener's card once the hero settles on it. While the slide is held
+     * ([heroPage]), a page they have not moved from keeps their place as it is, the slide included. A
+     * hero that settles on its last page because the listener's page went (the slide at the end hidden)
+     * moves Undo's way back with them, so Undo still brings them back to the slide.
+     */
+    fun settleHeroPage(page: Int, pages: HeroPages, pending: Boolean) {
+        val held = heldPromoSlot(pages, pending)
+        when {
+            held == null -> {
+                val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+                val left = Snapshot.withoutReadObservation { leftSlide.value }
+                val clamped = page != index && page == heroPage(pages, pending)
+                if (clamped && left?.second == index) leftSlide.value = left.first to page
+                heroIndex.intValue = page
+            }
+            page != heroPage(pages, pending) -> heroIndex.intValue = if (page >= held) page + 1 else page
+        }
+    }
+
+    private fun heldPromoSlot(pages: HeroPages, pending: Boolean): Int? =
+        Snapshot.withoutReadObservation { promoSlot.intValue }.takeIf { pending && pages.promoAt == null && it >= 0 }
 
     /** The show whose Pin/Unpin menu is open, or null. */
     val pinMenu: MutableState<String?> = mutableStateOf(pinMenuShowId)
@@ -124,6 +178,7 @@ internal class HomeSectionsUiState(
                     state.offlineRail.firstVisibleItemIndex, state.offlineRail.firstVisibleItemScrollOffset,
                     ArrayList(state.showLists.keys), ArrayList(state.showLists.values.map { it.value }),
                     state.briefFor, state.step.name, state.expanded, state.mixMenu.value, state.pinMenu.value, state.heroIndex.intValue, state.heroPromoSlot,
+                    state.promoAtEnd.value,
                 )
             },
             restore = { saved ->
@@ -142,6 +197,7 @@ internal class HomeSectionsUiState(
                     pinMenuShowId = list[10] as String?,
                     heroIndex = list[11] as Int,
                     heroPromoSlot = list.getOrNull(12) as? Int ?: UnknownPromoSlot,
+                    heroPromoAtEnd = list.getOrNull(13) as? Boolean ?: false,
                 )
             },
         )

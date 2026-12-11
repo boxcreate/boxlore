@@ -91,7 +91,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `crosspromo.CrossPromotionDetector` finds and `CrossPromotionResolver` resolves episodes promoting another show.
 - `EngagementPromptCoordinator`: one proactive prompt per session, at a finish.
 - `privacy.ConsentManager`: crash and analytics consent.
-- `campaign.CampaignRepository` keeps spec and files across launches; `activeCampaign`, `boundaries` and `presentedCampaign` (from the first) move at boundaries; broken hero animations show stills.
+- `campaign.CampaignRepository` keeps spec, files and per-id listener state across launches; `activeCampaign`, `boundaries`, `presentedCampaign` (from the first) and `presence` move at boundaries (`presence` also on ×); broken animations show stills.
 
 ### Shared wiring and ports
 
@@ -159,15 +159,15 @@ Tests use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `
 
 | Area | Test classes |
 | :--- | :--- |
-| Episode lists, show pages | `PodcastRepositoryCatalogTest`, `PodcastRepositoryEpisodeSupplementTest`, `PodcastRepositoryRequestBoundsTest`, `FeedFirstShowPagesTest`, `PodcastRepositoryShowPagesTest` |
+| Episode lists, show pages | `PodcastRepository*Test`, `FeedFirstShowPagesTest` |
 | Discovery | `PodcastRepositoryV2DiscoveryTest`, `RoomDiscoveryEpisodeIdsTest`, `BriefingLinksTest` |
-| Feed addresses, renumbering, upgrade | `FeedAddressUpdaterTest`, `FeedAddressDailyCheckTest`, `FeedReportsTest`, `DirectFeedRecoveryTest`, `RenumberedShowFollowsTest`, `RenumberedFollowMergeTest`, `UpgradeAddressRepairTest`, `UpgradeAddressRepairApiTest`, `UpgradeGateTest` |
-| Subscriptions, folders, foreground sync | `SubscriptionRepositoryTest`, `RoomFolderRepositoryTest`, `SubscriptionForegroundSyncTest`, `SubscriptionForegroundSyncIngestTest` |
+| Feed addresses, renumbering, upgrade | `FeedAddress*Test`, `FeedReportsTest`, `DirectFeedRecoveryTest`, `Renumbered*Test`, `UpgradeAddressRepair*Test`, `UpgradeGateTest` |
+| Subscriptions, folders, foreground sync | `SubscriptionRepositoryTest`, `RoomFolderRepositoryTest`, `SubscriptionForegroundSync*Test` |
 | Links, shares | `EpisodeLinkResolverTest`, `EpisodeLinkRoomTest`, `EpisodeSharePreparerTest` |
 | Cloud sync | `CloudSyncIdentityTest`, `SyncEpisodeIdentityTest`, `ListeningCloudSyncTest`, `sync/*ResolverTest` |
-| Backup | `LibraryBackupExportTest`, `LibraryBackupIdentityRoomTest`, `LibraryBackupListeningRoomTest` |
+| Backup | `LibraryBackup*Test` |
 | Notifications | `PodcastNotificationRegistrarTest`, `RssNotificationReconcilerTest` |
-| Content, cross-promotion, genre names | `content/*Test`, `crosspromo/*Test`, `ShowNotesParserTest`, `GenreLabelsTest` |
+| Content, cross-promotion, campaigns, genre names | `content/*Test`, `crosspromo/*Test`, `campaign/*Test`, `ShowNotesParserTest`, `GenreLabelsTest` |
 
 ```bash
 ./gradlew :core:catalog:testDebugUnitTest
