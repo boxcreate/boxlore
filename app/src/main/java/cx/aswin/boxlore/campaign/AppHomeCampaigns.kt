@@ -30,14 +30,15 @@ internal class AppHomeCampaigns(
 
     override suspend fun noteHint(event: CampaignHint): Boolean = campaigns.noteHint(event)
 
+    // The repository returns the campaign it acted on, so a boundary meanwhile never names another one.
     override suspend fun noteHeroSeen() {
-        val key = campaigns.activeCampaign.value?.key ?: return
-        if (campaigns.noteHeroSeen()) onCapped(key.id, key.rev)
+        campaigns.noteHeroSeen()?.let { key -> onCapped(key.id, key.rev) }
     }
 
     override suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? {
-        val key = campaigns.activeCampaign.value?.key ?: return null
-        return campaigns.close(surface)?.also { outcome -> onHidden(key.id, key.rev, surface.wire, outcome.wire) }
+        val closed = campaigns.close(surface) ?: return null
+        onHidden(closed.key.id, closed.key.rev, surface.wire, closed.outcome.wire)
+        return closed.outcome
     }
 
     override suspend fun undoClose(surface: CampaignSurface): Boolean = campaigns.undoClose(surface)

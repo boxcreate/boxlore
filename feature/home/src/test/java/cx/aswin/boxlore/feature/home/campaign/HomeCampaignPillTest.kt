@@ -230,8 +230,8 @@ class HomeCampaignPillTest {
         assertEquals(CampaignHeroOutcome.END, campaigns.presence.value?.hero)
         // The pill's × while the hero's snackbar shows: its own snackbar waits behind it.
         composeRule.runOnIdle { actions!!.onClose(CampaignSurface.PILL) }
-        composeRule.waitForIdle()
-        assertFalse(campaigns.presence.value!!.pill)
+        // The × runs off the main thread, so idle Compose alone doesn't mean it has applied.
+        composeRule.waitUntil(TIMEOUT_MS) { campaigns.presence.value?.pill == false }
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos.isNotEmpty() }
         assertEquals("the first snackbar's Undo reverses its own ×", listOf(CampaignSurface.HERO), campaigns.undos)

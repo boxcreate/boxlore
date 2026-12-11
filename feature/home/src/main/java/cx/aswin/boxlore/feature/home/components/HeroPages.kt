@@ -6,11 +6,13 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.feature.home.HeroPromoUi
 import cx.aswin.boxlore.feature.home.HeroType
+import cx.aswin.boxlore.feature.home.HomeSectionsUiState
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import kotlinx.coroutines.flow.drop
 
@@ -83,18 +85,21 @@ internal data class HeroSlideMove(val from: Int?, val wasAtEnd: Boolean, val to:
 }
 
 /**
- * The carousel's state, starting on the page the listener is on ([heroIndex], shared with Marquee's
- * pager so folding or unfolding keeps it). Only a scroll the listener makes moves it: a row that
- * can't bring the card to its start (the last cards of a wide row) still shows it, and keeps it for
- * Marquee when the phone folds again.
+ * The carousel's state, starting on the page the listener is on ([HomeSectionsUiState.heroIndex], shared
+ * with Marquee's pager so folding or unfolding keeps it; [pending] while the slide's art decodes). Only a
+ * scroll the listener makes moves it: a row that can't bring the card to its start (the last cards of a
+ * wide row) still shows it, and keeps it for Marquee when the phone folds again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun rememberHeroCarouselState(pages: HeroPages, heroIndex: MutableIntState?): CarouselState {
-    val state = rememberCarouselState(initialItem = (heroIndex?.intValue ?: 0).coerceIn(0, pages.size - 1)) { pages.size }
-    if (heroIndex != null) {
-        LaunchedEffect(state, heroIndex) {
-            snapshotFlow { state.isScrollInProgress }.drop(1).collect { scrolling -> if (!scrolling) heroIndex.intValue = state.currentItem }
+internal fun rememberHeroCarouselState(pages: HeroPages, sections: HomeSectionsUiState?, pending: Boolean): CarouselState {
+    val state = rememberCarouselState(initialItem = sections?.heroPage(pages, pending) ?: 0) { pages.size }
+    if (sections != null) {
+        val current by rememberUpdatedState(pages to pending)
+        LaunchedEffect(state, sections) {
+            snapshotFlow { state.isScrollInProgress }.drop(1).collect { scrolling ->
+                if (!scrolling) sections.settleHeroPage(state.currentItem, current.first, current.second)
+            }
         }
     }
     return state

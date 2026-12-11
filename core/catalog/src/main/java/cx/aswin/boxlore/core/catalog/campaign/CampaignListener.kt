@@ -35,6 +35,9 @@ data class CampaignPresence(
     val heroShown: Boolean get() = hero.inHero
 }
 
+/** A × that changed something: the campaign it closed ([key]) and where the element went ([outcome]). */
+data class CampaignClosed(val key: CampaignSpecKey, val outcome: CampaignHeroOutcome)
+
 /** The pure rules behind [CampaignListener]; nothing here reads files or the clock. */
 internal object CampaignListenerRules {
     /**

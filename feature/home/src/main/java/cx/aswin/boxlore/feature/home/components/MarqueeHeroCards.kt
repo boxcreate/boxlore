@@ -64,6 +64,7 @@ import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroType
+import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
@@ -285,10 +286,14 @@ internal fun MarqueeHero(
 /** The pager, starting on the card the listener is on, shared with the tablet carousel so folding or unfolding keeps it. */
 @Composable
 private fun rememberMarqueePagerState(pages: HeroPages): androidx.compose.foundation.pager.PagerState {
-    val heroIndex = LocalHomeSectionsUiState.current?.heroIndex
-    val pager = rememberPagerState(initialPage = (heroIndex?.intValue ?: 0).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) { pages.size }
-    if (heroIndex != null) {
-        LaunchedEffect(pager, heroIndex) { snapshotFlow { pager.settledPage }.collect { heroIndex.intValue = it } }
+    val sections = LocalHomeSectionsUiState.current
+    val pending = LocalHeroPromoPending.current
+    val pager = rememberPagerState(initialPage = sections?.heroPage(pages, pending) ?: 0) { pages.size }
+    if (sections != null) {
+        val current by rememberUpdatedState(pages to pending)
+        LaunchedEffect(pager, sections) {
+            snapshotFlow { pager.settledPage }.collect { sections.settleHeroPage(it, current.first, current.second) }
+        }
     }
     return pager
 }

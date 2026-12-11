@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCardState
+import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.HeroSlideMove
 
 /**
@@ -95,6 +96,33 @@ internal class HomeSectionsUiState(
         leftSlide.value = if (back == null && move.sendsAway(index)) lastKey to next else null
         heroIndex.intValue = next
     }
+
+    /**
+     * The page of [pages] that shows [heroIndex]. While the slide's art is still decoding ([pending]) the
+     * hero is drawn without it, but [heroIndex] keeps counting it at its page so the listener's place is
+     * kept for when it shows: later pages are one back, and a listener on the slide sees the card after it.
+     */
+    fun heroPage(pages: HeroPages, pending: Boolean): Int {
+        val index = Snapshot.withoutReadObservation { heroIndex.intValue }
+        val held = heldPromoSlot(pages, pending)
+        val page = if (held != null && index > held) index - 1 else index
+        return page.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+    }
+
+    /**
+     * Saves [page] of [pages] as the listener's card once the hero settles on it. While the slide is held
+     * ([heroPage]), a page they have not moved from keeps their place as it is, the slide included.
+     */
+    fun settleHeroPage(page: Int, pages: HeroPages, pending: Boolean) {
+        val held = heldPromoSlot(pages, pending)
+        when {
+            held == null -> heroIndex.intValue = page
+            page != heroPage(pages, pending) -> heroIndex.intValue = if (page >= held) page + 1 else page
+        }
+    }
+
+    private fun heldPromoSlot(pages: HeroPages, pending: Boolean): Int? =
+        Snapshot.withoutReadObservation { promoSlot.intValue }.takeIf { pending && pages.promoAt == null && it >= 0 }
 
     /** The show whose Pin/Unpin menu is open, or null. */
     val pinMenu: MutableState<String?> = mutableStateOf(pinMenuShowId)

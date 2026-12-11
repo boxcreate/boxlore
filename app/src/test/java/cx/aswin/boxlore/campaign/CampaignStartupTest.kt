@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -51,9 +52,15 @@ class CampaignStartupTest {
 
     private val dir: File get() = temp.root
     private val art = "still".toByteArray()
-    private val artSha = MessageDigest.getInstance("SHA-256").digest(art).joinToString("") { "%02x".format(it) }
+    private val artSha = sha(art)
+
+    /** Another campaign's art, the same size. */
+    private val otherArt = "STILL".toByteArray()
     private var now = START_MS + TimeUnit.DAYS.toMillis(1)
     private val gate = CompletableDeferred<Unit>()
+
+    /** When set, downloads wait on it, holding the repository as a slow download does. */
+    private var download: CompletableDeferred<Unit>? = null
 
     private val payload =
         """
@@ -70,7 +77,9 @@ class CampaignStartupTest {
                 store = CampaignStore(File(dir, CampaignStore.FILE_NAME)),
                 files = files,
                 source = { asset, _ ->
-                    CampaignFetchResult.Stored(files.add(files.newTempFile().apply { writeBytes(art) }, asset.sha256, "image/webp"))
+                    download?.await()
+                    val bytes = if (asset.sha256 == artSha) art else otherArt
+                    CampaignFetchResult.Stored(files.add(files.newTempFile().apply { writeBytes(bytes) }, asset.sha256, "image/webp"))
                 },
                 artDecoder = CampaignArtDecoder { _, _ -> CampaignArtCheck.FULL },
                 webViewProbe =
@@ -90,6 +99,8 @@ class CampaignStartupTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         return CampaignStartup({ repository }, backgroundScope, 40, { gate.await() }, dispatcher) to repository
     }
+
+    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private val owner =
         object : LifecycleOwner {
@@ -158,6 +169,21 @@ class CampaignStartupTest {
         assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
         assertNull("no pill to close", home.close(CampaignSurface.PILL))
         assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide"), events)
+
+        // A boundary brings another campaign while a count and a × wait for the repository: each event
+        // names the campaign the repository counted or closed.
+        val held = CompletableDeferred<Unit>().also { download = it }
+        startup.onFlagsLoaded(flag = true, payload = payload.replace("ipl-2027", "wpl-2027").replace(artSha, sha(otherArt)))
+        runCurrent()
+        startup.onActivityCreated(restoredState = false)
+        runCurrent()
+        backgroundScope.launch { home.noteHeroSeen() }
+        backgroundScope.launch { home.close(CampaignSurface.HERO) }
+        runCurrent()
+        held.complete(Unit)
+        runCurrent()
+        assertEquals("wpl-2027", repository.activeCampaign.value?.key?.id)
+        assertEquals(listOf("capped|wpl-2027|1", "hidden|wpl-2027|1|hero|hide"), events.drop(2))
     }
 
     @Test

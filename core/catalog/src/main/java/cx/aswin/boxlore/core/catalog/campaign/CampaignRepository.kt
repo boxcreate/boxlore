@@ -158,17 +158,19 @@ class CampaignRepository(
 
     /**
      * The active campaign's hero was the main card on screen. Counts this session toward its
-     * `maxSessions` once; true only for the count that reaches it (the cap applies from the next boundary).
+     * `maxSessions` once; returns that campaign's key only for the count that reaches it (the cap
+     * applies from the next boundary), so the caller reports the campaign it counted even when a
+     * boundary changes the active one meanwhile.
      */
-    suspend fun noteHeroSeen(): Boolean =
+    suspend fun noteHeroSeen(): CampaignSpecKey? =
         mutex.withLock {
-            val record = activeRecord ?: return@withLock false
+            val record = activeRecord ?: return@withLock null
             val number = boundary.value.number
-            if (number == heroCountedAt || shownPresence.value?.heroShown != true) return@withLock false
+            if (number == heroCountedAt || shownPresence.value?.heroShown != true) return@withLock null
             heroCountedAt = number
             val seen = CampaignListenerRules.seen(record.spec, listenerOf(record))
             saveListener(record, seen.listener)
-            seen.capped
+            record.key.takeIf { seen.capped }
         }
 
     /** The active campaign's page was opened (from any entry); its hero's `afterOpen` applies from the next boundary. */
@@ -182,10 +184,11 @@ class CampaignRepository(
 
     /**
      * [surface]'s × on the active campaign, applied at once: the hero goes where its `onClose` says, the
-     * pill hides for good. Returns where the element went (the pill's is [CampaignHeroOutcome.HIDE]), or
-     * null when it isn't showing or the × changes nothing. [undoClose] with the same [surface] reverses it.
+     * pill hides for good. Returns the campaign it closed and where the element went (the pill's is
+     * [CampaignHeroOutcome.HIDE]), or null when it isn't showing or the × changes nothing. [undoClose]
+     * with the same [surface] reverses it.
      */
-    suspend fun close(surface: CampaignSurface): CampaignHeroOutcome? =
+    suspend fun close(surface: CampaignSurface): CampaignClosed? =
         mutex.withLock {
             val record = activeRecord ?: return@withLock null
             val before = listenerOf(record)
@@ -193,7 +196,7 @@ class CampaignRepository(
             saveListener(record, after)
             undo = undo + (surface to (record.key.id to before))
             shownPresence.value = CampaignListenerRules.presence(record.key, record.spec, after)
-            if (surface == CampaignSurface.HERO) after.hero else CampaignHeroOutcome.HIDE
+            CampaignClosed(record.key, if (surface == CampaignSurface.HERO) after.hero else CampaignHeroOutcome.HIDE)
         }
 
     /**

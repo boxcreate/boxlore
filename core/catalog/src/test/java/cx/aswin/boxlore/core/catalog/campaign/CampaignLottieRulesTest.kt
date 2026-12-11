@@ -142,6 +142,11 @@ class CampaignLottieRulesTest {
         assertFalse(CampaignLottieRules.acceptsPill(pill.replace("\"w\":1500", "\"w\":2500").replace("\"h\":300", "\"h\":500"), 5.0), "canvas over 2048")
         assertFalse(CampaignLottieRules.acceptsPill(pill.replace(",\"h\":1}", "}"), 5.0), "Android drops a last keyframe that isn't held")
         assertTrue(CampaignLottieRules.acceptsPill(pill.replace(",\"h\":1}", ",\"e\":[1400,150,0]}"), 5.0), "or one with its own end value")
+        // Lottie animates any keyframe list, whatever "a" says, and reads a quoted hold as a hold.
+        for (flag in listOf("\"a\":0,", "\"a\":\"1\",", "")) {
+            assertFalse(CampaignLottieRules.acceptsPill(pill.replace(",\"h\":1}", "}").replace("\"p\":{\"a\":1,", "\"p\":{$flag"), 5.0), "unheld with $flag")
+        }
+        assertTrue(CampaignLottieRules.acceptsPill(pill.replace(",\"h\":1}", ",\"h\":\"1\"}"), 5.0), "held with a quoted 1")
         assertFalse(CampaignLottieRules.acceptsPill(CampaignFixtures.HERO_LOTTIE_JSON, 16.0 / 9), "the hero's file ends on a keyframe Android drops")
 
         val spec = CampaignFixtures.valid(CampaignFixtures.withPill()).spec.pill!!

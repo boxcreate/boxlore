@@ -2,10 +2,14 @@ package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselItemDrawInfo
+import androidx.compose.material3.carousel.CarouselItemScope
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -210,4 +214,22 @@ private fun PromoAnimation(
         alignment = alignment,
         modifier = Modifier.testTag(tag),
     )
+}
+
+/** The campaign slide's card in the carousel, reporting its showing and playing only while it is on screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CarouselItemScope.CarouselPromoSlide(style: String, promo: HeroPromo, carouselState: CarouselState) {
+    // The carousel keeps some cards composed but unplaced (no size) or slid out of the row.
+    var onScreen by remember { mutableStateOf(false) }
+    val drawInfo = carouselItemDrawInfo
+    ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
+    val cue = remember(promo, drawInfo, carouselState) { carouselPromoCue(promo.plays, { onScreen }, drawInfo, carouselState) }
+    ReportPromoSeen(promo) { cue.onScreen() && cue.settled() }
+    CompositionLocalProvider(LocalPromoMotionCue provides cue) {
+        Box(Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it }) {
+            PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.fillMaxSize())
+            PromoClose(promo, Modifier.align(Alignment.TopEnd).padding(PromoCloseInset))
+        }
+    }
 }

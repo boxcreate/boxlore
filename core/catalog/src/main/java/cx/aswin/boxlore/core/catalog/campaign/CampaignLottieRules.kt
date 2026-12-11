@@ -59,8 +59,12 @@ object CampaignLottieRules {
         return accepts(root, maxCanvasPx)
     }
 
-    private fun accepts(root: JsonObject, maxCanvasPx: Int): Boolean =
-        timingAndCanvasFit(root, maxCanvasPx) && !hasText(root) && unsupported(root) == null
+    private fun accepts(root: JsonObject, maxCanvasPx: Int): Boolean {
+        // Fonts or glyphs mean text, which draws differently from phone to phone; type must become shapes.
+        val fonts = (root["fonts"] as? JsonObject)?.get("list") as? JsonArray
+        val chars = root["chars"] as? JsonArray
+        return timingAndCanvasFit(root, maxCanvasPx) && fonts.isNullOrEmpty() && chars.isNullOrEmpty() && firstMatching(root, ::breaksARule) == null
+    }
 
     /**
      * A pill animation: the hero's rules on a canvas of at most [MAX_PILL_CANVAS_PX] a side, the
@@ -79,29 +83,16 @@ object CampaignLottieRules {
      * Whether Android draws every animated value's last keyframe. It drops a last keyframe that has a
      * start value (`s`) but neither an end value (`e`) nor a hold (`h: 1`), so its value would show only
      * when the keyframe before it happens to end there; holding it keeps the final frame the still.
+     * Lottie reads keyframes from any `k` that lists them, whatever the property's `a` says, and a
+     * quoted hold ("1") as a hold, so these are read the same way.
      */
-    internal fun lastKeyframesKept(root: JsonElement): Boolean {
-        val pending = ArrayDeque<JsonElement>().apply { add(root) }
-        while (pending.isNotEmpty()) {
-            when (val element = pending.removeLast()) {
-                is JsonArray -> pending.addAll(element)
-                is JsonObject -> {
-                    if (dropsLastKeyframe(element)) return false
-                    pending.addAll(element.values)
-                }
-                else -> Unit
-            }
-        }
-        return true
-    }
-
-    private fun dropsLastKeyframe(property: JsonObject): Boolean {
-        if (property.int("a") != 1) return false
-        val keyframes = property["k"] as? JsonArray ?: return false
-        val last = keyframes.lastOrNull() as? JsonObject ?: return false
-        if (keyframes.size < 2 || last["t"] == null || last["s"] == null) return false
-        return last.int("h") != 1 && last["e"] == null
-    }
+    internal fun lastKeyframesKept(root: JsonElement): Boolean =
+        firstMatching(root) { property ->
+            val keyframes = property["k"] as? JsonArray ?: return@firstMatching false
+            val last = keyframes.lastOrNull() as? JsonObject ?: return@firstMatching false
+            if (keyframes.size < 2 || last["t"] == null || last["s"] == null) return@firstMatching false
+            last.code("h") != 1 && last["e"] == null
+        } == null
 
     /**
      * Whether [text] has a precomp layer. Lottie builds a precomp's layers again for every reference, so a
@@ -125,19 +116,6 @@ object CampaignLottieRules {
             outPoint > inPoint &&
             loopMs <= MAX_LOOP_MS
     }
-
-    /** Fonts or glyphs mean text, which draws differently from phone to phone; type must become shapes. */
-    private fun hasText(root: JsonObject): Boolean {
-        val fonts = (root["fonts"] as? JsonObject)?.get("list") as? JsonArray
-        val chars = root["chars"] as? JsonArray
-        return !fonts.isNullOrEmpty() || !chars.isNullOrEmpty()
-    }
-
-    /**
-     * The first object anywhere in [root] that uses something the rules leave out, or null. Walked with
-     * a stack, so a deeply nested file never overflows it.
-     */
-    internal fun unsupported(root: JsonElement): JsonObject? = firstMatching(root, ::breaksARule)
 
     /** The first object anywhere in [root] that [matches], walked with a stack so deep nesting never overflows it. */
     private fun firstMatching(root: JsonElement, matches: (JsonObject) -> Boolean): JsonObject? {

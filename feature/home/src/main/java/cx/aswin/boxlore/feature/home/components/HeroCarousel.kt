@@ -1,29 +1,21 @@
 package cx.aswin.boxlore.feature.home.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselItemScope
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -71,13 +63,14 @@ fun HeroCarousel(
     val sections = LocalHomeSectionsUiState.current
     // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
     // A slide still decoding (after the process is recreated) is coming, not gone: its place is kept.
-    if (!LocalHeroPromoPending.current) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
+    val pending = LocalHeroPromoPending.current
+    if (!pending) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
     if (style == HeroCardStyle.MARQUEE) {
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
     }
     key(pages.promoAt) {
-    val carouselState = rememberHeroCarouselState(pages, sections?.heroIndex)
+    val carouselState = rememberHeroCarouselState(pages, sections, pending)
 
     val rowMode = heroRowMode(LocalBoxloreWindowLayout.current)
     Column(modifier.fillMaxWidth()) {
@@ -95,18 +88,7 @@ fun HeroCarousel(
         // A peeking card shows its artwork or colour; its words and buttons fade in as it slides into place.
         ProvideHeroPeekReveal(carouselItemDrawInfo, cutByRowEdge = rowMode == HeroRowMode.Row) {
         if (promo != null && pages.isPromo(page)) {
-            // The carousel keeps some cards composed but unplaced (no size) or slid out of the row.
-            var onScreen by remember { mutableStateOf(false) }
-            val drawInfo = carouselItemDrawInfo
-            ReportPromoShown(promo) { onScreen && drawInfo.size > 0f }
-            val cue = remember(promo, drawInfo, carouselState) { carouselPromoCue(promo.plays, { onScreen }, drawInfo, carouselState) }
-            ReportPromoSeen(promo) { cue.onScreen() && cue.settled() }
-            CompositionLocalProvider(LocalPromoMotionCue provides cue) {
-                Box(Modifier.maskClip(HomeHeroStyle.CardShape).onScreenChanged { onScreen = it }) {
-                    PromoHeroCard(style, promo.ui, promo.onOpen, Modifier.fillMaxSize())
-                    PromoClose(promo, Modifier.align(Alignment.TopEnd).padding(PromoCloseInset))
-                }
-            }
+            CarouselPromoSlide(style, promo, carouselState)
             return@ProvideHeroPeekReveal
         }
         val i = pages.itemIndex(page)

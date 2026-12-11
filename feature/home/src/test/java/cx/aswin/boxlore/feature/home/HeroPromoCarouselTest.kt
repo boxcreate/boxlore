@@ -58,6 +58,7 @@ import cx.aswin.boxlore.feature.home.components.PromoTags
 import cx.aswin.boxlore.feature.home.components.homeHeroStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -164,20 +165,36 @@ class HeroPromoCarouselTest {
         assertCardKeptAsTheSlideComesAndGoes()
     }
 
-    @Test fun `a slide whose art is still decoding after the app restarts keeps the listener on it`() {
+    @Test fun `a slide whose art is still decoding after the app restarts keeps the listener's place, in the carousel and in Marquee`() {
         sections.heroIndex.intValue = 0
         render()
         assertEquals("the listener's card is the slide", PROMO, shownInOrder().first())
-        // A recreated process decodes the art again; meanwhile the slide is coming, not gone.
-        val slide = promo.value
-        promoPending.value = true
-        promo.value = null
-        composeRule.waitForIdle()
-        promo.value = slide
-        promoPending.value = false
-        composeRule.waitForIdle()
+        decodeAgain()
         assertEquals("decoded: the listener is back on the slide", PROMO, shownInOrder().first())
         assertEquals(0, sections.heroIndex.intValue)
+
+        sections.heroIndex.intValue = items.size
+        style.value = HeroCardStyle.MARQUEE
+        composeRule.waitForIdle()
+        assertEquals("Marquee on the last show", "Show 4", shownInOrder().first())
+        decodeAgain()
+        assertEquals("decoded: still on the last show", "Show 4", shownInOrder().first())
+        assertEquals(items.size, sections.heroIndex.intValue)
+
+        // A card picked in the carousel while it decodes stays the listener's card; Marquee shows it alone.
+        sections.heroIndex.intValue = 0
+        style.value = HeroCardStyle.COVER
+        composeRule.waitForIdle()
+        var picked: String? = null
+        decodeAgain {
+            composeRule.onNodeWithTag("home_hero_row").performTouchInput { swipeLeft() }
+            composeRule.waitForIdle()
+            style.value = HeroCardStyle.MARQUEE
+            composeRule.waitForIdle()
+            picked = shownInOrder().first()
+        }
+        assertNotEquals("the swipe moved on", "Show 0", picked)
+        assertEquals("decoded: still on the card picked", picked, shownInOrder().first())
     }
 
     @Test fun `the slide reports shown once it is on screen with Home resumed, in the carousel and in Marquee`() {
@@ -560,6 +577,19 @@ class HeroPromoCarouselTest {
         composeRule.waitForIdle()
         assertEquals("the slide moved behind Resume: the same page", 2, sections.heroIndex.intValue)
         assertEquals("the slide moved behind Resume: the same show", "Show 1", shownInOrder().first())
+    }
+
+    /** The slide's art decodes again, as after the process is recreated, with [meanwhile] done while the slide is coming, not gone. */
+    private fun decodeAgain(meanwhile: () -> Unit = {}) {
+        val slide = promo.value
+        promoPending.value = true
+        promo.value = null
+        composeRule.waitForIdle()
+        meanwhile()
+        composeRule.waitForIdle()
+        promo.value = slide
+        promoPending.value = false
+        composeRule.waitForIdle()
     }
 
     private fun render() {
