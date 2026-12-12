@@ -62,6 +62,15 @@ internal object FloatingNavigationBlur {
     private val FadeSteps = listOf(0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.75f, 0.9f, 1f)
 }
 
+/**
+ * Whether the phone root draws the blur behind its floating bar: [FloatingNavigationBlur.shows] for a
+ * compact window [windowWidth] wide, where the bar spans it ([phoneFloatingChromeSpansWindow]). Tablets
+ * use the rail, so they never draw it. The page's blur source and the strip both follow this one value.
+ */
+@Composable
+internal fun showsFloatingNavigationBlur(style: NavigationStyle, navigationVisible: Boolean, level: String, usesTabletLayout: Boolean, windowWidth: Dp): Boolean =
+    !usesTabletLayout && FloatingNavigationBlur.shows(style, navigationVisible, level, barSpansWindow = phoneFloatingChromeSpansWindow(windowWidth))
+
 /** The blur strip, drawn under the floating bar over a page marked as the [state]'s source. */
 @Composable
 internal fun FloatingNavigationBlurStrip(state: HazeState, level: String, bottomChrome: Dp, pageColor: Color, modifier: Modifier = Modifier) {
