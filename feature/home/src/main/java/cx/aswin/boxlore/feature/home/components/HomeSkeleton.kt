@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.designsystem.components.FeedMediaCardPresentation
 import cx.aswin.boxlore.core.designsystem.components.FeedMediaCardSkeleton
 import cx.aswin.boxlore.core.designsystem.components.FeedPosterSpacing
@@ -82,13 +83,13 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
  * large card and the narrow peek beside it, at the carousel's own widths (see [heroSkeletonGeometry]);
  * on tablets and sideways phones a row of cards. The large card follows the chosen hero style
  * ([HeroSkeletonCard]), so content settles in place instead of replacing a different shape. With a
- * campaign slide at page [promoAt], that card is the slide's own skeleton ([PromoHeroSkeletonCard]).
+ * campaign slide at page [promoAt], that card is the slide's own skeleton with its [promoParts] ([PromoHeroSkeletonCard]).
  * Plain layouts only: nothing here subcomposes on a cold start.
  */
 @Composable
-fun HeroSkeleton(modifier: Modifier = Modifier, promoAt: Int? = null) {
+fun HeroSkeleton(modifier: Modifier = Modifier, promoAt: Int? = null, promoParts: Set<CampaignHeroPart> = CampaignHeroPart.ALL) {
     val style = HeroCardStyle.sanitize(LocalHeroCardStyle.current)
-    val card: @Composable (Int) -> Unit = { page -> if (page == promoAt) PromoHeroSkeletonCard(style) else HeroSkeletonCard(style) }
+    val card: @Composable (Int) -> Unit = { page -> if (page == promoAt) PromoHeroSkeletonCard(style, promoParts) else HeroSkeletonCard(style) }
     val window = LocalBoxloreWindowLayout.current
     if (style == HeroCardStyle.MARQUEE && !window.usesTabletLayout) {
         // One card across the whole width, as tall as Marquee's hero.

@@ -29,7 +29,14 @@ import kotlinx.coroutines.withContext
  * it, plays over it; null draws the still only.
  */
 @Immutable
-class HeroPromoArt(val image: ImageBitmap, val palette: ArtworkPalette?, val animation: LottieComposition? = null)
+class HeroPromoArt(
+    val image: ImageBitmap,
+    val palette: ArtworkPalette?,
+    val animation: LottieComposition? = null,
+    /** The payload's art for wide cards, decoded alongside; a still only. */
+    val wide: ImageBitmap? = null,
+    val widePalette: ArtworkPalette? = null,
+)
 
 /**
  * Decodes the campaign hero art once per stored file and keeps the last one, so Home draws the slide
@@ -49,7 +56,7 @@ internal object HeroPromoArtCache {
     }
 
     /** The cache key for [campaign]'s hero art and animation, or null when it has none. */
-    fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}" }
+    fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}|${it.wideArtwork?.path}" }
 
     /**
      * Whether [key]'s art is still to be decoded: the slide is coming, not gone (after the app's process
@@ -63,10 +70,18 @@ internal object HeroPromoArtCache {
     /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
     fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
 
-    /** The art for [key], decoding [file] and [animation] off the main thread the first time; null when the art fails. */
-    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null): HeroPromoArt? {
+    /**
+     * The art for [key], decoding [file], [animation] and [wide] off the main thread the first time;
+     * null when the art fails. Wide art that fails leaves the main art in every card.
+     */
+    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null, wide: File? = null): HeroPromoArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
-        val art = withContext(Dispatchers.Default) { decodeHeroPromoArt(file, cardSidePx, animation) }
+        val art = withContext(Dispatchers.Default) {
+            decodeHeroPromoArt(file, cardSidePx, animation)?.let { main ->
+                val wideArt = wide?.let { decodeHeroPromoArt(it, cardSidePx) } ?: return@let main
+                HeroPromoArt(main.image, main.palette, main.animation, wideArt.image, wideArt.palette)
+            }
+        }
         last = Entry(key, art)
         return art
     }

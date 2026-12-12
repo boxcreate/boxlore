@@ -144,6 +144,45 @@ class CampaignSpecParserTest {
     }
 
     @Test
+    fun theHeroDrawsEveryPartUnlessShowNamesThemAndStillNeedsItsWords() {
+        fun parts(show: Any?) = valid(spec().apply { section("hero")["show"] = show }).spec.hero!!.show
+
+        assertEquals(CampaignHeroPart.ALL, valid(spec()).spec.hero!!.show, "absent: today's card")
+        assertEquals(CampaignHeroPart.ALL, parts(null), "null counts as absent")
+        assertEquals(emptySet<CampaignHeroPart>(), parts(emptyList<String>()), "the art alone")
+        assertEquals(setOf(CampaignHeroPart.TITLE, CampaignHeroPart.BUTTON), parts(listOf("title", "button", "button", "sparkles")), "unknown names are dropped")
+        assertEquals(CampaignHeroPart.ALL, parts(listOf("label", "title", "body", "button", "scrim")))
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("hero")["show"] = "title" })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("hero")["show"] = listOf(1.0) })
+        // Words that aren't drawn are still read aloud, so a card without them still needs them.
+        assertEquals(
+            CampaignRejectReason.INVALID_PAYLOAD,
+            rejectedWith {
+                section("hero")["show"] = emptyList<String>()
+                section("hero").remove("title")
+            },
+        )
+    }
+
+    @Test
+    fun theHeroMayCarryWideArtUnderItsOwnFolderCountedWithTheOtherFiles() {
+        val hero = valid(CampaignFixtures.withHeroParts()).spec
+        assertEquals(CampaignFixtures.HERO_WIDE.sha256, hero.hero!!.wideArtwork!!.sha256)
+        assertEquals(CampaignFocus(0.7, 0.4), hero.hero!!.wideFocus)
+        assertTrue(hero.assets.any { it.sha256 == CampaignFixtures.HERO_WIDE.sha256 }, "downloaded with the rest")
+        assertNull(valid(spec()).spec.hero!!.wideArtwork)
+        assertEquals(CampaignFocus.CENTER, valid(CampaignFixtures.withHeroParts().apply { section("hero").section("wideArtwork").remove("focus") }).spec.hero!!.wideFocus)
+
+        listOf<MutableMap<String, Any?>.() -> Unit>(
+            { section("hero").section("wideArtwork")["url"] = "https://boxlore.in/c/${CampaignFixtures.OTHER_ID}/assets/hero-wide" },
+            { section("hero").section("wideArtwork")["bytes"] = (CampaignSpecParser.MAX_HERO_ART_BYTES + 1).toDouble() },
+            { section("hero").section("wideArtwork")["sha256"] = CampaignFixtures.HERO.sha256 },
+            { section("hero").section("wideArtwork")["focus"] = mapOf("y" to 1.5) },
+            { section("hero")["wideArtwork"] = "hero-wide.webp" },
+        ).forEach { change -> assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(CampaignFixtures.withHeroParts().apply(change))) }
+    }
+
+    @Test
     fun onlyTheListedEntriesAreReadAndASpecWithNoKnownEntryIsNotForThisBuild() {
         val heroOnly = valid(
             spec().apply {

@@ -31,9 +31,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
+import cx.aswin.boxlore.core.designsystem.theme.ArtworkShade
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
@@ -51,7 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The campaign slide in every hero style: the payload's words, one action, and the styles' own layout swaps. */
+/** The campaign slide in every hero style: the parts the payload shows, one action, the scrim and the art for each card shape. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1000dp-h1400dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,6 +63,7 @@ class PromoHeroCardsTest {
     private val style = mutableStateOf(HeroCardStyle.BLOCK)
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
     private val height = mutableStateOf(416f)
+    private val promo = mutableStateOf(PROMO)
     private var opened = 0
 
     @Test fun `every style shows the payload's words and opens the page once from the card and once from its action`() {
@@ -85,33 +88,107 @@ class PromoHeroCardsTest {
         }
     }
 
-    @Test fun `Halo shows the Cover slide below the short hero height and its own above, in both directions`() {
-        style.value = HeroCardStyle.HALO
+    @Test fun `every style but Marquee draws the same card, the art across it, at full and short heights`() {
         render()
-        for (h in listOf(416f, 300f, 416f, 300f)) {
-            height.value = h
-            composeRule.waitForIdle()
-            val short = h < ShortHeroHeight.value
-            assertEquals("$h: Halo's ring", !short, exists(PromoTags.card(HeroCardStyle.HALO)))
-            assertEquals("$h: the Cover slide", short, exists(PromoTags.card(HeroCardStyle.COVER)))
-            assertFalse("$h: a short card drops the body", short && exists(PromoTags.BODY))
+        for (entry in HeroCardStyle.entries - HeroCardStyle.MARQUEE) {
+            style.value = entry
+            for (h in listOf(416f, 300f, 416f)) {
+                height.value = h
+                composeRule.waitForIdle()
+                val label = "$entry at ${h}dp"
+                val card = bounds(PromoTags.card(entry))
+                val art = bounds(PromoTags.ARTWORK)
+                assertEquals("$label: the art fills the card's width", card.width, art.width, 1f)
+                assertEquals("$label: the art fills the card's height", card.height, art.height, 1f)
+                assertEquals("$label: a short card drops the body", h >= ShortHeroHeight.value, exists(PromoTags.BODY))
+            }
         }
     }
 
-    @Test fun `Block switches to its short body in short windows and back, as its podcast card does`() {
-        style.value = HeroCardStyle.BLOCK
-        render(heroHeight = true)
-        for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.SPLIT_HALF, BoxloreTestWindows.PHONE)) {
-            window.value = layout
-            composeRule.waitForIdle()
-            val label = "${layout.widthDp}x${layout.heightDp}"
-            val short = layout.heightDp < 480f
-            // The short body keeps the label and title beside the artwork and drops the body.
-            assertEquals("$label: the short body", short, !exists(PromoTags.BODY))
-            assertTrue("$label: the artwork shows", exists(PromoTags.ARTWORK))
-            val cta = composeRule.onNodeWithTag(PromoTags.CTA, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("$label: the call to action is ${cta.height}dp tall", cta.height >= 48f - 0.5f)
+    @Test fun `the payload's parts decide what each style draws, and the card still names and opens them all`() {
+        val looks = listOf(
+            CampaignHeroPart.ALL,
+            CampaignHeroPart.ALL - CampaignHeroPart.BUTTON,
+            CampaignHeroPart.ALL - CampaignHeroPart.SCRIM,
+            setOf(CampaignHeroPart.TITLE, CampaignHeroPart.BUTTON),
+            setOf(CampaignHeroPart.BUTTON),
+            setOf(CampaignHeroPart.SCRIM),
+            emptySet(),
+        )
+        render()
+        for (entry in HeroCardStyle.entries) {
+            style.value = entry
+            for (parts in looks) {
+                promo.value = PROMO.copy(show = parts)
+                opened = 0
+                composeRule.waitForIdle()
+                val label = "$entry with $parts"
+                assertEquals("$label: label", CampaignHeroPart.LABEL in parts, exists(PromoTags.LABEL))
+                assertEquals("$label: title", CampaignHeroPart.TITLE in parts, exists(PromoTags.TITLE))
+                assertEquals("$label: body", CampaignHeroPart.BODY in parts, exists(PromoTags.BODY))
+                assertEquals("$label: button", CampaignHeroPart.BUTTON in parts, exists(PromoTags.CTA))
+                val card = composeRule.onNodeWithTag(PromoTags.card(entry)).fetchSemanticsNode()
+                assertEquals("$label: the card's action is the payload's call to action", PROMO.cta, card.config.getOrNull(SemanticsActions.OnClick)?.label)
+                val heard = card.config.getOrNull(SemanticsProperties.ContentDescription) ?: card.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                assertEquals("$label: screen readers hear every word", listOf(PROMO.label, PROMO.title, PROMO.body), heard)
+                composeRule.onNodeWithTag(PromoTags.card(entry)).performClick()
+                assertEquals("$label: one tap on the card", 1, opened)
+            }
         }
+    }
+
+    @Test fun `the scrim darkens the card's foot only when the payload shows it`() {
+        render()
+        for (entry in listOf(HeroCardStyle.COVER, HeroCardStyle.MARQUEE)) {
+            style.value = entry
+            for (parts in listOf(setOf(CampaignHeroPart.TITLE, CampaignHeroPart.SCRIM), setOf(CampaignHeroPart.TITLE), setOf(CampaignHeroPart.SCRIM), emptySet())) {
+                promo.value = PROMO.copy(show = parts)
+                composeRule.waitForIdle()
+                val image = composeRule.onNodeWithTag(PromoTags.card(entry)).captureToImage().toPixelMap()
+                val foot = image[image.width / 2, image.height - 12]
+                val red = foot.red > 0.8f && foot.green < 0.2f && foot.blue < 0.2f
+                assertEquals("$entry with $parts: the art shows bare at the foot ($foot)", CampaignHeroPart.SCRIM !in parts, red)
+            }
+        }
+    }
+
+    @Test fun `the card draws the wide art while the window makes it wide, and the main art again after, keeping its parts`() {
+        promo.value = PROMO.copy(art = HeroPromoArt(solidArt(Color.Red, 64, 80), palette = null, wide = solidArt(Color.Blue, 128, 64)))
+        render(heroHeight = true)
+        for (entry in listOf(HeroCardStyle.COVER, HeroCardStyle.HALO, HeroCardStyle.MARQUEE)) {
+            style.value = entry
+            val windows = listOf(
+                BoxloreTestWindows.PHONE,
+                BoxloreTestWindows.PHONE_LAND,
+                BoxloreTestWindows.PHONE,
+                BoxloreTestWindows.SPLIT_HALF,
+                BoxloreTestWindows.W600_H900,
+                BoxloreTestWindows.PHONE_LAND,
+                BoxloreTestWindows.PHONE,
+            )
+            val drawn = mutableSetOf<Boolean>()
+            for (layout in windows) {
+                window.value = layout
+                composeRule.waitForIdle()
+                val label = "$entry at ${layout.widthDp}x${layout.heightDp}"
+                val card = bounds(PromoTags.card(entry))
+                val wide = prefersWideArt(card.width, card.height, 64, 80, 128, 64)
+                drawn += wide
+                assertEquals("$label (${card.width}x${card.height}): the wide art", wide, exists(PromoTags.WIDE_ARTWORK))
+                assertEquals("$label: the main art", !wide, exists(PromoTags.ARTWORK))
+                assertTrue("$label: the title stays", exists(PromoTags.TITLE))
+                assertTrue("$label: the call to action is 48dp or more", bounds(PromoTags.CTA).height >= 48f - 0.5f)
+            }
+            assertEquals("$entry: both arts were drawn along the way", setOf(true, false), drawn)
+        }
+    }
+
+    @Test fun `the wide art draws only when its shape is nearer the card's`() {
+        assertFalse("a portrait phone card keeps the main art", prefersWideArt(320f, 416f, 1080, 1350, 1600, 800))
+        assertTrue("a short window's card takes the wide art", prefersWideArt(420f, 260f, 1080, 1350, 1600, 800))
+        assertTrue("Marquee on a sideways phone takes the wide art", prefersWideArt(915f, 330f, 1080, 1350, 1600, 800))
+        assertFalse("a tie keeps the main art", prefersWideArt(100f, 100f, 100, 200, 200, 100))
+        assertFalse("an unmeasured card keeps the main art", prefersWideArt(0f, 416f, 1080, 1350, 1600, 800))
     }
 
     @Test fun `the focus point moves every crop`() {
@@ -130,6 +207,11 @@ class PromoHeroCardsTest {
         assertEquals("Artwork colours read the art", art, promoPalette(unseeded, HeroCoverShade.ARTWORK))
         assertEquals("App theme colours ignore it", null, promoPalette(unseeded, HeroCoverShade.THEME))
         assertEquals("a seed counts in every choice", 0xFF1E6B3A.toInt(), promoPalette(PROMO, HeroCoverShade.DARK)?.seed)
+        val seeded = ArtworkShade.fromColor(Color(0xFF1E6B3A))
+        for (mode in listOf(HeroCoverShade.DARK, HeroCoverShade.THEME, HeroCoverShade.ARTWORK)) {
+            assertEquals("$mode: the seed colours the scrim and button", seeded, promoShade(PROMO, mode, Color.Magenta))
+        }
+        assertEquals("without a seed, Dark stays neutral", ArtworkShade.Neutral, promoShade(unseeded, HeroCoverShade.DARK, Color.Magenta))
     }
 
     @Test fun `every style draws the slide's art on its first frame`() {
@@ -188,6 +270,8 @@ class PromoHeroCardsTest {
         assertEquals("once per showing", 1, shown)
     }
 
+    private fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun render(heroHeight: Boolean = false) {
@@ -196,7 +280,7 @@ class PromoHeroCardsTest {
                 BoxLoreTheme(dynamicColor = false) {
                     val h = if (heroHeight) homeHeroHeight() else height.value.dp
                     Box(Modifier.size(320.dp, h)) {
-                        PromoHeroCard(style.value, PROMO, onOpen = { opened++ })
+                        PromoHeroCard(style.value, promo.value, onOpen = { opened++ })
                     }
                 }
             }
@@ -205,8 +289,8 @@ class PromoHeroCardsTest {
     }
 
     private companion object {
-        fun solidArt(color: Color): ImageBitmap = ImageBitmap(64, 64).also { image ->
-            Canvas(image).drawRect(0f, 0f, 64f, 64f, Paint().apply { this.color = color })
+        fun solidArt(color: Color, width: Int = 64, height: Int = 64): ImageBitmap = ImageBitmap(width, height).also { image ->
+            Canvas(image).drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint().apply { this.color = color })
         }
 
         val PROMO = HeroPromoUi(

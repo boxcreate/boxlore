@@ -38,6 +38,7 @@ data class CampaignSpec(
                 hero?.let { hero ->
                     add(hero.artwork)
                     hero.animation?.let { add(it.lottie) }
+                    hero.wideArtwork?.let { add(it) }
                 }
                 pill?.let { addAll(it.files) }
             }.distinctBy { it.sha256 }
@@ -119,7 +120,36 @@ data class CampaignHero(
     val animation: CampaignHeroAnimation? = null,
     /** How long the hero stays and where it goes after an open, the session cap or its ×. */
     val rules: CampaignHeroRules = CampaignHeroRules(),
+    /** The parts drawn over the art; [label], [title] and [body] are read aloud whether drawn or not, and [cta] names the tap. */
+    val show: Set<CampaignHeroPart> = CampaignHeroPart.ALL,
+    /** Optional art for cards wider than tall, drawn when its shape is nearer the card's than [artwork]'s; a still only. */
+    val wideArtwork: CampaignAsset? = null,
+    /** The point of [wideArtwork] every crop keeps in view. */
+    val wideFocus: CampaignFocus = CampaignFocus.CENTER,
 )
+
+/** A part the hero slide may draw over its art. [wire] is the payload's name in `show`. */
+enum class CampaignHeroPart(val wire: String) {
+    LABEL("label"),
+    TITLE("title"),
+
+    /** Drawn only when the payload has a body. */
+    BODY("body"),
+
+    /** The call-to-action pill; without it the whole card still opens the page. */
+    BUTTON("button"),
+
+    /** The shade behind the words and the button at the card's foot. */
+    SCRIM("scrim"),
+    ;
+
+    companion object {
+        /** Every part: what a payload without `show` draws. */
+        val ALL: Set<CampaignHeroPart> = entries.toSet()
+
+        fun fromWire(value: String): CampaignHeroPart? = entries.firstOrNull { it.wire == value }
+    }
+}
 
 /**
  * The hero's limits. A session counts toward [maxSessions] only when the hero was the main card on

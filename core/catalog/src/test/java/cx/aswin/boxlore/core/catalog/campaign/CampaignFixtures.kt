@@ -16,6 +16,7 @@ internal object CampaignFixtures {
     val LOTTIE = file("lottie-light", "application/json")
     val DARK_STILL = file("still-dark", "image/png")
     val HERO = file("hero-art", "image/webp")
+    val HERO_WIDE = file("hero-wide", "image/webp")
 
     /** A 16:9 Lottie that keeps every rule: one shape moving across the canvas for 2 s. */
     const val HERO_LOTTIE_JSON =
@@ -46,7 +47,7 @@ internal object CampaignFixtures {
     val PILL_LOTTIE = FixtureFile("pill-motion", PILL_LOTTIE_JSON.toByteArray(), "application/json")
     val PILL_THUMB = file("pill-thumb", "image/png")
 
-    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE, PILL_STILL, PILL_LOTTIE, PILL_THUMB)
+    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_WIDE, HERO_LOTTIE, PILL_STILL, PILL_LOTTIE, PILL_THUMB)
 
     /** A fresh, mutable spec; numbers are doubles, the way PostHog's maps carry them. */
     fun spec(rev: Int = 1, title: String = "Best podcasts for this IPL"): MutableMap<String, Any?> =
@@ -85,6 +86,13 @@ internal object CampaignFixtures {
         )
 
     /** [spec] whose hero plays [lottie] [loops] times over its artwork. */
+    /** [spec] whose hero draws only [show] (part names) over its art, with wide art focused at 0.7, 0.4. */
+    fun withHeroParts(spec: MutableMap<String, Any?> = spec(), show: List<String>? = listOf("title", "button")): MutableMap<String, Any?> =
+        spec.apply {
+            section("hero")["show"] = show
+            section("hero")["wideArtwork"] = HERO_WIDE.asset().apply { put("focus", mutableMapOf("x" to 0.7, "y" to 0.4)) }
+        }
+
     fun withHeroAnimation(spec: MutableMap<String, Any?> = spec(), lottie: FixtureFile = HERO_LOTTIE, loops: Double = 2.0): MutableMap<String, Any?> =
         spec.apply { section("hero")["animation"] = mutableMapOf("lottie" to lottie.asset(), "loops" to loops) }
 

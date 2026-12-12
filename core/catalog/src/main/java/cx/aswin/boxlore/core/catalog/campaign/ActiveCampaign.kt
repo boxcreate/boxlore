@@ -19,7 +19,7 @@ data class ActiveCampaign(
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
-        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation) + pill?.files.orEmpty()
+        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation, hero?.wideArtwork) + pill?.files.orEmpty()
 
     /** A still and, when the art check kept it, its Lottie; a dark version of both when the payload has one. */
     data class PillFiles(val still: File, val lottie: File?, val darkStill: File?, val darkLottie: File?) {
@@ -73,6 +73,11 @@ data class ActiveCampaign(
         val animation: File? = null,
         /** How many times [animation] plays, 1 to 3. */
         val loops: Int = 1,
+        /** The parts drawn over the art; the words are read aloud whether drawn or not. */
+        val show: Set<CampaignHeroPart> = CampaignHeroPart.ALL,
+        /** Art for wide cards, when the payload has one and it is stored. */
+        val wideArtwork: File? = null,
+        val wideFocus: CampaignFocus = CampaignFocus.CENTER,
     )
 
     companion object {
@@ -98,6 +103,10 @@ data class ActiveCampaign(
                         // A missing or unchecked animation draws the still; it never hides the hero.
                         animation = hero.animation?.takeIf { record.heroArt == CampaignArtCheck.FULL }?.let { fileFor(it.lottie) },
                         loops = hero.animation?.loops ?: 1,
+                        show = hero.show,
+                        // Wide art is optional: a missing file leaves the main artwork in every card.
+                        wideArtwork = hero.wideArtwork?.let(fileFor),
+                        wideFocus = hero.wideFocus,
                     )
                 }
             return ActiveCampaign(

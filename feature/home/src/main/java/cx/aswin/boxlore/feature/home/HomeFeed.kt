@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeContentPadding
@@ -334,6 +335,7 @@ private fun LazyStaggeredGridScope.smartHeroItem(
                         Modifier.padding(bottom = if (marqueeTopInset != null) 0.dp else cx.aswin.boxlore.feature.home.components.HeroIndicatorStrip),
                         // Before the items load, no Resume card is known, so the slide's skeleton goes first.
                         promoAt = promo?.let { HeroPages.promoSlot(content.heroItems.list, it.ui.position, it.ui.atEnd) },
+                        promoParts = promo?.ui?.drawn ?: CampaignHeroPart.ALL,
                     )
                 },
             ) {

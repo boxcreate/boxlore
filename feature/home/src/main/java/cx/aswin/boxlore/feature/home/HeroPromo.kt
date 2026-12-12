@@ -14,15 +14,16 @@ import androidx.compose.ui.platform.LocalResources
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 
 /**
- * The campaign slide in the Home hero, all from the campaign's payload: its artwork (no words drawn
- * in it), already decoded with its colours, label, title, optional body, call to action and colour
- * seed. It changes only at a presentation boundary, like the campaign it comes from.
+ * The campaign slide in the Home hero, all from the campaign's payload: its artwork, already decoded
+ * with its colours, label, title, optional body, call to action, colour seed and the parts it draws
+ * ([show]). It changes only at a presentation boundary, like the campaign it comes from.
  */
 @Immutable
 data class HeroPromoUi(
@@ -45,7 +46,22 @@ data class HeroPromoUi(
     val atEnd: Boolean = false,
     /** Where the slide's × sends it; null draws no × (it would change nothing). */
     val closesTo: CampaignHeroOutcome? = null,
+    /** The parts the payload draws over the art; screen readers hear [label], [title] and [body] whether drawn or not. */
+    val show: Set<CampaignHeroPart> = CampaignHeroPart.ALL,
+    /** Where [HeroPromoArt.wide]'s subject sits, 0 to 1 across and down. */
+    val wideFocusX: Float = 0.5f,
+    val wideFocusY: Float = 0.5f,
 ) {
+    /** The parts drawn: [show], less a body the payload doesn't have. */
+    val drawn: Set<CampaignHeroPart> get() = if (body.isNullOrBlank()) show - CampaignHeroPart.BODY else show
+
+    /** The words screen readers hear for the slide, in reading order. */
+    val spokenWords: List<String> get() = listOfNotNull(label, title, body?.takeIf { it.isNotBlank() })
+
+    /** Whether a word screen readers hear is not drawn, so the card names all of them itself. */
+    val hidesWords: Boolean
+        get() = drawn.let { parts -> CampaignHeroPart.LABEL !in parts || CampaignHeroPart.TITLE !in parts || (!body.isNullOrBlank() && CampaignHeroPart.BODY !in parts) }
+
     companion object {
         /**
          * The hero slide of [campaign] drawn with [art] where [presence] puts it, or null when it has no
@@ -70,6 +86,9 @@ data class HeroPromoUi(
                 loops = hero.loops,
                 atEnd = shown?.hero == CampaignHeroOutcome.END,
                 closesTo = shown?.heroOnClose?.takeIf { it != shown.hero },
+                show = hero.show,
+                wideFocusX = hero.wideFocus.x.toFloat(),
+                wideFocusY = hero.wideFocus.y.toFloat(),
             )
         }
     }
@@ -132,12 +151,13 @@ internal fun rememberHeroPromo(campaign: ActiveCampaign?, presence: CampaignPres
 private fun rememberHeroPromoArt(campaign: ActiveCampaign?, key: String?): HeroPromoArt? {
     val file = campaign?.hero?.artwork
     val animation = campaign?.hero?.animation
+    val wide = campaign?.hero?.wideArtwork
     // The largest card (Marquee's, across a phone's whole width and most of its height) is never longer than the display.
     val metrics = LocalResources.current.displayMetrics
     val cardSide = maxOf(metrics.widthPixels, metrics.heightPixels)
     var art by remember(key) { mutableStateOf(key?.let(HeroPromoArtCache::get)) }
     LaunchedEffect(key) {
-        if (key != null && file != null && art == null) art = HeroPromoArtCache.load(key, file, cardSide, animation)
+        if (key != null && file != null && art == null) art = HeroPromoArtCache.load(key, file, cardSide, animation, wide)
     }
     return art
 }
