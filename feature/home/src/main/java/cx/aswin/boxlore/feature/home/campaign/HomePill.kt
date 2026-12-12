@@ -123,7 +123,7 @@ internal object HomePillArtCache {
      * [pill]'s art for [key], decoded off the main thread the first time. Its animated WebPs are decoded
      * no taller than the pill's 72dp at [density], the most any window draws its art.
      */
-    suspend fun load(key: String, pill: ActiveCampaign.Pill, density: Float, webps: AnimatedWebpDecoder = PlatformWebpDecoder): HomePillArt? {
+    suspend fun load(key: String, pill: ActiveCampaign.Pill, density: Float, webps: AnimatedWebpDecoder = platformWebpDecoder): HomePillArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
         val art = withContext(Dispatchers.Default) { decode(pill, ceil(CampaignPillFit.HEIGHT * density).toInt(), webps) }
         last = Entry(key, art)

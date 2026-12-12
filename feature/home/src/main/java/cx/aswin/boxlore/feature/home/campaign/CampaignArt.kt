@@ -57,7 +57,7 @@ object CampaignArtFiles : CampaignLogoDecoder {
     /** The longest side a still is decoded at; the logo draws at most 160dp wide. */
     private const val MAX_STILL_PX = 1024
 
-    override suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt? = decode(campaign, Resources.getSystem().displayMetrics.density, PlatformWebpDecoder)
+    override suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt? = decode(campaign, Resources.getSystem().displayMetrics.density, platformWebpDecoder)
 
     /** [campaign]'s logo art, its animated WebPs decoded by [webps] no taller than the logo draws at [density]. */
     internal fun decode(campaign: ActiveCampaign, density: Float, webps: AnimatedWebpDecoder): CampaignLogoArt? {

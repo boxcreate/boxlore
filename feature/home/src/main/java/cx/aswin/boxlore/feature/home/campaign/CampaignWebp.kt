@@ -58,7 +58,7 @@ class CampaignWebpMotion(drawable: Drawable, override val loopMs: Long) : Campai
 
 /**
  * Decodes an animated WebP into a drawable that plays it: the platform's [ImageDecoder] in the app
- * ([PlatformWebpDecoder]); tests pass their own, since Robolectric can't decode animated WebP.
+ * ([platformWebpDecoder]); tests pass their own, since Robolectric can't decode animated WebP.
  */
 internal fun interface AnimatedWebpDecoder {
     /**
@@ -69,16 +69,15 @@ internal fun interface AnimatedWebpDecoder {
 }
 
 /** Android's own decoder: an [AnimatedImageDrawable] at the size asked, its repeat count set from the loops. */
-internal object PlatformWebpDecoder : AnimatedWebpDecoder {
-    override fun decode(file: File, width: Int, height: Int, loops: Int): Drawable? {
+internal val platformWebpDecoder =
+    AnimatedWebpDecoder { file, width, height, loops ->
         val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { decoder, _, _ ->
             decoder.setTargetSize(width, height)
             // Compose can draw into a software canvas (a captured layer), which can't take hardware memory.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-        return (drawable as? AnimatedImageDrawable)?.apply { repeatCount = loops - 1 }
+        (drawable as? AnimatedImageDrawable)?.apply { repeatCount = loops - 1 }
     }
-}
 
 /** Reads a campaign's animated WebP for drawing: its container read again ([CampaignWebpRules]), then decoded no larger than it is drawn. */
 internal object CampaignWebpFiles {

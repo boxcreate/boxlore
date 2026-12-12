@@ -19,7 +19,7 @@ import cx.aswin.boxlore.feature.home.campaign.CampaignMotion
 import cx.aswin.boxlore.feature.home.campaign.CampaignPictureLimits
 import cx.aswin.boxlore.feature.home.campaign.CampaignWebpFiles
 import cx.aswin.boxlore.feature.home.campaign.CampaignWebpMotion
-import cx.aswin.boxlore.feature.home.campaign.PlatformWebpDecoder
+import cx.aswin.boxlore.feature.home.campaign.platformWebpDecoder
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 import java.io.File
 import kotlin.math.abs
@@ -83,7 +83,7 @@ internal object HeroPromoArtCache {
 }
 
 /** The hero's animated WebP [file] (none when null), to play [loops] times, and the [decoder] that decodes it (tests replace it). */
-internal class HeroPromoWebp(val file: File?, val loops: Int = 1, val decoder: AnimatedWebpDecoder = PlatformWebpDecoder)
+internal class HeroPromoWebp(val file: File?, val loops: Int = 1, val decoder: AnimatedWebpDecoder = platformWebpDecoder)
 
 /**
  * [file] decoded so its shorter side is at most [cardSidePx] and its longer side at most
