@@ -184,7 +184,7 @@ internal fun TabletAppShell(
             modifier = keyboardModifier,
             primary = {
                 val playerOverPrimary = navigation.immersive || (!window.usesTabletLayout && presentation?.expanded == true)
-                CompositionLocalProvider(LocalHomeCovered provides primaryCovered(geometry, overlayOverPrimary, playerOverPrimary), content = content.primary)
+                CompositionLocalProvider(LocalHomeCovered provides (LocalHomeCovered.current || primaryCovered(geometry, overlayOverPrimary, playerOverPrimary)), content = content.primary)
             },
             rail = {
                 if (geometry.railVisible) {
