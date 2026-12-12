@@ -1,9 +1,11 @@
 package cx.aswin.boxlore.feature.home
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.airbnb.lottie.LottieDrawable
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFocus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
@@ -62,6 +64,18 @@ class HeroPromoArtTest {
         assertNull("and draws the still", broken?.animation)
         assertTrue(sameShape(1920, 1080, 1919, 1080))
         assertFalse(sameShape(1920, 1080, 1080, 1080))
+
+        // Compose's LottieAnimation has no callback to decode a picture while drawing, so the file's pictures are decoded as it is read.
+        val pictured = decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = lottie(160, 90, picture = pngUri(16, 9, GREEN)))?.animation
+        assertNotNull("an animation carrying a picture plays", pictured)
+        val frame = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+        LottieDrawable().apply {
+            setComposition(pictured!!)
+            setBounds(0, 0, 160, 90)
+        }.draw(Canvas(frame))
+        assertEquals("and draws its picture", GREEN, frame.getPixel(10, 10))
+        val undecodable = lottie(160, 90, picture = "data:image/png;base64,AAAA")
+        assertNull("a picture that doesn't decode leaves the still", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = undecodable)?.animation)
     }
 
     @Test fun `Home's slide waits for its art, comes back drawn at once, and stays out when the art fails`() {
@@ -147,8 +161,17 @@ class HeroPromoArtTest {
         pageTitle = "Cricket season",
     )
 
-    private fun lottie(width: Int, height: Int): File = temp.newFile().apply {
-        writeText("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":$width,"h":$height,"layers":[]}""")
+    /** A Lottie canvas of [width] x [height]; with [picture] (a data URI), one image layer draws it over the whole canvas. */
+    private fun lottie(width: Int, height: Int, picture: String? = null): File = temp.newFile().apply {
+        val assets = picture?.let { """"assets":[{"id":"image_0","w":$width,"h":$height,"u":"","p":"$it","e":1}],""" }.orEmpty()
+        val transform = """{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[0,0,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}}"""
+        val layers = picture?.let { """[{"ddd":0,"ind":1,"ty":2,"refId":"image_0","ks":$transform,"ip":0,"op":30,"st":0}]""" } ?: "[]"
+        writeText("""{"v":"5.7.4","fr":30,"ip":0,"op":30,"w":$width,"h":$height,$assets"layers":$layers}""")
+    }
+
+    private fun pngUri(width: Int, height: Int, colour: Int): String {
+        val bytes = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(colour) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(bytes.toByteArray())
     }
 
     private fun png(width: Int, height: Int, colour: Int): File {

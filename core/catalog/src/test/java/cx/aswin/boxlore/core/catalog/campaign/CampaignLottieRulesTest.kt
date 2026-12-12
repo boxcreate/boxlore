@@ -118,10 +118,25 @@ class CampaignLottieRulesTest {
         // Lottie builds a precomp again for every reference: a loop overflows the stack and a doubling chain exhausts memory.
         assertFalse(accepts(withPrecomps(precompLayer("self"), precomp("self", "self"))), "a precomp that holds itself")
         assertFalse(accepts(withPrecomps(precompLayer("a"), precomp("a", "b", "b"), precomp("b"))), "a chain that doubles")
-        assertFalse(accepts(withPrecomps(precompLayer("a", JsonPrimitive("0")), precomp("a"))), "a quoted precomp type, as Lottie reads it")
+        // Lottie reads a quoted type as any whole number: "0", and also "0.0", " 0" or "0e0".
+        for (type in listOf("0", "0.0", " 0", "0e0")) {
+            val quoted = layer { put("ty", JsonPrimitive(type)) }
+            assertFalse(accepts(quoted), "a precomp typed \"$type\", as Lottie reads it")
+            assertTrue(CampaignLottieRules.hasPrecomps(quoted.toString()), "a precomp typed \"$type\"")
+        }
         assertFalse(accepts(layer { put("ty", JsonPrimitive("5")) }), "a quoted text layer")
+        // An asset that holds layers is a precomp, even when no layer draws it.
+        val unused = with("assets" to buildJsonArray { add(precomp("unused")) })
+        assertFalse(accepts(unused), "an unused precomp")
+        assertTrue(CampaignLottieRules.hasPrecomps(unused.toString()), "an unused precomp")
         assertTrue(CampaignLottieRules.hasPrecomps(withPrecomps(precompLayer("a"), precomp("a")).toString()))
         assertFalse(CampaignLottieRules.hasPrecomps(good.toString()))
+        // Lottie reads every copy of a repeated key where these rules would keep the last, so a key written twice, even escaped, leaves the still.
+        for (key in listOf("layers", "l\\u0061yers")) {
+            val repeated = good.toString().replaceFirst("{", """{"$key":[${precompLayer("self")}],""")
+            assertFalse(CampaignLottieRules.accepts(repeated, CampaignLottieRules.MAX_HERO_CANVAS_PX), "a precomp behind a repeated \"$key\"")
+            assertTrue(CampaignLottieRules.hasPrecomps(repeated), "a precomp behind a repeated \"$key\"")
+        }
     }
 
     @Test
@@ -131,6 +146,65 @@ class CampaignLottieRulesTest {
             put("layers", buildJsonArray { add(buildJsonObject { put("ty", 5) }) })
         }
         assertFalse(accepts(with("assets" to buildJsonArray { add(precomp) })))
+    }
+
+    @Test
+    fun theHeroAndThePillArtMayCarryPicturesEmbeddedInTheFileWithinTheirSizes() {
+        /** An image asset; [extra] replaces or adds keys. */
+        fun picture(width: Int = 1920, height: Int = 1080, source: String = "data:image/png;base64,iVBORw0KGgo=", extra: Map<String, JsonElement> = emptyMap()) =
+            JsonObject(
+                mapOf("id" to JsonPrimitive("image_$width"), "w" to JsonPrimitive(width), "h" to JsonPrimitive(height), "u" to JsonPrimitive(""), "p" to JsonPrimitive(source), "e" to JsonPrimitive(1)) +
+                    extra,
+            )
+
+        /** The hero's check of [good] drawing [pictures] in an image layer. */
+        fun hero(vararg pictures: JsonObject): CampaignArtCheck {
+            val imageLayer = layer {
+                put("ty", JsonPrimitive(2))
+                put("refId", JsonPrimitive("image_1920"))
+            }
+            val file = File(dir, "pictured.json").apply { writeText(JsonObject(imageLayer + ("assets" to JsonArray(pictures.toList()))).toString()) }
+            return CampaignLottieRules.checkHero(file)
+        }
+        val full = CampaignArtCheck.FULL
+        val still = CampaignArtCheck.STILL_ONLY
+        val max = CampaignLottieRules.MAX_PICTURE_SIDE_PX
+        val cases = mapOf(
+            "a PNG" to (hero(picture()) to full),
+            "a JPEG without u or e" to (hero(JsonObject(picture(source = "data:image/jpeg;base64,/9j/") - "u" - "e")) to full),
+            "a WebP" to (hero(picture(source = "data:image/webp;base64,UklGRg==")) to full),
+            "pictures declaring 2048 x 2048 in all" to (hero(picture(max, max / 2), picture(max - 1, max / 2), picture(1, max / 2)) to full),
+            "more than that" to (hero(picture(max, max / 2), picture(max, max / 2), picture(1, 1)) to still),
+            "a side over 2048" to (hero(picture(max + 1, 10)) to still),
+            "no size" to (hero(picture(0, 10)) to still),
+            "a picture named by file" to (hero(picture(source = "img_0.png", extra = mapOf("u" to JsonPrimitive("images/"), "e" to JsonPrimitive(0)))) to still),
+            "a folder" to (hero(picture(extra = mapOf("u" to JsonPrimitive("images/")))) to still),
+            "not flagged embedded" to (hero(picture(extra = mapOf("e" to JsonPrimitive(0)))) to still),
+            "a GIF" to (hero(picture(source = "data:image/gif;base64,R0lGODlh")) to still),
+            "an SVG" to (hero(picture(source = "data:image/svg+xml;base64,PHN2Zz4=")) to still),
+            "data that doesn't decode" to (hero(picture(source = "data:image/png;base64,%%%")) to still),
+        )
+        assertEquals(cases.mapValues { it.value.second }, cases.mapValues { it.value.first })
+
+        // The pill's art animations may carry pictures; its thumbnail's stay shapes only.
+        val pictured = JsonObject(
+            Json.parseToJsonElement(CampaignFixtures.PILL_LOTTIE_JSON).jsonObject + ("assets" to buildJsonArray { add(picture(1500, 300)) }),
+        ).toString()
+        val spec = CampaignFixtures.valid(CampaignFixtures.withPill()).spec.pill!!
+        val thumbnail = CampaignFixtures.file("thumb-motion")
+        val withThumbnail = spec.copy(thumbnail = spec.thumbnail!!.copy(light = spec.thumbnail!!.light.copy(lottie = CampaignAsset(thumbnail.url, thumbnail.sha256, 1, CampaignAssetKind.LOTTIE))))
+        fun pill(thumbnailJson: String) = CampaignLottieRules.checkPill(
+            withThumbnail,
+            mapOf(
+                CampaignFixtures.PILL_LOTTIE.sha256 to File(dir, "art.json").apply { writeText(pictured) },
+                thumbnail.sha256 to File(dir, "thumb.json").apply { writeText(thumbnailJson) },
+            ),
+        )
+        val square = CampaignFixtures.PILL_LOTTIE_JSON.replace("\"w\":1500", "\"w\":300")
+        assertEquals(
+            listOf(full, still),
+            listOf(pill(square), pill(JsonObject(Json.parseToJsonElement(square).jsonObject + ("assets" to buildJsonArray { add(picture(300, 300)) })).toString())),
+        )
     }
 
     @Test
