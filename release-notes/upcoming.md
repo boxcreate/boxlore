@@ -48,3 +48,4 @@ Announcement title:
 - A screen opened from a notification now goes Back to where you were, tapping Home or Library afterwards shows that tab again, and reopening boxlore from Recents no longer opens the screen a second time.
 - When Google Play can't install a boxlore update right now, App updates now says so and offers to open Google Play, instead of saying the update needs a newer Android version.
 - When your connection drops, for example in airplane mode, boxlore now always notices: Downloads shows that you're offline, and what you changed while offline syncs as soon as you're back online.
+- On a phone turned sideways, the floating navigation bar no longer leaves a blurred patch on the page beside it.

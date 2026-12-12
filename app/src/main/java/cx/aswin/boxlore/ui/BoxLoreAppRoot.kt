@@ -771,7 +771,8 @@ fun BoxLoreAppRoot(
                     null
                 }
                 val navigationBackground = navigationColors?.background ?: MaterialTheme.colorScheme.surface
-                val showNavigationBlur = !windowLayout.usesTabletLayout && FloatingNavigationBlur.shows(navigationStyle, showBottomNav, navigationBlurLevel)
+                val showNavigationBlur = !windowLayout.usesTabletLayout &&
+                    FloatingNavigationBlur.shows(navigationStyle, showBottomNav, navigationBlurLevel, barSpansWindow = phoneFloatingChromeSpansWindow(maxWidth))
                 val navigationBlur = remember { HazeState() }
                 Scaffold(
                     containerColor = navigationBackground,
