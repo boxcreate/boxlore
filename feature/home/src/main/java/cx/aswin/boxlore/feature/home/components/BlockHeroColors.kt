@@ -17,7 +17,6 @@ import cx.aswin.boxlore.core.designsystem.theme.LocalSurfaceStyle
 import cx.aswin.boxlore.core.designsystem.theme.artworkColorScheme
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.prefs.HeroCoverShade
-import cx.aswin.boxlore.feature.home.HeroPromoUi
 
 /**
  * Block's card colours for the listener's [mode] ([HeroCoverShade]): the app theme as it is (what
@@ -58,13 +57,6 @@ internal val BlockDarkColors: ColorScheme = darkColorScheme(
 internal fun BlockHeroColors(imageUrl: String?, content: @Composable () -> Unit) {
     val mode = HeroCoverShade.forStyle(HeroCardStyle.BLOCK, LocalHeroCoverShade.current)
     BlockPaletteColors(mode, rememberHeroArtworkPalette(imageUrl, mode), content)
-}
-
-/** [BlockHeroColors] for the campaign slide: its seed, or its artwork's colours ([promoPalette]). */
-@Composable
-internal fun PromoBlockColors(promo: HeroPromoUi, content: @Composable () -> Unit) {
-    val mode = HeroCoverShade.forStyle(HeroCardStyle.BLOCK, LocalHeroCoverShade.current)
-    BlockPaletteColors(mode, promoPalette(promo, mode), content)
 }
 
 @Composable

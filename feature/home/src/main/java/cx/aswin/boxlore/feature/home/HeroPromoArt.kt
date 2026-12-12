@@ -34,7 +34,15 @@ import kotlinx.coroutines.withContext
  * it, plays over it: an animated WebP ([webp]) or a Lottie ([animation]); null draws the still only.
  */
 @Immutable
-class HeroPromoArt(val image: ImageBitmap, val palette: ArtworkPalette?, val animation: LottieComposition? = null, val webp: CampaignWebpMotion? = null) {
+class HeroPromoArt(
+    val image: ImageBitmap,
+    val palette: ArtworkPalette?,
+    val animation: LottieComposition? = null,
+    val webp: CampaignWebpMotion? = null,
+    /** The payload's art for wide cards, decoded alongside; a still only. */
+    val wide: ImageBitmap? = null,
+    val widePalette: ArtworkPalette? = null,
+) {
     val motion: CampaignMotion? = webp ?: animation?.let(CampaignMotion::Lottie)
 }
 
@@ -56,7 +64,8 @@ internal object HeroPromoArtCache {
     }
 
     /** The cache key for [campaign]'s hero art and animation, or null when it has none. */
-    fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}|${it.animatedWebp?.path}" }
+    fun keyOf(campaign: ActiveCampaign): String? =
+        campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}|${it.animatedWebp?.path}|${it.wideArtwork?.path}" }
 
     /**
      * Whether [key]'s art is still to be decoded: the slide is coming, not gone (after the app's process
@@ -72,11 +81,18 @@ internal object HeroPromoArtCache {
 
     /**
      * The art for [key], decoding [file] with its [animation] (a Lottie) or [webp] (an animated WebP
-     * playing [loops] times) off the main thread the first time; null when the art fails.
+     * playing [loops] times), and [wide], off the main thread the first time; null when the art fails.
+     * Wide art that fails leaves the main art in every card.
      */
-    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null, webp: File? = null, loops: Int = 1): HeroPromoArt? {
+    @Suppress("LongParameterList")
+    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null, webp: File? = null, loops: Int = 1, wide: File? = null): HeroPromoArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
-        val art = withContext(Dispatchers.Default) { decodeHeroPromoArt(file, cardSidePx, animation, HeroPromoWebp(webp, loops)) }
+        val art = withContext(Dispatchers.Default) {
+            decodeHeroPromoArt(file, cardSidePx, animation, HeroPromoWebp(webp, loops))?.let { main ->
+                val wideArt = wide?.let { decodeHeroPromoArt(it, cardSidePx) } ?: return@let main
+                HeroPromoArt(main.image, main.palette, main.animation, main.webp, wideArt.image, wideArt.palette)
+            }
+        }
         last = Entry(key, art)
         return art
     }

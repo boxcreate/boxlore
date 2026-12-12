@@ -470,6 +470,17 @@ class CampaignRepositoryTest {
     }
 
     @Test
+    fun theHeroCarriesItsPartsAndItsStoredWideArtToHome() = runTest {
+        val repository = repository()
+        repository.armAndShow(CampaignFixtures.withHeroParts())
+        val hero = requireNotNull(repository.activeCampaign.value?.hero)
+        assertEquals(setOf(CampaignHeroPart.TITLE, CampaignHeroPart.BUTTON), hero.show)
+        assertEquals(CampaignFixtures.HERO_WIDE.bytes.toList(), hero.wideArtwork?.readBytes()?.toList())
+        assertEquals(CampaignFocus(0.7, 0.4), hero.wideFocus)
+        assertEquals("Podcasts for cricket season", hero.title, "words that aren't drawn are still there to read aloud")
+    }
+
+    @Test
     fun theHeroAnimationHasItsOwnCheckAndBreakingItKeepsTheHeroStillWithoutRefusingTheSpec() = runTest {
         val repository = repository()
         repository.armAndShow(withHeroAnimation())

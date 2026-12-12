@@ -10,6 +10,7 @@ import com.airbnb.lottie.LottieDrawable
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFocus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
@@ -79,6 +80,32 @@ class HeroPromoArtTest {
         assertEquals("and draws its picture", GREEN, frame.getPixel(10, 10))
         val undecodable = lottie(160, 90, picture = "data:image/png;base64,AAAA")
         assertNull("a picture that doesn't decode leaves the still", decodeHeroPromoArt(wide, cardSidePx = 100, animationFile = undecodable)?.animation)
+    }
+
+    @Test fun `wide art decodes with the main art, which keeps its animation, and a wide file that fails leaves the main art`() {
+        val main = png(80, 100, GREEN)
+        val wide = png(200, 100, GREEN)
+        val both = runBlocking { HeroPromoArtCache.load("wide-ok", main, cardSidePx = 100, animation = lottie(80, 100), wide = wide) }
+        assertNotNull(both?.wide)
+        assertEquals("the wide art keeps its shape", 2f, both!!.wide!!.width.toFloat() / both.wide!!.height, 0.05f)
+        assertEquals("its tone is read with it", GREEN, both.widePalette?.average)
+        assertNotNull("the main art keeps its animation", both.animation)
+
+        val brokenWide = temp.newFile("broken-wide.webp").apply { writeText("not an image") }
+        val fallback = runBlocking { HeroPromoArtCache.load("wide-broken", main, cardSidePx = 100, animation = lottie(80, 100), wide = brokenWide) }
+        assertNotNull("a broken wide file never hides the slide", fallback)
+        assertNull("the main art draws in every card", fallback?.wide)
+        assertNotNull(fallback?.animation)
+        val missing = runBlocking { HeroPromoArtCache.load("wide-missing", main, cardSidePx = 100, wide = File(temp.root, "gone.webp")) }
+        assertNull(missing?.wide)
+
+        val plain = campaign("good", main)
+        val withWide = plain.copy(hero = plain.hero!!.copy(wideArtwork = wide, wideFocus = CampaignFocus(0.7, 0.4), show = setOf(CampaignHeroPart.TITLE)))
+        assertNotEquals("new wide art is new art", HeroPromoArtCache.keyOf(plain), HeroPromoArtCache.keyOf(withWide))
+        val slide = HeroPromoUi.from(withWide, both)!!
+        assertEquals(setOf(CampaignHeroPart.TITLE), slide.show)
+        assertEquals(0.7f, slide.wideFocusX, 0.001f)
+        assertEquals(0.4f, slide.wideFocusY, 0.001f)
     }
 
     @Test fun `an animated WebP of the art's shape decodes no larger than the card draws it, and any other or a failed decode leaves the still`() {

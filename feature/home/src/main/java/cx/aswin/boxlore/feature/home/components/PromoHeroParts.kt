@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.feature.home.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkShade
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
@@ -54,12 +52,13 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 
 /**
- * The campaign slide's parts, shared by every hero style: the artwork cropped around its focus, the
- * label, title and body the payload gives, one call-to-action pill and the slide's colours. The app
- * adds no words of its own.
+ * The campaign slide's parts: the artwork cropped around its focus, the label, title and body the
+ * payload gives, one call-to-action pill, the scrim and the slide's colours; the payload says which
+ * are drawn. The app adds no words of its own.
  */
 internal object PromoTags {
     const val ARTWORK = "home_hero_promo_artwork"
+    const val WIDE_ARTWORK = "home_hero_promo_wide_artwork"
     const val ANIMATION = "home_hero_promo_animation"
     const val LABEL = "home_hero_promo_label"
     const val TITLE = "home_hero_promo_title"
@@ -83,34 +82,6 @@ internal fun Modifier.promoAction(promo: HeroPromoUi, onOpen: () -> Unit): Modif
     }
 }
 
-/** Crops that keep [HeroPromoUi.focusX] and [HeroPromoUi.focusY] in view: 0 shows the start or top edge, 1 the end or bottom. */
-internal fun promoAlignment(focusX: Float, focusY: Float): Alignment =
-    BiasAlignment(horizontalBias = focusX.coerceIn(0f, 1f) * 2f - 1f, verticalBias = focusY.coerceIn(0f, 1f) * 2f - 1f)
-
-/**
- * The slide's artwork, cropped around its focus. It is already decoded ([HeroPromoUi.art]), so it
- * draws on the card's first frame, and it keeps its own colours in every style. When the art has an
- * animation and the hero around it says when it may play ([LocalPromoMotionCue]), the animation
- * plays over it once, cropped the same way ([PromoAnimatedArtwork]), and the words stay above it.
- */
-@Composable
-internal fun PromoArtwork(promo: HeroPromoUi, modifier: Modifier = Modifier) {
-    val alignment = remember(promo.focusX, promo.focusY) { promoAlignment(promo.focusX, promo.focusY) }
-    val motion = promo.art.motion
-    val cue = LocalPromoMotionCue.current
-    if (motion != null && cue != null) {
-        PromoAnimatedArtwork(promo, motion, cue, alignment, modifier)
-        return
-    }
-    Image(
-        bitmap = promo.art.image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alignment = alignment,
-        modifier = modifier.testTag(PromoTags.ARTWORK),
-    )
-}
-
 /**
  * The palette the slide's colours come from: its [seed] when the payload gives one, otherwise the
  * artwork's own colours ([artwork]).
@@ -125,34 +96,46 @@ internal fun promoPalette(seed: Int?, artwork: ArtworkPalette?): ArtworkPalette?
 internal fun promoPalette(promo: HeroPromoUi, mode: String): ArtworkPalette? =
     promoPalette(promo.seed, promo.art.palette.takeIf { mode == HeroCoverShade.ARTWORK })
 
-/** The slide's shade, as podcast cards take theirs ([coverShade]) from the listener's colour choice. */
+/**
+ * The slide's shade: the payload's seed in every hero colour choice, since it is the campaign's own
+ * colour; without one, the listener's choice, as podcast cards take theirs ([coverShade]).
+ */
 @Composable
 internal fun rememberPromoShade(promo: HeroPromoUi): ArtworkShade {
     val mode = HeroCoverShade.sanitize(LocalHeroCoverShade.current)
     val primary = MaterialTheme.colorScheme.primary
-    return remember(promo, mode, primary) { coverShade(mode, promoPalette(promo, mode), primary) }
+    return remember(promo, mode, primary) { promoShade(promo, mode, primary) }
 }
 
+/** [rememberPromoShade]'s choice: the seed's shade when the payload has one, otherwise [coverShade] for [mode]. */
+internal fun promoShade(promo: HeroPromoUi, mode: String, primary: Color): ArtworkShade =
+    promo.seed?.let { ArtworkShade.fromColor(Color(it or OpaqueAlpha)) } ?: coverShade(mode, promoPalette(promo, mode), primary)
+
 /**
- * The slide's words: its label, the title in the hero's title type and the optional body. A [short]
- * card keeps the title to two lines and drops the body.
+ * The slide's words the payload draws ([HeroPromoUi.drawn]): its label, the title in the hero's title
+ * type and the body. A [short] card keeps the title to two lines and drops the body.
  */
 @Composable
 internal fun PromoWords(promo: HeroPromoUi, content: Color, softContent: Color, modifier: Modifier = Modifier, short: Boolean = false, titleStyle: TextStyle = heroTitleStyle()) {
+    val parts = promo.drawn
+    val label = CampaignHeroPart.LABEL in parts
+    val title = CampaignHeroPart.TITLE in parts
     Column(modifier.heroPeekFade(heroPeekContent())) {
-        PromoLabel(promo.label, softContent)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            promo.title,
-            style = titleStyle,
-            color = content,
-            maxLines = if (short) 2 else 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().testTag(PromoTags.TITLE).semantics { heading() },
-        )
-        val body = promo.body?.takeIf { it.isNotBlank() && !short }
+        if (label) PromoLabel(promo.label, softContent)
+        if (title) {
+            if (label) Spacer(Modifier.height(8.dp))
+            Text(
+                promo.title,
+                style = titleStyle,
+                color = content,
+                maxLines = if (short) 2 else 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().testTag(PromoTags.TITLE).semantics { heading() },
+            )
+        }
+        val body = promo.body?.takeIf { CampaignHeroPart.BODY in parts && !short }
         if (body != null) {
-            Spacer(Modifier.height(6.dp))
+            if (label || title) Spacer(Modifier.height(6.dp))
             Text(
                 body,
                 style = MaterialTheme.typography.bodyMedium,

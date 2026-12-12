@@ -21,7 +21,7 @@ data class ActiveCampaign(
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
-        get() = logo?.files.orEmpty() + listOfNotNull(hero?.artwork, hero?.animation, hero?.animatedWebp) + pill?.files.orEmpty()
+        get() = logo?.files.orEmpty() + listOfNotNull(hero?.artwork, hero?.animation, hero?.animatedWebp, hero?.wideArtwork) + pill?.files.orEmpty()
 
     /**
      * A still and, when the art check kept it, its animation (a Lottie or an animated WebP); a dark
@@ -92,6 +92,11 @@ data class ActiveCampaign(
         val loops: Int = 1,
         /** The animated WebP to play over [artwork] in place of a Lottie; null as [animation] is. */
         val animatedWebp: File? = null,
+        /** The parts drawn over the art; the words are read aloud whether drawn or not. */
+        val show: Set<CampaignHeroPart> = CampaignHeroPart.ALL,
+        /** Art for wide cards, when the payload has one and it is stored. */
+        val wideArtwork: File? = null,
+        val wideFocus: CampaignFocus = CampaignFocus.CENTER,
     )
 
     companion object {
@@ -119,6 +124,10 @@ data class ActiveCampaign(
                         animation = heroAnimation?.lottie?.let(fileFor),
                         loops = hero.animation?.loops ?: 1,
                         animatedWebp = heroAnimation?.animatedWebp?.let(fileFor),
+                        show = hero.show,
+                        // Wide art is optional: a missing file leaves the main artwork in every card.
+                        wideArtwork = hero.wideArtwork?.let(fileFor),
+                        wideFocus = hero.wideFocus,
                     )
                 }
             return ActiveCampaign(

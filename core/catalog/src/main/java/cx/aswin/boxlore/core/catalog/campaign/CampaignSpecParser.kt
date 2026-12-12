@@ -11,7 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * The strict schema 1 reader. Any broken rule rejects the whole spec, never part of it: text over its
  * limit is refused, never shortened. Unknown keys are ignored and unknown enum values take their
  * fallback (presentation: full screen; opensIn: the app; tint: the still with the theme tint; hero
- * position: first; entries: dropped); the hero's rules and the pill's layout have none ([CampaignPillParser]).
+ * position: first; entries and hero `show` parts: dropped); the hero's rules and the pill's layout have
+ * none ([CampaignPillParser]).
  * Sections for entries the spec doesn't list are not read; the pill is also read when a hero rule
  * turns the hero into it. An `animatedWebp` beside a `lottie` (logo, hero animation, pill art) is the
  * one this build keeps; older builds ignore it, so a payload for them needs the `lottie` or a
@@ -151,6 +152,7 @@ object CampaignSpecParser {
 
     private fun hero(source: JsonObject, id: String): CampaignHero {
         val artworkSource = source.obj("artwork")
+        val wideSource = source.optObj("wideArtwork")
         val positionRaw = source.optString("position")
         return CampaignHero(
             artwork = CampaignSpecParts.asset(artworkSource, id, CampaignAssetKind.IMAGE, MAX_HERO_ART_BYTES),
@@ -163,7 +165,19 @@ object CampaignSpecParser {
             position = CampaignHeroPosition.entries.firstOrNull { it.wire == positionRaw } ?: CampaignHeroPosition.FIRST,
             animation = source.optObj("animation")?.let { heroAnimation(it, id) },
             rules = CampaignPillParser.heroRules(source),
+            show = heroParts(source),
+            wideArtwork = wideSource?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.IMAGE, MAX_HERO_ART_BYTES) },
+            wideFocus = CampaignSpecParts.focus(wideSource?.optObj("focus")),
         )
+    }
+
+    /** The parts named in `show` (names this build doesn't know are dropped), or every part when it is absent. */
+    private fun heroParts(source: JsonObject): Set<CampaignHeroPart> {
+        if (source.present("show") == null) return CampaignHeroPart.ALL
+        return source.array("show").mapNotNull { item ->
+            require(item is JsonPrimitive && item.isString) { "show must be part names" }
+            CampaignHeroPart.fromWire(item.content)
+        }.toSet()
     }
 
     /** `lottie`, `animatedWebp` or both (the WebP plays), and `loops` for either. */
@@ -197,7 +211,7 @@ object CampaignSpecParser {
      * files this build downloads: a Lottie left out for its animated WebP is neither fetched nor counted.
      */
     private fun checkFiles(spec: CampaignSpec) {
-        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.file) +
+        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.file, spec.hero?.wideArtwork) +
             spec.pill?.files.orEmpty()
         val bySha = all.groupBy { it.sha256 }
         require(bySha.values.all { same -> same.map { it.bytes to it.kind }.toSet().size == 1 }) { "one hash, two files" }
