@@ -21,6 +21,11 @@ data class CampaignSpec(
     val page: CampaignPage,
     /** The Home pill: read when [entries] lists it or a hero rule turns the hero into it. */
     val pill: CampaignPill? = null,
+    /**
+     * How many hours, 0 to [MAX_SPREAD_HOURS], phones spread the first download over: each phone's
+     * drawn wait is scaled by this over 12, so 0 downloads at once and absent keeps the full spread.
+     */
+    val spreadHours: Int = MAX_SPREAD_HOURS,
 ) {
     /** Every file this spec needs on the phone, each once. */
     val assets: List<CampaignAsset>
@@ -36,6 +41,11 @@ data class CampaignSpec(
                 }
                 pill?.let { addAll(it.files) }
             }.distinctBy { it.sha256 }
+
+    companion object {
+        /** The widest spread and the default: each phone waits its whole drawn delay. */
+        const val MAX_SPREAD_HOURS = 12
+    }
 }
 
 /** Where a campaign appears. [wire] is the payload's name for it. */

@@ -45,7 +45,9 @@ class CampaignSpecParserTest {
             assertEquals(0x1E6B3A, hero!!.seed)
             assertEquals(CampaignFocus(0.5, 0.45), hero!!.focus)
             assertEquals(CampaignHeroPosition.FIRST, hero!!.position)
+            assertEquals(CampaignSpec.MAX_SPREAD_HOURS, spreadHours, "absent spreadHours keeps the full spread")
         }
+        assertEquals(listOf(0, 12), listOf(0.0, 12.0).map { hours -> valid(spec().apply { put("spreadHours", hours) }).spec.spreadHours })
     }
 
     @Test
@@ -166,6 +168,11 @@ class CampaignSpecParserTest {
             { put("rev", 1.5) },
             { put("rev", "1") },
             { put("minVersionCode", 0.0) },
+            { put("spreadHours", 13.0) },
+            { put("spreadHours", -1.0) },
+            { put("spreadHours", 1.5) },
+            { put("spreadHours", "6") },
+            { put("spreadHours", null) },
             { section("logo").remove("still") },
             { section("logo")["aspectRatio"] = 1.9 },
             { section("logo")["aspectRatio"] = 8.1 },

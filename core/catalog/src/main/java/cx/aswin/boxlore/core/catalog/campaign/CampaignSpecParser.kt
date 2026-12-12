@@ -3,6 +3,7 @@ package cx.aswin.boxlore.core.catalog.campaign
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -54,6 +55,10 @@ object CampaignSpecParser {
         require(rev >= 1) { "rev must be at least 1" }
         val minVersionCode = source.optInt("minVersionCode")
         require(minVersionCode == null || minVersionCode >= 1) { "bad minVersionCode" }
+        // Absent means the full spread; unlike the other optional fields, an explicit null is broken.
+        require(source["spreadHours"] !is JsonNull) { "spreadHours must be a whole number" }
+        val spreadHours = source.optInt("spreadHours") ?: CampaignSpec.MAX_SPREAD_HOURS
+        require(spreadHours in 0..CampaignSpec.MAX_SPREAD_HOURS) { "spreadHours out of range" }
         val startsAt = instant(source.string("startsAt"))
         val endsAt = instant(source.string("endsAt"))
         val span = runCatching { Math.subtractExact(endsAt, startsAt) }.getOrNull()
@@ -74,6 +79,7 @@ object CampaignSpecParser {
                 hero = hero,
                 page = page(source.obj("page")),
                 pill = if (needsPill) CampaignPillParser.pill(source.obj("pill"), id) else null,
+                spreadHours = spreadHours,
             )
         checkFiles(spec)
         return spec
