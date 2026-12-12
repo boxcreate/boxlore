@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 /** Learning, downloading, arming and presentation boundaries, with a fake clock, files and checks. */
+@Suppress("LargeClass") // One repository fixture walks a campaign's whole life; splitting it would copy the fixture.
 class CampaignRepositoryTest {
     @TempDir
     lateinit var dir: File
@@ -507,6 +508,20 @@ class CampaignRepositoryTest {
         repository.runPendingWork()
         repository.boundary()
         assertNotNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun aPageThatOpensInTheBrowserArmsWithoutTheWebViewProbe() = runTest {
+        probePasses = false
+        val repository = repository()
+        repository.armAndShow(spec().apply { section("page")["opensIn"] = "browser" })
+        assertNotNull(repository.activeCampaign.value, "a failing web view never holds a browser page back")
+
+        webView = 102L
+        repository.runPendingWork()
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+        assertEquals(0, probes, "the web view is never probed for it")
     }
 
     @Test

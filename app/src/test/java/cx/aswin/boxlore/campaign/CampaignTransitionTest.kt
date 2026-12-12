@@ -22,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.analytics.ScreenViews
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
@@ -229,7 +230,7 @@ class CampaignTransitionTest {
         compose.runOnIdle { nav.navigate(campaignRoute) }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(CAMPAIGN_STATE_TAG).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.campaign_page_ended_title)).assertExists()
         assertTrue(pages.created.isEmpty())
         compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
         compose.waitForIdle()
@@ -237,14 +238,28 @@ class CampaignTransitionTest {
     }
 
     @Test
-    fun `a restored route whose campaign now opens in the browser shows the ended state and never loads that address`() {
+    fun `a restored route whose campaign now opens in the browser stays ended through resizes and folds, loads nothing, and Close leaves`() {
         presented = { testCampaign(pageUrl = "https://example.com/season", opensIn = CampaignOpensIn.BROWSER) }
         render()
         compose.runOnIdle { nav.navigate(campaignRoute) }
         compose.waitForIdle()
 
-        compose.onNodeWithTag(CAMPAIGN_STATE_TAG).assertExists()
+        val ended = compose.activity.getString(R.string.campaign_page_ended_title)
+        listOf(
+            BoxloreWindowLayout(599f, 900f),
+            BoxloreWindowLayout(600f, 900f),
+            BoxloreWindowLayout(840f, 600f),
+            BoxloreWindowLayout(673f, 841f, listOf(TABLETOP)),
+            BoxloreWindowLayout(360f, 740f),
+        ).forEach { layout ->
+            window.value = layout
+            compose.waitForIdle()
+            compose.onNodeWithText(ended).assertExists()
+        }
         assertTrue(pages.created.isEmpty())
+        compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals("home", nav.currentDestination?.route)
     }
 
     private fun render() {

@@ -10,7 +10,7 @@ import kotlin.random.Random
  * Gets a pending spec ready for [CampaignRepository.runPendingWork]: waits out this install's
  * download delay, fetches missing files one at a time (at most
  * [CampaignLifecycle.MAX_ATTEMPTS_PER_DAY] attempts a UTC day), runs the art check and the web view
- * probe, then arms it. A file or art that breaks a rule rejects the spec and reports it once. Each
+ * probe (skipped for a page that opens in the browser), then arms it. A file or art that breaks a rule rejects the spec and reports it once. Each
  * step's state goes through [save] before the next one starts, so process death keeps it.
  */
 @Suppress("LongParameterList") // The repository hands over each of its seams.
@@ -56,7 +56,8 @@ internal class CampaignPreparer(
     }
 
     /**
-     * Runs the art check and the web view probe; arms [record] when both pass. The hero and pill
+     * Runs the art check and the web view probe; arms [record] when both pass. A page that opens in
+     * the browser never needs the web view, so it arms without the probe. The hero and pill
      * animations have checks of their own: breaking them draws the stills and never refuses the spec.
      */
     private suspend fun arm(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder): Long? {
@@ -67,9 +68,14 @@ internal class CampaignPreparer(
         val pillArt = pending.spec.pill?.let { CampaignLottieRules.checkPill(it, stored) }
         val record = pending.copy(heroArt = heroArt, pillArt = pillArt)
         val known = record.probe
-        val probe = if (known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion()) known else webViewProbe.probe()
+        val probe =
+            when {
+                record.spec.page.opensIn == CampaignOpensIn.BROWSER -> null
+                known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion() -> known
+                else -> webViewProbe.probe()
+            }
         val state =
-            if (probe.passed) {
+            if (probe == null || probe.passed) {
                 CampaignLifecycle.arm(CampaignLifecycle.replace(start, record), record.key, art, probe)
             } else {
                 CampaignLifecycle.replace(start, record.copy(art = art, probe = probe))
@@ -78,9 +84,12 @@ internal class CampaignPreparer(
         return null
     }
 
-    /** The armed spec re-probed when the web view package changed since its probe; null when nothing changed. */
+    /**
+     * The armed spec re-probed when the web view package changed since its probe; null when nothing
+     * changed or its page opens in the browser.
+     */
     fun reprobeArmed(state: CampaignState): CampaignState? {
-        val armed = state.armed ?: return null
+        val armed = state.armed?.takeIf { it.spec.page.opensIn != CampaignOpensIn.BROWSER } ?: return null
         if (armed.probe?.webViewVersion == webViewProbe.currentVersion()) return null
         return CampaignLifecycle.replace(state, armed.copy(probe = webViewProbe.probe())).also { save(it) }
     }
