@@ -87,7 +87,10 @@ data class CampaignRecord(
  */
 data class CampaignState(
     val records: List<CampaignRecord> = emptyList(),
-    /** This install's wait before a new spec's first download, drawn once from 0 to 12 hours. */
+    /**
+     * This install's wait before a new spec's first download, drawn once from 0 to 12 hours; the
+     * spec's [CampaignSpec.spreadHours] scales it ([CampaignLifecycle.downloadDelayMs]).
+     */
     val downloadDelayMs: Long? = null,
     /** Digests already reported as rejected, newest last. */
     val reportedRejections: List<String> = emptyList(),

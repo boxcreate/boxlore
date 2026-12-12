@@ -14,7 +14,7 @@ internal object CampaignLifecycle {
     val AFTER_END_KEEP_MS: Long = TimeUnit.DAYS.toMillis(7)
 
     /** The per-install download delay is drawn from 0 to this. */
-    val MAX_DOWNLOAD_DELAY_MS: Long = TimeUnit.HOURS.toMillis(12)
+    val MAX_DOWNLOAD_DELAY_MS: Long = TimeUnit.HOURS.toMillis(CampaignSpec.MAX_SPREAD_HOURS.toLong())
 
     const val MAX_ATTEMPTS_PER_DAY = 3
     private const val MAX_RECORDS = 6
@@ -167,4 +167,14 @@ internal object CampaignLifecycle {
         if (record.attemptDay == day) record.copy(attempts = record.attempts + 1) else record.copy(attemptDay = day, attempts = 1)
 
     fun attemptsLeft(record: CampaignRecord, day: Long): Boolean = record.attemptDay != day || record.attempts < MAX_ATTEMPTS_PER_DAY
+
+    /**
+     * The wait before a spec's first download: this install's [drawnMs] scaled by the spec's
+     * [spreadHours] over [CampaignSpec.MAX_SPREAD_HOURS], so every phone keeps its place in the order.
+     * Divided before multiplying, so no stored wait overflows.
+     */
+    fun downloadDelayMs(drawnMs: Long, spreadHours: Int): Long {
+        val full = CampaignSpec.MAX_SPREAD_HOURS
+        return drawnMs / full * spreadHours + drawnMs % full * spreadHours / full
+    }
 }

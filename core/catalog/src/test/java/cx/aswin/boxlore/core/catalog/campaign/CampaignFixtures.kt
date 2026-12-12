@@ -5,6 +5,7 @@ import java.security.MessageDigest
 /** A valid schema 1 payload as PostHog's maps carry it, with real file bytes behind every hash. */
 internal object CampaignFixtures {
     const val ID = "ipl-2027"
+    const val OTHER_ID = "wpl-2027"
     const val VERSION_CODE = 40
 
     /** 2027-03-14T00:00:00+05:30 and 2027-06-01T00:00:00+05:30. */
@@ -108,6 +109,17 @@ internal object CampaignFixtures {
                 "thumbnail" to mutableMapOf("still" to PILL_THUMB.asset()),
             ),
         )
+    }
+
+    /** [payload] as another campaign: [OTHER_ID], and its files under that id. */
+    @Suppress("UNCHECKED_CAST")
+    fun otherCampaign(payload: MutableMap<String, Any?>): MutableMap<String, Any?> = renamed(payload) as MutableMap<String, Any?>
+
+    private fun renamed(value: Any?): Any? = when (value) {
+        is String -> value.replace(ID, OTHER_ID)
+        is Map<*, *> -> value.entries.associateTo(mutableMapOf<String, Any?>()) { (key, item) -> key as String to renamed(item) }
+        is List<*> -> value.map(::renamed).toMutableList()
+        else -> value
     }
 
     @Suppress("UNCHECKED_CAST")
