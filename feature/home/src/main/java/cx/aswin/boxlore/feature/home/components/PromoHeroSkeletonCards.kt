@@ -3,6 +3,7 @@ package cx.aswin.boxlore.feature.home.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,30 +20,36 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.m3Shimmer
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 
 /**
  * The campaign slide's loading card in hero [style], tagged `home_hero_promo_skeleton_<style>`: the
  * artwork's place across the card, with the lines and the call-to-action pill of the [parts] the
- * loaded slide ([PromoHeroCard]) draws at its foot, so the reveal settles in place. Every style but
- * Marquee shares the card, as the loaded slide does; Marquee's runs across its whole hero.
+ * loaded slide ([PromoHeroCard]) draws at its foot, so the reveal settles in place; a short card has
+ * no body line, as the loaded one drops its body. Every style but Marquee shares the card, as the
+ * loaded slide does; Marquee's runs across its whole hero.
  */
 @Composable
 internal fun PromoHeroSkeletonCard(style: String, parts: Set<CampaignHeroPart> = CampaignHeroPart.ALL) {
     val tones = heroSkeletonTones()
     val sanitized = HeroCardStyle.sanitize(style)
     if (sanitized == HeroCardStyle.MARQUEE) {
+        val short = heroFitsShortWindow(LocalBoxloreWindowLayout.current)
         Box(Modifier.fillMaxSize().background(tones.surface).m3Shimmer(tones.base, tones.highlight).testTag(PromoTags.skeleton(sanitized))) {
-            PromoSkeletonFoot(tones, parts, MarqueeCopyBottom, Modifier.align(Alignment.BottomStart), ctaWidth = MarqueeActionsWidth)
+            PromoSkeletonFoot(tones, parts.withoutBodyWhen(short), MarqueeCopyBottom, Modifier.align(Alignment.BottomStart), ctaWidth = MarqueeActionsWidth)
             MarqueeSheetEdge(Modifier.align(Alignment.BottomCenter))
         }
         return
     }
-    Box(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).m3Shimmer(tones.base, tones.highlight).testTag(PromoTags.skeleton(sanitized))) {
-        PromoSkeletonFoot(tones, parts, bottom = 20.dp, Modifier.align(Alignment.BottomStart))
+    BoxWithConstraints(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).m3Shimmer(tones.base, tones.highlight).testTag(PromoTags.skeleton(sanitized))) {
+        PromoSkeletonFoot(tones, parts.withoutBodyWhen(maxHeight < ShortHeroHeight), bottom = 20.dp, Modifier.align(Alignment.BottomStart))
     }
 }
+
+/** [this] less the body on a [short] card, which drops it ([PromoWords]). */
+private fun Set<CampaignHeroPart>.withoutBodyWhen(short: Boolean): Set<CampaignHeroPart> = if (short) this - CampaignHeroPart.BODY else this
 
 /** The label line, the title's two lines and the body's, each when [parts] has it, then the pill when it has the button. */
 @Composable
@@ -59,7 +66,7 @@ private fun PromoSkeletonFoot(tones: HeroSkeletonTones, parts: Set<CampaignHeroP
                 SkeletonLine(0.9f, 26.dp, base, highlight)
                 SkeletonLine(0.62f, 26.dp, base, highlight)
             }
-            if (CampaignHeroPart.BODY in parts) SkeletonLine(0.75f, 14.dp, base, highlight, Modifier.padding(top = 2.dp))
+            if (CampaignHeroPart.BODY in parts) SkeletonLine(0.75f, 14.dp, base, highlight, Modifier.padding(top = 2.dp).testTag(PromoSkeletonBody))
         }
         if (words && button) Spacer(Modifier.height(16.dp))
         if (button) SkeletonCta(base, highlight, if (ctaWidth != null) Modifier.width(ctaWidth) else Modifier.fillMaxWidth())
@@ -75,3 +82,4 @@ private fun SkeletonCta(base: Color, highlight: Color, modifier: Modifier) {
 }
 
 internal const val PromoSkeletonCta = "home_hero_promo_skeleton_cta"
+internal const val PromoSkeletonBody = "home_hero_promo_skeleton_body"

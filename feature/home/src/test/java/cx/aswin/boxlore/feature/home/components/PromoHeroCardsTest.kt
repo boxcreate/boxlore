@@ -105,6 +105,22 @@ class PromoHeroCardsTest {
         }
     }
 
+    @Test fun `a short card still reads the body it drops, from full height to short and back`() {
+        render()
+        for (entry in HeroCardStyle.entries - HeroCardStyle.MARQUEE) {
+            style.value = entry
+            for (h in listOf(416f, 300f, 416f)) {
+                height.value = h
+                composeRule.waitForIdle()
+                val short = h < ShortHeroHeight.value
+                val card = composeRule.onNodeWithTag(PromoTags.card(entry)).fetchSemanticsNode()
+                assertEquals("$entry at ${h}dp: the body is drawn", !short, exists(PromoTags.BODY))
+                val heard = card.config.getOrNull(SemanticsProperties.ContentDescription) ?: card.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                assertEquals("$entry at ${h}dp: screen readers hear every word", listOf(PROMO.label, PROMO.title, PROMO.body), heard)
+            }
+        }
+    }
+
     @Test fun `the payload's parts decide what each style draws, and the card still names and opens them all`() {
         val looks = listOf(
             CampaignHeroPart.ALL,
@@ -157,18 +173,27 @@ class PromoHeroCardsTest {
         render(heroHeight = true)
         for (entry in listOf(HeroCardStyle.COVER, HeroCardStyle.HALO, HeroCardStyle.MARQUEE)) {
             style.value = entry
+            // Both sides of the tablet gates (600dp wide, 480dp tall) and of the short-window height, each way.
             val windows = listOf(
                 BoxloreTestWindows.PHONE,
                 BoxloreTestWindows.PHONE_LAND,
                 BoxloreTestWindows.PHONE,
                 BoxloreTestWindows.SPLIT_HALF,
+                BoxloreTestWindows.W599_H900,
                 BoxloreTestWindows.W600_H900,
+                BoxloreTestWindows.W599_H900,
+                BoxloreTestWindows.GATE_599x479,
+                BoxloreTestWindows.GATE_600x480,
+                BoxloreTestWindows.GATE_599x479,
+                BoxloreTestWindows.W900_H479,
+                BoxloreTestWindows.W900_H480,
                 BoxloreTestWindows.PHONE_LAND,
                 BoxloreTestWindows.PHONE,
             )
             val drawn = mutableSetOf<Boolean>()
             for (layout in windows) {
                 window.value = layout
+                opened = 0
                 composeRule.waitForIdle()
                 val label = "$entry at ${layout.widthDp}x${layout.heightDp}"
                 val card = bounds(PromoTags.card(entry))
@@ -178,6 +203,8 @@ class PromoHeroCardsTest {
                 assertEquals("$label: the main art", !wide, exists(PromoTags.ARTWORK))
                 assertTrue("$label: the title stays", exists(PromoTags.TITLE))
                 assertTrue("$label: the call to action is 48dp or more", bounds(PromoTags.CTA).height >= 48f - 0.5f)
+                composeRule.onNodeWithTag(PromoTags.card(entry)).performClick()
+                assertEquals("$label: one tap opens the page once", 1, opened)
             }
             assertEquals("$entry: both arts were drawn along the way", setOf(true, false), drawn)
         }

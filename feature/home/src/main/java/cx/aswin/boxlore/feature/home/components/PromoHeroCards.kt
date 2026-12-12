@@ -50,17 +50,21 @@ internal fun PromoHeroCard(style: String, promo: HeroPromoUi, onOpen: () -> Unit
     }
     val shade = rememberPromoShade(promo)
     val peek = heroPeekContent()
-    Card(
-        onClick = onOpen,
-        shape = HomeHeroStyle.CardShape,
-        colors = CardDefaults.cardColors(containerColor = shade.deep, contentColor = shade.content),
-        modifier = modifier.heroPeekCardLabel(peek, promo.title).promoHiddenWords(promo, peek.shown).promoAction(promo, onOpen)
-            .boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize().testTag(PromoTags.card(sanitized)),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            PromoArtwork(promo, Modifier.fillMaxSize())
-            PromoFoot(promo, shade, short = maxHeight < ShortHeroHeight, bottom = 20.dp, Modifier.align(Alignment.BottomStart)) { button ->
-                PromoCta(promo.cta, container = shade.accent, content = shade.onAccent, button.fillMaxWidth())
+    // A short card drops the body, so its height decides what screen readers need named for them.
+    BoxWithConstraints(modifier) {
+        val short = maxHeight < ShortHeroHeight
+        Card(
+            onClick = onOpen,
+            shape = HomeHeroStyle.CardShape,
+            colors = CardDefaults.cardColors(containerColor = shade.deep, contentColor = shade.content),
+            modifier = Modifier.heroPeekCardLabel(peek, promo.title).promoHiddenWords(promo, peek.shown, short).promoAction(promo, onOpen)
+                .boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize().testTag(PromoTags.card(sanitized)),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                PromoArtwork(promo, Modifier.fillMaxSize())
+                PromoFoot(promo, shade, short, bottom = 20.dp, Modifier.align(Alignment.BottomStart)) { button ->
+                    PromoCta(promo.cta, container = shade.accent, content = shade.onAccent, button.fillMaxWidth())
+                }
             }
         }
     }
@@ -83,8 +87,9 @@ internal fun MarqueePromoCard(
     active: Boolean = false,
 ) {
     val shade = rememberPromoShade(promo)
+    val short = heroFitsShortWindow(LocalBoxloreWindowLayout.current)
     BoxWithConstraints(
-        modifier.fillMaxSize().clipToBounds().background(shade.deep).promoHiddenWords(promo, shown = true).promoAction(promo, onOpen)
+        modifier.fillMaxSize().clipToBounds().background(shade.deep).promoHiddenWords(promo, shown = true, short).promoAction(promo, onOpen)
             .expressiveClickable(onClick = onOpen).testTag(PromoTags.card(HeroCardStyle.MARQUEE)),
     ) {
         // The art's tone was read with it, so the top bar's words take the right colour from the first frame.
@@ -92,7 +97,6 @@ internal fun MarqueePromoCard(
         val tone = remember(promo, wide) { marqueeTopContent((if (wide) promo.art.widePalette else promo.art.palette)?.average) }
         PromoArtwork(promo, Modifier.fillMaxSize())
         if (active) MarqueeReportTone(tone)
-        val short = heroFitsShortWindow(LocalBoxloreWindowLayout.current)
         PromoFoot(promo, shade, short, bottom = MarqueeCopyBottom, Modifier.align(Alignment.BottomStart), marquee = true) { button ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PromoCta(promo.cta, container = shade.accent, content = shade.onAccent, button.width(MarqueeActionsWidth))
@@ -103,7 +107,7 @@ internal fun MarqueePromoCard(
 }
 
 /**
- * The parts the payload shows at a slide's foot ([HeroPromoUi.drawn]): the words, then [button] with
+ * The parts the payload shows at a slide's foot ([HeroPromoUi.drawn], less the body on a [short] card): the words, then [button] with
  * the call to action when it shows one, over the scrim when it shows one; nothing when it shows none.
  * The button is measured first, so long words give way. [marquee] takes Marquee's scrim, its fade
  * under the top bar and its side insets.
@@ -119,7 +123,8 @@ private fun PromoFoot(
     marquee: Boolean = false,
     button: @Composable (Modifier) -> Unit,
 ) {
-    val parts = promo.drawn
+    // A short card drops the body ([PromoWords]).
+    val parts = if (short) promo.drawn - CampaignHeroPart.BODY else promo.drawn
     if (parts.isEmpty()) return
     val words = promoDrawsWords(parts)
     val hasButton = CampaignHeroPart.BUTTON in parts
@@ -140,12 +145,12 @@ private fun PromoFoot(
 }
 
 /**
- * Words the payload doesn't draw are still read: while the card is [shown] and hides any of them
- * ([HeroPromoUi.hidesWords]), its description is the label, title and body in order (a peeking card
- * keeps its title, [heroPeekCardLabel]). A card that draws them all is read from its own text.
+ * Words the payload doesn't draw, or a [short] card drops, are still read: while the card is [shown]
+ * and hides any of them ([HeroPromoUi.hidesWords]), its description is the label, title and body in
+ * order (a peeking card keeps its title, [heroPeekCardLabel]). A card that draws them all is read from its own text.
  */
-internal fun Modifier.promoHiddenWords(promo: HeroPromoUi, shown: Boolean): Modifier =
-    if (!promo.hidesWords || !shown) this else semantics { this[SemanticsProperties.ContentDescription] = promo.spokenWords }
+internal fun Modifier.promoHiddenWords(promo: HeroPromoUi, shown: Boolean, short: Boolean): Modifier =
+    if (!promo.hidesWords(short) || !shown) this else semantics { this[SemanticsProperties.ContentDescription] = promo.spokenWords }
 
 /** Whether [parts] include any of the slide's words. */
 internal fun promoDrawsWords(parts: Set<CampaignHeroPart>): Boolean =

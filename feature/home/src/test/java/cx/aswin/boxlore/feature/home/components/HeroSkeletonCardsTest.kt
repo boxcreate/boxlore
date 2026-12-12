@@ -206,6 +206,34 @@ class HeroSkeletonCardsTest {
         }
     }
 
+    @Test fun `a short slide and its skeleton both drop the body, from full height to short and back`() {
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        val body = PROMO.copy(show = setOf(CampaignHeroPart.BODY))
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                    Column {
+                        Box(Modifier.size(320.dp, homeHeroHeight())) { PromoHeroCard(style.value, body, onOpen = {}) }
+                        Box(Modifier.size(320.dp, homeHeroHeight())) { PromoHeroSkeletonCard(style.value, body.drawn) }
+                    }
+                }
+            }
+        }
+        for (entry in listOf(HeroCardStyle.COVER, HeroCardStyle.MARQUEE)) {
+            style.value = entry
+            for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.SPLIT_HALF, BoxloreTestWindows.PHONE)) {
+                window.value = layout
+                composeRule.waitForIdle()
+                val label = "$entry at ${layout.widthDp}x${layout.heightDp}"
+                val short = layout.heightDp < 480f
+                val loaded = composeRule.onAllNodesWithTag(PromoTags.BODY, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                val placeholder = composeRule.onAllNodesWithTag(PromoSkeletonBody, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                assertEquals("$label: the slide's body", !short, loaded)
+                assertEquals("$label: the skeleton's body line follows it", loaded, placeholder)
+            }
+        }
+    }
+
     private fun assertSkeletonMatchesSlide(label: String, entry: String, button: Boolean) {
         composeRule.onNodeWithTag(PromoTags.skeleton(entry)).assertExists(label)
         assertEquals("$label: the skeleton's pill", button, composeRule.onAllNodesWithTag(PromoSkeletonCta, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())

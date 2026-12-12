@@ -58,9 +58,15 @@ data class HeroPromoUi(
     /** The words screen readers hear for the slide, in reading order. */
     val spokenWords: List<String> get() = listOfNotNull(label, title, body?.takeIf { it.isNotBlank() })
 
-    /** Whether a word screen readers hear is not drawn, so the card names all of them itself. */
-    val hidesWords: Boolean
-        get() = drawn.let { parts -> CampaignHeroPart.LABEL !in parts || CampaignHeroPart.TITLE !in parts || (!body.isNullOrBlank() && CampaignHeroPart.BODY !in parts) }
+    /**
+     * Whether a word screen readers hear is not drawn on a card that is [short] (a short card drops the
+     * body), so the card names all of them itself.
+     */
+    fun hidesWords(short: Boolean = false): Boolean {
+        val parts = drawn
+        val bodyHidden = !body.isNullOrBlank() && (CampaignHeroPart.BODY !in parts || short)
+        return CampaignHeroPart.LABEL !in parts || CampaignHeroPart.TITLE !in parts || bodyHidden
+    }
 
     companion object {
         /**
