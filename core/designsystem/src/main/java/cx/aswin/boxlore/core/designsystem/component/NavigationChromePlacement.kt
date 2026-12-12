@@ -24,3 +24,10 @@ fun floatingChromeSideOffsets(windowWidth: Dp, leftInset: Dp, rightInset: Dp): P
     val extra = ((available - AppFloatingChromeMaxWidth) / 2).coerceAtLeast(0.dp)
     return (left + extra) to (right + extra)
 }
+
+/**
+ * Whether the floating bar runs the window's whole safe width, gutters aside: false once the window
+ * is wide enough that [AppFloatingChromeMaxWidth] makes it a centred bar with the page beside it.
+ */
+fun floatingChromeSpansWindow(windowWidth: Dp, leftInset: Dp, rightInset: Dp): Boolean =
+    floatingChromeSideOffsets(windowWidth, leftInset, rightInset) == leftInset.coerceAtLeast(0.dp) to rightInset.coerceAtLeast(0.dp)

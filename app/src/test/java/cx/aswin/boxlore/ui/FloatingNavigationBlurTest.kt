@@ -16,6 +16,10 @@ class FloatingNavigationBlurTest {
         assertFalse(FloatingNavigationBlur.shows(NavigationStyle.Classic, navigationVisible = true, level = NavigationBlurLevel.STRONG))
         assertFalse(FloatingNavigationBlur.shows(NavigationStyle.Floating, navigationVisible = false, level = NavigationBlurLevel.SOFT))
         assertFalse(FloatingNavigationBlur.shows(NavigationStyle.Floating, navigationVisible = true, level = NavigationBlurLevel.OFF))
+        assertFalse(
+            FloatingNavigationBlur.shows(NavigationStyle.Floating, navigationVisible = true, level = NavigationBlurLevel.STRONG, barSpansWindow = false),
+            "a centred bar on a wide window draws no blur beside it",
+        )
     }
 
     @Test
