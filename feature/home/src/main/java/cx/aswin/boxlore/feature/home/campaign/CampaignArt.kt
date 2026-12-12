@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
+import com.airbnb.lottie.LottieImageAsset
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtDecoder
@@ -81,37 +82,54 @@ object CampaignArtFiles : CampaignLogoDecoder {
     fun hasPrecomps(file: File): Boolean = guarded { CampaignLottieRules.hasPrecomps(file.readText()) } ?: true
 
     /**
-     * The Lottie file parsed, or null when it doesn't parse. [cacheKey] keeps it in Lottie's memory
-     * cache, so a later boundary with the same files doesn't parse it again; null skips the cache.
+     * The Lottie file parsed with its embedded pictures decoded within [pictures], or null when it
+     * doesn't parse or a picture can't be decoded. [cacheKey] keeps it in Lottie's memory cache, so a
+     * later boundary with the same files doesn't parse it again; null skips the cache.
      */
-    fun readAnimation(file: File, cacheKey: String?): LottieComposition? = guarded {
-        LottieCompositionFactory.fromJsonInputStreamSync(file.inputStream(), cacheKey).value?.takeIf(::decodeEmbeddedImages)
+    fun readAnimation(file: File, cacheKey: String?, pictures: CampaignPictureLimits = CampaignPictureLimits.LOGO): LottieComposition? = guarded {
+        LottieCompositionFactory.fromJsonInputStreamSync(file.inputStream(), cacheKey).value?.takeIf { decodeEmbeddedImages(it, pictures) }
     }
 
     /**
      * Decodes each picture the file carries inside itself (a `data:` base64 URI) onto its asset, at the
      * asset's size. Lottie decodes these only through a drawable's callback, which Compose's
      * LottieAnimation doesn't have, so an undecoded picture would be drawn as a missing bitmap and
-     * crash Home. False when a picture isn't embedded, doesn't decode, or is sized beyond the logo's
-     * canvas (declared, or twice that as encoded), so the logo shows its still.
+     * crash Home. False when a picture isn't embedded, doesn't decode or runs out of memory, or is
+     * sized beyond [limits] (declared, or twice the side limit as encoded), so the still shows; the
+     * pictures already decoded are let go.
      */
-    private fun decodeEmbeddedImages(composition: LottieComposition): Boolean =
-        composition.images.values.all { asset ->
-            if (asset.bitmap != null) return@all true
-            val source = asset.fileName.orEmpty()
-            val start = source.indexOf(BASE64_MARK)
-            if (!source.startsWith(DATA_URI) || start < 0) return@all false
-            // A picture never needs to be bigger than the logo's canvas; check sizes before allocating anything.
-            val maxSide = CampaignLottieLimits.MAX_CANVAS_PX
-            if (asset.width !in 1..maxSide || asset.height !in 1..maxSide) return@all false
-            val bytes = Base64.decode(source.substring(start + BASE64_MARK.length), Base64.DEFAULT)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth !in 1..maxSide * 2 || bounds.outHeight !in 1..maxSide * 2) return@all false
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@all false
-            asset.bitmap = if (bitmap.width == asset.width && bitmap.height == asset.height) bitmap else bitmap.scale(asset.width, asset.height)
-            true
-        }
+    private fun decodeEmbeddedImages(composition: LottieComposition, limits: CampaignPictureLimits): Boolean {
+        val images = composition.images.values
+        // Declared sizes are checked before anything is allocated.
+        val sized = images.all { it.width in 1..limits.maxSidePx && it.height in 1..limits.maxSidePx } &&
+            images.sumOf { it.width.toLong() * it.height } <= limits.maxPixels
+        val decoded = sized && guarded { images.all { decodeEmbeddedImage(it, limits.maxSidePx) } } == true
+        if (!decoded) images.forEach { it.bitmap = null }
+        return decoded
+    }
+
+    /** [asset]'s embedded picture decoded onto it at its declared size; false when it isn't embedded, is encoded over twice [maxSidePx] or doesn't decode. */
+    private fun decodeEmbeddedImage(asset: LottieImageAsset, maxSidePx: Int): Boolean {
+        if (asset.bitmap != null) return true
+        val source = asset.fileName.orEmpty()
+        val start = source.indexOf(BASE64_MARK)
+        if (!source.startsWith(DATA_URI) || start < 0) return false
+        val bytes = Base64.decode(source.substring(start + BASE64_MARK.length), Base64.DEFAULT)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth !in 1..maxSidePx * 2 || bounds.outHeight !in 1..maxSidePx * 2) return false
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, asset.width, asset.height) }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
+        asset.bitmap = if (bitmap.width == asset.width && bitmap.height == asset.height) bitmap else bitmap.scale(asset.width, asset.height).also { bitmap.recycle() }
+        return true
+    }
+
+    /** A picture encoded larger than it is drawn decodes at a fraction of its size: the largest power of two that keeps it at least [width] x [height]. */
+    private fun sampleSize(encodedWidth: Int, encodedHeight: Int, width: Int, height: Int): Int {
+        var sample = 1
+        while (encodedWidth / (sample * 2) >= width && encodedHeight / (sample * 2) >= height) sample *= 2
+        return sample
+    }
 
     private const val DATA_URI = "data:"
     private const val BASE64_MARK = "base64,"
@@ -162,6 +180,20 @@ internal fun pillStillsFit(spec: CampaignSpec, file: (CampaignAsset) -> File?): 
     val thumbnail = pill.thumbnail
     val thumbnailFits = thumbnail == null || sizes(thumbnail.light.still, thumbnail.dark?.still).all { it != null && CampaignPillStills.thumbnailFits(it.first, it.second) }
     return artFits && thumbnailFits
+}
+
+/**
+ * How big the pictures inside a campaign animation may be when they are decoded: each declared side at
+ * most [maxSidePx], all declared pixels together at most [maxPixels].
+ */
+class CampaignPictureLimits(val maxSidePx: Int, val maxPixels: Long) {
+    companion object {
+        /** The logo's: no bigger than its canvas, its 24 KB of pictures keeping them few ([CampaignLottieLimits]). */
+        val LOGO = CampaignPictureLimits(CampaignLottieLimits.MAX_CANVAS_PX, Long.MAX_VALUE)
+
+        /** The hero's and the pill art's ([CampaignLottieRules]): 2048 a side and 2048 × 2048 in all, about 16 MB decoded. */
+        val ART = CampaignPictureLimits(CampaignLottieRules.MAX_PICTURE_SIDE_PX, CampaignLottieRules.MAX_PICTURE_PIXELS)
+    }
 }
 
 /** The authoring limits a logo animation must keep to (checked when a campaign arms). */

@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.core.catalog.campaign
 
 import java.io.File
+import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
@@ -13,8 +14,10 @@ import kotlinx.serialization.json.doubleOrNull
 /**
  * The authoring rules a campaign animation keeps to, read from its Lottie JSON when the campaign arms:
  * a loop of 5 s or less at 60 fps or less, a canvas within the size limit, and only what every phone
- * draws the same way, so no expressions, effects or layer styles, images, text, 3D layers or cameras,
- * and no merge paths or precomps. A file that breaks a rule draws its still instead; it never refuses the campaign.
+ * draws the same way, so no expressions, effects or layer styles, text, 3D layers or cameras, and no
+ * merge paths or precomps. Pictures are allowed only where a check says so (the hero's and the pill
+ * art's), and only embedded in the file ([embeddedPictures]). A file that breaks a rule draws its
+ * still instead; it never refuses the campaign.
  */
 object CampaignLottieRules {
     /** The hero's canvas, at most this long on its longer side (hero art is about 16:9). */
@@ -25,6 +28,12 @@ object CampaignLottieRules {
     const val MAX_LOOP_MS = 5_000.0
     const val MAX_FRAME_RATE = 60.0
 
+    /** The longest side a picture in an animation may declare. */
+    const val MAX_PICTURE_SIDE_PX = 2048
+
+    /** The pixels an animation's pictures may declare together (2048 × 2048), so decoding them stays within about 16 MB. */
+    const val MAX_PICTURE_PIXELS = 2048L * 2048
+
     private const val MILLIS_PER_SECOND = 1_000.0
     private const val PRECOMP_LAYER = 0
     private const val IMAGE_LAYER = 2
@@ -33,50 +42,85 @@ object CampaignLottieRules {
     private const val MERGE_PATHS = "mm"
     private const val THREE_D = 1
     private const val ASPECT_TOLERANCE = 0.01
+    private val PICTURE_SOURCES = listOf("data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,")
 
     private val json = Json { isLenient = false }
 
-    /** [CampaignArtCheck.FULL] when the hero's stored animation [file] keeps every rule, else [CampaignArtCheck.STILL_ONLY]. */
+    /**
+     * [CampaignArtCheck.FULL] when the hero's stored animation [file] keeps every rule, embedded
+     * pictures allowed, else [CampaignArtCheck.STILL_ONLY].
+     */
     fun checkHero(file: File?): CampaignArtCheck {
         val text = file?.let { stored -> guarded { stored.readText() } } ?: return CampaignArtCheck.STILL_ONLY
-        return if (accepts(text, MAX_HERO_CANVAS_PX)) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
+        return if (accepts(text, MAX_HERO_CANVAS_PX, pictures = true)) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
     }
 
     /**
-     * [CampaignArtCheck.FULL] when every Lottie of [pill] keeps the rules ([acceptsPill]), else
-     * [CampaignArtCheck.STILL_ONLY] (the pill draws its stills); null for a pill without animation.
-     * [files] maps each asset's hash to its stored file.
+     * [CampaignArtCheck.FULL] when every Lottie of [pill] keeps the rules ([acceptsPill]; the art's may
+     * carry pictures, the thumbnail's may not), else [CampaignArtCheck.STILL_ONLY] (the pill draws its
+     * stills); null for a pill without animation. [files] maps each asset's hash to its stored file.
      */
     fun checkPill(pill: CampaignPill, files: Map<String, File>): CampaignArtCheck? {
         val animations = pill.animations.takeIf { it.isNotEmpty() } ?: return null
-        val all = animations.all { (asset, aspect) -> files[asset.sha256]?.let { stored -> guarded { stored.readText() } }?.let { acceptsPill(it, aspect) } == true }
+        val all = animations.all { (asset, aspect, pictures) ->
+            files[asset.sha256]?.let { stored -> guarded { stored.readText() } }?.let { acceptsPill(it, aspect, pictures) } == true
+        }
         return if (all) CampaignArtCheck.FULL else CampaignArtCheck.STILL_ONLY
     }
 
-    /** Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way. */
-    fun accepts(text: String, maxCanvasPx: Int): Boolean {
+    /**
+     * Whether the Lottie [text] keeps every rule on a canvas of at most [maxCanvasPx] each way; with
+     * [pictures], image layers may draw pictures embedded in the file ([embeddedPictures]).
+     */
+    fun accepts(text: String, maxCanvasPx: Int, pictures: Boolean = false): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
-        return accepts(root, maxCanvasPx)
+        return accepts(root, maxCanvasPx, pictures)
     }
 
-    private fun accepts(root: JsonObject, maxCanvasPx: Int): Boolean {
+    private fun accepts(root: JsonObject, maxCanvasPx: Int, pictures: Boolean): Boolean {
         // Fonts or glyphs mean text, which draws differently from phone to phone; type must become shapes.
         val fonts = (root["fonts"] as? JsonObject)?.get("list") as? JsonArray
         val chars = root["chars"] as? JsonArray
-        return timingAndCanvasFit(root, maxCanvasPx) && fonts.isNullOrEmpty() && chars.isNullOrEmpty() && firstMatching(root, ::breaksARule) == null
+        val embedded = if (pictures) embeddedPictures(root) ?: return false else emptyList()
+        return timingAndCanvasFit(root, maxCanvasPx) &&
+            fonts.isNullOrEmpty() &&
+            chars.isNullOrEmpty() &&
+            firstMatching(root) { item -> breaksARule(item, pictures, embedded) } == null
     }
 
     /**
      * A pill animation: the hero's rules on a canvas of at most [MAX_PILL_CANVAS_PX] a side, the
      * width over height of its still ([aspectRatio], within 1%), and every animated value's last
-     * keyframe kept ([lastKeyframesKept]).
+     * keyframe kept ([lastKeyframesKept]); embedded pictures only with [pictures].
      */
-    fun acceptsPill(text: String, aspectRatio: Double): Boolean {
+    fun acceptsPill(text: String, aspectRatio: Double, pictures: Boolean = false): Boolean {
         val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
         val width = root.int("w") ?: return false
         val height = root.int("h") ?: return false
         val ratio = width.toDouble() / height
-        return accepts(root, MAX_PILL_CANVAS_PX) && abs(ratio - aspectRatio) <= aspectRatio * ASPECT_TOLERANCE && lastKeyframesKept(root)
+        return accepts(root, MAX_PILL_CANVAS_PX, pictures) && abs(ratio - aspectRatio) <= aspectRatio * ASPECT_TOLERANCE && lastKeyframesKept(root)
+    }
+
+    /**
+     * The image assets of [root] (each asset without layers, as Lottie reads it) when every one is a
+     * picture embedded in the file declaring 1 to [MAX_PICTURE_SIDE_PX] a side, and all together at
+     * most [MAX_PICTURE_PIXELS]; null when one is not. Embedded means "p" is a PNG, JPEG or WebP data
+     * URI whose base64 decodes, "u" is empty or absent and "e" is 1 where present: a picture named by
+     * file or address is never fetched, so the phone would draw a gap.
+     */
+    private fun embeddedPictures(root: JsonObject): List<JsonObject>? {
+        fun embedded(image: JsonObject): Boolean {
+            val source = (image["p"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+            val type = PICTURE_SOURCES.firstOrNull { source.startsWith(it) } ?: return false
+            val noFolder = image["u"] == null || (image["u"] as? JsonPrimitive)?.takeIf { it.isString }?.content == ""
+            val flagged = image["e"] == null || image.code("e") == 1
+            return noFolder && flagged && guarded { Base64.getMimeDecoder().decode(source.substring(type.length)) }?.isNotEmpty() == true
+        }
+        val images = (root["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filter { (it["layers"] as? JsonArray).isNullOrEmpty() }
+        val sizes = images.map { image -> (image.int("w") ?: 0) to (image.int("h") ?: 0) }
+        val fit = sizes.all { (width, height) -> width in 1..MAX_PICTURE_SIDE_PX && height in 1..MAX_PICTURE_SIDE_PX } &&
+            sizes.sumOf { (width, height) -> width.toLong() * height } <= MAX_PICTURE_PIXELS
+        return images.takeIf { fit && images.all(::embedded) }
     }
 
     /**
@@ -133,11 +177,12 @@ object CampaignLottieRules {
         return null
     }
 
-    private fun breaksARule(item: JsonObject): Boolean {
+    /** Whether [item] breaks a rule: an image layer only without [pictures], and a file name in "p" unless it is one of the [embedded] pictures. */
+    private fun breaksARule(item: JsonObject, pictures: Boolean, embedded: List<JsonObject>): Boolean {
         val type = item["ty"] as? JsonPrimitive
         val layerType = item.code("ty")
         return layerType == PRECOMP_LAYER ||
-            layerType == IMAGE_LAYER ||
+            (layerType == IMAGE_LAYER && !pictures) ||
             layerType == TEXT_LAYER ||
             layerType == CAMERA_LAYER ||
             (type?.isString == true && type.content == MERGE_PATHS) ||
@@ -147,7 +192,7 @@ object CampaignLottieRules {
             !(item["sy"] as? JsonArray).isNullOrEmpty() ||
             item.code("ddd") == THREE_D ||
             // An image asset names its file in "p"; everywhere else "p" is a position.
-            (item["p"] as? JsonPrimitive)?.isString == true
+            ((item["p"] as? JsonPrimitive)?.isString == true && embedded.none { it === item })
     }
 
     /** A whole number, also when written with a decimal point (1920.0), as Lottie itself reads it. */
@@ -162,15 +207,16 @@ object CampaignLottieRules {
      */
     private fun JsonObject.code(key: String): Int? =
         (this[key] as? JsonPrimitive)?.let { value -> if (value.isString) value.content.toIntOrNull() else int(key) }
-
-    private inline fun <T> guarded(block: () -> T): T? =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        } catch (_: StackOverflowError) {
-            null
-        }
 }
+
+/** [block]'s result, or null when it throws or overflows the stack; cancellation still propagates. */
+private inline fun <T> guarded(block: () -> T): T? =
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } catch (_: StackOverflowError) {
+        null
+    }

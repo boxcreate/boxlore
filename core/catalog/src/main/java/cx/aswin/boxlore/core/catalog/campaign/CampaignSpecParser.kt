@@ -22,9 +22,14 @@ object CampaignSpecParser {
     val MAX_SPAN_MS: Long = TimeUnit.DAYS.toMillis(120)
 
     const val MAX_STILL_BYTES = 24 * 1024
+
+    /** The logo's animation. */
     const val MAX_LOTTIE_BYTES = 100 * 1024
+
+    /** The hero's animation and each of the pill art's, which may carry pictures ([CampaignLottieRules]). */
+    const val MAX_ART_LOTTIE_BYTES = 500 * 1024
     const val MAX_HERO_ART_BYTES = 160 * 1024
-    const val MAX_TOTAL_ASSET_BYTES = 400 * 1024
+    const val MAX_TOTAL_ASSET_BYTES = 1536 * 1024
 
     private const val MIN_ASPECT_RATIO = 2.0
     private const val MAX_ASPECT_RATIO = 8.0
@@ -150,7 +155,7 @@ object CampaignSpecParser {
     private fun heroAnimation(source: JsonObject, id: String): CampaignHeroAnimation {
         val loops = source.optInt("loops") ?: 1
         require(loops in 1..MAX_LOOPS) { "loops out of range" }
-        return CampaignHeroAnimation(CampaignSpecParts.asset(source.obj("lottie"), id, CampaignAssetKind.LOTTIE, MAX_LOTTIE_BYTES), loops)
+        return CampaignHeroAnimation(CampaignSpecParts.asset(source.obj("lottie"), id, CampaignAssetKind.LOTTIE, MAX_ART_LOTTIE_BYTES), loops)
     }
 
     private fun page(source: JsonObject): CampaignPage {

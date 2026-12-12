@@ -81,8 +81,8 @@ internal object CampaignPillParser {
         val span = safeEnd - safeStart
         require(span > 0.0 && span <= MAX_SAFE_SPAN + SPAN_TOLERANCE) { "pill safe area must be wider than 0 and at most 0.85" }
         return CampaignPillArt(
-            light = files(source, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_LOTTIE_BYTES),
-            dark = source.optObj("dark")?.let { files(it, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_LOTTIE_BYTES) },
+            light = files(source, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES),
+            dark = source.optObj("dark")?.let { files(it, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES) },
             aspectRatio = aspectRatio,
             safeStart = safeStart,
             safeEnd = safeEnd,

@@ -113,26 +113,26 @@ internal object HomePillArtCache {
 
     suspend fun load(key: String, pill: ActiveCampaign.Pill): HomePillArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
-        val art = withContext(Dispatchers.Default) { decode(key, pill) }
+        val art = withContext(Dispatchers.Default) { decode(pill) }
         last = Entry(key, art)
         return art
     }
 
-    private fun decode(key: String, pill: ActiveCampaign.Pill): HomePillArt? {
-        fun images(files: ActiveCampaign.PillFiles, part: String): PillImages? {
-            fun image(still: File, lottie: File?, theme: String): PillImage? =
-                PillImage(
-                    still = CampaignArtFiles.readStill(still, MAX_PILL_PX) ?: return null,
-                    animation = lottie?.let { CampaignArtFiles.readAnimation(it, "pill:$key:$part:$theme") },
-                )
-            return PillImages(
-                light = image(files.still, files.lottie, "light") ?: return null,
-                dark = files.darkStill?.let { image(it, files.darkLottie, "dark") ?: return null },
+    /** Lottie's own cache is skipped: this one keeps the last decode, so an older version's pictures are let go. */
+    private fun decode(pill: ActiveCampaign.Pill): HomePillArt? {
+        fun image(still: File, lottie: File?): PillImage? =
+            PillImage(
+                still = CampaignArtFiles.readStill(still, MAX_PILL_PX) ?: return null,
+                animation = lottie?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, CampaignPictureLimits.ART) },
             )
-        }
+        fun images(files: ActiveCampaign.PillFiles): PillImages? =
+            PillImages(
+                light = image(files.still, files.lottie) ?: return null,
+                dark = files.darkStill?.let { image(it, files.darkLottie) ?: return null },
+            )
         return HomePillArt(
-            art = pill.art?.let { images(it, "art") ?: return null },
-            thumbnail = pill.thumbnail?.let { images(it, "thumbnail") ?: return null },
+            art = pill.art?.let { images(it) ?: return null },
+            thumbnail = pill.thumbnail?.let { images(it) ?: return null },
         )
     }
 }
