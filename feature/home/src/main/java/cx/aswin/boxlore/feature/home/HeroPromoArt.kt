@@ -10,13 +10,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import com.airbnb.lottie.LottieComposition
-import com.airbnb.lottie.LottieCompositionFactory
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.artworkPaletteOf
+import cx.aswin.boxlore.feature.home.campaign.CampaignArtFiles
+import cx.aswin.boxlore.feature.home.campaign.CampaignPictureLimits
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 import java.io.File
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -75,8 +75,9 @@ internal object HeroPromoArtCache {
 /**
  * [file] decoded so its shorter side is at most [cardSidePx] and its longer side at most
  * [MAX_DECODED_SIDE_PX] (so a hostile or very thin image cannot allocate a huge bitmap), with its palette and [animationFile] parsed; null when the art does not decode. An
- * animation that does not parse, or whose canvas is not the art's shape (so it would crop differently
- * from the still), is left out and the still is drawn.
+ * animation that does not parse, whose embedded pictures don't decode within the hero's limits
+ * ([CampaignPictureLimits.ART]), or whose canvas is not the art's shape (so it would crop differently
+ * from the still), is left out and the still is drawn. Lottie's own cache is skipped: [HeroPromoArtCache] keeps it.
  */
 internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File? = null): HeroPromoArt? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -93,19 +94,11 @@ internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File
     val decoded = runCatching { BitmapFactory.decodeFile(file.path, options) }.getOrNull() ?: return null
     val bitmap = decoded.scaledToShorterSide(cardSidePx)
     bitmap.prepareToDraw()
-    val animation = animationFile?.let(::readHeroAnimation)?.takeIf { sameShape(it.bounds.width(), it.bounds.height(), bounds.outWidth, bounds.outHeight) }
+    val animation = animationFile
+        ?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, CampaignPictureLimits.ART) }
+        ?.takeIf { sameShape(it.bounds.width(), it.bounds.height(), bounds.outWidth, bounds.outHeight) }
     return HeroPromoArt(bitmap.asImageBitmap(), artworkPaletteOf(bitmap), animation)
 }
-
-/** [file] parsed as a Lottie, or null when it does not parse. Lottie's own cache is skipped: [HeroPromoArtCache] keeps it. */
-private fun readHeroAnimation(file: File): LottieComposition? =
-    try {
-        file.inputStream().use { LottieCompositionFactory.fromJsonInputStreamSync(it, null).value }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
 
 /** Whether a canvas of [width] × [height] has the art's shape, within 1%, so both crop alike around the focus. */
 internal fun sameShape(width: Int, height: Int, artWidth: Int, artHeight: Int): Boolean {

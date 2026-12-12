@@ -111,6 +111,7 @@ class CampaignSpecParserTest {
                 spec().apply {
                     put("entries", listOf("logo", "hero", "banner"))
                     section("page")["presentation"] = "drawer"
+                    section("page")["opensIn"] = "tab"
                     section("hero")["position"] = "middle"
                     section("logo")["tint"] = "sparkle"
                 },
@@ -118,6 +119,7 @@ class CampaignSpecParserTest {
 
         assertEquals(setOf(CampaignEntry.LOGO, CampaignEntry.HERO), parsed.entries)
         assertEquals(CampaignPresentation.FULLSCREEN, parsed.page.presentation)
+        assertEquals(CampaignOpensIn.APP, parsed.page.opensIn)
         assertEquals(CampaignHeroPosition.FIRST, parsed.hero!!.position)
         assertEquals(CampaignLogoTint.THEME, parsed.logo!!.tint)
         assertNull(parsed.logo!!.light.lottie, "an unknown tint draws the still with the theme tint")
@@ -245,6 +247,50 @@ class CampaignSpecParserTest {
     }
 
     @Test
+    fun aPageThatOpensInTheBrowserMayBeAnyHttpsAddressWhileTheAppFrameStaysOnBoxlore() {
+        fun page(url: String, opensIn: String?): MutableMap<String, Any?> =
+            spec().apply {
+                section("page")["url"] = url
+                opensIn?.let { section("page")["opensIn"] = it }
+            }
+
+        assertEquals(CampaignOpensIn.APP, valid().spec.page.opensIn, "absent opens in the app")
+        listOf(
+            "https://www.example.com/season?utm_source=boxlore&utm_medium=hero#live",
+            "https://play.google.com/store/apps/details?id=cx.aswin.boxlore",
+            "https://example.com:8443/a%20b",
+            "https://boxlore.in/yearinreview/",
+        ).forEach { url ->
+            val parsed = valid(page(url, "browser")).spec.page
+            assertEquals(url, parsed.url)
+            assertEquals(CampaignOpensIn.BROWSER, parsed.opensIn)
+        }
+        listOf(
+            "http://example.com/season",
+            "HTTPS://example.com/season",
+            "https://user@example.com/season",
+            "https://boxlore.in@evil.example/season",
+            "https:/example.com/season",
+            "https:example.com",
+            "https:///season",
+            "https://exa mple.com/season",
+            "https://example.com/sea\\son",
+            "https://example.com/\u0007",
+            "intent://season#Intent;scheme=https;end",
+            "javascript:alert(1)",
+            "market://details?id=cx.aswin.boxlore",
+            "https://example.com/" + "a".repeat(512),
+        ).forEach { url ->
+            assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(page(url, "browser")), url)
+        }
+        // Only the browser opens other addresses: absent, app and unknown values open in the app.
+        listOf(null, "app", "tab").forEach { opensIn ->
+            assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(page("https://example.com/season", opensIn)), "$opensIn")
+        }
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("page")["opensIn"] = 1.0 })
+    }
+
+    @Test
     fun assetAddressesStayUnderTheCampaignOnAnAllowedHost() {
         val onAssetHost = "https://assets.boxlore.in/c/ipl-2027/assets/still-light"
         assertEquals(onAssetHost, valid(spec().apply { section("logo").section("still")["url"] = onAssetHost }).spec.logo!!.light.still.url)
@@ -299,22 +345,20 @@ class CampaignSpecParserTest {
 
     @Test
     fun allFilesTogetherStayWithinTheTotalCap() {
-        fun withSizes(lottie: Int, hero: Int) = withHeroAnimation().apply {
-            section("logo").section("lottie")["bytes"] = lottie.toDouble()
-            section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
-            section("hero").section("artwork")["bytes"] = hero.toDouble()
-            section("logo").section("still")["bytes"] = CampaignSpecParser.MAX_STILL_BYTES.toDouble()
-            section("logo")["tint"] = "none"
-            section("logo")["dark"] = mapOf(
-                "still" to CampaignFixtures.DARK_STILL.asset().apply { put("bytes", CampaignSpecParser.MAX_STILL_BYTES.toDouble()) },
-                "lottie" to CampaignFixtures.file("lottie-dark").asset().apply { put("bytes", CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()) },
+        // The hero's animation and both of the pill art's at their 500 KB, so the hero artwork tips the total; every file counts.
+        fun withSizes(heroArt: Int) = withHeroAnimation(withPill()).apply {
+            section("hero").section("artwork")["bytes"] = heroArt.toDouble()
+            section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()
+            section("pill").section("art").section("lottie")["bytes"] = CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()
+            section("pill").section("art")["dark"] = mapOf(
+                "still" to CampaignFixtures.file("pill-art-dark", "image/webp").asset(),
+                "lottie" to CampaignFixtures.file("pill-motion-dark").asset().apply { put("bytes", CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()) },
             )
         }
-        // The hero animation counts too: two logo stills, the dark logo animation and the hero's.
-        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - 2 * CampaignSpecParser.MAX_STILL_BYTES - 2 * CampaignSpecParser.MAX_LOTTIE_BYTES
+        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - (valid(withSizes(heroArt = 1)).spec.assets.sumOf { it.bytes } - 1)
 
-        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withSizes(lottie = CampaignSpecParser.MAX_LOTTIE_BYTES, hero = atCap - CampaignSpecParser.MAX_LOTTIE_BYTES)))
-        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withSizes(lottie = CampaignSpecParser.MAX_LOTTIE_BYTES, hero = atCap - CampaignSpecParser.MAX_LOTTIE_BYTES + 1)))
+        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withSizes(heroArt = atCap)))
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withSizes(heroArt = atCap + 1)))
     }
 
     @Test
@@ -334,7 +378,7 @@ class CampaignSpecParserTest {
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 0.0) })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 4.0) })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { remove("lottie") })
-        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["bytes"] = (CampaignSpecParser.MAX_LOTTIE_BYTES + 1).toDouble() })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["bytes"] = (CampaignSpecParser.MAX_ART_LOTTIE_BYTES + 1).toDouble() })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["url"] = "https://boxlore.in/c/other-one/motion.json" })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["sha256"] = CampaignFixtures.HERO.sha256 })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(spec().apply { section("hero")["animation"] = "yes" }))
@@ -406,7 +450,7 @@ class CampaignSpecParserTest {
             pill { section("art")["safeEnd"] = 0.05 },
             pill { section("art")["safeEnd"] = 1.1 },
             pill { section("art").section("still")["bytes"] = (40 * 1024 + 1).toDouble() },
-            pill { section("art").section("lottie")["bytes"] = (100 * 1024 + 1).toDouble() },
+            pill { section("art").section("lottie")["bytes"] = (500 * 1024 + 1).toDouble() },
             pill { section("thumbnail").section("still")["bytes"] = (20 * 1024 + 1).toDouble() },
             pill { section("thumbnail")["lottie"] = CampaignFixtures.file("thumb-motion").asset().apply { put("bytes", (60 * 1024 + 1).toDouble()) } },
             pill { put("loops", 4.0) },
@@ -421,15 +465,6 @@ class CampaignSpecParserTest {
         }
         assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withPill().apply { section("pill").section("art")["safeStart"] = 0.05 }), "a safe area exactly 0.85 wide")
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withPill(listed = false, rules = mapOf("afterCap" to "pill")).apply { remove("pill") }), "a pill rule needs a pill")
-        // The pill's files count toward the 400 KB of all files together.
-        fun withPillStill(bytes: Int) = withHeroAnimation(withPill()).apply {
-            section("hero").section("artwork")["bytes"] = CampaignSpecParser.MAX_HERO_ART_BYTES.toDouble()
-            section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
-            section("logo").section("lottie")["bytes"] = CampaignSpecParser.MAX_LOTTIE_BYTES.toDouble()
-            section("pill").section("art").section("still")["bytes"] = bytes.toDouble()
-        }
-        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withPillStill(1024)))
-        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withPillStill(40 * 1024)))
     }
 
     @Test

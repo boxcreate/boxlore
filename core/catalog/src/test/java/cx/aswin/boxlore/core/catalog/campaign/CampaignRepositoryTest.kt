@@ -5,6 +5,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.OTHER_ID
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.STARTS_AT_MS
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.otherCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.section
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.withHeroAnimation
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 /** Learning, downloading, arming and presentation boundaries, with a fake clock, files and checks. */
+@Suppress("LargeClass") // One repository fixture walks a campaign's whole life; splitting it would copy the fixture.
 class CampaignRepositoryTest {
     @TempDir
     lateinit var dir: File
@@ -159,7 +161,13 @@ class CampaignRepositoryTest {
 
     @Test
     fun theNextLaunchShowsWhatTheLastLaunchArmedBeforeFlagsLoad() = runTest {
-        repository().armAndShow()
+        val inBrowser = spec().apply {
+            section("page").apply {
+                put("url", "https://example.com/season?from=boxlore")
+                put("opensIn", "browser")
+            }
+        }
+        repository().armAndShow(inBrowser)
 
         language = "pt-BR"
         val nextProcess = repository()
@@ -169,11 +177,13 @@ class CampaignRepositoryTest {
         nextProcess.onActivityCreated(restoredState = true)
 
         val active = requireNotNull(nextProcess.activeCampaign.value)
-        assertEquals(valid().digest, waiting.await()?.key?.digest)
-        assertEquals(valid().digest, active.key.digest)
+        assertEquals(valid(inBrowser).digest, waiting.await()?.key?.digest)
+        assertEquals(valid(inBrowser).digest, active.key.digest)
         assertEquals("boxlore, temporada de críquete", active.logo?.label)
         assertEquals(CampaignFixtures.LOTTIE.bytes.toList(), active.logo?.lottie?.readBytes()?.toList())
         assertEquals(CampaignPresentation.FULLSCREEN, active.presentation)
+        assertEquals(CampaignOpensIn.BROWSER, active.opensIn)
+        assertEquals("https://example.com/season?from=boxlore", active.pageUrl)
         assertEquals(3, fetched.size, "files download once")
     }
 
@@ -498,6 +508,20 @@ class CampaignRepositoryTest {
         repository.runPendingWork()
         repository.boundary()
         assertNotNull(repository.activeCampaign.value)
+    }
+
+    @Test
+    fun aPageThatOpensInTheBrowserArmsWithoutTheWebViewProbe() = runTest {
+        probePasses = false
+        val repository = repository()
+        repository.armAndShow(spec().apply { section("page")["opensIn"] = "browser" })
+        assertNotNull(repository.activeCampaign.value, "a failing web view never holds a browser page back")
+
+        webView = 102L
+        repository.runPendingWork()
+        repository.boundary()
+        assertNotNull(repository.activeCampaign.value)
+        assertEquals(0, probes, "the web view is never probed for it")
     }
 
     @Test

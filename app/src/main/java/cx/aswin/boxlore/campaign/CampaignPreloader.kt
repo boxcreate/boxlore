@@ -3,6 +3,7 @@ package cx.aswin.boxlore.campaign
 import android.content.ComponentCallbacks2
 import android.content.Context
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -54,10 +55,11 @@ internal class CampaignPreloader(
 
     /**
      * Prepares [campaign]'s page with [environment] when [conditions] allow and nothing is prepared
-     * for it yet. Call on the main thread.
+     * for it yet. A page that opens in the browser is never prepared. Call on the main thread.
      */
     fun preload(campaign: ActiveCampaign, environment: JsonObject, conditions: CampaignPreloadConditions, online: Boolean) {
-        if (!conditions.allowPreload() || !online || prepared?.campaign?.key == campaign.key) return
+        if (campaign.opensIn != CampaignOpensIn.APP || !conditions.allowPreload() || !online) return
+        if (prepared?.campaign?.key == campaign.key) return
         release()
         val session = newSession(campaign)
         session.updateEnvironment(environment)

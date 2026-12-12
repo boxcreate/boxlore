@@ -110,7 +110,7 @@ internal object CampaignLifecycle {
 
     /**
      * Whether [record] may show from a boundary at [nowMs]: armed, inside its dates, made for this
-     * build, not held by a `missing` page, with art checked and a web view that passed the probe.
+     * build, not held by a `missing` page, with art checked and a page that can open ([CampaignRecord.pageCanOpen]).
      */
     fun showable(record: CampaignRecord, nowMs: Long, versionCode: Int): Boolean =
         record.status == CampaignStatus.ARMED &&
@@ -120,7 +120,7 @@ internal object CampaignLifecycle {
             record.missingUntilMs <= nowMs &&
             record.art != null &&
             record.art != CampaignArtCheck.BROKEN &&
-            record.probe?.passed == true
+            record.pageCanOpen
 
     /** `missing` holds [digest]'s entries for [MISSING_HOLD_MS]; `ended` withdraws that digest. */
     fun pageSignal(state: CampaignState, digest: String, signal: CampaignPageSignal, nowMs: Long): CampaignState =
