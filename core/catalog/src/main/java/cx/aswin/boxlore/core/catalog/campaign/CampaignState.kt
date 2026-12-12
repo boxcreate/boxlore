@@ -79,7 +79,10 @@ data class CampaignRecord(
     val probe: CampaignProbe? = null,
     /** The digest changed while id and rev stayed the same (the Debug tab warns). */
     val changedWithoutRev: Boolean = false,
-)
+) {
+    /** A page that opens in the browser needs no web view; any other needs one that passed the probe. */
+    val pageCanOpen: Boolean get() = spec.page.opensIn == CampaignOpensIn.BROWSER || probe?.passed == true
+}
 
 /**
  * Everything the phone keeps about campaigns, in `noBackupFilesDir/campaign/state.json`.
