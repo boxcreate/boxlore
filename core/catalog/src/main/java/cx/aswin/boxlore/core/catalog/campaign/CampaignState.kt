@@ -65,15 +65,17 @@ data class CampaignRecord(
     /** The UTC day ([java.time.LocalDate.toEpochDay]) the [attempts] count belongs to. */
     val attemptDay: Long = -1L,
     val attempts: Int = 0,
+    /** The stills' and the logo animation's check ([CampaignArtDecoder], with [CampaignWebpRules] for an animated WebP). */
     val art: CampaignArtCheck? = null,
     /**
-     * The hero animation's own check ([CampaignLottieRules]): [CampaignArtCheck.FULL] plays it, anything
-     * else draws the hero's still. Null when the hero has no animation or it is not checked yet.
+     * The hero animation's own check ([CampaignLottieRules] or [CampaignWebpRules]): [CampaignArtCheck.FULL]
+     * plays it, anything else draws the hero's still. Null when the hero has no animation or it is not checked yet.
      */
     val heroArt: CampaignArtCheck? = null,
     /**
-     * The pill animations' own check ([CampaignLottieRules.checkPill]): [CampaignArtCheck.FULL] plays
-     * them, anything else draws the pill's stills. Null when the pill has no animation or it is not checked yet.
+     * The pill animations' own check ([CampaignLottieRules.checkPill] and [CampaignWebpRules.checkPill]):
+     * [CampaignArtCheck.FULL] plays them, anything else draws the pill's stills. Null when the pill has no
+     * animation or it is not checked yet.
      */
     val pillArt: CampaignArtCheck? = null,
     val probe: CampaignProbe? = null,

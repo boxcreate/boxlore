@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.home
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +15,8 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.feature.home.campaign.FakeWebpDecoder
+import cx.aswin.boxlore.feature.home.campaign.animatedWebp
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -105,6 +108,33 @@ class HeroPromoArtTest {
         assertEquals(0.4f, slide.wideFocusY, 0.001f)
     }
 
+    @Test fun `an animated WebP of the art's shape decodes no larger than the card draws it, and any other or a failed decode leaves the still`() {
+        val wide = png(800, 450, GREEN)
+        val file = temp.newFile("hero.webp").apply { writeBytes(animatedWebp(1120, 630)) }
+        val decoder = FakeWebpDecoder()
+        val art = decodeHeroPromoArt(wide, cardSidePx = 100, webp = HeroPromoWebp(file, loops = 2, decoder))
+        assertNotNull("it plays over the still", art?.webp)
+        assertSame(art?.webp, art?.motion)
+        assertEquals("its shorter side at the card's, like the still, with its loops", listOf(listOf(178, 100, 2)), decoder.asked)
+        assertEquals("one loop's length, read from its frames", 1_000L, art?.motion?.loopMs)
+        val large = FakeWebpDecoder().also { decodeHeroPromoArt(wide, cardSidePx = 2_400, webp = HeroPromoWebp(file, decoder = it)) }
+        assertEquals("never enlarged", listOf(1120, 630, 1), large.asked.single())
+
+        val fallbacks = mapOf(
+            "a square canvas would crop differently" to HeroPromoWebp(temp.newFile("square.webp").apply { writeBytes(animatedWebp(630, 630)) }, decoder = FakeWebpDecoder()),
+            "not an animated WebP" to HeroPromoWebp(wide, decoder = FakeWebpDecoder()),
+            "a decode that throws" to HeroPromoWebp(file, decoder = FakeWebpDecoder { error("broken") }),
+            "out of memory" to HeroPromoWebp(file, decoder = FakeWebpDecoder { throw OutOfMemoryError() }),
+            "a drawable that doesn't play" to HeroPromoWebp(file, decoder = FakeWebpDecoder { ColorDrawable() }),
+            "nothing decoded" to HeroPromoWebp(file, decoder = FakeWebpDecoder { null }),
+        )
+        for ((label, webp) in fallbacks) {
+            val still = decodeHeroPromoArt(wide, cardSidePx = 100, webp = webp)
+            assertNotNull("$label: the slide keeps its art", still)
+            assertNull("$label: and draws its still", still?.motion)
+        }
+    }
+
     @Test fun `Home's slide waits for its art, comes back drawn at once, and stays out when the art fails`() {
         val good = campaign("good", png(64, 64, GREEN))
         val broken = campaign("broken", temp.newFile("broken.webp").apply { writeText("not an image") })
@@ -161,6 +191,7 @@ class HeroPromoArtTest {
         assertSame("a campaign that comes back after another keeps whether it played", plays, slide?.plays)
         val animated = good.copy(hero = good.hero!!.copy(animation = lottie(64, 64), loops = 3))
         assertNotEquals("a new animation is new art", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(animated))
+        assertNotEquals("so is a new animated WebP", HeroPromoArtCache.keyOf(good), HeroPromoArtCache.keyOf(good.copy(hero = good.hero!!.copy(animatedWebp = File(temp.root, "hero.webp")))))
         assertEquals(3, HeroPromoUi.from(animated, slide?.ui?.art)?.loops)
     }
 

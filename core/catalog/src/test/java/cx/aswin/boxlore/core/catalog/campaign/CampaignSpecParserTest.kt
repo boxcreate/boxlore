@@ -424,6 +424,68 @@ class CampaignSpecParserTest {
     }
 
     @Test
+    fun anAnimatedWebpTakesTheLottiesPlaceOnEverySurfaceAndOnlyItIsDownloaded() {
+        fun CampaignFixtures.FixtureFile.asImage() = CampaignAsset(url, sha256, bytes.size, CampaignAssetKind.IMAGE)
+        val darkWebp = CampaignFixtures.file("logo-dark-motion", "image/webp")
+        val pillDarkWebp = CampaignFixtures.file("pill-dark-motion", "image/webp")
+        val payload = CampaignFixtures.withWebp().apply {
+            section("logo").apply {
+                put("tint", "none")
+                put("dark", mutableMapOf("still" to CampaignFixtures.DARK_STILL.asset(), "animatedWebp" to darkWebp.asset()))
+            }
+            // A payload for older builds keeps the hero's Lottie beside the WebP; this build skips it.
+            section("hero").section("animation")["lottie"] = CampaignFixtures.HERO_LOTTIE.asset()
+            section("pill").section("art")["dark"] = mutableMapOf("still" to CampaignFixtures.file("pill-art-dark", "image/webp").asset(), "animatedWebp" to pillDarkWebp.asset())
+            section("pill").section("thumbnail")["animatedWebp"] = CampaignFixtures.file("thumb-motion", "image/webp").asset()
+        }
+        with(valid(payload).spec) {
+            assertEquals(CampaignLogoArt(CampaignFixtures.STILL.asImage(), lottie = null, animatedWebp = CampaignFixtures.LOGO_WEBP.asImage()), logo!!.light)
+            assertEquals(darkWebp.sha256, logo!!.dark!!.animatedWebp?.sha256)
+            assertEquals(CampaignHeroAnimation(lottie = null, loops = 2, animatedWebp = CampaignFixtures.HERO_WEBP.asImage()), hero!!.animation)
+            assertEquals(listOf(CampaignFixtures.PILL_WEBP, pillDarkWebp).map { it.sha256 }, pill!!.animatedWebps.map { it.sha256 })
+            assertNull(pill!!.art!!.light.lottie, "the strip's Lottie gives way to its WebP")
+            assertNull(pill!!.thumbnail!!.light.animatedWebp, "the thumbnail never has one")
+            val downloads = assets.map { it.sha256 }
+            assertTrue(downloads.containsAll(listOf(CampaignFixtures.LOGO_WEBP, darkWebp, CampaignFixtures.HERO_WEBP, CampaignFixtures.PILL_WEBP, pillDarkWebp).map { it.sha256 }))
+            assertTrue(listOf(CampaignFixtures.LOTTIE, CampaignFixtures.HERO_LOTTIE, CampaignFixtures.PILL_LOTTIE).none { it.sha256 in downloads }, "no Lottie a WebP replaces is downloaded")
+        }
+        assertNull(valid(CampaignFixtures.withWebp().apply { section("logo")["tint"] = "sparkle" }).spec.logo!!.light.animatedWebp, "an unknown tint draws the still")
+
+        // Each WebP may be 500 KB; one byte more refuses the spec.
+        fun sized(bytes: Int, at: MutableMap<String, Any?>.() -> MutableMap<String, Any?>) = CampaignFixtures.withWebp().apply { at()["bytes"] = bytes.toDouble() }
+        val surfaces = listOf<MutableMap<String, Any?>.() -> MutableMap<String, Any?>>(
+            { section("logo").section("animatedWebp") },
+            { section("hero").section("animation").section("animatedWebp") },
+            { section("pill").section("art").section("animatedWebp") },
+        )
+        for (surface in surfaces) {
+            assertInstanceOf(CampaignFlagRead.Valid::class.java, read(sized(CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES, surface)))
+            assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(sized(CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES + 1, surface)))
+        }
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(CampaignFixtures.withWebp().apply { section("hero").section("animation").remove("animatedWebp") }), "a hero animation needs a file")
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(CampaignFixtures.withWebp().apply { section("hero").section("animation").section("animatedWebp")["url"] = "https://boxlore.in/c/other-one/hero.webp" }))
+    }
+
+    @Test
+    fun aLottieAWebpReplacesNeverCountsTowardTheTotalCap() {
+        // The logo's, the hero's and the strip's WebPs at 500 KB each; the hero artwork fills the rest of the 1.5 MB.
+        fun atCap(heroArt: Int) = CampaignFixtures.withWebp().apply {
+            section("hero").section("artwork")["bytes"] = heroArt.toDouble()
+            section("logo").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
+            section("hero").section("animation").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
+            section("pill").section("art").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
+        }
+        val fill = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - (valid(atCap(heroArt = 1)).spec.assets.sumOf { it.bytes } - 1)
+        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(atCap(fill)))
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(atCap(fill + 1)))
+        val withLotties = atCap(fill).apply {
+            section("hero").section("animation")["lottie"] = CampaignFixtures.HERO_LOTTIE.asset().apply { put("bytes", CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()) }
+            section("pill").section("art").section("lottie")["bytes"] = CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()
+        }
+        assertEquals(CampaignSpecParser.MAX_TOTAL_ASSET_BYTES.toLong(), valid(withLotties).spec.assets.sumOf { it.bytes.toLong() }, "only what is fetched counts")
+    }
+
+    @Test
     fun thePillAndTheHeroRulesReadWithTheirDefaultsAndThePillOnlyWhenSomethingShowsIt() {
         with(valid(withPill()).spec) {
             assertEquals(setOf(CampaignEntry.LOGO, CampaignEntry.HERO, CampaignEntry.PILL), entries)

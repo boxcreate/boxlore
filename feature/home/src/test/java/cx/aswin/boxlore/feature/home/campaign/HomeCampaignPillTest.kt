@@ -11,6 +11,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -207,6 +208,35 @@ class HomeCampaignPillTest {
             assertTrue("${layout.widthDp}dp: its still", exists(PillTags.ART))
             assertFalse("${layout.widthDp}dp: never played again", exists(PillTags.ANIMATION))
         }
+    }
+
+    @Test fun `an animated WebP pill plays on the same cues, and a window change mid-play rests it on its still with its frames let go`() {
+        val plays = HeroPromoPlays()
+        val drawable = FakeAnimatedDrawable(500, 100)
+        val webp = CampaignWebpMotion(drawable, loopMs = 1_000)
+        renderPill(mutableStateOf(pill(plays = plays, webp = webp)), resumed = false)
+        composeRule.mainClock.autoAdvance = false
+        frames(5)
+        assertTrue("waiting on its first frame until Home resumes", exists(PillTags.ANIMATION))
+        assertEquals(0, drawable.starts)
+        lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        Snapshot.sendApplyNotifications()
+        frames(3)
+        assertTrue("on screen with Home resumed: it plays", drawable.isRunning)
+        window.value = BoxloreTestWindows.TABLET
+        Snapshot.sendApplyNotifications()
+        frames(3)
+        assertTrue("a resize mid-play ends it", plays.played)
+        assertFalse(drawable.isRunning)
+        for (layout in listOf(BoxloreTestWindows.PIXEL_FOLD, BoxloreTestWindows.PHONE)) {
+            window.value = layout
+            Snapshot.sendApplyNotifications()
+            frames(10)
+            assertTrue("${layout.widthDp}dp: its still", exists(PillTags.ART))
+            assertFalse("${layout.widthDp}dp: never played again", exists(PillTags.ANIMATION))
+        }
+        assertEquals(1, drawable.starts)
+        assertFalse("its frames are let go", webp.available)
     }
 
     @Test fun `with animations off the pill only ever shows its still`() {
@@ -437,8 +467,8 @@ class HomeCampaignPillTest {
         loops = 1,
     )
 
-    private fun pill(aspect: Double = 5.0, title: String? = null, plays: HeroPromoPlays = HeroPromoPlays()): HomePill {
-        val art = PillImages(PillImage(Bitmap.createBitmap((100 * aspect).toInt(), 100, Bitmap.Config.ARGB_8888).asImageBitmap(), animation), null)
+    private fun pill(aspect: Double = 5.0, title: String? = null, plays: HeroPromoPlays = HeroPromoPlays(), webp: CampaignWebpMotion? = null): HomePill {
+        val art = PillImages(PillImage(Bitmap.createBitmap((100 * aspect).toInt(), 100, Bitmap.Config.ARGB_8888).asImageBitmap(), animation.takeIf { webp == null }, webp), null)
         val thumbnail = PillImages(PillImage(Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888).asImageBitmap(), null), null)
         return HomePill("key-$aspect-$title", model(aspect, title), HomePillArt(art, thumbnail), plays, onOpen = { opened++ }, onShown = { shown++ }, onClose = { closed++ })
     }

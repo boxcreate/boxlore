@@ -73,6 +73,9 @@ class MainActivity : ComponentActivity() {
         private set
     private var resumePromptsAfterTabletNotice = false
 
+    /** Covers Home from a cold start until the splash has faded ([LaunchCover]). */
+    private var launchCover = LaunchCover(coldStart = false)
+
     private fun restoreTabletAlphaNotice(savedInstanceState: Bundle?, displayShortSideDp: Float) {
         val bounds = windowManager.currentWindowMetrics.bounds
         val density = resources.displayMetrics.density
@@ -207,7 +210,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         (application as BoxLoreApplication).startupWorkGate.onUiCreated()
-        installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
+        launchCover = installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
         super.onCreate(savedInstanceState)
         // A presentation boundary: the campaign shown changes only here and after a long time away.
         (application as BoxLoreApplication).campaignStartup.onActivityCreated(restoredState = savedInstanceState != null)
@@ -265,6 +268,8 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 cx.aswin.boxlore.updates.LocalPlayUpdateAction provides { playAppUpdateHelper.startUpdate() },
                 cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout provides windowLayout,
+                // The launch screen covers Home until its fade ends: campaign motion waits for it.
+                cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered provides launchCover.covered,
                 // Every openUri in the app: no app to open a link shows a note instead of crashing.
                 androidx.compose.ui.platform.LocalUriHandler provides androidx.compose.runtime.remember { cx.aswin.boxlore.core.designsystem.links.SafeUriHandler(this@MainActivity) },
             ) {
@@ -333,8 +338,13 @@ private fun android.app.Activity.displayShortSideDp(): Float {
     return minOf(display.width(), display.height()) / resources.displayMetrics.density
 }
 
-/** Keeps the splash up for [SplashHoldPolicy.MIN_VISIBLE_MILLIS] on a cold launch, then fades it out. */
-private fun androidx.core.splashscreen.SplashScreen.holdBriefly(coldStart: Boolean) {
+/**
+ * Keeps the splash up for [SplashHoldPolicy.MIN_VISIBLE_MILLIS] on a cold launch, then fades it out.
+ * Returns the [LaunchCover] that ends when the fade does, or after [SplashHoldPolicy.COVER_FALLBACK_MILLIS].
+ */
+private fun androidx.core.splashscreen.SplashScreen.holdBriefly(coldStart: Boolean): LaunchCover {
+    val cover = LaunchCover(coldStart)
+    if (coldStart) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(cover::gone, SplashHoldPolicy.COVER_FALLBACK_MILLIS)
     val createdAt = android.os.SystemClock.uptimeMillis()
     setKeepOnScreenCondition {
         SplashHoldPolicy.keepOnScreen(createdAt, android.os.SystemClock.uptimeMillis(), coldStart)
@@ -349,9 +359,13 @@ private fun androidx.core.splashscreen.SplashScreen.holdBriefly(coldStart: Boole
             .alpha(0f)
             .setDuration(SplashHoldPolicy.EXIT_FADE_MILLIS)
             .setInterpolator(android.view.animation.AccelerateInterpolator())
-            .withEndAction { provider.remove() }
+            .withEndAction {
+                provider.remove()
+                cover.gone()
+            }
             .start()
     }
+    return cover
 }
 
 /**

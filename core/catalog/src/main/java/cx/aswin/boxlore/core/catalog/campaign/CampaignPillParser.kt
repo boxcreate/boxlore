@@ -81,8 +81,8 @@ internal object CampaignPillParser {
         val span = safeEnd - safeStart
         require(span > 0.0 && span <= MAX_SAFE_SPAN + SPAN_TOLERANCE) { "pill safe area must be wider than 0 and at most 0.85" }
         return CampaignPillArt(
-            light = files(source, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES),
-            dark = source.optObj("dark")?.let { files(it, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES) },
+            light = files(source, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES, webp = true),
+            dark = source.optObj("dark")?.let { files(it, id, MAX_ART_STILL_BYTES, CampaignSpecParser.MAX_ART_LOTTIE_BYTES, webp = true) },
             aspectRatio = aspectRatio,
             safeStart = safeStart,
             safeEnd = safeEnd,
@@ -95,11 +95,16 @@ internal object CampaignPillParser {
             dark = source.optObj("dark")?.let { files(it, id, MAX_THUMBNAIL_STILL_BYTES, MAX_THUMBNAIL_LOTTIE_BYTES) },
         )
 
-    private fun files(source: JsonObject, id: String, maxStill: Int, maxLottie: Int): CampaignLogoArt =
-        CampaignLogoArt(
+    /** A still and its optional Lottie; with [webp] (the art, not the thumbnail) an `animatedWebp` too, which replaces the Lottie. */
+    private fun files(source: JsonObject, id: String, maxStill: Int, maxLottie: Int, webp: Boolean = false): CampaignLogoArt {
+        val lottie = source.optObj("lottie")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.LOTTIE, maxLottie) }
+        val animatedWebp = if (webp) CampaignSpecParser.animatedWebp(source, id) else null
+        return CampaignLogoArt(
             still = CampaignSpecParts.asset(source.obj("still"), id, CampaignAssetKind.IMAGE, maxStill),
-            lottie = source.optObj("lottie")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.LOTTIE, maxLottie) },
+            lottie = lottie.takeIf { animatedWebp == null },
+            animatedWebp = animatedWebp,
         )
+    }
 
     /** `0.9 - 0.05` is 0.8500000000000001 in doubles; a hair over 0.85 still counts as 0.85. */
     private const val SPAN_TOLERANCE = 1e-9

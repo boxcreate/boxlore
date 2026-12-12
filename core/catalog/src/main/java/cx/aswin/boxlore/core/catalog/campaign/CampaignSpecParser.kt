@@ -14,7 +14,9 @@ import kotlinx.serialization.json.JsonPrimitive
  * position: first; entries and hero `show` parts: dropped); the hero's rules and the pill's layout have
  * none ([CampaignPillParser]).
  * Sections for entries the spec doesn't list are not read; the pill is also read when a hero rule
- * turns the hero into it.
+ * turns the hero into it. An `animatedWebp` beside a `lottie` (logo, hero animation, pill art) is the
+ * one this build keeps; older builds ignore it, so a payload for them needs the `lottie` or a
+ * `minVersionCode`.
  */
 object CampaignSpecParser {
     const val SCHEMA = 1
@@ -29,6 +31,9 @@ object CampaignSpecParser {
 
     /** The hero's animation and each of the pill art's, which may carry pictures ([CampaignLottieRules]). */
     const val MAX_ART_LOTTIE_BYTES = 500 * 1024
+
+    /** Each animated WebP ([CampaignWebpRules]): the logo's, the hero's and the pill art's. */
+    const val MAX_ANIMATED_WEBP_BYTES = 500 * 1024
     const val MAX_HERO_ART_BYTES = 160 * 1024
     const val MAX_TOTAL_ASSET_BYTES = 1536 * 1024
 
@@ -133,8 +138,17 @@ object CampaignSpecParser {
     private fun logoArt(source: JsonObject, id: String, keepAnimation: Boolean): CampaignLogoArt {
         val still = CampaignSpecParts.asset(source.obj("still"), id, CampaignAssetKind.IMAGE, MAX_STILL_BYTES)
         val lottie = source.optObj("lottie")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.LOTTIE, MAX_LOTTIE_BYTES) }
-        return CampaignLogoArt(still = still, lottie = lottie.takeIf { keepAnimation })
+        val webp = animatedWebp(source, id)
+        return CampaignLogoArt(still = still, lottie = lottie.takeIf { keepAnimation && webp == null }, animatedWebp = webp.takeIf { keepAnimation })
     }
+
+    /**
+     * The optional `animatedWebp` in [source]: an image of at most [MAX_ANIMATED_WEBP_BYTES]. Where it
+     * sits beside a `lottie`, this build plays it and never downloads the Lottie, which older builds
+     * (that ignore this key) play instead.
+     */
+    internal fun animatedWebp(source: JsonObject, id: String): CampaignAsset? =
+        source.optObj("animatedWebp")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.IMAGE, MAX_ANIMATED_WEBP_BYTES) }
 
     private fun hero(source: JsonObject, id: String): CampaignHero {
         val artworkSource = source.obj("artwork")
@@ -166,10 +180,14 @@ object CampaignSpecParser {
         }.toSet()
     }
 
+    /** `lottie`, `animatedWebp` or both (the WebP plays), and `loops` for either. */
     private fun heroAnimation(source: JsonObject, id: String): CampaignHeroAnimation {
         val loops = source.optInt("loops") ?: 1
         require(loops in 1..MAX_LOOPS) { "loops out of range" }
-        return CampaignHeroAnimation(CampaignSpecParts.asset(source.obj("lottie"), id, CampaignAssetKind.LOTTIE, MAX_ART_LOTTIE_BYTES), loops)
+        val lottie = source.optObj("lottie")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.LOTTIE, MAX_ART_LOTTIE_BYTES) }
+        val webp = animatedWebp(source, id)
+        require(lottie != null || webp != null) { "hero animation needs lottie or animatedWebp" }
+        return CampaignHeroAnimation(lottie = lottie.takeIf { webp == null }, loops = loops, animatedWebp = webp)
     }
 
     private fun page(source: JsonObject): CampaignPage {
@@ -188,9 +206,12 @@ object CampaignSpecParser {
         )
     }
 
-    /** One size per hash, and all files together within [MAX_TOTAL_ASSET_BYTES]. */
+    /**
+     * One size per hash, and all files together within [MAX_TOTAL_ASSET_BYTES]. Both count only the
+     * files this build downloads: a Lottie left out for its animated WebP is neither fetched nor counted.
+     */
     private fun checkFiles(spec: CampaignSpec) {
-        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.lottie, spec.hero?.wideArtwork) +
+        val all = listOfNotNull(spec.logo?.light, spec.logo?.dark).flatMap { it.files } + listOfNotNull(spec.hero?.artwork, spec.hero?.animation?.file, spec.hero?.wideArtwork) +
             spec.pill?.files.orEmpty()
         val bySha = all.groupBy { it.sha256 }
         require(bySha.values.all { same -> same.map { it.bytes to it.kind }.toSet().size == 1 }) { "one hash, two files" }

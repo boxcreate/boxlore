@@ -233,9 +233,9 @@ private fun PillImageBox(
     modifier: Modifier,
     tags: Pair<String, String> = PillTags.ART to PillTags.ANIMATION,
 ) {
-    val animation = image.animation
-    if (animation != null) {
-        AnimatedStill(image.still, animation, loops, cue, Alignment.Center, scale, tags, modifier)
+    val motion = image.motion
+    if (motion != null) {
+        AnimatedStill(image.still, motion, loops, cue, Alignment.Center, scale, tags, modifier)
     } else {
         Image(image.still, contentDescription = null, contentScale = scale, modifier = modifier.testTag(tags.first))
     }

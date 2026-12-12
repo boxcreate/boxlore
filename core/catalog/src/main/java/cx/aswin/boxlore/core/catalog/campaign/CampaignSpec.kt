@@ -37,7 +37,7 @@ data class CampaignSpec(
                 }
                 hero?.let { hero ->
                     add(hero.artwork)
-                    hero.animation?.let { add(it.lottie) }
+                    hero.animation?.let { add(it.file) }
                     hero.wideArtwork?.let { add(it) }
                 }
                 pill?.let { addAll(it.files) }
@@ -75,9 +75,13 @@ enum class CampaignAssetKind(val contentTypes: Set<String>) {
     LOTTIE(setOf("application/json")),
 }
 
-/** A still image and an optional Lottie animation of the same mark. */
-data class CampaignLogoArt(val still: CampaignAsset, val lottie: CampaignAsset?) {
-    val files: List<CampaignAsset> get() = listOfNotNull(still, lottie)
+/**
+ * A still image and an optional animation of the same mark: a Lottie, or an animated WebP
+ * ([CampaignWebpRules]). When the payload gives both, the parser keeps only the WebP, so the Lottie is
+ * never downloaded; builds older than the WebP's ignore `animatedWebp` and play the Lottie.
+ */
+data class CampaignLogoArt(val still: CampaignAsset, val lottie: CampaignAsset?, val animatedWebp: CampaignAsset? = null) {
+    val files: List<CampaignAsset> get() = listOfNotNull(still, lottie, animatedWebp)
 }
 
 data class CampaignLogo(
@@ -197,8 +201,19 @@ enum class CampaignHeroOutcome(val wire: String) {
     }
 }
 
-/** A Lottie that plays over the hero artwork [loops] times (1 to 3), then rests on the artwork. */
-data class CampaignHeroAnimation(val lottie: CampaignAsset, val loops: Int)
+/**
+ * An animation that plays over the hero artwork [loops] times (1 to 3), then rests on the artwork:
+ * exactly one of a [lottie] or an [animatedWebp]. When the payload gives both, the parser keeps only
+ * the WebP. Older builds need `lottie` in the payload (or a `minVersionCode` that skips them).
+ */
+data class CampaignHeroAnimation(val lottie: CampaignAsset?, val loops: Int, val animatedWebp: CampaignAsset? = null) {
+    init {
+        require((lottie == null) != (animatedWebp == null)) { "one animation file" }
+    }
+
+    /** The one file this build downloads and plays. */
+    val file: CampaignAsset get() = animatedWebp ?: requireNotNull(lottie)
+}
 
 data class CampaignFocus(val x: Double, val y: Double) {
     companion object {

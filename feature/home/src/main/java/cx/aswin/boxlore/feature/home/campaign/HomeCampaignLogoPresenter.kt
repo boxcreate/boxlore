@@ -114,7 +114,11 @@ class HomeCampaignLogoPresenter(
         return logo.campaign
     }
 
-    /** The decode of [campaign]'s logo art: the one already running or done for it, or a new one. */
+    /**
+     * The decode of [campaign]'s logo art: the one already running or done for it, or a new one. Art
+     * whose animated WebP has played and been let go ([CampaignLogoArt.spent]) is decoded again, so a
+     * later boundary plays it as it plays a Lottie.
+     */
     private fun artFor(campaign: ActiveCampaign?): Deferred<CampaignLogoArt?>? {
         val current = decode
         if (campaign?.logo == null) {
@@ -122,7 +126,7 @@ class HomeCampaignLogoPresenter(
             decode = null
             return null
         }
-        if (current != null && current.campaign == campaign && !current.art.failed()) return current.art
+        if (current != null && current.campaign == campaign && current.art.reusable()) return current.art
         current?.art?.cancel()
         val art = scope.async(decodeDispatcher) { runCatching { decoder.decode(campaign) }.getOrNull() }
         decode = Decode(campaign, art)
@@ -148,3 +152,6 @@ private fun Deferred<CampaignLogoArt?>.readyArt(): CampaignLogoArt? = if (isComp
 
 /** A decode that ended without art (a failure or a cancel) is tried again at the next boundary. */
 private fun Deferred<CampaignLogoArt?>.failed(): Boolean = isCompleted && readyArt() == null
+
+/** Whether a later boundary may draw this decode: not failed, and its animated WebP not yet played and let go. */
+private fun Deferred<CampaignLogoArt?>.reusable(): Boolean = !failed() && readyArt()?.spent != true

@@ -40,7 +40,7 @@ data class HeroPromoUi(
     val body: String?,
     val cta: String,
     val position: CampaignHeroPosition,
-    /** How many times [HeroPromoArt.animation] plays before it rests on the still, 1 to 3. */
+    /** How many times [HeroPromoArt.motion] plays before it rests on the still, 1 to 3. */
     val loops: Int = 1,
     /** The listener's rules moved the slide to the hero's last page ([CampaignHeroOutcome.END]). */
     val atEnd: Boolean = false,
@@ -155,15 +155,13 @@ internal fun rememberHeroPromo(campaign: ActiveCampaign?, presence: CampaignPres
 /** [campaign]'s hero art: at once when already decoded, otherwise once decoded off the main thread. */
 @Composable
 private fun rememberHeroPromoArt(campaign: ActiveCampaign?, key: String?): HeroPromoArt? {
-    val file = campaign?.hero?.artwork
-    val animation = campaign?.hero?.animation
-    val wide = campaign?.hero?.wideArtwork
+    val hero = campaign?.hero
     // The largest card (Marquee's, across a phone's whole width and most of its height) is never longer than the display.
     val metrics = LocalResources.current.displayMetrics
     val cardSide = maxOf(metrics.widthPixels, metrics.heightPixels)
     var art by remember(key) { mutableStateOf(key?.let(HeroPromoArtCache::get)) }
     LaunchedEffect(key) {
-        if (key != null && file != null && art == null) art = HeroPromoArtCache.load(key, file, cardSide, animation, wide)
+        if (key != null && hero != null && art == null) art = HeroPromoArtCache.load(key, hero.artwork, cardSide, hero.animation, hero.animatedWebp, hero.loops, hero.wideArtwork)
     }
     return art
 }

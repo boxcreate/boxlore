@@ -62,10 +62,10 @@ internal fun PromoArtwork(promo: HeroPromoUi, modifier: Modifier = Modifier) {
 @Composable
 private fun PromoMainArtwork(promo: HeroPromoUi, modifier: Modifier) {
     val alignment = remember(promo.focusX, promo.focusY) { promoAlignment(promo.focusX, promo.focusY) }
-    val animation = promo.art.animation
+    val motion = promo.art.motion
     val cue = LocalPromoMotionCue.current
-    if (animation != null && cue != null) {
-        PromoAnimatedArtwork(promo, animation, cue, alignment, modifier)
+    if (motion != null && cue != null) {
+        PromoAnimatedArtwork(promo, motion, cue, alignment, modifier)
         return
     }
     Image(

@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.home.campaign
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
@@ -18,22 +19,32 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignPillStills
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpec
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.ceil
 
 /**
- * A campaign logo ready to draw: the still and, when the arm-time check kept it, the animation,
- * each parsed once. The dark files exist only for the `none` tint.
+ * A campaign logo ready to draw: the still and, when the arm-time check kept it, the animation (a
+ * Lottie, or an animated WebP decoded at the logo's drawn height), each read once. The dark files exist
+ * only for the `none` tint.
  */
 class CampaignLogoArt(
     val still: ImageBitmap,
     val darkStill: ImageBitmap?,
     val animation: LottieComposition?,
     val darkAnimation: LottieComposition?,
+    val webp: CampaignWebpMotion? = null,
+    val darkWebp: CampaignWebpMotion? = null,
 ) {
     /** The still to draw; [dark] picks the dark file (the `none` tint in a dark theme). */
     fun stillFor(dark: Boolean): ImageBitmap = if (dark) darkStill ?: still else still
 
-    /** The animation to play, or null for the still; a dark theme never borrows the light file. */
+    /** The Lottie to play, or null for the still; a dark theme never borrows the light file. */
     fun animationFor(dark: Boolean): LottieComposition? = if (dark) darkAnimation else animation
+
+    /** The animated WebP to play in place of a Lottie while it is still held, as [animationFor] picks. */
+    fun webpFor(dark: Boolean): CampaignWebpMotion? = (if (dark) darkWebp else webp)?.takeIf { it.available }
+
+    /** An animated WebP has played and been let go, so a later boundary decodes the art again to play it there. */
+    val spent: Boolean get() = listOfNotNull(webp, darkWebp).any { !it.available }
 }
 
 /** Turns the active campaign's logo files into [CampaignLogoArt]; null when it can't be drawn. */
@@ -46,15 +57,22 @@ object CampaignArtFiles : CampaignLogoDecoder {
     /** The longest side a still is decoded at; the logo draws at most 160dp wide. */
     private const val MAX_STILL_PX = 1024
 
-    override suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt? {
+    override suspend fun decode(campaign: ActiveCampaign): CampaignLogoArt? = decode(campaign, Resources.getSystem().displayMetrics.density, platformWebpDecoder)
+
+    /** [campaign]'s logo art, its animated WebPs decoded by [webps] no taller than the logo draws at [density]. */
+    internal fun decode(campaign: ActiveCampaign, density: Float, webps: AnimatedWebpDecoder): CampaignLogoArt? {
         val logo = campaign.logo ?: return null
         val dark = logo.tint == CampaignLogoTint.NONE
         val key = "campaign:${campaign.key.digest}"
+        val heightPx = ceil(CampaignLogoGeometry.drawnHeight(logo.aspectRatio).value * density).toInt()
+        fun webp(file: File?) = file?.let { CampaignWebpFiles.read(it, logo.loops, webps) { canvas -> CampaignWebpFiles.heightScale(canvas.height, heightPx) } }
         return CampaignLogoArt(
             still = readStill(logo.still) ?: return null,
             darkStill = if (dark) readStill(logo.darkStill ?: return null) ?: return null else null,
             animation = logo.lottie?.let { readAnimation(it, "$key:logo") },
             darkAnimation = if (dark) logo.darkLottie?.let { readAnimation(it, "$key:logo-dark") } else null,
+            webp = webp(logo.animatedWebp),
+            darkWebp = if (dark) webp(logo.darkAnimatedWebp) else null,
         )
     }
 
@@ -156,7 +174,8 @@ object CampaignArtFiles : CampaignLogoDecoder {
  * The art check that arms a campaign: every still (the hero artwork and the pill's too) must decode,
  * and the pill's must keep their pixel rules ([CampaignPillStills]), or the spec is refused; a logo
  * animation that doesn't parse or breaks [CampaignLottieLimits] leaves the still only. The pill's
- * animations have their own check ([CampaignLottieRules.checkPill]).
+ * animations have their own check ([CampaignLottieRules.checkPill]), and every animated WebP is
+ * checked from its container as the campaign arms ([cx.aswin.boxlore.core.catalog.campaign.CampaignWebpRules]).
  */
 class LottieCampaignArtDecoder : CampaignArtDecoder {
     override suspend fun validate(spec: CampaignSpec, files: Map<String, File>): CampaignArtCheck {
