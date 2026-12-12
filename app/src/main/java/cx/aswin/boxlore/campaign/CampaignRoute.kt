@@ -23,6 +23,7 @@ import androidx.navigation.navArgument
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
@@ -55,9 +56,10 @@ internal object CampaignRoute {
 }
 
 /**
- * Opens [campaign]'s page from [entry] (the Home logo, hero or pill). The web view's features were
- * probed when the campaign armed; when no web view is installed now, the page opens in the browser
- * instead. The one way into the campaign route. Where the hero or pill was is read at the tap.
+ * Opens [campaign]'s page from [entry] (the Home logo, hero or pill): in the browser when the payload
+ * says so, else in the campaign route. The web view's features were probed when the campaign armed;
+ * when no web view is installed now, the page opens in the browser instead. The one way into the
+ * campaign route. Where the hero or pill was is read at the tap.
  */
 internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: CampaignEntry) {
     openCampaign(
@@ -75,9 +77,9 @@ internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: Ca
 }
 
 /**
- * Opens [campaign]'s page from [entry]: the campaign route ([navigate]) when a web view is installed
- * ([hasWebView]), else the browser ([openBrowser], true once it opened). Both carry where the hero or
- * pill was at the tap ([campaignPlacement] of [presence]). Only a page that opened is noted for the
+ * Opens [campaign]'s page from [entry]: the campaign route ([navigate]) when the page opens in the
+ * app and a web view is installed ([hasWebView]), else the browser ([openBrowser], true once it
+ * opened). Both carry where the hero or pill was at the tap ([campaignPlacement] of [presence]). Only a page that opened is noted for the
  * hero's `afterOpen` rule ([markOpened]), with that campaign's key, so a boundary that brings another
  * campaign before the note is written never marks that one.
  */
@@ -92,7 +94,7 @@ internal fun openCampaign(
     markOpened: (CampaignSpecKey) -> Unit,
 ) {
     val open = CampaignOpen(entry.wire, campaignPlacement(entry, campaign.key, presence))
-    val opened = if (hasWebView()) {
+    val opened = if (campaign.opensIn == CampaignOpensIn.APP && hasWebView()) {
         navigate(open)
         true
     } else {
@@ -147,7 +149,8 @@ internal sealed interface CampaignRouteState {
  * Owns the visit's page; clearing it (the route left the back stack) destroys the page. The page is
  * picked once [presentedCampaign] answers with the campaign shown since this process's first
  * presentation boundary, so a route restored after process death waits for that boundary instead of
- * reading the empty value before it. Only a campaign that is no longer active shows the ended state.
+ * reading the empty value before it. A campaign that is no longer active, or whose page now opens in
+ * the browser, shows the ended state: the page frame never loads a browser address.
  */
 internal class CampaignPageViewModel(
     campaignId: String,
@@ -159,7 +162,7 @@ internal class CampaignPageViewModel(
 
     init {
         viewModelScope.launch {
-            val active = presentedCampaign()?.takeIf { it.key.id == campaignId }
+            val active = presentedCampaign()?.takeIf { it.key.id == campaignId && it.opensIn == CampaignOpensIn.APP }
             current.value = active?.let { CampaignRouteState.Open(sessionFor(it)) } ?: CampaignRouteState.Ended
         }
     }

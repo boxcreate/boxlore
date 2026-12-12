@@ -3,6 +3,7 @@ package cx.aswin.boxlore.campaign
 import android.app.Application
 import android.content.ComponentCallbacks2
 import androidx.test.core.app.ApplicationProvider
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -51,7 +52,7 @@ class CampaignPreloaderTest {
         preloader.preload(campaign, JsonObject(emptyMap()), conditions, online)
 
     @Test
-    fun `nothing is prepared unless every condition allows it`() {
+    fun `nothing is prepared unless every condition allows it, nor for a page that opens in the browser`() {
         listOf(
             ready.copy(startupReady = false),
             ready.copy(entryShown = false),
@@ -65,6 +66,8 @@ class CampaignPreloaderTest {
             preload(conditions)
         }
         preload(online = false)
+        val inBrowser = testCampaign(pageUrl = "https://example.com/season", opensIn = CampaignOpensIn.BROWSER)
+        preloader.preload(inBrowser, JsonObject(emptyMap()), ready, online = true)
         assertTrue(pages.created.isEmpty())
         assertNull(preloader.preparedKey)
     }

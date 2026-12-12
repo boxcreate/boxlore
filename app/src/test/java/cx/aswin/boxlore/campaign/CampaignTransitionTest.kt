@@ -27,6 +27,7 @@ import cx.aswin.boxlore.core.analytics.ScreenViews
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
@@ -233,6 +234,17 @@ class CampaignTransitionTest {
         compose.onNodeWithTag(CAMPAIGN_CLOSE_TAG).performClick()
         compose.waitForIdle()
         assertEquals("home", nav.currentDestination?.route)
+    }
+
+    @Test
+    fun `a restored route whose campaign now opens in the browser shows the ended state and never loads that address`() {
+        presented = { testCampaign(pageUrl = "https://example.com/season", opensIn = CampaignOpensIn.BROWSER) }
+        render()
+        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(CAMPAIGN_STATE_TAG).assertExists()
+        assertTrue(pages.created.isEmpty())
     }
 
     private fun render() {

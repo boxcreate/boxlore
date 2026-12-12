@@ -183,14 +183,31 @@ enum class CampaignHeroPosition(val wire: String) {
 }
 
 data class CampaignPage(
-    /** Any page on `https://boxlore.in`; only one under `/c/<id>/` gets the app bridge. */
+    /**
+     * In the app, any page on `https://boxlore.in`, and only one under `/c/<id>/` gets the app bridge;
+     * in the browser, any `https` address ([CampaignUrlRules.isBrowserUrl]).
+     */
     val url: String,
     /** What the payload asked for; this build opens every value full screen ([opensAs]). */
     val presentation: CampaignPresentation,
     val title: CampaignText,
+    /** Where the page opens. */
+    val opensIn: CampaignOpensIn = CampaignOpensIn.APP,
 ) {
     /** This build opens every page full screen. */
     val opensAs: CampaignPresentation get() = CampaignPresentation.FULLSCREEN
+}
+
+/**
+ * Where the page opens; an unknown value means [APP]. The address rules follow it: boxlore's page
+ * frame opens only boxlore.in pages, the browser any `https` address.
+ */
+enum class CampaignOpensIn(val wire: String) {
+    /** boxlore's own full-window page frame. */
+    APP("app"),
+
+    /** The phone's browser, outside boxlore. */
+    BROWSER("browser"),
 }
 
 /** How the page opens; an unknown value means [FULLSCREEN]. */

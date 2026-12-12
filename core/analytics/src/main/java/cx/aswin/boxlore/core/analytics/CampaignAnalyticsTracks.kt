@@ -35,7 +35,7 @@ object CampaignAnalyticsTracks {
 
     /**
      * The page opened from [entry] as [presentation] (`fullscreen`), [openedIn] `app` or `browser`
-     * (the fallback when the web view can't host it); [surface] is `pill` from the pill. [placement]
+     * (the payload sends it there, or no web view can host it); [surface] is `pill` from the pill. [placement]
      * is where the tapped element was: the hero `first` (at its payload position, after Resume
      * included) or at the `end`; the pill `listed` when the spec lists it, even after the hero's rules
      * also moved the hero into it, else `from_hero`. Left out for the logo.
