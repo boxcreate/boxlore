@@ -38,6 +38,13 @@ data class CampaignPill(
             art?.let { art -> listOfNotNull(art.light.lottie, art.dark?.lottie).forEach { add(CampaignPillAnimation(it, art.aspectRatio, pictures = true)) } }
             thumbnail?.let { thumb -> listOfNotNull(thumb.light.lottie, thumb.dark?.lottie).forEach { add(CampaignPillAnimation(it, 1.0, pictures = false)) } }
         }
+
+    /** The art's animated WebPs ([CampaignWebpRules.checkPill]); the thumbnail never has one. */
+    val animatedWebps: List<CampaignAsset>
+        get() = art?.let { listOfNotNull(it.light.animatedWebp, it.dark?.animatedWebp) }.orEmpty()
+
+    /** Whether the pill has an animation of either kind. */
+    val animates: Boolean get() = animations.isNotEmpty() || animatedWebps.isNotEmpty()
 }
 
 /** One of the pill's Lottie files, the width over height its canvas must have, and whether it may carry embedded pictures. */
@@ -61,8 +68,8 @@ enum class CampaignPillLayout(val wire: String) {
 }
 
 /**
- * The pill's wide art: [light] and an optional [dark] version, each a still and an optional Lottie.
- * Words sit between [safeStart] and [safeEnd] of its width (fractions, at most 0.85 apart).
+ * The pill's wide art: [light] and an optional [dark] version, each a still and an optional Lottie or
+ * animated WebP. Words sit between [safeStart] and [safeEnd] of its width (fractions, at most 0.85 apart).
  */
 data class CampaignPillArt(
     val light: CampaignLogoArt,

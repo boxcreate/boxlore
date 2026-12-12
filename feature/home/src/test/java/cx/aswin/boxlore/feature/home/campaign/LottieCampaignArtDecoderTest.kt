@@ -221,8 +221,18 @@ class LottieCampaignArtDecoderTest {
             layout = CampaignPillLayout.ART, label = "Year one", actionLabel = null, title = null, subtitle = null, edgeColor = null, edgeColorDark = null,
             textColor = null, art = parts, aspectRatio = 5.0, safeStart = 0.1, safeEnd = 0.9, thumbnail = parts, loops = 1,
         )
-        val drawn = runBlocking { HomePillArtCache.load("pictured-pill", pill) }
+        val drawn = runBlocking { HomePillArtCache.load("pictured-pill", pill, density = 1f) }
         assertEquals(listOf(true, false), listOf(drawn?.art?.light?.animation != null, drawn?.thumbnail?.light?.animation != null))
+
+        // The strip's animated WebP decodes no taller than any window draws the pill: 72dp, here at 2x.
+        val strip = pill.copy(art = parts.copy(lottie = null, animatedWebp = folder.newFile("strip.webp").apply { writeBytes(animatedWebp(1080, 216)) }), loops = 2)
+        val decoder = FakeWebpDecoder()
+        val webp = runBlocking { HomePillArtCache.load("webp-pill", strip, density = 2f, webps = decoder) }
+        assertNotNull(webp?.art?.light?.webp)
+        assertEquals(listOf(listOf(720, 144, 2)), decoder.asked)
+        val failed = runBlocking { HomePillArtCache.load("failed-pill", strip, density = 2f, webps = FakeWebpDecoder { throw OutOfMemoryError() }) }
+        assertNotNull("a WebP that fails to decode keeps the pill", failed?.art?.light?.still)
+        assertNull("on its still", failed?.art?.light?.motion)
     }
 
     /** A data URI holding a real [width] x [height] PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
@@ -256,5 +266,18 @@ class LottieCampaignArtDecoderTest {
 
         val missing = active(CampaignLogoTint.THEME).let { it.copy(logo = it.logo!!.copy(still = File(folder.root, "gone.png"))) }
         assertNull("a still that's gone draws the wordmark", runBlocking { CampaignArtFiles.decode(missing) })
+
+        // An animated WebP plays in place of a Lottie, decoded no taller than the logo draws (160dp / 7.58 wide, so 21.1dp, at 3x).
+        val webp = folder.newFile("logo.webp").apply { writeBytes(animatedWebp(758, 100)) }
+        fun withWebp(tint: CampaignLogoTint) = active(tint).let { it.copy(logo = it.logo!!.copy(lottie = null, animatedWebp = webp, darkAnimatedWebp = webp, loops = 3)) }
+        val decoder = FakeWebpDecoder()
+        val themed = CampaignArtFiles.decode(withWebp(CampaignLogoTint.THEME), density = 3f, webps = decoder)
+        assertNotNull(themed?.webpFor(dark = false))
+        assertNull("theme art has no dark file", themed?.webpFor(dark = true))
+        assertEquals(listOf(listOf(485, 64, 3)), decoder.asked)
+        assertNotNull(CampaignArtFiles.decode(withWebp(CampaignLogoTint.NONE), density = 3f, webps = FakeWebpDecoder())?.webpFor(dark = true))
+        val failed = CampaignArtFiles.decode(withWebp(CampaignLogoTint.THEME), density = 3f, webps = FakeWebpDecoder { error("broken") })
+        assertNotNull("a WebP that fails to decode keeps the logo", failed)
+        assertNull("on its still", failed?.webpFor(dark = false))
     }
 }

@@ -13,8 +13,13 @@ import com.airbnb.lottie.LottieComposition
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.artworkPaletteOf
+import cx.aswin.boxlore.feature.home.campaign.AnimatedWebpDecoder
 import cx.aswin.boxlore.feature.home.campaign.CampaignArtFiles
+import cx.aswin.boxlore.feature.home.campaign.CampaignMotion
 import cx.aswin.boxlore.feature.home.campaign.CampaignPictureLimits
+import cx.aswin.boxlore.feature.home.campaign.CampaignWebpFiles
+import cx.aswin.boxlore.feature.home.campaign.CampaignWebpMotion
+import cx.aswin.boxlore.feature.home.campaign.platformWebpDecoder
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 import java.io.File
 import kotlin.math.abs
@@ -25,11 +30,13 @@ import kotlinx.coroutines.withContext
 /**
  * The campaign slide's artwork, decoded at card size before the slide shows, with the palette its
  * colours and Marquee's top bar take from it ([ArtworkPalette.average] is the art's tone; null for art
- * with no meaningful colour). Every hero style draws it from its first frame. [animation], parsed with
- * it, plays over it; null draws the still only.
+ * with no meaningful colour). Every hero style draws it from its first frame. Its [motion], read with
+ * it, plays over it: an animated WebP ([webp]) or a Lottie ([animation]); null draws the still only.
  */
 @Immutable
-class HeroPromoArt(val image: ImageBitmap, val palette: ArtworkPalette?, val animation: LottieComposition? = null)
+class HeroPromoArt(val image: ImageBitmap, val palette: ArtworkPalette?, val animation: LottieComposition? = null, val webp: CampaignWebpMotion? = null) {
+    val motion: CampaignMotion? = webp ?: animation?.let(CampaignMotion::Lottie)
+}
 
 /**
  * Decodes the campaign hero art once per stored file and keeps the last one, so Home draws the slide
@@ -49,7 +56,7 @@ internal object HeroPromoArtCache {
     }
 
     /** The cache key for [campaign]'s hero art and animation, or null when it has none. */
-    fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}" }
+    fun keyOf(campaign: ActiveCampaign): String? = campaign.hero?.let { "${campaign.key.digest}|${it.artwork.path}|${it.animation?.path}|${it.animatedWebp?.path}" }
 
     /**
      * Whether [key]'s art is still to be decoded: the slide is coming, not gone (after the app's process
@@ -63,14 +70,20 @@ internal object HeroPromoArtCache {
     /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
     fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
 
-    /** The art for [key], decoding [file] and [animation] off the main thread the first time; null when the art fails. */
-    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null): HeroPromoArt? {
+    /**
+     * The art for [key], decoding [file] with its [animation] (a Lottie) or [webp] (an animated WebP
+     * playing [loops] times) off the main thread the first time; null when the art fails.
+     */
+    suspend fun load(key: String, file: File, cardSidePx: Int, animation: File? = null, webp: File? = null, loops: Int = 1): HeroPromoArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
-        val art = withContext(Dispatchers.Default) { decodeHeroPromoArt(file, cardSidePx, animation) }
+        val art = withContext(Dispatchers.Default) { decodeHeroPromoArt(file, cardSidePx, animation, HeroPromoWebp(webp, loops)) }
         last = Entry(key, art)
         return art
     }
 }
+
+/** The hero's animated WebP [file] (none when null), to play [loops] times, and the [decoder] that decodes it (tests replace it). */
+internal class HeroPromoWebp(val file: File?, val loops: Int = 1, val decoder: AnimatedWebpDecoder = platformWebpDecoder)
 
 /**
  * [file] decoded so its shorter side is at most [cardSidePx] and its longer side at most
@@ -78,8 +91,10 @@ internal object HeroPromoArtCache {
  * animation that does not parse, whose embedded pictures don't decode within the hero's limits
  * ([CampaignPictureLimits.ART]), or whose canvas is not the art's shape (so it would crop differently
  * from the still), is left out and the still is drawn. Lottie's own cache is skipped: [HeroPromoArtCache] keeps it.
+ * An animated WebP ([webp]) is held to the same shape and decoded at the still's scale, so no frame is
+ * larger than the largest card draws it; one that fails to decode leaves the still too.
  */
-internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File? = null): HeroPromoArt? {
+internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File? = null, webp: HeroPromoWebp = HeroPromoWebp(null)): HeroPromoArt? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, bounds)
     val shorter = minOf(bounds.outWidth, bounds.outHeight)
@@ -97,8 +112,17 @@ internal fun decodeHeroPromoArt(file: File, cardSidePx: Int, animationFile: File
     val animation = animationFile
         ?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, CampaignPictureLimits.ART) }
         ?.takeIf { sameShape(it.bounds.width(), it.bounds.height(), bounds.outWidth, bounds.outHeight) }
-    return HeroPromoArt(bitmap.asImageBitmap(), artworkPaletteOf(bitmap), animation)
+    val motion = webp.file?.let { stored ->
+        CampaignWebpFiles.read(stored, webp.loops, webp.decoder, fits = { sameShape(it.width, it.height, bounds.outWidth, bounds.outHeight) }) { canvas ->
+            cardScale(canvas.width, canvas.height, cardSidePx)
+        }
+    }
+    return HeroPromoArt(bitmap.asImageBitmap(), artworkPaletteOf(bitmap), animation, motion)
 }
+
+/** The scale that keeps a [width] × [height] image's shorter side at most [cardSidePx] and its longer side at most [MAX_DECODED_SIDE_PX], never more than 1. */
+internal fun cardScale(width: Int, height: Int, cardSidePx: Int): Float =
+    minOf(1f, cardSidePx.toFloat() / minOf(width, height), MAX_DECODED_SIDE_PX.toFloat() / maxOf(width, height))
 
 /** Whether a canvas of [width] × [height] has the art's shape, within 1%, so both crop alike around the focus. */
 internal fun sameShape(width: Int, height: Int, artWidth: Int, artHeight: Int): Boolean {

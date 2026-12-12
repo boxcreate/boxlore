@@ -13,7 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- Campaigns: the `HomeCampaigns` port, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignLogo` replaces the wordmark, rests on the still after its loops, changes only at boundaries and waits while Home is covered. `CampaignPill` sits under Your shows or the import banner and plays once per run.
+- Campaigns: `HomeCampaigns`, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignMotion` is Lottie or animated WebP. `CampaignLogo` replaces the wordmark, rests on its still after looping, changes only at boundaries, waits while Home is covered. `CampaignPill`, under Your shows or the import banner, plays once per run.
 
 ## Your shows
 

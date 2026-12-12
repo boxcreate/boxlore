@@ -46,7 +46,15 @@ internal object CampaignFixtures {
     val PILL_LOTTIE = FixtureFile("pill-motion", PILL_LOTTIE_JSON.toByteArray(), "application/json")
     val PILL_THUMB = file("pill-thumb", "image/png")
 
-    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE, PILL_STILL, PILL_LOTTIE, PILL_THUMB)
+    /** Real animated WebPs, scaled down from approved campaign files: a 20:3 logo, a 5:1 strip and a 16:9 hero. */
+    val LOGO_WEBP = resource("logo.anim.webp")
+    val PILL_WEBP = resource("strip.anim.webp")
+    val HERO_WEBP = resource("hero.anim.webp")
+
+    val ALL_FILES = listOf(STILL, LOTTIE, DARK_STILL, HERO, HERO_LOTTIE, PILL_STILL, PILL_LOTTIE, PILL_THUMB, LOGO_WEBP, PILL_WEBP, HERO_WEBP)
+
+    private fun resource(name: String) =
+        FixtureFile(name, requireNotNull(CampaignFixtures::class.java.classLoader?.getResource("campaign/$name")) { name }.readBytes(), "image/webp")
 
     /** A fresh, mutable spec; numbers are doubles, the way PostHog's maps carry them. */
     fun spec(rev: Int = 1, title: String = "Best podcasts for this IPL"): MutableMap<String, Any?> =
@@ -109,6 +117,24 @@ internal object CampaignFixtures {
                 "thumbnail" to mutableMapOf("still" to PILL_THUMB.asset()),
             ),
         )
+    }
+
+    /**
+     * [spec] with animated WebPs beside the logo's Lottie, as the hero's animation and beside the pill
+     * art's Lottie; the logo and the strip take the WebPs' shapes. [logo], [hero] and [pill] replace them.
+     */
+    fun withWebp(
+        spec: MutableMap<String, Any?> = withPill(),
+        logo: FixtureFile = LOGO_WEBP,
+        hero: FixtureFile = HERO_WEBP,
+        pill: FixtureFile = PILL_WEBP,
+    ): MutableMap<String, Any?> = spec.apply {
+        section("logo").apply {
+            put("animatedWebp", logo.asset())
+            put("aspectRatio", 20.0 / 3)
+        }
+        section("hero")["animation"] = mutableMapOf("animatedWebp" to hero.asset(), "loops" to 2.0)
+        section("pill").section("art")["animatedWebp"] = pill.asset()
     }
 
     /** [payload] as another campaign: [OTHER_ID], and its files under that id. */

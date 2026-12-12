@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -189,12 +190,24 @@ private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, onScreen: 
     val dark = !theme && LocalEffectiveDarkTheme.current
     val tint by animateColorAsState(color, label = "campaignLogoTint")
     val still = logo.art.stillFor(dark)
+    // An animated WebP plays in place of a Lottie; once it has played its frames are let go.
+    val webp = logo.art.webpFor(dark)
     val animation = logo.art.animationFor(dark)
     val motionAllowed = LocalCampaignMotionAllowed.current ?: rememberMotionAllowed()
-    if (logo.drawsAnimation(animation != null && motionAllowed) && animation != null) {
-        CampaignLogoAnimation(logo, animation, tint.takeIf { theme }, playing = onScreen)
-    } else {
-        Image(
+    val animates = logo.drawsAnimation((webp != null || animation != null) && motionAllowed)
+    when {
+        animates && webp != null -> CampaignWebpAnimation(
+            webp,
+            playing = onScreen,
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().testTag(CAMPAIGN_LOGO_ANIMATION_TAG),
+            colorFilter = if (theme) ColorFilter.tint(tint) else null,
+            // Ended, or left the screen after starting (a fold or a resize): the still from then on.
+            onEnd = { logo.played = true },
+        )
+        animates && animation != null -> CampaignLogoAnimation(logo, animation, tint.takeIf { theme }, playing = onScreen)
+        else -> Image(
             bitmap = still,
             contentDescription = null,
             contentScale = ContentScale.Fit,
