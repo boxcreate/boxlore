@@ -2,6 +2,7 @@ package cx.aswin.boxlore.core.designsystem.component
 
 import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -210,6 +211,17 @@ class FloatingNavigationChromeTest {
         val (wideLeft, wideRight) = floatingChromeSideOffsets(1_280.dp, 0.dp, 0.dp)
         assertEquals(560.dp, 1_280.dp - wideLeft - wideRight - AppNavigationBarHorizontalInset * 2)
         assertEquals(wideLeft, wideRight)
+    }
+
+    @Test
+    fun `the floating bar spans the window until the width cap centres it, turning in both directions`() {
+        // Portrait, sideways and back: the 560dp bar and its two 16dp gutters fit 592dp exactly.
+        val windows = listOf(412 to true, 915 to false, 412 to true, 592 to true, 593 to false, 592 to true, 1_280 to false)
+        windows.forEach { (width, spans) -> assertEquals(spans, floatingChromeSpansWindow(width.dp, 0.dp, 0.dp), "${width}dp") }
+        // Side insets narrow the safe width: a sideways phone with a cutout and system buttons is still capped.
+        assertFalse(floatingChromeSpansWindow(915.dp, 32.dp, 48.dp))
+        assertTrue(floatingChromeSpansWindow(600.dp, 32.dp, 48.dp))
+        assertTrue(floatingChromeSpansWindow(412.dp, (-8).dp, (-8).dp), "negative insets count as none")
     }
 
     @Test

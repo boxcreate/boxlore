@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -20,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -40,6 +43,7 @@ import cx.aswin.boxlore.core.designsystem.component.navigationChromeMetrics
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.prefs.NavigationBlurLevel
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
@@ -50,6 +54,8 @@ import cx.aswin.boxlore.core.testing.walkWindows
 import cx.aswin.boxlore.feature.player.v2.PlayerSheetLayout
 import cx.aswin.boxlore.feature.player.v2.PlayerSheetScaffold
 import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -160,6 +166,38 @@ class PhoneChromeInsetsTest {
         assertTrue(lore().right <= window.value.widthDp - 48f)
     }
 
+    @Test
+    fun `the bar's blur shows only while the bar spans the window, keeping the tab and the expanded player`() {
+        window.value = BoxloreWindowLayout(592f, 400f)
+        render(null)
+        fixture.compose.onNodeWithContentDescription("Lore").performClick()
+        advance()
+        fixture.compose.onNodeWithText(episode.title).performClick()
+        advance()
+        val collapse = fixture.compose.activity.getString(cx.aswin.boxlore.feature.player.R.string.player_collapse)
+        // 592dp holds the 560dp bar and its two 16dp gutters; one more and the cap centres it.
+        listOf(592f to true, 593f to false, 592f to true).forEach { (width, blurs) ->
+            fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(width, 400f) }
+            advance()
+            assertEquals("${width}dp: the blur strip", blurs, blurStrip())
+            fixture.compose.onNodeWithContentDescription(collapse).assertExists()
+            fixture.compose.onNodeWithText("Lore page").assertExists()
+        }
+        // At a fixed 600dp, side system buttons narrow the safe width until the bar spans it again.
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(600f, 400f) }
+        listOf(null to false, SystemInsets(statusTop = 24, navEnd = 48) to true, SystemInsets(statusTop = 24) to false).forEach { (insets, blurs) ->
+            systemInsets = insets ?: SystemInsets(statusTop = 24)
+            advance()
+            assertEquals("600dp with $insets: the blur strip", blurs, blurStrip())
+            fixture.compose.onNodeWithContentDescription(collapse).assertExists()
+        }
+        fixture.compose.onNodeWithContentDescription(collapse).performClick()
+        advance()
+        fixture.compose.onNodeWithContentDescription("Lore").assertIsSelected()
+    }
+
+    private fun blurStrip(): Boolean = fixture.compose.onAllNodesWithTag(BLUR_STRIP).fetchSemanticsNodes().isNotEmpty()
+
     private fun lore(): Rect = fixture.compose.onNodeWithContentDescription("Lore").fetchSemanticsNode().boundsInRoot
 
     private fun play(): Rect {
@@ -192,13 +230,26 @@ class PhoneChromeInsetsTest {
         val primary = rememberNavController()
         val entry by primary.currentBackStackEntryAsState()
         val density = LocalDensity.current
+        val haze = remember { HazeState() }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            NavHost(primary, "home") {
+            // The page and the strip follow one value, as in BoxLoreAppRoot.
+            val blur = showsFloatingNavigationBlur(NavigationStyle.Floating, true, NavigationBlurLevel.SOFT, usesTabletLayout = false, maxWidth)
+            NavHost(primary, "home", Modifier.fillMaxSize().then(if (blur) Modifier.hazeSource(haze) else Modifier)) {
                 listOf("home", "explore", "library").forEach { route -> composable(route) { Text("Page $route") } }
                 composable("learn") { Text("Lore page") }
             }
             val (leftInset, rightInset) = phoneChromeSideOffsets(NavigationStyle.Floating, maxWidth)
             sideOffsets = leftInset to rightInset
+            val systemNavigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            if (blur) {
+                FloatingNavigationBlurStrip(
+                    haze,
+                    NavigationBlurLevel.SOFT,
+                    FloatingNavigationBlur.barChrome(NavigationStyle.Floating, systemNavigationBar),
+                    pageColor = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.align(Alignment.BottomCenter).absolutePadding(left = leftInset, right = rightInset).testTag(BLUR_STRIP),
+                )
+            }
             PhoneBottomNavigation(primary, navigation, entry?.destination?.route ?: "home", NavigationStyle.Floating, null, true, compactProgress, leftInset to rightInset)
             val systemNavigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val metrics = navigationChromeMetrics(NavigationStyle.Floating)
@@ -229,5 +280,9 @@ class PhoneChromeInsetsTest {
         fixture.compose.mainClock.advanceTimeByFrame()
         fixture.compose.mainClock.advanceTimeBy(1_600)
         fixture.compose.waitForIdle()
+    }
+
+    private companion object {
+        const val BLUR_STRIP = "phone_chrome_blur_strip"
     }
 }

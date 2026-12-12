@@ -29,11 +29,12 @@ internal data class FloatingNavigationBlurSpec(val radius: Dp, val tintAlpha: Fl
  * The page behind the floating navigation bar softens into a blur as it scrolls toward it, so
  * sharp text never meets the bar at a hard line. The bar stays solid; only the page blurs, in
  * one pass, behind the bar (not behind the mini player). Floating style only, at the strength
- * picked in Settings (soft by default).
+ * picked in Settings (soft by default), and only while the bar spans the window: beside a centred
+ * bar on a wide window (a sideways phone), the strip's sides would cut through the page.
  */
 internal object FloatingNavigationBlur {
-    fun shows(style: NavigationStyle, navigationVisible: Boolean, level: String): Boolean =
-        NavigationBlurLevel.sanitize(level) != NavigationBlurLevel.OFF && navigationVisible && style == NavigationStyle.Floating
+    fun shows(style: NavigationStyle, navigationVisible: Boolean, level: String, barSpansWindow: Boolean = true): Boolean =
+        NavigationBlurLevel.sanitize(level) != NavigationBlurLevel.OFF && navigationVisible && style == NavigationStyle.Floating && barSpansWindow
 
     /**
      * Only the bar and the system inset below it. The mini player is left out, so the strip keeps
@@ -60,6 +61,15 @@ internal object FloatingNavigationBlur {
 
     private val FadeSteps = listOf(0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.75f, 0.9f, 1f)
 }
+
+/**
+ * Whether the phone root draws the blur behind its floating bar: [FloatingNavigationBlur.shows] for a
+ * compact window [windowWidth] wide, where the bar spans it ([phoneFloatingChromeSpansWindow]). Tablets
+ * use the rail, so they never draw it. The page's blur source and the strip both follow this one value.
+ */
+@Composable
+internal fun showsFloatingNavigationBlur(style: NavigationStyle, navigationVisible: Boolean, level: String, usesTabletLayout: Boolean, windowWidth: Dp): Boolean =
+    !usesTabletLayout && FloatingNavigationBlur.shows(style, navigationVisible, level, barSpansWindow = phoneFloatingChromeSpansWindow(windowWidth))
 
 /** The blur strip, drawn under the floating bar over a page marked as the [state]'s source. */
 @Composable
