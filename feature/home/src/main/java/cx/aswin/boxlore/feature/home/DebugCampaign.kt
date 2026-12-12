@@ -69,12 +69,15 @@ internal fun campaignDebugReadout(state: CampaignState, nowMs: Long): CampaignDe
         },
     )
 
+/** Marks an animation that is an animated WebP rather than a Lottie. */
+private fun webp(isWebp: Boolean): String = if (isWebp) " (webp)" else ""
+
 private fun CampaignRecord.debugLine(nowMs: Long): String =
     listOfNotNull(
         "${key.id} rev ${key.rev} · ${key.digest.take(SHORT_DIGEST)} · ${status.wire}",
-        "art ${art?.wire ?: "unchecked"}",
-        spec.hero?.animation?.let { "hero animation ${heroArt?.wire ?: "unchecked"}" },
-        spec.pill?.takeIf { it.animations.isNotEmpty() }?.let { "pill animation ${pillArt?.wire ?: "unchecked"}" },
+        "art${webp(spec.logo?.let { it.light.animatedWebp != null || it.dark?.animatedWebp != null } == true)} ${art?.wire ?: "unchecked"}",
+        spec.hero?.animation?.let { "hero animation${webp(it.animatedWebp != null)} ${heroArt?.wire ?: "unchecked"}" },
+        spec.pill?.takeIf { it.animates }?.let { "pill animation${webp(it.animatedWebps.isNotEmpty())} ${pillArt?.wire ?: "unchecked"}" },
         "probe ${probe?.let { if (it.passed) "passed" else "failed" } ?: "not run"}",
         "attempts $attempts",
         missingUntilMs.takeIf { it > nowMs }?.let { "missing until ${Instant.ofEpochMilli(it)}" },

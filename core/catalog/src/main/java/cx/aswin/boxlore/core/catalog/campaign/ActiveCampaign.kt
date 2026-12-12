@@ -21,11 +21,21 @@ data class ActiveCampaign(
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
-        get() = listOfNotNull(logo?.still, logo?.lottie, logo?.darkStill, logo?.darkLottie, hero?.artwork, hero?.animation) + pill?.files.orEmpty()
+        get() = logo?.files.orEmpty() + listOfNotNull(hero?.artwork, hero?.animation, hero?.animatedWebp) + pill?.files.orEmpty()
 
-    /** A still and, when the art check kept it, its Lottie; a dark version of both when the payload has one. */
-    data class PillFiles(val still: File, val lottie: File?, val darkStill: File?, val darkLottie: File?) {
-        val files: List<File> get() = listOfNotNull(still, lottie, darkStill, darkLottie)
+    /**
+     * A still and, when the art check kept it, its animation (a Lottie or an animated WebP); a dark
+     * version of both when the payload has one.
+     */
+    data class PillFiles(
+        val still: File,
+        val lottie: File?,
+        val darkStill: File?,
+        val darkLottie: File?,
+        val animatedWebp: File? = null,
+        val darkAnimatedWebp: File? = null,
+    ) {
+        val files: List<File> get() = listOfNotNull(still, lottie, darkStill, darkLottie, animatedWebp, darkAnimatedWebp)
     }
 
     /** The pill in the App language; colours are `0xRRGGBB`. See [CampaignPill]. */
@@ -60,7 +70,12 @@ data class ActiveCampaign(
         val loops: Int,
         val label: String,
         val tapHint: String,
-    )
+        /** The animated WebP that plays in place of a Lottie; null when there is none or the art check kept only the still. */
+        val animatedWebp: File? = null,
+        val darkAnimatedWebp: File? = null,
+    ) {
+        val files: List<File> get() = listOfNotNull(still, lottie, darkStill, darkLottie, animatedWebp, darkAnimatedWebp)
+    }
 
     data class Hero(
         val artwork: File,
@@ -73,8 +88,10 @@ data class ActiveCampaign(
         val position: CampaignHeroPosition,
         /** The Lottie to play over [artwork]; null when there is none or its check kept only the still. */
         val animation: File? = null,
-        /** How many times [animation] plays, 1 to 3. */
+        /** How many times the animation plays, 1 to 3. */
         val loops: Int = 1,
+        /** The animated WebP to play over [artwork] in place of a Lottie; null as [animation] is. */
+        val animatedWebp: File? = null,
     )
 
     companion object {
@@ -88,6 +105,7 @@ data class ActiveCampaign(
             val logo = spec.logo?.let { logo -> logo(logo, languageTag, animate, fileFor) ?: return null }
             val hero =
                 spec.hero?.let { hero ->
+                    val heroAnimation = hero.animation?.takeIf { record.heroArt == CampaignArtCheck.FULL }
                     Hero(
                         artwork = fileFor(hero.artwork) ?: return null,
                         focus = hero.focus,
@@ -98,8 +116,9 @@ data class ActiveCampaign(
                         cta = hero.cta.resolve(languageTag),
                         position = hero.position,
                         // A missing or unchecked animation draws the still; it never hides the hero.
-                        animation = hero.animation?.takeIf { record.heroArt == CampaignArtCheck.FULL }?.let { fileFor(it.lottie) },
+                        animation = heroAnimation?.lottie?.let(fileFor),
                         loops = hero.animation?.loops ?: 1,
+                        animatedWebp = heroAnimation?.animatedWebp?.let(fileFor),
                     )
                 }
             return ActiveCampaign(
@@ -120,6 +139,8 @@ data class ActiveCampaign(
                 lottie = logo.light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
                 darkStill = logo.dark?.let { fileFor(it.still) ?: return null },
                 darkLottie = logo.dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                animatedWebp = logo.light.animatedWebp?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                darkAnimatedWebp = logo.dark?.animatedWebp?.takeIf { animate }?.let { fileFor(it) ?: return null },
                 tint = logo.tint,
                 aspectRatio = logo.aspectRatio,
                 loops = logo.loops,
@@ -134,6 +155,8 @@ data class ActiveCampaign(
                 lottie = light.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
                 darkStill = dark?.let { fileFor(it.still) ?: return null },
                 darkLottie = dark?.lottie?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                animatedWebp = light.animatedWebp?.takeIf { animate }?.let { fileFor(it) ?: return null },
+                darkAnimatedWebp = dark?.animatedWebp?.takeIf { animate }?.let { fileFor(it) ?: return null },
             )
 
         private fun pill(pill: CampaignPill, languageTag: String?, animate: Boolean, fileFor: (CampaignAsset) -> File?): Pill? {

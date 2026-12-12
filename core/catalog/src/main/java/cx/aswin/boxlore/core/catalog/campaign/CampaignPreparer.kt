@@ -59,21 +59,21 @@ internal class CampaignPreparer(
      * Runs the art check and the web view probe; arms [record] when both pass. A page that opens in
      * the browser never needs the web view, so it arms without the probe. The hero and pill
      * animations have checks of their own: breaking them draws the stills and never refuses the spec.
+     * Animated WebPs keep [CampaignWebpRules], folded into the same checks: the logo's into its art check.
      */
     private suspend fun arm(start: CampaignState, pending: CampaignRecord, decoder: CampaignArtDecoder): Long? {
-        val stored = storedFiles(pending.spec)
-        val art = decoder.validate(pending.spec, stored)
+        val spec = pending.spec
+        val stored = storedFiles(spec)
+        val decoded = decoder.validate(spec, stored)
+        val art = if (decoded == CampaignArtCheck.FULL) spec.logo?.let { CampaignWebpRules.checkLogo(it, stored) } ?: decoded else decoded
         if (art == CampaignArtCheck.BROKEN) return reject(start, pending, CampaignRejectReason.ART_LIMITS)
-        val heroArt = pending.spec.hero?.animation?.let { CampaignLottieRules.checkHero(stored[it.lottie.sha256]) }
-        val pillArt = pending.spec.pill?.let { CampaignLottieRules.checkPill(it, stored) }
+        val heroArt = spec.hero?.animation?.let { animation ->
+            val file = stored[animation.file.sha256]
+            if (animation.animatedWebp != null) CampaignWebpRules.checkHero(file) else CampaignLottieRules.checkHero(file)
+        }
+        val pillArt = spec.pill?.let { both(CampaignLottieRules.checkPill(it, stored), CampaignWebpRules.checkPill(it, stored)) }
         val record = pending.copy(heroArt = heroArt, pillArt = pillArt)
-        val known = record.probe
-        val probe =
-            when {
-                record.spec.page.opensIn == CampaignOpensIn.BROWSER -> null
-                known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion() -> known
-                else -> webViewProbe.probe()
-            }
+        val probe = probeFor(record)
         val state =
             if (probe == null || probe.passed) {
                 CampaignLifecycle.arm(CampaignLifecycle.replace(start, record), record.key, art, probe)
@@ -82,6 +82,19 @@ internal class CampaignPreparer(
             }
         save(state)
         return null
+    }
+
+    /**
+     * The web view probe [record] arms with: none for a page that opens in the browser, the known failed
+     * one while the web view package is unchanged, else a fresh probe.
+     */
+    private fun probeFor(record: CampaignRecord): CampaignProbe? {
+        val known = record.probe
+        return when {
+            record.spec.page.opensIn == CampaignOpensIn.BROWSER -> null
+            known != null && !known.passed && known.webViewVersion == webViewProbe.currentVersion() -> known
+            else -> webViewProbe.probe()
+        }
     }
 
     /**
@@ -102,6 +115,12 @@ internal class CampaignPreparer(
 
     private fun storedFiles(spec: CampaignSpec): Map<String, File> =
         spec.assets.mapNotNull { asset -> files.fileFor(asset)?.let { asset.sha256 to it } }.toMap()
+
+    /** The pill's Lottie and WebP checks together: [CampaignArtCheck.FULL] only when each that ran passed; null when neither had anything to check. */
+    private fun both(lottie: CampaignArtCheck?, webp: CampaignArtCheck?): CampaignArtCheck? {
+        val ran = listOfNotNull(lottie, webp)
+        return ran.firstOrNull { it != CampaignArtCheck.FULL } ?: ran.firstOrNull()
+    }
 
     companion object {
         /** The wait before trying a failed download again in the same process. */

@@ -1,8 +1,10 @@
 package cx.aswin.boxlore.feature.home
 
+import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
+import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroAnimation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignListener
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
@@ -73,6 +75,12 @@ class DebugCampaignTest {
         assertTrue(readout.warnings.single().contains(edited.take(8)))
         assertNull(readout.lastRejection)
         assertTrue(readout.listeners.isEmpty())
+
+        // An animated WebP's check shows on its surface's line, marked as a WebP.
+        val webpHero = valid.spec.hero!!.let { it.copy(animation = CampaignHeroAnimation(lottie = null, loops = 1, animatedWebp = it.artwork)) }
+        val webpRecord = record(armed, CampaignStatus.ARMED).copy(spec = valid.spec.copy(hero = webpHero), heroArt = CampaignArtCheck.STILL_ONLY)
+        val line = campaignDebugReadout(CampaignState(records = listOf(webpRecord)), nowMs = NOW_MS).records.single()
+        assertTrue(line.contains("hero animation (webp) still_only"), line)
     }
 
     @Test

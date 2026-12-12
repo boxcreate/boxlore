@@ -66,6 +66,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -306,6 +307,49 @@ class HomeCampaignLogoTest {
         assertTrue(presenter.logo.value!!.played)
         assertTrue(exists(CAMPAIGN_LOGO_STILL_TAG))
         assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+    }
+
+    /**
+     * An animated WebP plays as the Lottie does: from its first frame once on screen, then the still,
+     * its frames let go; the next boundary decodes it again and plays it there. With motion off it never starts.
+     */
+    @Test
+    fun `an animated WebP logo plays its loops once from its first frame, rests on the still and plays again at the next boundary`() {
+        val drawables = mutableListOf<FakeAnimatedDrawable>()
+        source.present(campaign())
+        val presenter = HomeCampaignLogoPresenter(
+            scope = scope,
+            firstSnapshot = { yield() },
+            decoder = { _ -> CampaignLogoArt(still, null, null, null, webp = CampaignWebpMotion(FakeAnimatedDrawable().also { drawables += it }, loopMs = 1_000)) },
+            decodeDispatcher = Dispatchers.Unconfined,
+            onFirstShown = {},
+        ).also { it.start(source) }
+        covered.value = true
+        renderHome(presenter)
+        assertTrue("covered: it waits on its first frame", exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        assertEquals(0, drawables.single().starts)
+
+        covered.value = false
+        composeRule.waitForIdle()
+        assertTrue("on screen: it plays", drawables.single().isRunning)
+        drawables.single().finish()
+        composeRule.waitForIdle()
+        val logo = presenter.logo.value!!
+        assertTrue(logo.played)
+        assertTrue("it rests on the still", exists(CAMPAIGN_LOGO_STILL_TAG))
+        assertFalse(exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        assertNull("its frames are let go", logo.art.webpFor(dark = false))
+
+        source.present(campaign())
+        composeRule.waitForIdle()
+        assertEquals("the next boundary decodes it again", 2, drawables.size)
+        assertTrue("and plays it", drawables.last().isRunning)
+
+        motion.value = false
+        source.present(campaign(rev = 2))
+        composeRule.waitForIdle()
+        assertTrue("motion off: the still", exists(CAMPAIGN_LOGO_STILL_TAG))
+        assertEquals("and nothing starts", 0, drawables.last().starts)
     }
 
     /**

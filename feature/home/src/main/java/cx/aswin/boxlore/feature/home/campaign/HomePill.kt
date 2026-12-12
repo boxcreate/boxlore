@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import com.airbnb.lottie.LottieComposition
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
@@ -19,12 +20,18 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.HomeCampaignActions
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 import java.io.File
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A pill image decoded for drawing: its still and, when the arm-time check kept it, its animation. */
+/**
+ * A pill image decoded for drawing: its still and, when the arm-time check kept it, its [motion]: an
+ * animated WebP ([webp]) or a Lottie ([animation]).
+ */
 @Immutable
-class PillImage(val still: ImageBitmap, val animation: LottieComposition?)
+class PillImage(val still: ImageBitmap, val animation: LottieComposition?, val webp: CampaignWebpMotion? = null) {
+    val motion: CampaignMotion? = webp ?: animation?.let(CampaignMotion::Lottie)
+}
 
 /** A part of the pill in the light theme and, when the payload has one, the dark theme. */
 @Immutable
@@ -64,8 +71,9 @@ internal fun rememberHomePill(campaign: ActiveCampaign?, presence: CampaignPrese
     val pill = campaign?.pill?.takeIf { presence?.key == campaign.key && presence.pill }
     val key = campaign?.let { HomePillArtCache.keyOf(it) }?.takeIf { pill != null }
     var art by remember(key) { mutableStateOf(key?.let(HomePillArtCache::get)) }
+    val density = LocalDensity.current.density
     LaunchedEffect(key) {
-        if (key != null && pill != null && art == null) art = HomePillArtCache.load(key, pill)
+        if (key != null && pill != null && art == null) art = HomePillArtCache.load(key, pill, density)
     }
     val decoded = art
     return remember(key, decoded) {
@@ -111,24 +119,30 @@ internal object HomePillArtCache {
     /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
     fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
 
-    suspend fun load(key: String, pill: ActiveCampaign.Pill): HomePillArt? {
+    /**
+     * [pill]'s art for [key], decoded off the main thread the first time. Its animated WebPs are decoded
+     * no taller than the pill's 72dp at [density], the most any window draws its art.
+     */
+    suspend fun load(key: String, pill: ActiveCampaign.Pill, density: Float, webps: AnimatedWebpDecoder = PlatformWebpDecoder): HomePillArt? {
         last?.takeIf { it.key == key }?.let { return it.art }
-        val art = withContext(Dispatchers.Default) { decode(pill) }
+        val art = withContext(Dispatchers.Default) { decode(pill, ceil(CampaignPillFit.HEIGHT * density).toInt(), webps) }
         last = Entry(key, art)
         return art
     }
 
     /** Lottie's own cache is skipped: this one keeps the last decode, so an older version's pictures are let go. */
-    private fun decode(pill: ActiveCampaign.Pill): HomePillArt? {
-        fun image(still: File, lottie: File?, pictures: CampaignPictureLimits): PillImage? =
+    private fun decode(pill: ActiveCampaign.Pill, heightPx: Int, webps: AnimatedWebpDecoder): HomePillArt? {
+        fun decodedWebp(file: File?) = file?.let { CampaignWebpFiles.read(it, pill.loops, webps) { canvas -> CampaignWebpFiles.heightScale(canvas.height, heightPx) } }
+        fun image(still: File, lottie: File?, webp: File?, pictures: CampaignPictureLimits): PillImage? =
             PillImage(
                 still = CampaignArtFiles.readStill(still, MAX_PILL_PX) ?: return null,
                 animation = lottie?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, pictures) },
+                webp = decodedWebp(webp),
             )
         fun images(files: ActiveCampaign.PillFiles, pictures: CampaignPictureLimits): PillImages? =
             PillImages(
-                light = image(files.still, files.lottie, pictures) ?: return null,
-                dark = files.darkStill?.let { image(it, files.darkLottie, pictures) ?: return null },
+                light = image(files.still, files.lottie, files.animatedWebp, pictures) ?: return null,
+                dark = files.darkStill?.let { image(it, files.darkLottie, files.darkAnimatedWebp, pictures) ?: return null },
             )
         return HomePillArt(
             art = pill.art?.let { images(it, CampaignPictureLimits.ART) ?: return null },

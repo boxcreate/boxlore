@@ -34,6 +34,9 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoUi
+import cx.aswin.boxlore.feature.home.campaign.CampaignMotion
+import cx.aswin.boxlore.feature.home.campaign.CampaignWebpAnimation
+import cx.aswin.boxlore.feature.home.campaign.CampaignWebpMotion
 import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import kotlinx.coroutines.flow.first
 
@@ -58,9 +61,10 @@ internal object PromoMotionRules {
     fun plays(onScreen: Boolean, settled: Boolean, resumed: Boolean): Boolean = onScreen && settled && resumed
 
     /**
-     * The animation draws for a slide that has one, with motion allowed, while its play is still to come
-     * or under way: waiting, it holds its first frame, so the play starts from the frame on screen rather
-     * than jumping from the still to the first frame. Once played, and with motion off, the still is drawn.
+     * The animation draws for a slide that has one (an animated WebP's until its frames are let go), with
+     * motion allowed, while its play is still to come or under way: waiting, it holds its first frame, so
+     * the play starts from the frame on screen rather than jumping from the still to the first frame. Once
+     * played, and with motion off, the still is drawn.
      */
     fun drawsAnimation(hasAnimation: Boolean, motionAllowed: Boolean, played: Boolean): Boolean = hasAnimation && motionAllowed && !played
 
@@ -83,13 +87,13 @@ internal object PromoMotionRules {
 
 /** Whether [settled] is the slide and its animation still has its play to finish. */
 internal fun promoPlayPending(pages: HeroPages, settled: Int, promo: HeroPromo?): Boolean =
-    promo != null && pages.isPromo(settled) && promo.ui.art.animation != null && !promo.plays.played
+    promo != null && pages.isPromo(settled) && promo.ui.art.motion?.available == true && !promo.plays.played
 
 /** How long [promo]'s animation still has to play, so Marquee stays on it until then; 0 once played or without one. */
 internal fun promoPlayMillis(promo: HeroPromo?): Long {
     if (promo == null || promo.plays.played) return 0L
-    val animation = promo.ui.art.animation ?: return 0L
-    return (animation.duration * promo.ui.loops).toLong()
+    val motion = promo.ui.art.motion?.takeIf { it.available } ?: return 0L
+    return motion.loopMs * promo.ui.loops
 }
 
 /**
@@ -116,26 +120,27 @@ internal fun carouselPromoCue(plays: HeroPromoPlays, attached: () -> Boolean, dr
 internal val LocalPromoMotionCue = staticCompositionLocalOf<PromoMotionCue?> { null }
 
 /**
- * The slide's artwork with its [animation] over it ([AnimatedStill]), cropped around its focus
+ * The slide's artwork with its [motion] over it ([AnimatedStill]), cropped around its focus
  * ([alignment]); [PromoTags] mark the still and the animation.
  */
 @Composable
-internal fun PromoAnimatedArtwork(promo: HeroPromoUi, animation: LottieComposition, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
-    AnimatedStill(promo.art.image, animation, promo.loops, cue, alignment, ContentScale.Crop, PromoTags.ARTWORK to PromoTags.ANIMATION, modifier)
+internal fun PromoAnimatedArtwork(promo: HeroPromoUi, motion: CampaignMotion, cue: PromoMotionCue, alignment: Alignment, modifier: Modifier) {
+    AnimatedStill(promo.art.image, motion, promo.loops, cue, alignment, ContentScale.Crop, PromoTags.ARTWORK to PromoTags.ANIMATION, modifier)
 }
 
 /**
- * A still [image] with its [animation] over it, for the hero slide and the Home pill. While its play is
- * to come, the animation holds its first frame from the first appearance, and it moves only while it
- * may play. The still is drawn under it until that first frame is, so there is never a blank frame,
- * and alone once it has played; both are drawn at the same size and place ([contentScale],
- * [alignment]). [tags] mark the still and the animation.
+ * A still [image] with its [motion] over it, for the hero slide and the Home pill: a Lottie, or an
+ * animated WebP ([CampaignWebpAnimation], whose loops were set as it was decoded). While its play is to
+ * come, the animation holds its first frame from the first appearance, and it moves only while it may
+ * play. The still is drawn under it until that first frame is, so there is never a blank frame, and
+ * alone once it has played; both are drawn at the same size and place ([contentScale], [alignment]).
+ * [tags] mark the still and the animation.
  */
 @Composable
 @Suppress("LongParameterList")
 internal fun AnimatedStill(
     image: ImageBitmap,
-    animation: LottieComposition,
+    motion: CampaignMotion,
     loops: Int,
     cue: PromoMotionCue,
     alignment: Alignment,
@@ -150,7 +155,7 @@ internal fun AnimatedStill(
     val playing = PromoMotionRules.plays(onScreen, cue.settled(), inFront)
     var started by remember(cue.plays) { mutableStateOf(false) }
     var animationDrawn by remember(cue.plays) { mutableStateOf(false) }
-    val draws = PromoMotionRules.drawsAnimation(true, rememberMotionAllowed(), cue.plays.played)
+    val draws = PromoMotionRules.drawsAnimation(motion.available, rememberMotionAllowed(), cue.plays.played)
     LaunchedEffect(cue.plays, started, onScreen) {
         if (!PromoMotionRules.ends(started, onScreen)) return@LaunchedEffect
         // A swipe hands over to its snap between frames; only a slide still gone a frame later has left.
@@ -167,9 +172,38 @@ internal fun AnimatedStill(
             modifier = Modifier.drawWithContent { if (!hideStill) drawContent() },
         )
         if (draws) {
-            PromoAnimation(animation, loops, alignment, contentScale, tags.second, playing, cue.plays, onStarted = { started = true }, onDrawn = { animationDrawn = true })
+            val onStarted = { started = true }
+            val onDrawn = { animationDrawn = true }
+            when (motion) {
+                is CampaignMotion.Lottie -> PromoAnimation(motion.composition, loops, alignment, contentScale, tags.second, playing, cue.plays, onStarted, onDrawn)
+                is CampaignWebpMotion -> PromoWebpAnimation(motion, alignment, contentScale, tags.second, playing, cue.plays, onStarted, onDrawn)
+            }
         }
     }
+}
+
+/**
+ * Plays [webp] while [playing] ([CampaignWebpAnimation]), marking [plays] finished when its loops end
+ * or it leaves composition after starting, as [PromoAnimation] does.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun PromoWebpAnimation(
+    webp: CampaignWebpMotion,
+    alignment: Alignment,
+    contentScale: ContentScale,
+    tag: String,
+    playing: Boolean,
+    plays: HeroPromoPlays,
+    onStarted: () -> Unit,
+    onDrawn: () -> Unit,
+) {
+    LaunchedEffect(webp) {
+        // The frame after this one is composed, its first frame has been drawn over the still.
+        withFrameNanos { }
+        onDrawn()
+    }
+    CampaignWebpAnimation(webp, playing, contentScale, alignment, Modifier.testTag(tag), onStarted = onStarted, onEnd = plays::finish)
 }
 
 /**
