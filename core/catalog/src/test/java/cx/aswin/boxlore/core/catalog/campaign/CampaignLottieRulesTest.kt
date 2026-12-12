@@ -118,10 +118,25 @@ class CampaignLottieRulesTest {
         // Lottie builds a precomp again for every reference: a loop overflows the stack and a doubling chain exhausts memory.
         assertFalse(accepts(withPrecomps(precompLayer("self"), precomp("self", "self"))), "a precomp that holds itself")
         assertFalse(accepts(withPrecomps(precompLayer("a"), precomp("a", "b", "b"), precomp("b"))), "a chain that doubles")
-        assertFalse(accepts(withPrecomps(precompLayer("a", JsonPrimitive("0")), precomp("a"))), "a quoted precomp type, as Lottie reads it")
+        // Lottie reads a quoted type as any whole number: "0", and also "0.0", " 0" or "0e0".
+        for (type in listOf("0", "0.0", " 0", "0e0")) {
+            val quoted = layer { put("ty", JsonPrimitive(type)) }
+            assertFalse(accepts(quoted), "a precomp typed \"$type\", as Lottie reads it")
+            assertTrue(CampaignLottieRules.hasPrecomps(quoted.toString()), "a precomp typed \"$type\"")
+        }
         assertFalse(accepts(layer { put("ty", JsonPrimitive("5")) }), "a quoted text layer")
+        // An asset that holds layers is a precomp, even when no layer draws it.
+        val unused = with("assets" to buildJsonArray { add(precomp("unused")) })
+        assertFalse(accepts(unused), "an unused precomp")
+        assertTrue(CampaignLottieRules.hasPrecomps(unused.toString()), "an unused precomp")
         assertTrue(CampaignLottieRules.hasPrecomps(withPrecomps(precompLayer("a"), precomp("a")).toString()))
         assertFalse(CampaignLottieRules.hasPrecomps(good.toString()))
+        // Lottie reads every copy of a repeated key where these rules would keep the last, so a key written twice, even escaped, leaves the still.
+        for (key in listOf("layers", "l\\u0061yers")) {
+            val repeated = good.toString().replaceFirst("{", """{"$key":[${precompLayer("self")}],""")
+            assertFalse(CampaignLottieRules.accepts(repeated, CampaignLottieRules.MAX_HERO_CANVAS_PX), "a precomp behind a repeated \"$key\"")
+            assertTrue(CampaignLottieRules.hasPrecomps(repeated), "a precomp behind a repeated \"$key\"")
+        }
     }
 
     @Test

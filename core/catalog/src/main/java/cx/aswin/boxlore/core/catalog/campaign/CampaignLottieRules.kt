@@ -73,7 +73,7 @@ object CampaignLottieRules {
      * [pictures], image layers may draw pictures embedded in the file ([embeddedPictures]).
      */
     fun accepts(text: String, maxCanvasPx: Int, pictures: Boolean = false): Boolean {
-        val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
+        val root = json.parseLottie(text) ?: return false
         return accepts(root, maxCanvasPx, pictures)
     }
 
@@ -85,6 +85,7 @@ object CampaignLottieRules {
         return timingAndCanvasFit(root, maxCanvasPx) &&
             fonts.isNullOrEmpty() &&
             chars.isNullOrEmpty() &&
+            !root.hasPrecompAssets() &&
             firstMatching(root) { item -> breaksARule(item, pictures, embedded) } == null
     }
 
@@ -94,7 +95,7 @@ object CampaignLottieRules {
      * keyframe kept ([lastKeyframesKept]); embedded pictures only with [pictures].
      */
     fun acceptsPill(text: String, aspectRatio: Double, pictures: Boolean = false): Boolean {
-        val root = guarded { json.parseToJsonElement(text) } as? JsonObject ?: return false
+        val root = json.parseLottie(text) ?: return false
         val width = root.int("w") ?: return false
         val height = root.int("h") ?: return false
         val ratio = width.toDouble() / height
@@ -139,12 +140,15 @@ object CampaignLottieRules {
         } == null
 
     /**
-     * Whether [text] has a precomp layer. Lottie builds a precomp's layers again for every reference, so a
-     * small file of nested or looping precomps can exhaust memory or the stack when it is drawn; campaign
-     * animations are flat shape layers, and a file with a precomp draws its still.
+     * Whether [text] has a precomp: a precomp layer, or an asset that holds layers. Lottie builds a precomp's
+     * layers again for every reference, so a small file of nested or looping precomps can exhaust memory or
+     * the stack when it is drawn; campaign animations are flat shape layers, and a file with a precomp draws
+     * its still. True too when [text] can't be read or repeats a key ([parseLottie]).
      */
     fun hasPrecomps(text: String): Boolean =
-        (guarded { json.parseToJsonElement(text) } as? JsonObject)?.let { root -> firstMatching(root) { it.code("ty") == PRECOMP_LAYER } != null } ?: true
+        json.parseLottie(text)?.let { root ->
+            root.hasPrecompAssets() || firstMatching(root) { it.code("ty") == PRECOMP_LAYER } != null
+        } ?: true
 
     private fun timingAndCanvasFit(root: JsonObject, maxCanvasPx: Int): Boolean {
         val width = root.int("w") ?: return false
@@ -202,11 +206,15 @@ object CampaignLottieRules {
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
 
     /**
-     * A whole-number flag or type, also when quoted ("5"), as Lottie's reader accepts it, so a quoted layer
-     * type can't slip past a rule. Sizes and timing stay strict numbers.
+     * A whole-number flag or type, also when quoted, as Lottie's reader accepts it: an int ("5"), else any
+     * number without a fraction ("5.0", " 5", "5e0"), so a quoted layer type can't slip past a rule. Sizes
+     * and timing stay strict numbers.
      */
-    private fun JsonObject.code(key: String): Int? =
-        (this[key] as? JsonPrimitive)?.let { value -> if (value.isString) value.content.toIntOrNull() else int(key) }
+    private fun JsonObject.code(key: String): Int? {
+        val value = this[key] as? JsonPrimitive ?: return null
+        if (!value.isString) return int(key)
+        return value.content.toIntOrNull() ?: guarded { value.content.toDouble() }?.let { number -> number.toInt().takeIf { it.toDouble() == number } }
+    }
 }
 
 /** [block]'s result, or null when it throws or overflows the stack; cancellation still propagates. */
@@ -220,3 +228,50 @@ private inline fun <T> guarded(block: () -> T): T? =
     } catch (_: StackOverflowError) {
         null
     }
+
+/** Whether an asset of this Lottie file holds layers, which makes it a precomp even when no layer draws it. */
+private fun JsonObject.hasPrecompAssets(): Boolean = (this["assets"] as? JsonArray).orEmpty().any { asset -> asset is JsonObject && "layers" in asset }
+
+/**
+ * [text] as a Lottie file's root object, or null when it isn't one or an object in it names a key twice
+ * ([repeatsAKey]). Lottie reads every copy of a repeated key ("layers", "assets", "fonts", "chars") where
+ * this parser keeps only the last, so a file that repeats one could hide a precomp, text or a picture from
+ * the rules; an exported file never repeats a key.
+ */
+private fun Json.parseLottie(text: String): JsonObject? = (guarded { parseToJsonElement(text) } as? JsonObject)?.takeIf { guarded { repeatsAKey(text) } == false }
+
+/** Whether an object in [text], already read as valid JSON, names a key twice. */
+private fun repeatsAKey(text: String): Boolean {
+    // The keys of each open object, innermost last; null for an open array.
+    val open = ArrayDeque<MutableSet<String>?>()
+    var expectsKey = false
+    var at = 0
+    while (at < text.length) {
+        when (val char = text[at]) {
+            '{', '[' -> {
+                open.addLast(if (char == '{') HashSet() else null)
+                expectsKey = char == '{'
+            }
+            '}', ']' -> open.removeLast()
+            ',' -> expectsKey = open.last() != null
+            '"' -> {
+                val end = closingQuote(text, at)
+                if (expectsKey && open.last()?.add(unescaped(text.substring(at + 1, end))) == false) return true
+                expectsKey = false
+                at = end
+            }
+        }
+        at++
+    }
+    return false
+}
+
+/** The index of the quote that closes the string opening at [start] in [text]. */
+private fun closingQuote(text: String, start: Int): Int {
+    var end = start + 1
+    while (text[end] != '"') end += if (text[end] == '\\') 2 else 1
+    return end
+}
+
+/** A JSON string's characters as they are read, so the key "l\u0061yers" is "layers". */
+private fun unescaped(raw: String): String = if ('\\' in raw) (Json.parseToJsonElement("\"$raw\"") as JsonPrimitive).content else raw

@@ -103,13 +103,13 @@ object CampaignArtFiles : CampaignLogoDecoder {
         // Declared sizes are checked before anything is allocated.
         val sized = images.all { it.width in 1..limits.maxSidePx && it.height in 1..limits.maxSidePx } &&
             images.sumOf { it.width.toLong() * it.height } <= limits.maxPixels
-        val decoded = sized && guarded { images.all { decodeEmbeddedImage(it, limits.maxSidePx) } } == true
+        val decoded = sized && guarded { images.all { decodeEmbeddedImage(it, limits) } } == true
         if (!decoded) images.forEach { it.bitmap = null }
         return decoded
     }
 
-    /** [asset]'s embedded picture decoded onto it at its declared size; false when it isn't embedded, is encoded over twice [maxSidePx] or doesn't decode. */
-    private fun decodeEmbeddedImage(asset: LottieImageAsset, maxSidePx: Int): Boolean {
+    /** [asset]'s embedded picture decoded onto it at its declared size; false when it isn't embedded, is encoded over twice the side limit or doesn't decode. */
+    private fun decodeEmbeddedImage(asset: LottieImageAsset, limits: CampaignPictureLimits): Boolean {
         if (asset.bitmap != null) return true
         val source = asset.fileName.orEmpty()
         val start = source.indexOf(BASE64_MARK)
@@ -117,17 +117,23 @@ object CampaignArtFiles : CampaignLogoDecoder {
         val bytes = Base64.decode(source.substring(start + BASE64_MARK.length), Base64.DEFAULT)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth !in 1..maxSidePx * 2 || bounds.outHeight !in 1..maxSidePx * 2) return false
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, asset.width, asset.height) }
+        if (bounds.outWidth !in 1..limits.maxSidePx * 2 || bounds.outHeight !in 1..limits.maxSidePx * 2) return false
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, asset.width, asset.height, limits.maxPixels) }
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
         asset.bitmap = if (bitmap.width == asset.width && bitmap.height == asset.height) bitmap else bitmap.scale(asset.width, asset.height).also { bitmap.recycle() }
         return true
     }
 
-    /** A picture encoded larger than it is drawn decodes at a fraction of its size: the largest power of two that keeps it at least [width] x [height]. */
-    private fun sampleSize(encodedWidth: Int, encodedHeight: Int, width: Int, height: Int): Int {
+    /**
+     * A picture encoded larger than it is drawn decodes at a fraction of its size: the largest power of two
+     * that keeps it at least [width] x [height], halved further while the decode would hold more than
+     * [maxPixels] (counted rounded up, as some decoders sample), so it is scaled up a little instead.
+     */
+    internal fun sampleSize(encodedWidth: Int, encodedHeight: Int, width: Int, height: Int, maxPixels: Long): Int {
         var sample = 1
         while (encodedWidth / (sample * 2) >= width && encodedHeight / (sample * 2) >= height) sample *= 2
+        fun held(by: Int) = ((encodedWidth + by - 1) / by).toLong() * ((encodedHeight + by - 1) / by)
+        while (held(sample) > maxPixels.coerceAtLeast(1)) sample *= 2
         return sample
     }
 
@@ -193,6 +199,9 @@ class CampaignPictureLimits(val maxSidePx: Int, val maxPixels: Long) {
 
         /** The hero's and the pill art's ([CampaignLottieRules]): 2048 a side and 2048 × 2048 in all, about 16 MB decoded. */
         val ART = CampaignPictureLimits(CampaignLottieRules.MAX_PICTURE_SIDE_PX, CampaignLottieRules.MAX_PICTURE_PIXELS)
+
+        /** The pill thumbnail's: none, so it stays shapes only, as its arm-time check kept it ([CampaignLottieRules.checkPill]). */
+        val THUMBNAIL = CampaignPictureLimits(0, 0)
     }
 }
 

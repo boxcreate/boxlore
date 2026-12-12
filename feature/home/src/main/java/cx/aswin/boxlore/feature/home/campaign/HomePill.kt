@@ -120,19 +120,19 @@ internal object HomePillArtCache {
 
     /** Lottie's own cache is skipped: this one keeps the last decode, so an older version's pictures are let go. */
     private fun decode(pill: ActiveCampaign.Pill): HomePillArt? {
-        fun image(still: File, lottie: File?): PillImage? =
+        fun image(still: File, lottie: File?, pictures: CampaignPictureLimits): PillImage? =
             PillImage(
                 still = CampaignArtFiles.readStill(still, MAX_PILL_PX) ?: return null,
-                animation = lottie?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, CampaignPictureLimits.ART) },
+                animation = lottie?.let { CampaignArtFiles.readAnimation(it, cacheKey = null, pictures) },
             )
-        fun images(files: ActiveCampaign.PillFiles): PillImages? =
+        fun images(files: ActiveCampaign.PillFiles, pictures: CampaignPictureLimits): PillImages? =
             PillImages(
-                light = image(files.still, files.lottie) ?: return null,
-                dark = files.darkStill?.let { image(it, files.darkLottie) ?: return null },
+                light = image(files.still, files.lottie, pictures) ?: return null,
+                dark = files.darkStill?.let { image(it, files.darkLottie, pictures) ?: return null },
             )
         return HomePillArt(
-            art = pill.art?.let { images(it) ?: return null },
-            thumbnail = pill.thumbnail?.let { images(it) ?: return null },
+            art = pill.art?.let { images(it, CampaignPictureLimits.ART) ?: return null },
+            thumbnail = pill.thumbnail?.let { images(it, CampaignPictureLimits.THUMBNAIL) ?: return null },
         )
     }
 }

@@ -3,6 +3,7 @@ package cx.aswin.boxlore.feature.home.campaign
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.airbnb.lottie.LottieDrawable
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAsset
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetKind
@@ -27,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -203,6 +205,24 @@ class LottieCampaignArtDecoderTest {
             "over 2048 x 2048 declared in all" to (decoded(withImage(embedded(64), listOf(2048 to 2048, 1 to 1))) to null),
         )
         assertEquals(cases.mapValues { it.value.second }, cases.mapValues { it.value.first })
+
+        // A picture encoded at under twice its drawn size is still sampled when decoding it whole would hold more than
+        // 2048 x 2048 (a 4K export alone is 33 MB): it is scaled up a little instead.
+        val budget = CampaignPictureLimits.ART.maxPixels
+        for ((encoded, drawn) in listOf((3840 to 2160) to (2048 to 1152), (4095 to 4095) to (2048 to 2048), (4095 to 4095) to (2048 to 1))) {
+            val sample = CampaignArtFiles.sampleSize(encoded.first, encoded.second, drawn.first, drawn.second, budget)
+            val held = ((encoded.first + sample - 1) / sample).toLong() * ((encoded.second + sample - 1) / sample)
+            assertTrue("$encoded drawn at $drawn holds $held pixels", held <= budget)
+        }
+
+        // As the pill is drawn its art may carry pictures, while its thumbnail stays shapes only, as it armed.
+        val parts = ActiveCampaign.PillFiles(files.getValue(png("pill.png").sha256), folder.newFile("pictured.json").apply { writeText(withImage(embedded(64))) }, null, null)
+        val pill = ActiveCampaign.Pill(
+            layout = CampaignPillLayout.ART, label = "Year one", actionLabel = null, title = null, subtitle = null, edgeColor = null, edgeColorDark = null,
+            textColor = null, art = parts, aspectRatio = 5.0, safeStart = 0.1, safeEnd = 0.9, thumbnail = parts, loops = 1,
+        )
+        val drawn = runBlocking { HomePillArtCache.load("pictured-pill", pill) }
+        assertEquals(listOf(true, false), listOf(drawn?.art?.light?.animation != null, drawn?.thumbnail?.light?.animation != null))
     }
 
     /** A data URI holding a real [width] x [height] PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
