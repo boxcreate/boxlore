@@ -21,4 +21,15 @@ class SplashHoldPolicyTest {
     fun holdAndFadeStayUnderOneSecond() {
         assertTrue(SplashHoldPolicy.MIN_VISIBLE_MILLIS + SplashHoldPolicy.EXIT_FADE_MILLIS < 1_000L)
     }
+
+    @Test
+    fun aColdLaunchCoversHomeUntilTheSplashIsGone() {
+        val cold = LaunchCover(coldStart = true)
+        assertTrue(cold.covered)
+        cold.gone()
+        assertFalse(cold.covered)
+        assertFalse(LaunchCover(coldStart = false).covered)
+        // The fallback never ends the cover before the hold and fade could have.
+        assertTrue(SplashHoldPolicy.COVER_FALLBACK_MILLIS > SplashHoldPolicy.MIN_VISIBLE_MILLIS + SplashHoldPolicy.EXIT_FADE_MILLIS)
+    }
 }
