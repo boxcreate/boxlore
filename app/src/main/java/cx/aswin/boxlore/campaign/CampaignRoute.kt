@@ -79,9 +79,10 @@ internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: Ca
 /**
  * Opens [campaign]'s page from [entry]: the campaign route ([navigate]) when the page opens in the
  * app and a web view is installed ([hasWebView]), else the browser ([openBrowser], true once it
- * opened). Both carry where the hero or pill was at the tap ([campaignPlacement] of [presence]). Only a page that opened is noted for the
- * hero's `afterOpen` rule ([markOpened]), with that campaign's key, so a boundary that brings another
- * campaign before the note is written never marks that one.
+ * opened). Both carry where the hero or pill was at the tap ([campaignPlacement] of [presence]).
+ * Only a page that opened is noted for the hero's `afterOpen` rule ([markOpened]), with that
+ * campaign's key, so a boundary that brings another campaign before the note is written never marks
+ * that one.
  */
 @Suppress("LongParameterList") // The tap, plus each way the page can open.
 internal fun openCampaign(
