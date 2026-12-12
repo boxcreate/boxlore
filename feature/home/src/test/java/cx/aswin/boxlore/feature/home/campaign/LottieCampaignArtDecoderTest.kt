@@ -3,6 +3,7 @@ package cx.aswin.boxlore.feature.home.campaign
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.airbnb.lottie.LottieDrawable
+import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignArtCheck
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAsset
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetKind
@@ -27,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -190,17 +192,52 @@ class LottieCampaignArtDecoderTest {
         assertNull(CampaignArtFiles.readAnimation(folder.newFile("huge.json").apply { writeText(huge) }, cacheKey = null))
     }
 
-    /** A data URI holding a real 10 x 10 PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
-    private fun embedded(chars: Int): String {
-        val png = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    @Test
+    fun `the hero's and the pill art's pictures decode within their own limits`() {
+        fun decoded(json: String, limits: CampaignPictureLimits = CampaignPictureLimits.ART) =
+            CampaignArtFiles.readAnimation(folder.newFile().apply { writeText(json) }, cacheKey = null, limits)?.images?.values?.map { it.bitmap?.width to it.bitmap?.height }
+        val wide = withImage(embedded(64), listOf(2048 to 10))
+        val cases = mapOf(
+            "wider than the logo's canvas" to (decoded(wide) to listOf(2048 to 10)),
+            "the same in the logo" to (decoded(wide, CampaignPictureLimits.LOGO) to null),
+            "encoded larger than drawn" to (decoded(withImage(embedded(64, 4000, 10), listOf(2000 to 5))) to listOf(2000 to 5)),
+            "encoded over twice the side limit" to (decoded(withImage(embedded(64, 4100, 10), listOf(2048 to 5))) to null),
+            "over 2048 x 2048 declared in all" to (decoded(withImage(embedded(64), listOf(2048 to 2048, 1 to 1))) to null),
+        )
+        assertEquals(cases.mapValues { it.value.second }, cases.mapValues { it.value.first })
+
+        // A picture encoded at under twice its drawn size is still sampled when decoding it whole would hold more than
+        // 2048 x 2048 (a 4K export alone is 33 MB): it is scaled up a little instead.
+        val budget = CampaignPictureLimits.ART.maxPixels
+        for ((encoded, drawn) in listOf((3840 to 2160) to (2048 to 1152), (4095 to 4095) to (2048 to 2048), (4095 to 4095) to (2048 to 1))) {
+            val sample = CampaignArtFiles.sampleSize(encoded.first, encoded.second, drawn.first, drawn.second, budget)
+            val held = ((encoded.first + sample - 1) / sample).toLong() * ((encoded.second + sample - 1) / sample)
+            assertTrue("$encoded drawn at $drawn holds $held pixels", held <= budget)
+        }
+
+        // As the pill is drawn its art may carry pictures, while its thumbnail stays shapes only, as it armed.
+        val parts = ActiveCampaign.PillFiles(files.getValue(png("pill.png").sha256), folder.newFile("pictured.json").apply { writeText(withImage(embedded(64))) }, null, null)
+        val pill = ActiveCampaign.Pill(
+            layout = CampaignPillLayout.ART, label = "Year one", actionLabel = null, title = null, subtitle = null, edgeColor = null, edgeColorDark = null,
+            textColor = null, art = parts, aspectRatio = 5.0, safeStart = 0.1, safeEnd = 0.9, thumbnail = parts, loops = 1,
+        )
+        val drawn = runBlocking { HomePillArtCache.load("pictured-pill", pill) }
+        assertEquals(listOf(true, false), listOf(drawn?.art?.light?.animation != null, drawn?.thumbnail?.light?.animation != null))
+    }
+
+    /** A data URI holding a real [width] x [height] PNG padded to a base64 part [chars] long (3 bytes every 4 characters). */
+    private fun embedded(chars: Int, width: Int = 10, height: Int = 10): String {
+        val png = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         val bytes = png + ByteArray(maxOf(0, chars * 3 / 4 - png.size))
         val base64 = java.util.Base64.getEncoder().encodeToString(bytes)
         return """"u":"","p":"data:image/png;base64,$base64","e":1"""
     }
 
-    /** The fixture animation with one 10 x 10 image asset whose source is [source]. */
-    private fun withImage(source: String) =
-        CampaignLogoFixtures.lottieJson().replace("\"assets\":[]", """"assets":[{"id":"image_0","w":10,"h":10,$source}]""")
+    /** The fixture animation with an image asset of each declared size (10 x 10 by default), each with the source [source]. */
+    private fun withImage(source: String, sizes: List<Pair<Int, Int>> = listOf(10 to 10)): String {
+        val assets = sizes.mapIndexed { index, (width, height) -> """{"id":"image_$index","w":$width,"h":$height,$source}""" }
+        return CampaignLogoFixtures.lottieJson().replace("\"assets\":[]", """"assets":[${assets.joinToString(",")}]""")
+    }
 
     @Test
     fun `the boundary decode reads the dark files only for full-colour art`() {

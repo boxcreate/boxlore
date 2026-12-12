@@ -32,13 +32,16 @@ data class CampaignPill(
             thumbnail?.let { thumb -> addAll(thumb.light.files + thumb.dark?.files.orEmpty()) }
         }
 
-    /** The pill's Lottie files, each with the width over height its canvas must have. */
-    val animations: List<Pair<CampaignAsset, Double>>
+    /** The pill's Lottie files: the art's may carry pictures, the thumbnail's stay shapes only. */
+    val animations: List<CampaignPillAnimation>
         get() = buildList {
-            art?.let { art -> listOfNotNull(art.light.lottie, art.dark?.lottie).forEach { add(it to art.aspectRatio) } }
-            thumbnail?.let { thumb -> listOfNotNull(thumb.light.lottie, thumb.dark?.lottie).forEach { add(it to 1.0) } }
+            art?.let { art -> listOfNotNull(art.light.lottie, art.dark?.lottie).forEach { add(CampaignPillAnimation(it, art.aspectRatio, pictures = true)) } }
+            thumbnail?.let { thumb -> listOfNotNull(thumb.light.lottie, thumb.dark?.lottie).forEach { add(CampaignPillAnimation(it, 1.0, pictures = false)) } }
         }
 }
+
+/** One of the pill's Lottie files, the width over height its canvas must have, and whether it may carry embedded pictures. */
+data class CampaignPillAnimation(val asset: CampaignAsset, val aspectRatio: Double, val pictures: Boolean)
 
 /** The pill's three looks. [wire] is the payload's name. */
 enum class CampaignPillLayout(val wire: String) {
