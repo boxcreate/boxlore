@@ -28,6 +28,18 @@ object CampaignUrlRules {
         return last.isEmpty() || isPlainSegment(last)
     }
 
+    /**
+     * Whether [url] may open in the phone's browser: `https`, a host, no user info, and no whitespace,
+     * control characters or backslashes, within [MAX_URL_LENGTH]. A port, query, fragment or escapes
+     * are fine: the browser loads it, never boxlore's page frame.
+     */
+    fun isBrowserUrl(url: String): Boolean {
+        val forbidden = url.any { it.isWhitespace() || it.isISOControl() || it == '\\' }
+        if (url.length > MAX_URL_LENGTH || forbidden) return false
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null
+    }
+
     /** Whether [url] names a file of campaign [id] on one of [hosts]: `/c/<id>/<file path>`. */
     fun isAssetUrl(url: String, id: String, hosts: Set<String> = ASSET_HOSTS): Boolean {
         val segments = segments(url, hosts) ?: return false

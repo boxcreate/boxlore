@@ -13,6 +13,7 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFetchResult
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
@@ -265,7 +266,7 @@ class CampaignStartupTest {
 
     @Test
     fun aCampaignPageOpensInTheAppOrTheBrowserWithWhereTheTapWasAndOnlyAnOpenThatHappenedIsNoted() {
-        val campaign = testCampaign()
+        var campaign = testCampaign()
         val steps = mutableListOf<String>()
         fun open(webView: Boolean, browserOpens: Boolean, entry: CampaignEntry = CampaignEntry.LOGO, hero: CampaignHeroOutcome = CampaignHeroOutcome.FIRST) =
             openCampaign(
@@ -286,6 +287,15 @@ class CampaignStartupTest {
         steps.clear()
         open(webView = false, browserOpens = true, CampaignEntry.HERO, CampaignHeroOutcome.END)
         assertEquals(listOf("browser|hero|end", "opened|ipl-2027"), steps)
+
+        // A page the payload sends to the browser never opens the route, even with a web view.
+        campaign = testCampaign(pageUrl = "https://example.com/season?from=boxlore", opensIn = CampaignOpensIn.BROWSER)
+        steps.clear()
+        open(webView = true, browserOpens = true, CampaignEntry.PILL, CampaignHeroOutcome.FIRST)
+        assertEquals(listOf("browser|pill|$PLACEMENT_LISTED", "opened|ipl-2027"), steps)
+        steps.clear()
+        open(webView = true, browserOpens = false)
+        assertEquals("no browser could open it: nothing to note", listOf("browser|logo|null"), steps)
     }
 
     @Test

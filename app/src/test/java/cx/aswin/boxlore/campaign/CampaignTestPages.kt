@@ -3,12 +3,18 @@ package cx.aswin.boxlore.campaign
 import android.content.Context
 import android.view.View
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPageSignal
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 
 /** A campaign as the core hands it to the route; [pageUrl] outside `/c/<id>/` makes a plain page. */
-internal fun testCampaign(id: String = "ipl-2027", rev: Int = 1, pageUrl: String = "https://boxlore.in/c/$id/"): ActiveCampaign =
+internal fun testCampaign(
+    id: String = "ipl-2027",
+    rev: Int = 1,
+    pageUrl: String = "https://boxlore.in/c/$id/",
+    opensIn: CampaignOpensIn = CampaignOpensIn.APP,
+): ActiveCampaign =
     ActiveCampaign(
         key = CampaignSpecKey(id, rev, "d".repeat(64)),
         logo = null,
@@ -16,6 +22,7 @@ internal fun testCampaign(id: String = "ipl-2027", rev: Int = 1, pageUrl: String
         pageUrl = pageUrl,
         presentation = CampaignPresentation.FULLSCREEN,
         pageTitle = "Best podcasts for this IPL",
+        opensIn = opensIn,
     )
 
 /** Fake pages: a plain view each, with every load, rebind and destroy recorded. */

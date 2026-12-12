@@ -16,6 +16,8 @@ data class ActiveCampaign(
     val pageTitle: String,
     /** The Home pill; whether it shows now is [CampaignPresence.pill]. */
     val pill: Pill? = null,
+    /** Where [pageUrl] opens: boxlore's page frame, or the phone's browser. */
+    val opensIn: CampaignOpensIn = CampaignOpensIn.APP,
 ) {
     /** Every stored file this campaign draws. */
     val files: List<File>
@@ -117,6 +119,7 @@ data class ActiveCampaign(
                 presentation = spec.page.opensAs,
                 pageTitle = spec.page.title.resolve(languageTag),
                 pill = spec.pill?.let { pill -> pill(pill, languageTag, record.pillArt == CampaignArtCheck.FULL, fileFor) ?: return null },
+                opensIn = spec.page.opensIn,
             )
         }
 

@@ -111,6 +111,7 @@ class CampaignSpecParserTest {
                 spec().apply {
                     put("entries", listOf("logo", "hero", "banner"))
                     section("page")["presentation"] = "drawer"
+                    section("page")["opensIn"] = "tab"
                     section("hero")["position"] = "middle"
                     section("logo")["tint"] = "sparkle"
                 },
@@ -118,6 +119,7 @@ class CampaignSpecParserTest {
 
         assertEquals(setOf(CampaignEntry.LOGO, CampaignEntry.HERO), parsed.entries)
         assertEquals(CampaignPresentation.FULLSCREEN, parsed.page.presentation)
+        assertEquals(CampaignOpensIn.APP, parsed.page.opensIn)
         assertEquals(CampaignHeroPosition.FIRST, parsed.hero!!.position)
         assertEquals(CampaignLogoTint.THEME, parsed.logo!!.tint)
         assertNull(parsed.logo!!.light.lottie, "an unknown tint draws the still with the theme tint")
@@ -281,6 +283,50 @@ class CampaignSpecParserTest {
         ).forEach { url ->
             assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("page")["url"] = url }, url)
         }
+    }
+
+    @Test
+    fun aPageThatOpensInTheBrowserMayBeAnyHttpsAddressWhileTheAppFrameStaysOnBoxlore() {
+        fun page(url: String, opensIn: String?): MutableMap<String, Any?> =
+            spec().apply {
+                section("page")["url"] = url
+                opensIn?.let { section("page")["opensIn"] = it }
+            }
+
+        assertEquals(CampaignOpensIn.APP, valid().spec.page.opensIn, "absent opens in the app")
+        listOf(
+            "https://www.example.com/season?utm_source=boxlore&utm_medium=hero#live",
+            "https://play.google.com/store/apps/details?id=cx.aswin.boxlore",
+            "https://example.com:8443/a%20b",
+            "https://boxlore.in/yearinreview/",
+        ).forEach { url ->
+            val parsed = valid(page(url, "browser")).spec.page
+            assertEquals(url, parsed.url)
+            assertEquals(CampaignOpensIn.BROWSER, parsed.opensIn)
+        }
+        listOf(
+            "http://example.com/season",
+            "HTTPS://example.com/season",
+            "https://user@example.com/season",
+            "https://boxlore.in@evil.example/season",
+            "https:/example.com/season",
+            "https:example.com",
+            "https:///season",
+            "https://exa mple.com/season",
+            "https://example.com/sea\\son",
+            "https://example.com/\u0007",
+            "intent://season#Intent;scheme=https;end",
+            "javascript:alert(1)",
+            "market://details?id=cx.aswin.boxlore",
+            "https://example.com/" + "a".repeat(512),
+        ).forEach { url ->
+            assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(page(url, "browser")), url)
+        }
+        // Only the browser opens other addresses: absent, app and unknown values open in the app.
+        listOf(null, "app", "tab").forEach { opensIn ->
+            assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(page("https://example.com/season", opensIn)), "$opensIn")
+        }
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("page")["opensIn"] = 1.0 })
     }
 
     @Test

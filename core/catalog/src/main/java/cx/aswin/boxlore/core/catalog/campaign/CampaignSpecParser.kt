@@ -10,8 +10,9 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * The strict schema 1 reader. Any broken rule rejects the whole spec, never part of it: text over its
  * limit is refused, never shortened. Unknown keys are ignored and unknown enum values take their
- * fallback (presentation: full screen; tint: the still with the theme tint; hero position: first;
- * entries and hero `show` parts: dropped); the hero's rules and the pill's layout have none ([CampaignPillParser]).
+ * fallback (presentation: full screen; opensIn: the app; tint: the still with the theme tint; hero
+ * position: first; entries and hero `show` parts: dropped); the hero's rules and the pill's layout have
+ * none ([CampaignPillParser]).
  * Sections for entries the spec doesn't list are not read; the pill is also read when a hero rule
  * turns the hero into it.
  */
@@ -168,12 +169,17 @@ object CampaignSpecParser {
 
     private fun page(source: JsonObject): CampaignPage {
         val url = source.string("url")
-        require(CampaignUrlRules.isPageUrl(url)) { "page url not allowed" }
+        val opensInRaw = source.optString("opensIn")
+        val opensIn = CampaignOpensIn.entries.firstOrNull { it.wire == opensInRaw } ?: CampaignOpensIn.APP
+        // The page frame opens only boxlore.in pages; the browser, any https address.
+        val allowed = if (opensIn == CampaignOpensIn.BROWSER) CampaignUrlRules.isBrowserUrl(url) else CampaignUrlRules.isPageUrl(url)
+        require(allowed) { "page url not allowed" }
         val presentationRaw = source.optString("presentation")
         return CampaignPage(
             url = url,
             presentation = CampaignPresentation.entries.firstOrNull { it.wire == presentationRaw } ?: CampaignPresentation.FULLSCREEN,
             title = CampaignSpecParts.text(source, "title", PAGE_TITLE_LENGTH),
+            opensIn = opensIn,
         )
     }
 

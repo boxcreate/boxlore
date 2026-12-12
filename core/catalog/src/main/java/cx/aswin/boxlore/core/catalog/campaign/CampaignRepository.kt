@@ -279,7 +279,7 @@ class CampaignRepository(
 
     /** A withdrawn spec re-arms with no download when its files and checks are still good. */
     private fun canRearm(record: CampaignRecord): Boolean =
-        record.art != null && record.art != CampaignArtCheck.BROKEN && record.probe?.passed == true && record.spec.assets.all(files::has)
+        record.art != null && record.art != CampaignArtCheck.BROKEN && record.pageCanOpen && record.spec.assets.all(files::has)
 
     private fun state(): CampaignState = loaded ?: store.read().also { loaded = it }
 
