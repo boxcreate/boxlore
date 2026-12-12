@@ -29,9 +29,9 @@ internal class CampaignPreparer(
         var record = pending
         val missing = record.spec.assets.filterNot(files::has)
         if (missing.isNotEmpty()) {
-            val delayMs = state.downloadDelayMs ?: random.nextLong(CampaignLifecycle.MAX_DOWNLOAD_DELAY_MS + 1)
-            if (state.downloadDelayMs == null) state = state.copy(downloadDelayMs = delayMs).also { save(it) }
-            val readyAt = record.learnedAtMs + delayMs
+            val drawnMs = state.downloadDelayMs ?: random.nextLong(CampaignLifecycle.MAX_DOWNLOAD_DELAY_MS + 1)
+            if (state.downloadDelayMs == null) state = state.copy(downloadDelayMs = drawnMs).also { save(it) }
+            val readyAt = record.learnedAtMs + CampaignLifecycle.downloadDelayMs(drawnMs, record.spec.spreadHours)
             if (!skipDelay && nowMs < readyAt) return readyAt - nowMs
             val day = Instant.ofEpochMilli(nowMs).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
             if (!CampaignLifecycle.attemptsLeft(record, day)) return null

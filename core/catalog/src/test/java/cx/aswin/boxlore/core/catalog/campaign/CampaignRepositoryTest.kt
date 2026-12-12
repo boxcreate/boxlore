@@ -1,7 +1,9 @@
 package cx.aswin.boxlore.core.catalog.campaign
 
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.ENDS_AT_MS
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.OTHER_ID
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.STARTS_AT_MS
+import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.otherCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.read
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.spec
 import cx.aswin.boxlore.core.catalog.campaign.CampaignFixtures.valid
@@ -110,17 +112,6 @@ class CampaignRepositoryTest {
 
     private fun allowWrites() {
         File(dir, CampaignStore.FILE_NAME).deleteRecursively()
-    }
-
-    /** [payload] as another campaign: its id, and its files under that id. */
-    @Suppress("UNCHECKED_CAST")
-    private fun otherCampaign(payload: MutableMap<String, Any?>): MutableMap<String, Any?> = renamed(payload) as MutableMap<String, Any?>
-
-    private fun renamed(value: Any?): Any? = when (value) {
-        is String -> value.replace(CampaignFixtures.ID, OTHER_ID)
-        is Map<*, *> -> value.entries.associateTo(mutableMapOf<String, Any?>()) { (key, item) -> key as String to renamed(item) }
-        is List<*> -> value.map(::renamed).toMutableList()
-        else -> value
     }
 
     private suspend fun CampaignRepository.status(digest: String) = snapshot().records.single { it.key.digest == digest }.status
@@ -233,11 +224,10 @@ class CampaignRepositoryTest {
         assertEquals(2, rejections.size)
 
         // A rejection that can't be saved isn't reported; the next read saves and reports it once.
-        val stateFile = File(dir, CampaignStore.FILE_NAME).apply { delete() }
-        File(stateFile, "blocker").apply { parentFile.mkdirs() }.writeText("x")
+        blockWrites()
         repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
         assertEquals(2, rejections.size)
-        stateFile.deleteRecursively()
+        allowWrites()
         repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
         repository.onFlagsLoaded(read(spec().apply { put("rev", -1.0) }))
         assertEquals(3, rejections.size)
@@ -345,10 +335,9 @@ class CampaignRepositoryTest {
         assertEquals(repository.activeCampaign.value?.key, repository.markShown(CampaignEntry.LOGO))
         assertNull(repository.markShown(CampaignEntry.LOGO))
         // A mark that can't be saved isn't reported; once saving works it is, once.
-        val stateFile = File(dir, CampaignStore.FILE_NAME).apply { delete() }
-        File(stateFile, "blocker").apply { parentFile.mkdirs() }.writeText("x")
+        blockWrites()
         assertNull(repository.markShown(CampaignEntry.HERO), "not saved, not reported")
-        stateFile.deleteRecursively()
+        allowWrites()
         assertNotNull(repository.markShown(CampaignEntry.HERO))
         assertNull(repository.markShown(CampaignEntry.HERO))
         assertTrue(repository.noteHint(CampaignHint.SHOWING))
@@ -393,6 +382,18 @@ class CampaignRepositoryTest {
         assertNull(nextProcess.runPendingWork())
         nextProcess.boundary()
         assertNotNull(nextProcess.activeCampaign.value)
+    }
+
+    @Test
+    fun spreadHoursScalesTheDrawnWaitAndZeroDownloadsAtOnce() = runTest {
+        delayMs = TimeUnit.HOURS.toMillis(10)
+        val repository = repository()
+        repository.onFlagsLoaded(valid(spec().apply { put("spreadHours", 6.0) }))
+        assertEquals(TimeUnit.HOURS.toMillis(5), repository.runPendingWork(), "6 of 12 hours halves the drawn wait")
+
+        // The same spec with no spread replaces it and downloads at once, without Apply now.
+        repository.armAndShow(spec().apply { put("spreadHours", 0.0) })
+        assertNotNull(repository.activeCampaign.value)
     }
 
     @Test
@@ -755,6 +756,5 @@ class CampaignRepositoryTest {
 
     private companion object {
         val RETURN_MS = CampaignRepository.AWAY_BOUNDARY_MS
-        const val OTHER_ID = "wpl-2027"
     }
 }
