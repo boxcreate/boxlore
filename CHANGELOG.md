@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.0.36] - 2026-12-13
+
 ### Added
 - Playback setting `close_player_at_queue_end`, off by default and kept in library backups. `PlaybackIntroOutroController` and `ContextQueueContinuationCoordinator` report a run-out queue through `PlaybackLifecycleSignals.queueRanOut`, and `QueueEndPlayerCloser` clears the session with `PlaybackRepository.clearSession()` when the setting is on. ([#1333](https://github.com/boxcreate/boxlore/pull/1333)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - `home_server_rows` rollout switch (default off): Home's time-of-day section (header and rows) comes from `GET /v2/home/section`, stored in `home_section_v1.json` and reused until it expires (`HomeSectionController`, `PodcastRepository.homeSection`), with the built-in section as fallback. `section_id` and `section_source` on Home's recommendation and time-of-day row events. ([#1340](https://github.com/boxcreate/boxlore/pull/1340)) <!-- impact:user-impact-low --> <!-- copy:locked -->
@@ -86,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `deep_link_opened` sends the real `cold_start` and `is_first_open` instead of `false` for every link. ([#1358](https://github.com/boxcreate/boxlore/pull/1358)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 - `:app` campaigns: the logo and hero animations wait for the launch screen to fade (`LaunchCover` provided as `LocalHomeCovered`) instead of playing their start under it. ([#1366](https://github.com/boxcreate/boxlore/pull/1366)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 - `:app` analytics: first open survives a recreation behind the tablet notice; Feedback links from messages keep their source with app-scheme, padded or fragment forms; `markCampaignShown` tested with delayed IO. ([#1367](https://github.com/boxcreate/boxlore/pull/1367)) <!-- impact:no-user-impact --> <!-- copy:locked -->
+
 ## [v0.0.35] - 2026-12-04
 
 ### Changed
