@@ -34,9 +34,14 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardHost
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardHost
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.downloads.DownloadRepository
 import cx.aswin.boxlore.core.model.Chapter
+import cx.aswin.boxlore.core.model.ServerCard
+import cx.aswin.boxlore.core.model.ServerCardColor
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.PlaybackRouteState
 import cx.aswin.boxlore.core.playback.PlayerState
@@ -45,6 +50,8 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.TestFixtures
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -106,6 +113,34 @@ class TabletPlayerContentTest {
         advance()
         fixture.compose.onNodeWithText(episode.description).assertExists()
     }
+
+    @Test
+    fun `the player's server card tops the tablet Notes tab and sits between Up next and the notes on phones`() {
+        render(cards = playerCards())
+        fixture.compose.onNodeWithText(PLAYER_CARD).assertDoesNotExist()
+        fixture.compose.onNodeWithText("Notes").performClick()
+        advance()
+        assertTrue("The card leads the Notes tab", bottomOf(PLAYER_CARD) <= topOf(episode.description))
+
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(360f, 740f) }
+        advance()
+        assertTrue("Below Up next", bottomOf("Next journey") <= topOf(PLAYER_CARD))
+        assertTrue("Above the notes", bottomOf(PLAYER_CARD) <= topOf(episode.description))
+    }
+
+    /** Unclipped, so content below the fold or inside a scrolled region still compares. */
+    private fun topOf(text: String) = fixture.compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
+    private fun bottomOf(text: String) = fixture.compose.onNodeWithText(text).fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+
+    private fun playerCards() = ServerCardHost(
+        cards = mutableStateOf(mapOf(ServerCardPlace.PLAYER to listOf(ServerCard("listen-tip", 1, ServerCardPlace.PLAYER, ServerCardColor.PRIMARY, PLAYER_CARD, null, null, emptyList(), true)))),
+        onOpen = { _, _, _ -> },
+        onDismiss = { _, _ -> },
+        onRestore = { _, _ -> },
+        onViewed = { _, _ -> },
+        undoScope = CoroutineScope(Dispatchers.Unconfined),
+    )
 
     @Test
     fun `context pane opens immersive presentation through its owner callback`() {
@@ -350,7 +385,7 @@ class TabletPlayerContentTest {
     private class RetainedRender(val shown: androidx.compose.runtime.State<Boolean>, val onStore: (PlayerPresentationStore) -> Unit)
 
     @Suppress("LongParameterList")
-    private fun render(style: String = FullPlayerStyle.STANDARD, contextPane: Boolean = false, onOpen: () -> Unit = {}, video: Boolean = false, emptyQueue: Boolean = false, dark: Boolean = false, transcript: Boolean = false, fullscreenRequest: ((PlayerFullscreenOverlay, Boolean) -> Unit)? = null, presentationStore: PlayerPresentationStore? = null, retained: RetainedRender? = null, remote: Boolean = false) {
+    private fun render(style: String = FullPlayerStyle.STANDARD, contextPane: Boolean = false, onOpen: () -> Unit = {}, video: Boolean = false, emptyQueue: Boolean = false, dark: Boolean = false, transcript: Boolean = false, fullscreenRequest: ((PlayerFullscreenOverlay, Boolean) -> Unit)? = null, presentationStore: PlayerPresentationStore? = null, retained: RetainedRender? = null, remote: Boolean = false, cards: ServerCardHost? = null) {
         val downloads = mock(DownloadRepository::class.java)
         val prefs = mock(UserPreferencesRepository::class.java)
         playerState = MutableStateFlow(
@@ -378,6 +413,7 @@ class TabletPlayerContentTest {
                 LocalPlayerPresentationStore provides presentationStore,
                 LocalPlayerFullscreenRequest provides fullscreenRequest,
                 LocalBoxlorePaneBounds provides if (contextPane) BoxloreLayoutBounds(800f, 0f, 1_273f, 800f) else null,
+                LocalServerCardHost provides cards,
             ) {
                 BoxLoreTheme(darkTheme = dark, dynamicColor = false) {
                     foreground = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -416,6 +452,10 @@ class TabletPlayerContentTest {
             fixture.compose.mainClock.autoAdvance = false
         }
         advance()
+    }
+
+    private companion object {
+        const val PLAYER_CARD = "Try the sleep timer"
     }
 
     private fun advance() {

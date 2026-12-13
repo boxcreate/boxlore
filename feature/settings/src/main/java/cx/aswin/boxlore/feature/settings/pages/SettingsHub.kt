@@ -45,7 +45,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.catalog.sync.CloudSyncUiStatus
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.text.asString
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.feature.settings.LocalSettingsSplitPane
 import cx.aswin.boxlore.feature.settings.ProfileSettingsDestination
 import cx.aswin.boxlore.feature.settings.R
@@ -120,6 +122,7 @@ internal fun SettingsHub(
             val places = remember { HubCardPlaces() }
             KeepFirstVisibleCard(twoColumns, scroll, places)
             Column(Modifier.onPlaced { places.column = it }, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                ServerCardSlot(ServerCardPlace.SETTINGS)
                 cards.chunked(if (twoColumns) 2 else 1).forEach { row ->
                     if (row.size == 1) {
                         HubCategoryCard(row.single(), onNavigate, Modifier.onPlaced { places.cards[row.single().destination] = it })

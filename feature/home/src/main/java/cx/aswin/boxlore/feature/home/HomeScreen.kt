@@ -717,7 +717,8 @@ fun HomeScreen(
             )
         }
     }
-    CompositionLocalProvider(LocalHomeSectionsUiState provides sections) {
+    // A server card hidden on Home offers Undo in Home's snackbar.
+    CompositionLocalProvider(LocalHomeSectionsUiState provides sections, cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardSnackbarHost provides snackbarHostState) {
     // One feed moves between the Marquee layout (phones) and the plain column (tablets), so folding or
     // unfolding keeps Your shows, the Brief and the rest as they were instead of building them again.
     val currentFeed by rememberUpdatedState(feed)

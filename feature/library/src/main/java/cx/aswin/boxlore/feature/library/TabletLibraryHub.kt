@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
@@ -33,8 +34,11 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentBottomPadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.list.LazyListKeyPolicy
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
+import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveShapes
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.model.isLatestEpisodeNew
 import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.feature.library.downloads.downloadSummary
@@ -48,6 +52,7 @@ internal object LibraryHubKeys {
     const val DOWNLOADS = "downloads"
     const val HISTORY = "history"
     const val PLAYLISTS = "playlists"
+    const val SERVER_CARDS = "server_cards_library"
 }
 
 /**
@@ -65,6 +70,7 @@ internal fun LibraryHubGrid(
     lastSeenEpisodes: Map<String, String> = emptyMap(),
 ) {
     val status = rememberLibraryHubStatus(state, lastSeenEpisodes)
+    val cards = hasServerCards(ServerCardPlace.LIBRARY)
     LazyVerticalGrid(
         columns = GridCells.Fixed(libraryHubColumns()),
         state = gridState,
@@ -74,6 +80,12 @@ internal fun LibraryHubGrid(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Server cards across every column above the hub's cards, only while there are any.
+        if (cards) {
+            item(key = LibraryHubKeys.SERVER_CARDS, span = { GridItemSpan(maxLineSpan) }, contentType = "server_cards") {
+                ServerCardSlot(ServerCardPlace.LIBRARY)
+            }
+        }
         item(key = LibraryHubKeys.SUBSCRIPTIONS) {
             LibraryMenuCard(
                 title = stringResource(R.string.library_hub_subscriptions),

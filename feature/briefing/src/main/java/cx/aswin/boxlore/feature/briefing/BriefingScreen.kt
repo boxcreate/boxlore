@@ -132,12 +132,14 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreIsShortPane
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneStatusBarsPadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreReadingColumn
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.rememberGoogleSansFamily
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.QueueManager
@@ -525,6 +527,7 @@ private fun BriefingEditionContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BriefingEditionHeader(state, actions, padding, onCoverMeasured)
+            BriefingServerCards(Modifier.boxloreHorizontalSafePadding())
             // On a sideways phone the cover spans the window; the stories and the footer keep a reading width.
             Box(Modifier.boxloreReadingColumn()) {
                 // Another edition opens at its first story, in a pager of its own.
@@ -558,7 +561,13 @@ private fun BriefingEditionContent(
                 contentPadding = PaddingValues(bottom = listBottom),
                 verticalArrangement = BriefingStoryListSpacing,
             ) {
-                item(key = "edition") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { BriefingEditionHeader(state, actions, padding, onCoverMeasured) } }
+                // Server cards share the edition's item, so the stories keep their item indexes.
+                item(key = "edition") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        BriefingEditionHeader(state, actions, padding, onCoverMeasured)
+                        BriefingServerCards()
+                    }
+                }
                 if (model.chapters.isEmpty()) item(key = "no_stories") { BriefingStoriesPager(state.briefing, state.chapters, state.isPlaying, state.currentPosition, MaterialTheme.colorScheme.primary, state.chaptersLoading, actions.episode, { actions.play(state.briefing, it) }) }
                 briefingStoryItems(model, PaddingValues(horizontal = 20.dp))
                 item(key = "footer") { BriefingEditionFooter(state, actions, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) }
@@ -575,6 +584,7 @@ private fun BriefingEditionContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     BriefingEditionHeader(state, actions, padding, onCoverMeasured)
+                    BriefingServerCards()
                     BriefingEditionFooter(state, actions, Modifier.padding(horizontal = 20.dp).fillMaxWidth())
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -592,6 +602,12 @@ private fun BriefingEditionContent(
             }
         }
     }
+}
+
+/** The Brief's server cards, below the edition and above its stories, on the stories' 20dp edge. */
+@Composable
+private fun BriefingServerCards(modifier: Modifier = Modifier) {
+    ServerCardSlot(ServerCardPlace.BRIEF, modifier.padding(horizontal = 20.dp))
 }
 
 @Composable

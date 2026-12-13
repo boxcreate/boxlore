@@ -29,9 +29,11 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeContentPadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeInsetsDp
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePosterColumns
+import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
 import cx.aswin.boxlore.feature.home.components.HeroPages
@@ -182,6 +184,9 @@ internal fun PodcastFeed(
     } else {
         null
     }
+    // Server cards wait for their part of Home, so they never push a skeleton around.
+    val topCards = derivedState.viewportReady && hasServerCards(ServerCardPlace.HOME_TOP)
+    val afterShowsCards = derivedState.yourShowsReady && hasServerCards(ServerCardPlace.HOME_AFTER_SHOWS)
     ShimmerScope(active = hasVisibleLoading || shimmerActive || revealing) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(posterColumns),
@@ -192,7 +197,10 @@ internal fun PodcastFeed(
             horizontalArrangement = Arrangement.spacedBy(HomeFeedSpacing.GridGap),
             verticalItemSpacing = HomeFeedSpacing.GridGap,
         ) {
+            // Marquee's hero runs under the floating top bar, so its top cards follow the hero instead.
+            if (marqueeTopInset == null) serverCardsItem(ServerCardPlace.HOME_TOP, topCards)
             smartHeroItem(content, playback, callbacks, derivedState, marqueeTopInset, promo)
+            if (marqueeTopInset != null) serverCardsItem(ServerCardPlace.HOME_TOP, topCards)
             if (tablet && feedState.briefing != null) {
                 val showLibrary = shouldShowYourShows(content, feedState, loadingState)
                 if (!showLibrary) campaignPillItem(pill, derivedState)
@@ -204,8 +212,10 @@ internal fun PodcastFeed(
                         briefing = { DailyBriefingFeedCard(feedState, playback, callbacks, context) },
                     )
                 }
+                serverCardsItem(ServerCardPlace.HOME_AFTER_SHOWS, afterShowsCards)
             } else {
                 yourShowsItem(content, feedState, loadingState, playback, callbacks, derivedState, pill)
+                serverCardsItem(ServerCardPlace.HOME_AFTER_SHOWS, afterShowsCards)
                 dailyBriefingItem(feedState, playback, callbacks, context)
             }
             curatedForYouItems(content, feedState, recommendationState, playback, callbacks, derivedState, HomeRecommendationLayout(posterColumns, tablet))

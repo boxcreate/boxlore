@@ -27,6 +27,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +62,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeInsetsDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardSnackbarHost
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.TrackScreenSession
@@ -738,11 +740,8 @@ fun PodcastInfoScreen(
                         )
                     },
                 ) {
-                    PodcastInfoEpisodeList(
-                        contentState = contentState,
-                        callbacks = contentCallbacks,
-                        viewModel = viewModel,
-                    )
+                    // A server card hidden here offers Undo in the page's snackbar.
+                    CompositionLocalProvider(LocalServerCardSnackbarHost provides snackbarHostState) { PodcastInfoEpisodeList(contentState, contentCallbacks, viewModel) }
                 }
 
                 // FIXED HEADER. A branded page keeps its tag in the middle of the bar: only the

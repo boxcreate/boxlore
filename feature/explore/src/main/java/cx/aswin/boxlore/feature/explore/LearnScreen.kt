@@ -46,10 +46,12 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
 import cx.aswin.boxlore.core.designsystem.layout.boxloreConfigurationWindowSize
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.TrackScreenSession
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.PlayerState
 import cx.aswin.boxlore.core.playback.playQueue
@@ -204,6 +206,8 @@ fun LearnScreen(
                         onNavigateToHistory = onNavigateToHistory,
                         compactSpacing = compactSpacing,
                     )
+                    // Between the header and the deck, on the deck's sides; the deck gives up the room it takes.
+                    ServerCardSlot(ServerCardPlace.LORE, Modifier.padding(top = deckGap, start = deckSides, end = deckSides))
                     when (val state = uiState) {
                         is LearnUiState.Loading -> {
                             // A card-shaped placeholder in the first card's exact place.
