@@ -65,6 +65,9 @@ class ServerCardsParserTest {
         assertEquals(ServerCardColor.SURFACE, oddLook.color)
         assertEquals(listOf("boxlore://explore"), oddLook.buttons.map { it.link }, "a label past 24 characters drops its button")
         assertTrue(oddLook.dismissible)
+        // Instants far enough apart to wrap a plain subtraction into a short window.
+        val wraps = card("wraps-around", starts = "-292275055-05-16T16:47:04.192Z", ends = "+292278994-08-17T07:12:55.807Z")
+        assertTrue(ServerCardsParser.parse(document(wraps))!!.cards.isEmpty())
     }
 
     @Test

@@ -136,11 +136,7 @@ class ServerCardSlotTest {
             val grid = rememberLazyStaggeredGridState().also { state.value = it }
             // Read in composition, as screens decide their card rows, so the grid sees the change after it.
             val showCards = added.value
-            KeepTopCardsInView(
-                added = showCards,
-                atTop = { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0 },
-                showTop = { grid.requestScrollToItem(0) },
-            )
+            KeepTopCardsInView(added = showCards, state = grid)
             LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), state = grid) {
                 if (showCards) item(key = "cards", span = StaggeredGridItemSpan.FullLine) { Text("Your year is ready", Modifier.height(120.dp)) }
                 items(30, key = { "row$it" }) { Text("Row $it", Modifier.height(200.dp)) }

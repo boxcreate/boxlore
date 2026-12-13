@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
@@ -79,7 +80,7 @@ class ServerCardsRepository internal constructor(
     private val remembered = MutableStateFlow<ServerCardMemoryState?>(null)
 
     /** The hidden ids alone, so a view being remembered never picks the cards again. */
-    private val hidden = remembered.map { it?.dismissed.orEmpty().toSet() }.distinctUntilChanged()
+    private val hidden = remembered.filterNotNull().map { it.dismissed.toSet() }.distinctUntilChanged()
 
     /** Bumped when something [cards] reads without a flow changes (the app language). */
     private val generation = MutableStateFlow(0)

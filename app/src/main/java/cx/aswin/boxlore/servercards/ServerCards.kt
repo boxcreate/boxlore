@@ -42,13 +42,11 @@ internal fun serverCardsRepository(
  * copy has expired ([ServerCardsRepository.refresh]).
  */
 internal class ServerCardsStartup(
-    repository: () -> ServerCardsRepository,
+    private val refresh: suspend (network: Boolean) -> Unit,
     private val scope: CoroutineScope,
     private val awaitStartupReady: suspend () -> Unit,
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) : DefaultLifecycleObserver {
-    private val cards by lazy(repository)
-
     @Volatile
     private var stoppedAt: Long? = null
 
@@ -57,16 +55,16 @@ internal class ServerCardsStartup(
         processLifecycle.addObserver(this)
         scope.launch {
             // The stored copy first, so a cold start draws last time's cards before any request.
-            safely { cards.refresh(network = false) }
+            safely { refresh(false) }
             awaitStartupReady()
-            safely { cards.refresh() }
+            safely { refresh(true) }
         }
     }
 
     override fun onStart(owner: LifecycleOwner) {
         val stopped = stoppedAt ?: return
         stoppedAt = null
-        if (returnRefreshes(stopped, clock())) scope.launch { safely { cards.refresh() } }
+        if (returnRefreshes(stopped, clock())) scope.launch { safely { refresh(true) } }
     }
 
     /** Cards are never worth a crash: anything [block] throws, other than cancellation, is logged. */

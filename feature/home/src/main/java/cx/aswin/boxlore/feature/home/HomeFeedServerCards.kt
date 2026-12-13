@@ -2,10 +2,13 @@ package cx.aswin.boxlore.feature.home
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.servercards.KeepTopCardsInView
 import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.model.ServerCardPlace
 
@@ -27,6 +30,11 @@ internal fun LazyStaggeredGridScope.serverCardsItem(place: ServerCardPlace, show
         ServerCardSlot(place, spacing)
     }
 }
+
+/** Above the hero (every style but [marquee]'s), cards that arrive would otherwise open Home below them. */
+@Composable
+internal fun KeepHomeTopCardsInView(shown: Boolean, marquee: Boolean, state: LazyStaggeredGridState) =
+    KeepTopCardsInView(added = shown && !marquee, state = state)
 
 /** The grid key of [place]'s cards. */
 internal fun serverCardsKey(place: ServerCardPlace): String = "server_cards_${place.wire}"

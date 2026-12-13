@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
@@ -16,7 +18,13 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardHost
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardHost
+import cx.aswin.boxlore.core.designsystem.servercards.serverCardSlotTag
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.model.ServerCard
+import cx.aswin.boxlore.core.model.ServerCardColor
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
 import org.junit.Assert.assertEquals
@@ -30,7 +38,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The hub's cards keep their order (Playlists last) and their phone geometry, and one grid keeps
- * the hub where it was when the window moves between phone and tablet sizes.
+ * the hub where it was when the window moves between phone and tablet sizes. Server cards lead the
+ * hub across every column and start in view when they arrive at its top.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1600dp-mdpi")
@@ -39,10 +48,13 @@ class LibraryHubOrderTest {
     @get:Rule val compose = createComposeRule()
 
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 1500f))
+    private val serverCards = mutableStateOf<Map<ServerCardPlace, List<ServerCard>>>(emptyMap())
 
     private fun showHub() {
         compose.setContent {
-            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+            val scope = rememberCoroutineScope()
+            val host = ServerCardHost(serverCards, { _, _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, scope)
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalServerCardHost provides host) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.width(window.value.widthDp.dp).height(window.value.heightDp.dp)) {
                         LibraryContent(
@@ -124,7 +136,32 @@ class LibraryHubOrderTest {
         }
     }
 
+    @Test
+    fun `server cards arrive in view above the hub on phones and tablets, and spread across both columns`() {
+        window.value = BoxloreTestWindows.COVER_443
+        showHub()
+        compose.runOnIdle { serverCards.value = mapOf(ServerCardPlace.LIBRARY to listOf(libraryCard)) }
+        compose.onNodeWithText("Your library, tidied").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag(serverCardSlotTag(ServerCardPlace.LIBRARY)).fetchSemanticsNode().boundsInRoot.bottom < card("Subscriptions").top)
+        compose.runOnIdle { window.value = BoxloreWindowLayout(1280f, 1500f) }
+        compose.onNodeWithText("Your library, tidied").assertIsDisplayed()
+        val slot = compose.onNodeWithTag(serverCardSlotTag(ServerCardPlace.LIBRARY)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the card spans both columns", slot.left < card("Subscriptions").right && slot.right > card("Liked episodes").left)
+    }
+
     private fun card(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+
+    private val libraryCard = ServerCard(
+        id = "tidied",
+        rev = 1,
+        place = ServerCardPlace.LIBRARY,
+        color = ServerCardColor.SECONDARY,
+        title = "Your library, tidied",
+        body = null,
+        image = null,
+        buttons = emptyList(),
+        dismissible = true,
+    )
 
     private companion object {
         /** The large header (152dp) and the grid's 8dp top padding. */

@@ -43,10 +43,18 @@ internal fun rememberServerCardHost(repository: ServerCardsRepository, links: Ap
     }
 }
 
-/** Opens button [button] of [card] through the link router; only a link that opened counts as acted on. */
-internal fun openCardButton(card: ServerCard, place: ServerCardPlace, button: Int, links: AppLinkTargets, open: (String) -> Boolean = { openAppLink(it, LinkOrigin.Trusted, links) }): Boolean {
+/**
+ * Opens button [button] of [card] through the link router ([open], which reports through its second
+ * argument once the link has opened or not). The tap counts as acted on only when it opened, which for
+ * a player link is after the last session is found.
+ */
+internal fun openCardButton(
+    card: ServerCard,
+    place: ServerCardPlace,
+    button: Int,
+    links: AppLinkTargets,
+    open: (link: String, settled: (Boolean) -> Unit) -> Boolean = { link, settled -> openAppLink(link, LinkOrigin.Trusted, links, settled) },
+): Boolean {
     val link = card.buttons.getOrNull(button)?.link ?: return false
-    val opened = open(link)
-    if (opened) ServerCardAnalyticsTracks.trackActed(card.id, card.rev, place.wire, button)
-    return opened
+    return open(link) { opened -> if (opened) ServerCardAnalyticsTracks.trackActed(card.id, card.rev, place.wire, button) }
 }

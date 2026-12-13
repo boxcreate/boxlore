@@ -140,8 +140,8 @@ internal fun dispatchAppAction(action: AppAction, targets: AppLinkTargets, settl
 }
 
 /** Opens [raw] the way [dispatchAppAction] would; false when boxlore can't open it. */
-internal fun openAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTargets): Boolean =
-    parseAppAction(raw, origin)?.let { dispatchAppAction(it, targets) } == true
+internal fun openAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTargets, settled: (Boolean) -> Unit = {}): Boolean =
+    parseAppAction(raw, origin)?.let { dispatchAppAction(it, targets, settled) } == true
 
 /** Whether [openAppLink] could open [raw] now, without opening it. Web links count, as the browser opens them. */
 internal fun canOpenAppLink(raw: String?, origin: LinkOrigin, targets: AppLinkTargets): Boolean =

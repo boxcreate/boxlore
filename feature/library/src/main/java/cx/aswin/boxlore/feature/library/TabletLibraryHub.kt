@@ -72,11 +72,7 @@ internal fun LibraryHubGrid(
 ) {
     val status = rememberLibraryHubStatus(state, lastSeenEpisodes)
     val cards = hasServerCards(ServerCardPlace.LIBRARY)
-    KeepTopCardsInView(
-        added = cards,
-        atTop = { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0 },
-        showTop = { gridState.requestScrollToItem(0) },
-    )
+    KeepTopCardsInView(added = cards, state = gridState)
     LazyVerticalGrid(
         columns = GridCells.Fixed(libraryHubColumns()),
         state = gridState,

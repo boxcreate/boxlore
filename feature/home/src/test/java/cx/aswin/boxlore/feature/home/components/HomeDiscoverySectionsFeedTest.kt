@@ -1,9 +1,11 @@
 package cx.aswin.boxlore.feature.home.components
 
 import android.content.Context
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -11,9 +13,14 @@ import androidx.test.core.app.ApplicationProvider
 import cx.aswin.boxlore.core.catalog.content.ContentDaypart
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardHost
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardHost
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.model.ServerCard
+import cx.aswin.boxlore.core.model.ServerCardColor
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.feature.home.HomeEditorialRow
 import cx.aswin.boxlore.feature.home.HomeFeedCallbacks
 import cx.aswin.boxlore.feature.home.HomePlaybackUi
@@ -32,6 +39,7 @@ import cx.aswin.boxlore.feature.home.StablePlaybackStateMap
 import cx.aswin.boxlore.feature.home.StablePodcastList
 import cx.aswin.boxlore.feature.home.discoveryGreetingFor
 import cx.aswin.boxlore.feature.home.logic.editorialRowDefinitionsFor
+import cx.aswin.boxlore.feature.home.serverCardsKey
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +50,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Home with its optional sections switched off, on the phone and tablet layouts. The ViewModel
- * clears an off section's data; the feed must then show nothing for it at every window size.
+ * clears an off section's data; the feed must then show nothing for it at every window size. Server
+ * cards that arrive at Home's top start in view.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1280dp-h2600dp-mdpi")
@@ -53,6 +62,8 @@ class HomeDiscoverySectionsFeedTest {
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 800f))
     private val sectionsOn = mutableStateOf(false)
     private val exploreHasForYou = mutableStateOf(true)
+    private val serverCards = mutableStateOf<Map<ServerCardPlace, List<ServerCard>>>(emptyMap())
+    private lateinit var grid: LazyStaggeredGridState
     private val browseEvents = mutableListOf<Pair<String, String?>>()
     private val greeting = discoveryGreetingFor(ContentDaypart.MORNING)
     private val rows = editorialRowDefinitionsFor(ContentDaypart.MORNING).take(1).map { definition ->
@@ -131,6 +142,32 @@ class HomeDiscoverySectionsFeedTest {
         assertEquals(listOf("home_discovery_greeting" to "foryou", "home_discovery_greeting" to null), browseEvents)
     }
 
+    @Test
+    fun `a server card arriving at Home's top starts in view on phones and tablets`() {
+        sectionsOn.value = true
+        render()
+        val top = serverCardsKey(ServerCardPlace.HOME_TOP)
+        composeRule.runOnIdle { serverCards.value = mapOf(ServerCardPlace.HOME_TOP to listOf(homeCard)) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals(top, grid.layoutInfo.visibleItemsInfo.first().key) }
+
+        composeRule.runOnIdle { window.value = BoxloreWindowLayout(1280f, 800f) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals(top, grid.layoutInfo.visibleItemsInfo.first().key) }
+    }
+
+    private val homeCard = ServerCard(
+        id = "yir-2026",
+        rev = 1,
+        place = ServerCardPlace.HOME_TOP,
+        color = ServerCardColor.PRIMARY,
+        title = "Your year in boxlore is ready",
+        body = null,
+        image = null,
+        buttons = emptyList(),
+        dismissible = true,
+    )
+
     private fun browseGreeting() {
         composeRule.onNodeWithContentDescription(label(R.string.home_discovery_see_all)).performClick()
         composeRule.waitForIdle()
@@ -152,8 +189,10 @@ class HomeDiscoverySectionsFeedTest {
     private fun render() {
         composeRule.setContent {
             val on = sectionsOn.value
-            val gridState = rememberLazyStaggeredGridState()
-            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+            val gridState = rememberLazyStaggeredGridState().also { grid = it }
+            val scope = rememberCoroutineScope()
+            val host = ServerCardHost(serverCards, { _, _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, scope)
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalServerCardHost provides host) {
                 BoxLoreTheme(dynamicColor = false) {
                     PodcastFeed(
                         content = PodcastFeedContent(

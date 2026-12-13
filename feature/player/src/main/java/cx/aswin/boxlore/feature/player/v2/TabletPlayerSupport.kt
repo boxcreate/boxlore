@@ -138,7 +138,8 @@ private fun TabletNotesContent(model: FullPlayerBodyModel, colors: androidx.comp
     val cards = @Composable { MaterialTheme(colorScheme = colors) { ServerCardSlot(ServerCardPlace.PLAYER, Modifier.padding(bottom = 12.dp)) } }
     if (notesEmpty) {
         Column(Modifier.fillMaxSize()) {
-            cards()
+            // Long cards scroll in up to half the pane, so the message and every button stay reachable.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { cards() }
             Box(Modifier.weight(1f)) { TabletPlayerEmptyContent(stringResource(R.string.player_no_notes)) }
         }
     } else {

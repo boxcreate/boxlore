@@ -51,5 +51,8 @@ class LoreTabletPaneSizeTest {
         assertFalse(loreShowsServerCards(599.dp))
         assertTrue(loreShowsServerCards(600.dp))
         assertTrue(loreShowsServerCards(760.dp))
+        // Long cards scroll inside a quarter of the window, leaving the deck the rest.
+        assertEquals(150.dp, loreServerCardsMaxHeight(600.dp))
+        assertEquals(200.dp, loreServerCardsMaxHeight(800.dp))
     }
 }

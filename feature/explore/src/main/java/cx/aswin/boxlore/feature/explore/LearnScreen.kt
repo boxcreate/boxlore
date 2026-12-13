@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -207,9 +210,16 @@ fun LearnScreen(
                         compactSpacing = compactSpacing,
                     )
                     // Between the header and the deck, on the deck's sides; the deck gives up the room it takes,
-                    // so a short window keeps the whole height for the deck.
+                    // so a short window keeps the whole height for the deck, and long cards (large text) scroll
+                    // in a capped share of it so the deck's buttons stay on screen.
                     if (loreShowsServerCards(windowSize.height)) {
-                        ServerCardSlot(ServerCardPlace.LORE, Modifier.padding(top = deckGap, start = deckSides, end = deckSides))
+                        ServerCardSlot(
+                            ServerCardPlace.LORE,
+                            Modifier
+                                .padding(top = deckGap, start = deckSides, end = deckSides)
+                                .heightIn(max = loreServerCardsMaxHeight(windowSize.height))
+                                .verticalScroll(rememberScrollState()),
+                        )
                     }
                     when (val state = uiState) {
                         is LearnUiState.Loading -> {
@@ -420,3 +430,8 @@ private fun trackLearnCardAction(
 internal fun loreShowsServerCards(windowHeight: Dp): Boolean = windowHeight >= LORE_CARDS_MIN_HEIGHT
 
 internal val LORE_CARDS_MIN_HEIGHT = 600.dp
+
+/** The most of Lore's height its server cards take; longer cards scroll inside it. */
+internal fun loreServerCardsMaxHeight(windowHeight: Dp): Dp = windowHeight * LORE_CARDS_MAX_SHARE
+
+private const val LORE_CARDS_MAX_SHARE = 0.25f

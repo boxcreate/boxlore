@@ -111,7 +111,9 @@ object ServerCardsParser {
     private fun window(card: JsonObject): LongRange? {
         val starts = card.string("startsAt")?.let(::offsetMs) ?: return null
         val ends = card.string("endsAt")?.let(::offsetMs) ?: return null
-        return (starts..ends).takeIf { ends > starts && ends - starts <= MAX_SPAN_DAYS * DAY_MS }
+        // Checked: far-apart instants would wrap a plain subtraction into a short window.
+        val span = runCatching { Math.subtractExact(ends, starts) }.getOrNull() ?: return null
+        return (starts..ends).takeIf { span in 1..MAX_SPAN_DAYS * DAY_MS }
     }
 
     /** `minBuild` and `maxBuild`, each optional; null when either isn't a whole number or they cross. */

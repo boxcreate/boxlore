@@ -71,6 +71,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePosterColumns
 import cx.aswin.boxlore.core.designsystem.list.LazyListKeyPolicy
 import cx.aswin.boxlore.core.designsystem.list.ProgressiveSearchScrollLogic
+import cx.aswin.boxlore.core.designsystem.servercards.KeepTopCardsInView
 import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
@@ -404,6 +405,7 @@ fun ExploreContent(
                 PaddingValues(start = 16.dp, end = 16.dp, top = expandedHeaderHeight, bottom = listBottomPadding),
             )
             val exploreCards = hasServerCards(ServerCardPlace.EXPLORE)
+            KeepExploreCardsInView(exploreCards, isSearchModeActive, state.currentVibe != null, listOf(topGridState, forYouGridState))
             val feed: @Composable (Int, LazyStaggeredGridState) -> Unit = { browseTab, pageGridState ->
                 ShimmerScope(active = if (state.currentVibe != null) state.isLoading else !isSearchModeActive && if (browseTab == 1) state.isRecommendationsLoading else state.isLoading) {
                     val chart = !isSearchModeActive && state.currentVibe == null && browseTab == 0 && tabletColumns > 0 && displayList.isNotEmpty()
@@ -783,4 +785,11 @@ private fun rememberMoodTitles(chips: List<ExploreMoodChip>): List<Pair<String, 
     return remember(chips, resources, configuration) {
         chips.map { chip -> chip.vibeId to (chip.titleRes?.let(resources::getString) ?: chip.titleFallback) }
     }
+}
+
+/** Cards that arrive above a browse tab's first item start in view while that tab sits at its top. */
+@Composable
+private fun KeepExploreCardsInView(cards: Boolean, searching: Boolean, topic: Boolean, tabs: List<LazyStaggeredGridState>) {
+    val shown = cards && !searching && !topic
+    tabs.forEach { KeepTopCardsInView(shown, it) }
 }
