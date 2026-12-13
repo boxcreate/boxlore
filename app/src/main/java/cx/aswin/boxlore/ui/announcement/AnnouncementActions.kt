@@ -6,6 +6,7 @@ import cx.aswin.boxlore.fcm.isReleaseAnnouncement
 import cx.aswin.boxlore.fcm.releaseAnnouncementUrl
 import cx.aswin.boxlore.navigation.AppLinkTargets
 import cx.aswin.boxlore.navigation.LinkOrigin
+import cx.aswin.boxlore.navigation.appRouteOf
 import cx.aswin.boxlore.navigation.canOpenAppLink
 import cx.aswin.boxlore.navigation.openAppLink
 
@@ -37,16 +38,20 @@ internal fun openAnnouncementAction(announcement: Announcement, route: String, t
 }
 
 /**
- * A message button that opens Feedback names that message as the form's source, so `feedback_sent`
- * says which message it came from; a route that already names a source keeps it, and any other route
- * or an id the form wouldn't accept is left as it is.
+ * A message button that opens Feedback (in any form the router opens it: [appRouteOf]) names that
+ * message as the form's source, in the query before any fragment, so `feedback_sent` says which message
+ * it came from; a route that already names a source keeps it, and any other route or an id the form
+ * wouldn't accept is left as it is.
  */
 internal fun feedbackRouteFromMessage(route: String, messageId: String?): String {
-    val path = route.substringBefore('?')
-    if (messageId == null || !MESSAGE_SOURCE.matches(messageId) || path.removePrefix("boxlore://") != "feedback") return route
-    val query = route.substringAfter('?', "")
-    if (query.split('&').any { it.substringBefore('=') == "source" }) return route
-    return if (query.isEmpty()) "$path?source=$messageId" else "$route&source=$messageId"
+    val appRoute = appRouteOf(route)
+    if (messageId == null || !MESSAGE_SOURCE.matches(messageId) || appRoute?.substringBefore('?') != "feedback") return route
+    if (appRoute.substringAfter('?', "").split('&').any { it.substringBefore('=') == "source" }) return route
+    val trimmed = route.trim()
+    val link = trimmed.substringBefore('#')
+    val fragment = trimmed.removePrefix(link)
+    val query = link.substringAfter('?', "")
+    return (if (query.isEmpty()) "${link.substringBefore('?')}?source=$messageId" else "$link&source=$messageId") + fragment
 }
 
 /** The ids the Feedback form takes as a source (FeedbackTopic): plain, short, nothing to escape. */
