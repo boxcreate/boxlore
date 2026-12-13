@@ -131,7 +131,7 @@ object CampaignSpecParser {
             aspectRatio = aspectRatio,
             loops = loops,
             label = CampaignSpecParts.text(source, "label", LOGO_LABEL_LENGTH),
-            tapHint = CampaignSpecParts.text(source, "tapHint", TAP_HINT_LENGTH),
+            tapHint = CampaignSpecParts.optText(source, "tapHint", TAP_HINT_LENGTH),
         )
     }
 

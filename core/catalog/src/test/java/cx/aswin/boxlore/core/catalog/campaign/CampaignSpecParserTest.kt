@@ -236,6 +236,10 @@ class CampaignSpecParserTest {
 
         val atLimit = valid(spec().apply { section("hero")["cta"] = mapOf("en" to "x".repeat(20)) })
         assertEquals("x".repeat(20), atLimit.spec.hero!!.cta.resolve(null))
+
+        // The logo's tap hint is optional, but one that is sent follows the same rules.
+        assertNull(valid(spec().apply { section("logo").remove("tapHint") }).spec.logo!!.tapHint)
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejectedWith { section("logo")["tapHint"] = mapOf("en" to " ") })
     }
 
     @Test

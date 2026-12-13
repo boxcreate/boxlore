@@ -25,6 +25,7 @@ internal object CampaignLogoFixtures {
         aspectRatio: Double = 7.58,
         loops: Int = 1,
         withLogo: Boolean = true,
+        tapHint: String? = TAP_HINT,
     ) = ActiveCampaign(
         key = CampaignSpecKey("ipl-2027", rev, rev.toString().repeat(64).take(64)),
         logo = ActiveCampaign.Logo(
@@ -36,7 +37,7 @@ internal object CampaignLogoFixtures {
             aspectRatio = aspectRatio,
             loops = loops,
             label = LABEL,
-            tapHint = TAP_HINT,
+            tapHint = tapHint,
         ).takeIf { withLogo },
         hero = null,
         pageUrl = "https://boxlore.in/c/ipl-2027/",

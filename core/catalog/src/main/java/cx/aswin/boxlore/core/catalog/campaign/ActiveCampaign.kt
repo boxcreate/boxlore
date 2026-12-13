@@ -69,7 +69,8 @@ data class ActiveCampaign(
         val aspectRatio: Double,
         val loops: Int,
         val label: String,
-        val tapHint: String,
+        /** Null when the campaign sends no hint: no tooltip, and the button keeps its default action label. */
+        val tapHint: String?,
         /** The animated WebP that plays in place of a Lottie; null when there is none or the art check kept only the still. */
         val animatedWebp: File? = null,
         val darkAnimatedWebp: File? = null,
@@ -154,7 +155,7 @@ data class ActiveCampaign(
                 aspectRatio = logo.aspectRatio,
                 loops = logo.loops,
                 label = logo.label.resolve(languageTag),
-                tapHint = logo.tapHint.resolve(languageTag),
+                tapHint = logo.tapHint?.resolve(languageTag),
             )
 
         /** [light] and [dark] as stored files, the animations only when [animate]; null when one is missing. */

@@ -190,6 +190,17 @@ class HomeCampaignLogoPresenterTest {
     }
 
     @Test
+    fun `a campaign without a hint never shows one or counts a showing`() = runTest {
+        val presenter = shown(campaign(tapHint = null))
+        val logo = presenter.logo.value!!
+        presenter.onHintReady(logo)
+        runCurrent()
+
+        assertEquals(CampaignHintStep.DONE, logo.hint)
+        assertEquals(emptyList<CampaignHint>(), source.hintEvents)
+    }
+
+    @Test
     fun `a tap opens the campaign and retires its hint`() = runTest {
         val presenter = shown()
         val logo = presenter.logo.value!!
