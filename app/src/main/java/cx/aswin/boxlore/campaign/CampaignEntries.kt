@@ -7,15 +7,25 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.navigation.NavGraphWiring
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Home showed [entry] of the active campaign with Home resumed; see [reportCampaignShown]. */
-internal fun NavGraphWiring.markCampaignShown(entry: CampaignEntry) {
-    val campaigns = container.campaigns
+internal fun NavGraphWiring.markCampaignShown(entry: CampaignEntry) = markCampaignShown(container.campaigns, entry, scope)
+
+/** Reports [entry] of [campaigns]' active campaign shown ([reportCampaignShown]) in [scope], on [io]. */
+internal fun markCampaignShown(
+    campaigns: CampaignRepository,
+    entry: CampaignEntry,
+    scope: CoroutineScope,
+    io: CoroutineContext = Dispatchers.IO,
+    track: (id: String, rev: Int, entry: String, surface: String?, placement: String?) -> Unit = CampaignAnalyticsTracks::trackShown,
+) {
     // Where it was when Home showed it: a × right after can't change that before the work runs.
     val shown = campaigns.presence.value
-    scope.launch(Dispatchers.IO) { reportCampaignShown(campaigns, entry, presence = { shown }) }
+    scope.launch(io) { reportCampaignShown(campaigns, entry, presence = { shown }, track = track) }
 }
 
 /**

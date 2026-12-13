@@ -158,11 +158,15 @@ class CampaignStartupTest {
 
         val shown = mutableListOf<String>()
         suspend fun reportHero() = reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
-        // The placement is the one Home showed it in, even if the presence moves before the report runs.
-        val shownIn = repository.presence.value
+        // The placement is the one Home showed it in, even when its × moves the hero before the IO work runs.
         val captured = mutableListOf<String?>()
-        reportCampaignShown(repository, CampaignEntry.HERO, presence = { shownIn?.copy(hero = CampaignHeroOutcome.END) }) { _, _, _, _, placement -> captured += placement }
-        assertEquals("the captured presence, not the repository's", listOf<String?>("end"), captured)
+        markCampaignShown(repository, CampaignEntry.HERO, backgroundScope, StandardTestDispatcher(testScheduler)) { _, _, _, _, placement -> captured += placement }
+        val at = repository.boundaries.value.number
+        assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.HERO, requireNotNull(repository.activeCampaign.value).key, at)?.outcome)
+        assertTrue("the work hasn't run yet", captured.isEmpty())
+        runCurrent()
+        assertEquals("where Home showed it, not where the × moved it", listOf<String?>("first"), captured)
+        assertNotNull(repository.undoClose(CampaignSurface.HERO))
         repeat(2) { reportHero() }
         assertEquals("marked once, by the report above", emptyList<String>(), shown)
 

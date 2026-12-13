@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.posthog.PostHog
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.playback.PlaybackRepository
+import cx.aswin.boxlore.navigation.launchFirstOpenOnCreate
 import cx.aswin.boxlore.navigation.pendingLinkWasWarm
 import cx.aswin.boxlore.navigation.putPendingLaunchLink
 import cx.aswin.boxlore.ui.BoxLoreAppRoot
@@ -205,7 +206,7 @@ class MainActivity : ComponentActivity() {
         outState.putPlayerOpenRequest(expandPlayerTrigger)
         // A link still waiting for the router, behind the tablet notice say, opens after recreation.
         val pending = warmStartIntent.value
-        outState.putPendingLaunchLink(pending, warm = pending != null && pending !== launchLink)
+        outState.putPendingLaunchLink(pending, warm = pending != null && pending !== launchLink, firstOpen = launchFirstOpen)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -246,8 +247,9 @@ class MainActivity : ComponentActivity() {
         }
 
         AnalyticsHelper.trackFirstLaunchIfNecessary(this)
-        // After the first launch is recorded, so this screen can claim it (once per process) for its link.
-        launchFirstOpen = savedInstanceState == null && cx.aswin.boxlore.core.analytics.FirstLaunch.claim()
+        // After the first launch is recorded, so this screen can claim it (once per process) for its link;
+        // a recreated one keeps what it saved with its waiting cold link instead.
+        launchFirstOpen = launchFirstOpenOnCreate(savedInstanceState, cx.aswin.boxlore.core.analytics.FirstLaunch::claim)
 
         setContent {
             val windowLayout = cx.aswin.boxlore.ui.rememberBoxloreWindowLayout()
