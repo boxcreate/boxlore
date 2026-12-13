@@ -8,6 +8,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.feature.info.logic.FeedItem
 
 /**
@@ -63,3 +65,10 @@ internal const val JUMP_ROWS_BEFORE = 2
 /** Rows before the episode rows: [JUMP_ROWS_BEFORE], plus the server card row while it shows (never while searching). */
 internal fun jumpRowsBefore(serverCardShown: Boolean, searching: Boolean): Int =
     JUMP_ROWS_BEFORE + if (serverCardShown && !searching) 1 else 0
+
+/** How far the page's snackbar rises above the bar and mini player: over the Jump pill or the selection bar. */
+internal fun snackbarLift(jumpPillVisible: Boolean, selectionActive: Boolean): Dp = when {
+    jumpPillVisible -> 56.dp
+    selectionActive -> 72.dp
+    else -> 0.dp
+}
