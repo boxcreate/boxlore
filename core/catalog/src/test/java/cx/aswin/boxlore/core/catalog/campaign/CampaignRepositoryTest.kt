@@ -160,6 +160,20 @@ class CampaignRepositoryTest {
     }
 
     @Test
+    fun theLogoHintFollowsTheAppLanguageAndALogoWithoutOneStillShows() = runTest {
+        language = "pt-BR"
+        val repository = repository()
+        repository.armAndShow(spec().apply { section("logo")["tapHint"] = mutableMapOf("en" to "See cricket picks", "pt" to "Ver as escolhas") })
+        assertEquals("Ver as escolhas", repository.activeCampaign.value?.logo?.tapHint)
+
+        repository.armAndShow(spec(rev = 2).apply { section("logo").remove("tapHint") })
+        val logo = requireNotNull(repository.activeCampaign.value?.logo) { "the logo shows without a hint" }
+        assertEquals(2, repository.shownKey.rev)
+        assertNull(logo.tapHint)
+        assertEquals("boxlore, temporada de críquete", logo.label)
+    }
+
+    @Test
     fun theNextLaunchShowsWhatTheLastLaunchArmedBeforeFlagsLoad() = runTest {
         val inBrowser = spec().apply {
             section("page").apply {

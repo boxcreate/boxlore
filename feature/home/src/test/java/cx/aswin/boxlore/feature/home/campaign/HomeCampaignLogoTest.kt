@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -414,6 +415,24 @@ class HomeCampaignLogoTest {
         assertEquals(before, composeRule.onNodeWithTag("home_top_bar").fetchSemanticsNode().boundsInRoot)
         assertEquals(listOf(CampaignHint.SHOWING), source.hintEvents)
         assertEquals(CampaignHintStep.DONE, presenter.logo.value!!.hint)
+    }
+
+    @Test
+    fun `without a tap hint the logo shows no tooltip and stays a named button that opens the campaign`() {
+        val noHint = campaign(tapHint = null)
+        val presenter = presenter(noHint)
+        renderHome(presenter)
+        composeRule.mainClock.advanceTimeBy(HINT_WAIT_MS)
+        composeRule.waitForIdle()
+        assertTrue("no tooltip opened", composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty())
+        assertEquals("no showing is counted", emptyList<CampaignHint>(), source.hintEvents)
+
+        val node = composeRule.onNodeWithTag(CAMPAIGN_LOGO_TAG).fetchSemanticsNode()
+        assertEquals(listOf(LABEL), node.config[SemanticsProperties.ContentDescription])
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
+        composeRule.onNodeWithTag(CAMPAIGN_LOGO_TAG).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(noHint), opened)
     }
 
     /**
