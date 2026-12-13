@@ -581,6 +581,7 @@ fun BoxLoreAppRoot(
         cx.aswin.boxlore.updates.AppUpdatesHost(application.container.appUpdates, activity) {
         val feedbackReplyWaiting by application.container.supportRepository.replyWaiting.collectAsState()
         CompositionLocalProvider(
+            cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardHost provides cx.aswin.boxlore.servercards.rememberServerCardHost(container.serverCards, appLinks),
             cx.aswin.boxlore.core.designsystem.components.LocalPromptSheetGate provides promptSheets,
             // Until the queue loads a recreated screen's card may be on its way back, so Home's prompts wait too,
             // as they do behind the update page.

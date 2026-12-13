@@ -124,6 +124,23 @@ class AnalyticsTracksFacadeTest {
     }
 
     @Test
+    fun serverCardsReportInTheMessageFamilyWithTheirPlace() {
+        ServerCardAnalyticsTracks.trackViewed("yir-2026", rev = 2, place = "home_top")
+        ServerCardAnalyticsTracks.trackActed("yir-2026", rev = 2, place = "player", button = 1)
+        ServerCardAnalyticsTracks.trackDismissed("yir-2026", rev = 2, place = "settings")
+
+        val card = mapOf("surface" to "card", "card_id" to "yir-2026", "rev" to 2)
+        assertEquals(
+            listOf(
+                "feature_announcement_action" to card + mapOf("action" to "viewed", "place" to "home_top"),
+                "feature_announcement_action" to card + mapOf("action" to "acted", "place" to "player", "button" to 1),
+                "feature_announcement_action" to card + mapOf("action" to "dismissed", "place" to "settings"),
+            ),
+            recorder,
+        )
+    }
+
+    @Test
     fun discoveryHomeAndExploreEvents() {
         AnalyticsHelper.trackHomeHeroCarouselSwiped(3, 5)
         AnalyticsHelper.trackCuratedBlockImpression("Block", listOf("v1", "v2"))
