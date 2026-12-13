@@ -44,7 +44,8 @@ internal fun openAnnouncementAction(announcement: Announcement, route: String, t
  * wouldn't accept is left as it is.
  */
 internal fun feedbackRouteFromMessage(route: String, messageId: String?): String {
-    val appRoute = appRouteOf(route)
+    // A fragment is never part of the route: neither its words nor a `source=` inside it count.
+    val appRoute = appRouteOf(route)?.substringBefore('#')
     if (messageId == null || !MESSAGE_SOURCE.matches(messageId) || appRoute?.substringBefore('?') != "feedback") return route
     if (appRoute.substringAfter('?', "").split('&').any { it.substringBefore('=') == "source" }) return route
     val trimmed = route.trim()

@@ -332,6 +332,8 @@ class PushActionRouterTest {
             assertEquals(target, FeedbackTopic("bug", null, "news.42"), feedbackTopicFrom(navController.currentBackStackEntry?.arguments))
         }
         assertEquals("the fragment stays", "section", Uri.parse(feedbackRouteFromMessage("boxlore://feedback#section", "news.42")).fragment)
+        // A plain route's fragment is not its query: a `source=` there neither blocks the message's source nor counts as one.
+        assertEquals("feedback?category=bug&source=news.42#section&source=other", feedbackRouteFromMessage(" feedback?category=bug#section&source=other ", "news.42"))
         listOf("feedback" to "news.42", "feedback?source=other" to "other").forEach { (target, source) ->
             assertTrue(target, dispatch(feedbackRouteFromMessage(target, "news.42")))
             assertEquals(target, source, navController.currentBackStackEntry?.arguments?.getString("source"))
