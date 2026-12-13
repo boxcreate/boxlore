@@ -10,7 +10,7 @@
 <!-- download-play:end -->
 &nbsp;&nbsp;
 <!-- download-apk:start -->
-<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.35.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
+<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.36.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
 <!-- download-apk:end -->
 &nbsp;&nbsp;
 <!-- download-obtainium:start -->
@@ -63,6 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+New features and improvements for the next release are currently in development.
+<!-- release-upcoming:end -->
+
+
+### What's New · `v0.0.36` · 2026-12-13
+
+<!-- release-whats-new:start -->
+<!-- release-meta: version=v0.0.36 date=2026-12-13 -->
 <b>✨ Highlights:</b>
 <ul align="left">
 <li>When nothing is left to play, the player can now close by itself. Turn it on in Settings › Playback › Close player at end of queue.</li>
@@ -95,21 +103,6 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>When Google Play can't install an update right now, App updates says so and offers to open Google Play, instead of saying the update needs a newer Android version.</li>
 <li>On a phone turned sideways, the floating navigation bar no longer leaves a blurred patch on the page beside it.</li>
 <li>On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.</li>
-</ul>
-<!-- release-upcoming:end -->
-
-
-### What's New · `v0.0.35` · 2026-12-04
-
-<!-- release-whats-new:start -->
-<!-- release-meta: version=v0.0.35 date=2026-12-04 -->
-<b>⚡ Improved:</b>
-<ul align="left">
-<li>The unfinished episodes list on Home now explains each swipe: Not for me archives the episode, which stays on the show’s page under Sort and view. After your first Mark all played, you see its confirmation first, then the question about marking old episodes played for you. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
-</ul>
-<b>🐛 Fixed:</b>
-<ul align="left">
-<li>On Home, the unfinished episodes card and list no longer cut off their buttons on small phones, with large text or in longer languages. <a href="https://github.com/boxcreate/boxlore/pull/1325"><img src="https://img.shields.io/badge/PR-1325-6750A4?style=flat-square" alt="PR #1325" height="18"/></a></li>
 </ul>
 <!-- release-whats-new:end -->
 
