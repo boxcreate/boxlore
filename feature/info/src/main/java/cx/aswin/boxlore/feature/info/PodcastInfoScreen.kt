@@ -947,18 +947,13 @@ fun PodcastInfoScreen(
 
                 val jumpPillVisible =
                     targetJumpEpisode != null && !isTargetVisible && isFabVisible && !selectionActive && !isSearchActive
-                // Reserves the bottom bar, mini player and system navigation once, only where they
-                // sit under this pane; the selection bar and Jump pill lift it above themselves.
-                // The phone shell doesn't report its mini player, so the page says it's there when it is.
+                // Clears the bar, mini player (the phone shell doesn't report it, so the page does) and system
+                // navigation where they sit under this pane; the selection bar and Jump pill lift it further.
                 CompositionLocalProvider(LocalBoxloreMiniPlayerVisible provides (LocalBoxloreMiniPlayerVisible.current || isMiniPlayerVisible)) {
                     BoxloreSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        extraBottom = when {
-                            jumpPillVisible -> 56.dp
-                            selectionActive -> 72.dp
-                            else -> 0.dp
-                        },
+                        extraBottom = if (jumpPillVisible) 56.dp else if (selectionActive) 72.dp else 0.dp,
                     )
                 }
 
