@@ -95,8 +95,8 @@ data class CampaignLogo(
     val loops: Int,
     /** The logo button's screen-reader name. */
     val label: CampaignText,
-    /** The tooltip text and the accessibility action label. */
-    val tapHint: CampaignText,
+    /** The tooltip text and the accessibility action label; null shows no tooltip. */
+    val tapHint: CampaignText?,
 )
 
 /**

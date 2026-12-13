@@ -127,8 +127,8 @@ fun CampaignLogoSlot(
  * ([overArtwork]).
  *
  * The first time it is on screen with nothing over Home (see [LocalHomeCovered]), a plain tooltip
- * under it shows the tap hint, at most twice per campaign version and never after a tap. Played and
- * hint state live in [logo].
+ * under it shows the tap hint, at most twice per campaign version and never after a tap; a campaign
+ * without a hint shows none. Played and hint state live in [logo].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,7 +165,8 @@ fun CampaignLogo(
     val tapHint = logo.logo.tapHint
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(tapHint) } },
+        // No hint: the presenter never asks, so this tooltip never opens.
+        tooltip = { tapHint?.let { PlainTooltip { Text(it) } } },
         state = tooltip,
         enableUserInput = false,
     ) {

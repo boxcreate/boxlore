@@ -88,11 +88,14 @@ class HomeCampaignLogoPresenter(
         scope.launch { if (campaigns?.markShown(CampaignEntry.LOGO) == true) onFirstShown(logo.campaign) }
     }
 
-    /** The logo is on screen with nothing over Home: the hint shows if this digest has a showing left. */
+    /**
+     * The logo is on screen with nothing over Home: the hint shows if this digest has a showing left.
+     * A campaign without a hint never asks, so no showing is counted.
+     */
     fun onHintReady(logo: HomeCampaignLogo) {
         if (logo.hint != CampaignHintStep.UNASKED) return
         val source = campaigns
-        if (source == null || !isActive(logo)) {
+        if (source == null || !isActive(logo) || logo.logo.tapHint == null) {
             logo.hint = CampaignHintStep.DONE
             return
         }
