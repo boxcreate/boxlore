@@ -203,6 +203,16 @@ interface BoxLoreApiV2 {
         @Header("If-None-Match") etag: String?,
     ): Call<HomeSectionResponse>
 
+    /**
+     * boxlore's server cards document, read as raw JSON so one bad card never fails the rest. It
+     * carries no country, language or build: the phone filters for itself. Pass the stored answer's
+     * `ETag` as [etag] to get a 304 (`code() == 304`, not a successful Retrofit response). The app
+     * keeps its own copy, so the HTTP cache never stores it.
+     */
+    @Headers("Cache-Control: no-store")
+    @GET("v2/cards")
+    fun getCards(@Header("If-None-Match") etag: String?): Call<ResponseBody>
+
     @GET("v2/curated/curiosity-v3")
     fun getCuratedCuriosity(
         @Query("page") page: Int? = 1,

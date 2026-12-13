@@ -607,6 +607,25 @@ class BoxLoreApiV2ContractTest {
         assertEquals("2026-12-10T17:30:00Z", response.headers()["X-Valid-Until"])
     }
 
+    @Test
+    fun `getCards sends only the validator and hands the raw document or a 304 to the caller`() {
+        enqueueJson("""{"schema":1,"cards":[{"id":"yir-2026"}],"validUntil":"2026-12-13T10:00:00Z"}""")
+        server.enqueue(MockResponse().setResponseCode(304).setHeader("ETag", "\"c1\""))
+
+        val body = requireNotNull(api.getCards(null).execute().body()).string()
+        val first = server.takeRequest()
+        val notModified = api.getCards("\"c1\"").execute()
+        val second = server.takeRequest()
+
+        assertEquals("/v2/cards", first.path, "no country, language or build leaves the phone")
+        assertNull(first.getHeader("If-None-Match"))
+        assertEquals("no-store", first.getHeader("Cache-Control"), "the app keeps its own copy")
+        assertNoAppKey(first)
+        assertTrue(body.contains("yir-2026"))
+        assertEquals("\"c1\"", second.getHeader("If-None-Match"))
+        assertEquals(304, notModified.code())
+    }
+
     private fun client(): OkHttpClient =
         OkHttpClient
             .Builder()
