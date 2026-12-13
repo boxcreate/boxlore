@@ -953,7 +953,7 @@ fun PodcastInfoScreen(
                     BoxloreSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        extraBottom = if (jumpPillVisible) 56.dp else if (selectionActive) 72.dp else 0.dp,
+                        extraBottom = snackbarLift(jumpPillVisible, selectionActive),
                     )
                 }
 
