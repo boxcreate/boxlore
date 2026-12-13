@@ -35,7 +35,8 @@ import org.robolectric.annotation.Config
 /**
  * Pinning a sixth show tells the listener it can't be pinned. The message used to sit at the very
  * bottom of Home, behind the floating bar and the mini player, so nobody saw it. It now sits above
- * them on phones, the Fold 8 cover and tablets, in every hero style and at large text.
+ * them on phones, the Fold 8 cover and tablets, in every hero style and at large text. As in the app,
+ * only the tablet shell reports its mini player; on phones Home knows it from the loaded episode.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1400dp-h1400dp-mdpi")
@@ -55,7 +56,7 @@ class HomeSnackbarPlacementTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(base.density, fontScale.floatValue),
                 LocalBoxloreWindowLayout provides layout,
-                LocalBoxloreMiniPlayerVisible provides true,
+                LocalBoxloreMiniPlayerVisible provides layout.usesTabletLayout,
                 LocalHeroCardStyle provides homeHeroStyle(style.value, layout.usesTabletLayout),
             ) {
                 BoxLoreTheme(dynamicColor = false) {
@@ -65,7 +66,7 @@ class HomeSnackbarPlacementTest {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {
                         HomeScreen(
                             uiState = HomeUiState(heroItems = emptyList(), discoverPodcasts = emptyList(), isLoading = false),
-                            playback = HomePlaybackUi(null, null, false),
+                            playback = HomePlaybackUi("podcast", "episode", false),
                             sheets = HomeSheetUi(),
                             callbacks = HomeScreenCallbacks(feed = feedCallbacks()),
                             snackbarHostState = host,

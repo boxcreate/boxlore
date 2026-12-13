@@ -44,6 +44,7 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
 import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
 import cx.aswin.boxlore.core.designsystem.components.PromptSheetShowing
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreMiniPlayerVisible
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.downloads.CompletedDownloadItem
 import cx.aswin.boxlore.core.model.Episode
@@ -748,11 +749,14 @@ fun HomeScreen(
                 movableFeed()
             }
         }
-        // Over the whole screen, so it sits above the bottom bar and mini player in either layout.
-        BoxloreSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        // Over the whole screen, so it sits above the bottom bar and mini player in either layout. The
+        // phone shell doesn't report its mini player, so Home says it's there whenever an episode is loaded.
+        CompositionLocalProvider(LocalBoxloreMiniPlayerVisible provides (LocalBoxloreMiniPlayerVisible.current || playback.currentPlayingEpisodeId != null)) {
+            BoxloreSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
     }
 

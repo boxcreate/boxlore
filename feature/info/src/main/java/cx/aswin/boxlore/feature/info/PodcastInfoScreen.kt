@@ -58,6 +58,7 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.component.adaptivePlayerOverlayOffset
 import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreMiniPlayerVisible
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeInsetsDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
@@ -948,15 +949,18 @@ fun PodcastInfoScreen(
                     targetJumpEpisode != null && !isTargetVisible && isFabVisible && !selectionActive && !isSearchActive
                 // Reserves the bottom bar, mini player and system navigation once, only where they
                 // sit under this pane; the selection bar and Jump pill lift it above themselves.
-                BoxloreSnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    extraBottom = when {
-                        jumpPillVisible -> 56.dp
-                        selectionActive -> 72.dp
-                        else -> 0.dp
-                    },
-                )
+                // The phone shell doesn't report its mini player, so the page says it's there when it is.
+                CompositionLocalProvider(LocalBoxloreMiniPlayerVisible provides (LocalBoxloreMiniPlayerVisible.current || isMiniPlayerVisible)) {
+                    BoxloreSnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        extraBottom = when {
+                            jumpPillVisible -> 56.dp
+                            selectionActive -> 72.dp
+                            else -> 0.dp
+                        },
+                    )
+                }
 
                 // Floating Jump-To Pill overlay
                 PodcastInfoJumpPillOverlay(
