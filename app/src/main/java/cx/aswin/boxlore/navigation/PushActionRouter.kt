@@ -56,8 +56,7 @@ internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? {
     if (uri != null && uri.isWebLink()) {
         return if (uri.host.isNullOrBlank()) null else AppAction.Link(uri, fallbackRoute = null)
     }
-    // An app-scheme link names the same route as its plain form: boxlore://player is player.
-    val appRoute = uri?.let { it.host.orEmpty() + it.encodedPath.orEmpty() + (it.encodedQuery?.let { query -> "?$query" } ?: "") } ?: route
+    val appRoute = uri?.appRoute() ?: route
     linkedScreenAction(appRoute)?.let { action ->
         // A web page or another app must never start Echo: that would wipe a conversation in progress.
         return action.takeUnless { it == AppAction.Echo && origin != LinkOrigin.Trusted }
@@ -65,6 +64,19 @@ internal fun parseAppAction(raw: String?, origin: LinkOrigin): AppAction? {
     if (uri == null) return AppAction.Navigate(origin.normalizeRoute(route))
     val fallback = PushTargetRouteAllowlist.sanitize(appRoute)?.takeUnless(PushTargetRouteAllowlist::isAppOrWebUri)
     return AppAction.Link(uri, fallback?.let(origin::normalizeRoute))
+}
+
+/** An app-scheme link names the same route as its plain form, without a fragment: boxlore://player is player. */
+private fun Uri.appRoute(): String = host.orEmpty() + encodedPath.orEmpty() + (encodedQuery?.let { "?$it" } ?: "")
+
+/**
+ * The in-app route [raw] names, read as [parseAppAction] reads it: trimmed, and an app-scheme link
+ * (boxlore:// or the older boxcast://) in its plain form; null for a web link or one boxlore won't open.
+ */
+internal fun appRouteOf(raw: String?): String? {
+    val route = PushTargetRouteAllowlist.sanitize(raw) ?: return null
+    val uri = route.takeIf(PushTargetRouteAllowlist::isAppOrWebUri)?.let(Uri::parse) ?: return route
+    return uri.takeUnless { it.isWebLink() }?.appRoute()
 }
 
 /** The player and Echo, which open through app state rather than a route; null for any other route. */

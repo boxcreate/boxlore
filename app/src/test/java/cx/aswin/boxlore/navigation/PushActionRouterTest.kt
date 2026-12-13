@@ -16,6 +16,7 @@ import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.MainActivity
 import cx.aswin.boxlore.feature.settings.feedback.FeedbackTopic
 import cx.aswin.boxlore.navigation.pendingLinkWasWarm
+import cx.aswin.boxlore.ui.announcement.feedbackRouteFromMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -317,6 +318,32 @@ class PushActionRouterTest {
         assertEquals("feedback?category=bug&prompt=x", LinkOrigin.Trusted.normalizeRoute("feedback?category=bug&prompt=x"))
     }
 
+    @Test fun `a message's Feedback button names the message as its source, never over one it names`() {
+        render()
+        // Each form the router opens as Feedback: plain, app-scheme, the older scheme, padded, and with a fragment.
+        listOf(
+            "feedback?category=bug",
+            "boxlore://feedback?category=bug",
+            " boxcast://feedback?category=bug ",
+            "boxlore://feedback?category=bug#section",
+        ).forEach { target ->
+            assertTrue(target, dispatch(feedbackRouteFromMessage(target, "news.42")))
+            assertEquals(target, FEEDBACK, route())
+            assertEquals(target, FeedbackTopic("bug", null, "news.42"), feedbackTopicFrom(navController.currentBackStackEntry?.arguments))
+        }
+        assertEquals("the fragment stays", "section", Uri.parse(feedbackRouteFromMessage("boxlore://feedback#section", "news.42")).fragment)
+        // A plain route's fragment is not its query: a `source=` there neither blocks the message's source nor counts as one.
+        assertEquals("feedback?category=bug&source=news.42#section&source=other", feedbackRouteFromMessage(" feedback?category=bug#section&source=other ", "news.42"))
+        listOf("feedback" to "news.42", "feedback?source=other" to "other").forEach { (target, source) ->
+            assertTrue(target, dispatch(feedbackRouteFromMessage(target, "news.42")))
+            assertEquals(target, source, navController.currentBackStackEntry?.arguments?.getString("source"))
+        }
+        // Another screen, no message, or an id the form wouldn't take: the route is left as it is.
+        assertEquals("podcast/7", feedbackRouteFromMessage("podcast/7", "news.42"))
+        assertEquals("feedback", feedbackRouteFromMessage("feedback", null))
+        assertEquals("feedback", feedbackRouteFromMessage("feedback", "not allowed!"))
+    }
+
     @Test fun `on Feedback's older route, a topic link still opens plain Feedback`() {
         // Builds from before topics name only `thread`: the same links must still open Feedback there.
         render(feedbackRoute = OLD_FEEDBACK)
@@ -457,6 +484,18 @@ class PushActionRouterTest {
         val warm = android.os.Bundle().apply { putPendingLaunchLink(Intent(link), warm = true) }
         assertTrue(warm.pendingLinkWasWarm())
         assertFalse((null as android.os.Bundle?).pendingLinkWasWarm())
+
+        // A fresh install's cold link, recreated twice behind the tablet notice, stays its first open and is never claimed again.
+        var claims = 0
+        var firstOpen = launchFirstOpenOnCreate(saved = null) { claims++ == 0 }
+        repeat(2) {
+            firstOpen = launchFirstOpenOnCreate(android.os.Bundle().apply { putPendingLaunchLink(Intent(link), firstOpen = firstOpen) }) { claims++ == 0 }
+            assertTrue(firstOpen)
+        }
+        assertEquals(1, claims)
+        // A warm link in the slot, or none, is never the first open.
+        assertFalse(launchFirstOpenOnCreate(android.os.Bundle().apply { putPendingLaunchLink(Intent(link), warm = true, firstOpen = true) }) { true })
+        assertFalse(launchFirstOpenOnCreate(android.os.Bundle()) { true })
     }
 
     @Test fun `a notification button names only a screen boxlore has`() {
