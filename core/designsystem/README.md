@@ -64,7 +64,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `SendToWatchIcon`, `WatchEpisodeActions`, `LocalWatchEpisodeActions`: Send to watch for one episode and its state there (`WatchEpisodeCopy`); a null local (no linked watch) hides the icon.
 - `SleepTimerPopup`: late-night sleep timer prompt, reporting `SleepTimerPopupDismissReason`; `onPlayOnWatch` also offers a just-paused watch back and waits longer.
 - `PlayingOnPill`, `PlaybackPlaceNotice`, `LocalWatchPlayOffer`: where an episode plays while a boxlore watch is in reach, and the offer to hand playback over; a null offer hides them.
-- `ServerCardSlot(place)`: server cards from the root's `LocalServerCardHost`, nothing when empty (`hasServerCards` for list items); Undo in `LocalServerCardSnackbarHost`.
+- `ServerCardSlot(place)`: server cards from the root's `LocalServerCardHost`, nothing when empty; `hasServerCards` and `KeepTopCardsInView` for list items; Undo in `LocalServerCardSnackbarHost`.
 - `BoxLoreLoader`, `DownloadButton`, `ExpressivePlayButton`, `AdvancedPlayerControls`, `NewEpisodeBadge`, `HtmlText`: loaders, buttons, player controls, rich text. `BoxLoreLoader.CircularWavy` in the content colour is the in-button loader.
 - `GenreIcons`, `GenreSuggestions.kt`: genre and folder icons, keyword suggestions.
 - `LazyListKeyPolicy`, `ProgressiveSearchScrollLogic`: duplicate-safe lazy-list keys; when a progressive show search pins to the top.
@@ -82,7 +82,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 
 - `ArtworkAttempts`, `ArtworkLoadPolicy`: optimized then original, one retry for a transient failure; failures and working routes are briefly remembered.
 - Alternate artwork (`fallbackUrls`, `fallbackImageUrls`) loads only after a failure; failed tiles retry on foreground return or reconnection, never by polling.
-- Missing art shows the decorative `ic_boxlore_app_mark` on a solid fallback; the card's description stays its name.
+- Missing art shows the decorative `ic_boxlore_app_mark` on a solid fallback; the card's description stays its accessible name.
 - `optimizedImageUrl(width)` and `proxyWidth` take pixels, clamped in `ImageRequestSizing.kt`; one value sizes request and decode, in measured buckets on tablets and wide windows.
 - `loadArtworkBitmap`: bounded loader for widgets, share cards and notifications, on Coil's cache.
 - `ArtworkPrefetch.prefetch` warms `OptimizedImage`'s exact request on portrait phones; `OnScreenArtwork` lets colour extraction reuse it.
@@ -132,7 +132,7 @@ src/main/java/cx/aswin/boxlore/core/designsystem/
   layout/       window, fold, pane and card specifications
   links/        safe link and intent launching
   list/         lazy-list keys, progressive search scrolling
-  servercards/  ServerCardSlot, its host and the card
+  servercards/  ServerCardSlot, host
   share/        ShareManager, ShareCardRenderer, ShareCardModel, ShareCardDetails
   text/         UiText.asString, currentLocale
   theme/        theme, presets, artwork colour, typography, shapes, motion, shimmer and skeletons, tablet input

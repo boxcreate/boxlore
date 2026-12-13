@@ -29,6 +29,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeContentPadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeInsetsDp
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePosterColumns
+import cx.aswin.boxlore.core.designsystem.servercards.KeepTopCardsInView
 import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Briefing
@@ -187,6 +188,12 @@ internal fun PodcastFeed(
     // Server cards wait for their part of Home, so they never push a skeleton around.
     val topCards = derivedState.viewportReady && hasServerCards(ServerCardPlace.HOME_TOP)
     val afterShowsCards = derivedState.yourShowsReady && hasServerCards(ServerCardPlace.HOME_AFTER_SHOWS)
+    // Above the hero, the cards would otherwise open Home below them.
+    KeepTopCardsInView(
+        added = topCards && marqueeTopInset == null,
+        atTop = { layout.gridState.firstVisibleItemIndex == 0 && layout.gridState.firstVisibleItemScrollOffset == 0 },
+        showTop = { layout.gridState.requestScrollToItem(0) },
+    )
     ShimmerScope(active = hasVisibleLoading || shimmerActive || revealing) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(posterColumns),

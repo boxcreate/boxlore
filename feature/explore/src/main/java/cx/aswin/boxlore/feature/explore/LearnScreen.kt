@@ -206,8 +206,11 @@ fun LearnScreen(
                         onNavigateToHistory = onNavigateToHistory,
                         compactSpacing = compactSpacing,
                     )
-                    // Between the header and the deck, on the deck's sides; the deck gives up the room it takes.
-                    ServerCardSlot(ServerCardPlace.LORE, Modifier.padding(top = deckGap, start = deckSides, end = deckSides))
+                    // Between the header and the deck, on the deck's sides; the deck gives up the room it takes,
+                    // so a short window keeps the whole height for the deck.
+                    if (loreShowsServerCards(windowSize.height)) {
+                        ServerCardSlot(ServerCardPlace.LORE, Modifier.padding(top = deckGap, start = deckSides, end = deckSides))
+                    }
                     when (val state = uiState) {
                         is LearnUiState.Loading -> {
                             // A card-shaped placeholder in the first card's exact place.
@@ -412,3 +415,8 @@ private fun trackLearnCardAction(
         "podcast" -> analytics.trackLearnCardPodcastClicked(podcastId, podcastTitle)
     }
 }
+
+/** Whether Lore has room for server cards above its deck: not in a window shorter than [LORE_CARDS_MIN_HEIGHT]. */
+internal fun loreShowsServerCards(windowHeight: Dp): Boolean = windowHeight >= LORE_CARDS_MIN_HEIGHT
+
+internal val LORE_CARDS_MIN_HEIGHT = 600.dp

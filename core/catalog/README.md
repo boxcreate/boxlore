@@ -38,7 +38,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - Address writes fail closed: without a `PendingNotificationRegistrations` record first, nothing is written (`NOT_SAVED`).
 - `SubscriptionForegroundSync` (foreground pass): sweeps expired catalogs, recovers addresses (`FeedUrlLookup`), sends shows lacking an HTTPS feed or ready catalog to `/sync`, reads `DirectFeedRefreshBatch`'s picks longest-unread first; pull to refresh (`RefreshReason.PULL`) skips their wait, not the conditional check. Full downloads share `:core:rss`'s feed gate; feeds failing after `DirectFeedRecovery` use `/sync` while `FeedFixToggles.syncFallback` is on.
 - `ForegroundCatchUp` then fills pulled placeholder rows and pending OPML outlines in the foreground.
-- `requestRefresh` respects a cooldown; `refreshNow` (pull to refresh) skips it, waiting at most `PULL_WAIT_MAX_MS` while its pass runs on; `requestCatalogIngest` reads a new follow's feed.
+- `requestRefresh` respects a cooldown; `refreshNow` (pull to refresh) skips it, waiting at most `PULL_WAIT_MAX_MS` while its pass runs on; `requestCatalogIngest` reads a new follow's feed, app-scoped.
 - `DirectFeedRecovery`: reports a failed read, tries a replacement, saves it only if it reads; `FeedFixToggles` stay on without an answer.
 - `FeedAddressDailyCheck`: asks `/v2/shows/feeds` daily per followed show, swapping only a confirmed move that reads; unpushed follows wait.
 - `FollowedShowFeedRead.readNow` reads a followed show's feed past its wait (Home's show chip; callers throttle).
@@ -92,7 +92,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `EngagementPromptCoordinator`: one proactive prompt per session, at a finish.
 - `privacy.ConsentManager`: crash and analytics consent.
 - `campaign.CampaignRepository` keeps spec, files and per-id listener state across launches; `activeCampaign`, `boundaries`, `presentedCampaign` (from the first) and `presence` move at boundaries (`presence` also on ×); broken animations show stills.
-- `servercards.ServerCardsRepository`: `/v2/cards` per `ServerCardPlace`, filtered on the phone; asks once the copy expires; keeps hidden ids and daily views.
+- `servercards.ServerCardsRepository`: `/v2/cards` per `ServerCardPlace`, filtered on the phone; asks once the copy expires; keeps hidden ids, daily views.
 
 ### Shared wiring and ports
 

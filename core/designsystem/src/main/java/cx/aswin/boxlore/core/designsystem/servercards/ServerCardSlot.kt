@@ -7,7 +7,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,7 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The cards boxlore's server put in [place], drawn in order ([ServerCard]); nothing, taking no room,
  * when there are none or no [LocalServerCardHost]. Each card follows the screen's content column and
  * is capped at [SERVER_CARD_MAX_WIDTH_DP] on wide windows. In the player a card stays calm: neutral
- * colours and no picture.
+ * colours and no picture. Lore draws no picture either ([drawsPicture]), so its deck keeps the room.
  *
  * The × hides the card everywhere at once; where the screen has a snackbar host
  * ([LocalServerCardSnackbarHost]) a short Undo follows.
@@ -47,6 +50,7 @@ fun ServerCardSlot(place: ServerCardPlace, modifier: Modifier = Modifier) {
                 ServerCardView(
                     card = card,
                     calm = place == ServerCardPlace.PLAYER,
+                    picture = place.drawsPicture,
                     onButton = { button -> host.onOpen(card, place, button) },
                     onDismiss = {
                         host.onDismiss(card, place)
@@ -69,6 +73,24 @@ private fun offerUndo(scope: CoroutineScope, snackbar: SnackbarHostState, messag
         if (result == SnackbarResult.ActionPerformed) onUndo()
     }
 }
+
+/**
+ * A lazy list keeps its first item's key in place when an item is added above it, so cards that
+ * arrive above a screen's first item would start off screen. Call it where [added] decides that
+ * item: when the cards come while the list sits at its very top ([atTop], read without watching the
+ * scroll), [showTop] runs in the same frame, before the list measures the new item.
+ */
+@Composable
+fun KeepTopCardsInView(added: Boolean, atTop: () -> Boolean, showTop: () -> Unit) {
+    val before = remember { AddedBefore(added) }
+    if (added && !before.added && Snapshot.withoutReadObservation(atTop)) showTop()
+    SideEffect { before.added = added }
+}
+
+private class AddedBefore(var added: Boolean)
+
+/** Whether cards in this place draw their picture: not in the player or above Lore's deck. */
+val ServerCardPlace.drawsPicture: Boolean get() = this != ServerCardPlace.PLAYER && this != ServerCardPlace.LORE
 
 /** The test tag of [place]'s slot. */
 fun serverCardSlotTag(place: ServerCardPlace): String = "server_cards_${place.wire}"

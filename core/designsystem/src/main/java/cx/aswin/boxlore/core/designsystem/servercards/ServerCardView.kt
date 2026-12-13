@@ -63,14 +63,14 @@ object ServerCardTags {
  * [SERVER_CARD_PICTURE_WINDOW_SHARE] of the window, narrower instead); then the title, the body and up
  * to two buttons, the main one filled tonal and the second a text button. The × sits in the top end
  * corner on a solid circle of the card's colour, so it reads over a picture. [calm] (the player)
- * draws on the neutral surface without the picture. A picture that won't load leaves the words alone.
+ * draws on the neutral surface; without [picture] the card leaves its picture out. A picture that won't load leaves the words alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ServerCardView(card: ServerCard, calm: Boolean, onButton: (Int) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ServerCardView(card: ServerCard, calm: Boolean, onButton: (Int) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, picture: Boolean = !calm) {
     val colors = serverCardColors(MaterialTheme.colorScheme, if (calm) ServerCardColor.SURFACE else card.color)
     var pictureFailed by remember(card.image) { mutableStateOf(false) }
-    val picture = card.image?.takeUnless { calm || pictureFailed }
+    val shownPicture = card.image?.takeUnless { !picture || pictureFailed }
     Surface(
         modifier = modifier.fillMaxWidth().testTag(ServerCardTags.CARD),
         shape = RoundedCornerShape(SERVER_CARD_CORNER),
@@ -79,9 +79,9 @@ internal fun ServerCardView(card: ServerCard, calm: Boolean, onButton: (Int) -> 
     ) {
         Box {
             Column(Modifier.fillMaxWidth().padding(SERVER_CARD_EDGE)) {
-                picture?.let { ServerCardPicture(it, colors, onError = { pictureFailed = true }, Modifier.padding(bottom = 14.dp)) }
+                shownPicture?.let { ServerCardPicture(it, colors, onError = { pictureFailed = true }, Modifier.padding(bottom = 14.dp)) }
                 // Clear of the × when the words start the card.
-                val besideClose = if (card.dismissible && picture == null) Modifier.padding(end = CLOSE_ROOM) else Modifier
+                val besideClose = if (card.dismissible && shownPicture == null) Modifier.padding(end = CLOSE_ROOM) else Modifier
                 Column(besideClose.semantics(mergeDescendants = true) {}) {
                     Text(
                         card.title,

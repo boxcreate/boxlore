@@ -34,6 +34,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentBottomPadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.list.LazyListKeyPolicy
+import cx.aswin.boxlore.core.designsystem.servercards.KeepTopCardsInView
 import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
@@ -71,6 +72,11 @@ internal fun LibraryHubGrid(
 ) {
     val status = rememberLibraryHubStatus(state, lastSeenEpisodes)
     val cards = hasServerCards(ServerCardPlace.LIBRARY)
+    KeepTopCardsInView(
+        added = cards,
+        atTop = { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0 },
+        showTop = { gridState.requestScrollToItem(0) },
+    )
     LazyVerticalGrid(
         columns = GridCells.Fixed(libraryHubColumns()),
         state = gridState,

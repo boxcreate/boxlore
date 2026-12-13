@@ -3,9 +3,16 @@ package cx.aswin.boxlore.core.designsystem.servercards
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +34,8 @@ import cx.aswin.boxlore.core.model.ServerCardButton
 import cx.aswin.boxlore.core.model.ServerCardColor
 import cx.aswin.boxlore.core.model.ServerCardPlace
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +122,42 @@ class ServerCardSlotTest {
         // A tall picture keeps its ratio inside the room it has: never cropped.
         assertEquals(400.dp to 200.dp, serverCardPictureSize(400.dp, 300.dp, 2f))
         assertEquals(300.dp to 300.dp, serverCardPictureSize(400.dp, 300.dp, 1f))
+        // The player and Lore's deck keep their room: their cards draw no picture.
+        assertTrue(ServerCardPlace.HOME_TOP.drawsPicture)
+        assertFalse(ServerCardPlace.PLAYER.drawsPicture)
+        assertFalse(ServerCardPlace.LORE.drawsPicture)
+    }
+
+    @Test
+    fun `cards that arrive above a list's first item start in view at the top, and never move a scrolled list`() {
+        val added = mutableStateOf(false)
+        val state = mutableStateOf<androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState?>(null)
+        compose.setContent {
+            val grid = rememberLazyStaggeredGridState().also { state.value = it }
+            // Read in composition, as screens decide their card rows, so the grid sees the change after it.
+            val showCards = added.value
+            KeepTopCardsInView(
+                added = showCards,
+                atTop = { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0 },
+                showTop = { grid.requestScrollToItem(0) },
+            )
+            LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(1), Modifier.fillMaxSize(), state = grid) {
+                if (showCards) item(key = "cards", span = StaggeredGridItemSpan.FullLine) { Text("Your year is ready", Modifier.height(120.dp)) }
+                items(30, key = { "row$it" }) { Text("Row $it", Modifier.height(200.dp)) }
+            }
+        }
+        compose.runOnIdle { added.value = true }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(0, state.value!!.firstVisibleItemIndex) }
+        compose.onNodeWithText("Your year is ready").assertExists()
+
+        // Scrolled down, the list stays on what the listener was reading when cards come back.
+        compose.runOnIdle { added.value = false }
+        compose.runOnIdle { state.value!!.requestScrollToItem(5) }
+        compose.waitForIdle()
+        compose.runOnIdle { added.value = true }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals("row5", state.value!!.layoutInfo.visibleItemsInfo.first().key) }
     }
 
     @Test
