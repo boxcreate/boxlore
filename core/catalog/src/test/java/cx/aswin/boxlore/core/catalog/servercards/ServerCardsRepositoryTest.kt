@@ -3,6 +3,7 @@ package cx.aswin.boxlore.core.catalog.servercards
 import app.cash.turbine.test
 import cx.aswin.boxlore.core.catalog.servercards.ServerCardsParserTest.Companion.card
 import cx.aswin.boxlore.core.catalog.servercards.ServerCardsParserTest.Companion.document
+import cx.aswin.boxlore.core.model.ServerCard
 import cx.aswin.boxlore.core.model.ServerCardPlace
 import java.io.File
 import java.time.Instant
@@ -112,6 +113,19 @@ class ServerCardsRepositoryTest {
         assertFalse(restarted.claimView(shown, ServerCardPlace.HOME_TOP), "a view stays counted across process death")
         testScheduler.advanceTimeBy(DAY)
         assertTrue(restarted.claimView(shown, ServerCardPlace.HOME_TOP), "and counts again the next day")
+
+        // Watched before anything is read: no emission may show the hidden card first.
+        val coldStart = repository()
+        coldStart.cards.test {
+            coldStart.refresh(network = false)
+            var shown: List<String>
+            do {
+                shown = awaitItem()[ServerCardPlace.HOME_TOP].orEmpty().map(ServerCard::id)
+                assertFalse("first-top" in shown, "the hidden card showed before the memory was read")
+            } while (shown.isEmpty())
+            assertEquals(listOf("second-top", "third-top"), shown)
+            cancelAndIgnoreRemainingEvents()
+        }
 
         restarted.restore("first-top")
         assertEquals(listOf("first-top", "second-top"), restarted.cards.first()[ServerCardPlace.HOME_TOP]?.map { it.id })

@@ -212,13 +212,15 @@ fun LearnScreen(
                     // Between the header and the deck, on the deck's sides; the deck gives up the room it takes,
                     // so a short window keeps the whole height for the deck, and long cards (large text) scroll
                     // in a capped share of it so the deck's buttons stay on screen.
+                    // Held outside the gate, so a long card keeps its place when the window dips under it and back.
+                    val cardsScroll = rememberScrollState()
                     if (loreShowsServerCards(windowSize.height)) {
                         ServerCardSlot(
                             ServerCardPlace.LORE,
                             Modifier
                                 .padding(top = deckGap, start = deckSides, end = deckSides)
                                 .heightIn(max = loreServerCardsMaxHeight(windowSize.height))
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScroll(cardsScroll),
                         )
                     }
                     when (val state = uiState) {

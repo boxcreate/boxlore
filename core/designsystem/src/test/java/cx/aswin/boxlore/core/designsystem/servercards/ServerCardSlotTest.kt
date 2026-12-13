@@ -3,9 +3,12 @@ package cx.aswin.boxlore.core.designsystem.servercards
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -129,6 +132,38 @@ class ServerCardSlotTest {
     }
 
     @Test
+    fun `a card counts as viewed only once half of it is on screen, and a new rev counts again`() {
+        val list = mutableStateOf<androidx.compose.foundation.lazy.LazyListState?>(null)
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            val host = remember {
+                ServerCardHost(cards, { _, _, _ -> }, { _, _ -> }, { _, _ -> }, { card, place -> viewed += "${card.id}@${card.rev}@${place.wire}" }, scope)
+            }
+            val state = rememberLazyListState().also { list.value = it }
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value, LocalServerCardHost provides host) {
+                    // Only the first card fits below the spacer; the second is composed past the edge.
+                    LazyColumn(Modifier.width(360.dp).height(VIEWPORT_DP.dp), state = state) {
+                        item { Spacer(Modifier.height((VIEWPORT_DP - 200).dp)) }
+                        item { ServerCardSlot(ServerCardPlace.HOME_TOP) }
+                        item { Spacer(Modifier.height(VIEWPORT_DP.dp)) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf("yir-2026@1@home_top"), viewed) }
+
+        compose.runOnIdle { list.value!!.requestScrollToItem(1) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf("yir-2026@1@home_top", "tips@1@home_top"), viewed) }
+
+        compose.runOnIdle { cards.value = mapOf(ServerCardPlace.HOME_TOP to cards.value.getValue(ServerCardPlace.HOME_TOP).map { if (it.id == "tips") it.copy(rev = 2) else it }) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals("tips@2@home_top", viewed.last()) }
+    }
+
+    @Test
     fun `cards that arrive above a list's first item start in view at the top, and never move a scrolled list`() {
         val added = mutableStateOf(false)
         val state = mutableStateOf<androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState?>(null)
@@ -188,5 +223,8 @@ class ServerCardSlotTest {
 
     private companion object {
         const val SNACKBAR_IN_MS = 500L
+
+        // The test window's height: a card counts as on screen against the window, as in the app.
+        const val VIEWPORT_DP = 1300
     }
 }

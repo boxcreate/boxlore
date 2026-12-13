@@ -10,6 +10,7 @@ import cx.aswin.boxlore.core.model.ServerCardButton
 import cx.aswin.boxlore.core.model.ServerCardColor
 import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.navigation.AppLinkTargets
+import cx.aswin.boxlore.navigation.LinkedScreen
 import cx.aswin.boxlore.navigation.isOpenableLink
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +96,30 @@ class ServerCardsAppTest {
         assertEquals(listOf(acted), events)
         later!!(true)
         assertEquals(listOf(acted, acted), events)
+    }
+
+    @Test
+    fun `through the real router a web link counts at once and a player link only once the player opened`() {
+        var pending: ((Boolean) -> Unit)? = null
+        val player = LinkedScreen(
+            canOpen = { true },
+            open = { true },
+            openThen = { settled ->
+                pending = settled
+                true
+            },
+        )
+        val targets = links.copy(openExternal = { true }, player = player)
+        val routed = card.copy(buttons = listOf(ServerCardButton("Play", "boxlore://player"), ServerCardButton("Read", "https://boxlore.in/yearinreview")))
+
+        assertTrue(openCardButton(routed, ServerCardPlace.HOME_TOP, 1, targets))
+        assertEquals(1, events.size)
+        assertTrue(openCardButton(routed, ServerCardPlace.HOME_TOP, 0, targets))
+        pending!!(false)
+        assertEquals("no session to bring back: nothing opened", 1, events.size)
+        assertTrue(openCardButton(routed, ServerCardPlace.HOME_TOP, 0, targets))
+        pending!!(true)
+        assertEquals(2, events.size)
     }
 
     @Test
