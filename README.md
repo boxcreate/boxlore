@@ -82,6 +82,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.</li>
 <li>On show pages, an episode's picture sits level with its title and description when both run to two lines.</li>
 <li>On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected the same way as the other episodes.</li>
+<li>On Home and show pages, short notices such as Undo no longer hide behind the miniplayer while you're at the top of the page.</li>
 <li>A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.</li>
 <li>On Home, the time-of-day rows now show their names in your app language instead of English, and so do the mood chips in Explore's For you.</li>
 <li>With the player open over Settings or Echo, Back now closes the player first instead of the page underneath.</li>
