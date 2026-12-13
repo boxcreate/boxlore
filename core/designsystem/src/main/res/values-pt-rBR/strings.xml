@@ -115,4 +115,7 @@
     <string name="top_bar_feedback_reply">Feedback, nova resposta</string>
     <string name="top_bar_settings">Configurações</string>
     <string name="search_field_clear">Limpar pesquisa</string>
+    <string name="server_card_hide">Ocultar este cartão</string>
+    <string name="server_card_hidden">Cartão oculto</string>
+    <string name="server_card_undo">Desfazer</string>
 </resources>

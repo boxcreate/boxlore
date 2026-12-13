@@ -115,4 +115,7 @@
     <string name="top_bar_feedback_reply">Avis, nouvelle réponse</string>
     <string name="top_bar_settings">Paramètres</string>
     <string name="search_field_clear">Effacer la recherche</string>
+    <string name="server_card_hide">Masquer cette carte</string>
+    <string name="server_card_hidden">Carte masquée</string>
+    <string name="server_card_undo">Annuler</string>
 </resources>
