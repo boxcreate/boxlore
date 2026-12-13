@@ -8,16 +8,16 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 
 ### Theme and colour
 
-- `BoxLoreTheme`: the app theme from the saved Appearance choices.
+- `BoxLoreTheme`: app theme from the saved Appearance choices.
 - `resolveBoxLoreColorScheme`, `resolveBoxLoreChromeColors`, `resolveFixedThemeColorScheme`: the same scheme for widgets and Appearance previews; `BoxLoreChromeColors` holds the roles widgets tint with.
-- `ThemePresets`: the sixteen light and dark themes under stable `preset:*` keys.
+- `ThemePresets`: sixteen light and dark themes under stable `preset:*` keys.
 - `CustomThemeSeeds`, `generatePersonalColorScheme`: custom accent seeds and their tonal scheme.
 - `ClassicBrandColors`, `BrandSeeds`, `SurfaceStyles`: the boxlore classic palette, named seeds and surface-style keys, including Pure.
 - `extractArtworkPalette`, `loadArtworkPalette`, `artworkPaletteOf`: the one cover-colour picker for pages, the player and Home heroes; colourless covers keep the listener's theme.
 - `artworkColorScheme`, `artworkPlayerColorScheme`: page and player schemes from a cover's seed.
 - `ArtworkShade`, `ArtworkDuotone`, `artworkDeepShade`: readable text colours, two-tone covers and deep grounds from a seed.
 - `ArtworkNavigationColors`, `ArtworkNavigationTheme`: artwork colours per navigation entry, so a leaving page never recolours the active one.
-- `LocalArtworkColorsEnabled`: the saved artwork-colour opt-out.
+- `LocalArtworkColorsEnabled`: saved artwork-colour opt-out.
 
 ### Typography
 
@@ -62,33 +62,34 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `RemoveDownloadConfirmationDialog`, `PrivacyConsentDialog`, `RepairProgressPopup`: caller-shown confirmation, consent and repair status; `fromWatch` words the first for a copy on the watch.
 - `AddToPlaylistSheet` (draft in `AddToPlaylistSheetState`), `PlaylistNameDialog`, `DeletePlaylistDialog`, `PlaylistCover`: stateless playlist UI; `PlaylistCopy` and `AddToPlaylistCopy` hold its resources.
 - `SendToWatchIcon`, `WatchEpisodeActions`, `LocalWatchEpisodeActions`: Send to watch for one episode and its state there (`WatchEpisodeCopy`); a null local (no linked watch) hides the icon.
-- `SleepTimerPopup`: the late-night sleep timer prompt, reporting `SleepTimerPopupDismissReason`; `onPlayOnWatch` also offers a just-paused watch back and waits longer.
+- `SleepTimerPopup`: late-night sleep timer prompt, reporting `SleepTimerPopupDismissReason`; `onPlayOnWatch` also offers a just-paused watch back and waits longer.
 - `PlayingOnPill`, `PlaybackPlaceNotice`, `LocalWatchPlayOffer`: where an episode plays while a boxlore watch is in reach, and the offer to hand playback over; a null offer hides them.
-- `BoxLoreLoader`, `DownloadButton`, `ExpressivePlayButton`, `AdvancedPlayerControls`, `NewEpisodeBadge`, `HtmlText`: loaders, buttons, player controls and rich text. `BoxLoreLoader.CircularWavy` in the content colour is the in-button loader.
-- `GenreIcons`, `GenreSuggestions.kt`: icons and keyword suggestions for genres and folders.
+- `ServerCardSlot(place)`: server cards from the root's `LocalServerCardHost`, nothing when empty; `hasServerCards` and `KeepTopCardsInView` for list items; Undo in `LocalServerCardSnackbarHost`.
+- `BoxLoreLoader`, `DownloadButton`, `ExpressivePlayButton`, `AdvancedPlayerControls`, `NewEpisodeBadge`, `HtmlText`: loaders, buttons, player controls, rich text. `BoxLoreLoader.CircularWavy` in the content colour is the in-button loader.
+- `GenreIcons`, `GenreSuggestions.kt`: genre and folder icons, keyword suggestions.
 - `LazyListKeyPolicy`, `ProgressiveSearchScrollLogic`: duplicate-safe lazy-list keys; when a progressive show search pins to the top.
 
 ### Navigation chrome
 
 - `BoxLoreNavigationBar`, `NavigationStyle`: the floating 3+1 bar (Home, Explore, Library plus Lore) or the classic four-tab bar, each with one moving indicator.
-- `BoxLoreNavigationRail`: the tablet rail, with the bar's destinations, selection and colours.
-- `NavigationAccentColors`: selected tabs use `primary` and `onPrimary`; Lore keeps its aurora in the same indicator.
+- `BoxLoreNavigationRail`: tablet rail with the bar's destinations, selection and colours.
+- `NavigationAccentColors`: selected tabs use `primary` and `onPrimary`; Lore keeps its aurora in the indicator.
 - `NavigationChromeMetrics`, `appBottomChromeContentPadding`, `floatingChromeSideOffsets`: chrome geometry; floating chrome avoids side insets.
 - `LocalAdaptivePlayerCompactProgress`, `Modifier.adaptivePlayerOverlayOffset`: the app-owned player and bar morph progress.
-- `PredictiveBackWrapper`: the NavHost peek during system Back, back at rest after commit or cancel.
+- `PredictiveBackWrapper`: NavHost peek during system Back, at rest after commit or cancel.
 
 ### Artwork and image loading
 
-- `ArtworkAttempts`, `ArtworkLoadPolicy`: optimized then original, one retry for a transient failure; failures and working routes are remembered briefly.
+- `ArtworkAttempts`, `ArtworkLoadPolicy`: optimized then original, one retry for a transient failure; failures and working routes are briefly remembered.
 - Alternate artwork (`fallbackUrls`, `fallbackImageUrls`) loads only after a failure; failed tiles retry on foreground return or reconnection, never by polling.
 - Missing art shows the decorative `ic_boxlore_app_mark` on a solid fallback; the card's description stays its accessible name.
 - `optimizedImageUrl(width)` and `proxyWidth` take pixels, clamped in `ImageRequestSizing.kt`; one value sizes request and decode, in measured buckets on tablets and wide windows.
-- `loadArtworkBitmap`: the bounded loader for widgets, share cards and notifications, on Coil's cache.
+- `loadArtworkBitmap`: bounded loader for widgets, share cards and notifications, on Coil's cache.
 - `ArtworkPrefetch.prefetch` warms `OptimizedImage`'s exact request on portrait phones; `OnScreenArtwork` lets colour extraction reuse it.
 
 ### Echo
 
-- `EchoCharacter`: the boxlore mascot, playing a named sequence from `assets/echo-character/manifest.json`.
+- `EchoCharacter`: boxlore's mascot, playing a named sequence from `assets/echo-character/manifest.json`.
 - Eyes are drawn in code; accents follow the theme unless a scene passes `EchoAccents`.
 - With animations off, or `LocalEchoMotion provides false` in tests, Echo rests so screens can go idle.
 
@@ -96,13 +97,13 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 
 - `BriefingCover`, `BriefingEditorialTheme`, `BriefingRegionMenu`: the brief's cover, editorial colours and region menu.
 - `briefingCoverResource`, `briefingPlayerResource`: weekday covers per region and the fixed player square, through `:core:model`'s `BriefingArtwork`.
-- `briefingShowPodcast`: the brief's show identity, so player, notifications, history and Android Auto match the masthead.
+- `briefingShowPodcast`: the brief's show identity; player, notifications, history and Android Auto match the masthead.
 
 ### Share cards and links
 
-- `ShareManager`: share cards and the system share sheet; reports `share_content` via `:core:analytics`.
+- `ShareManager`: share cards and the system share sheet; reports `share_content` (`:core:analytics`).
 - `ShareManager.episodeShareLink`, `copyEpisodeLink`: episode links from the app-installed `EpisodeShareTargetSource`, else the episode's own fields.
-- `ShareBottomSheet`: the share sheet with a card preview, or a name row when short.
+- `ShareBottomSheet`: share sheet with a card preview, or a name row when short.
 - `ShareCardRenderer`, `shareCardColors`: the card bitmap, a boxlore player in the artwork seed's tones (else boxlore indigo); `shareEpisodeDetails`, `sharePodcastDetails`: its details line, an episode's length and date or a show's genre and rhythm.
 - `startFirstAvailable`, `openLink`, `SafeUriHandler` (`links/`): open the first intent an installed app handles; never throw when none can.
 
@@ -131,6 +132,7 @@ src/main/java/cx/aswin/boxlore/core/designsystem/
   layout/       window, fold, pane and card specifications
   links/        safe link and intent launching
   list/         lazy-list keys, progressive search scrolling
+  servercards/  ServerCardSlot, host
   share/        ShareManager, ShareCardRenderer, ShareCardModel, ShareCardDetails
   text/         UiText.asString, currentLocale
   theme/        theme, presets, artwork colour, typography, shapes, motion, shimmer and skeletons, tablet input
@@ -149,9 +151,9 @@ src/main/assets/echo-character/  manifest.json, stills (WebP), clips (MP4)
 ## Threading / lifecycle
 
 - UI runs on the main thread; no app-scoped repositories live here.
-- Coil loads images off the main thread, Palette runs on `Dispatchers.Default`, Echo clips decode on their own thread (`EchoClipFrames`) and the manifest loads on IO.
-- `ShareManager` writes card files on IO and opens the share sheet on the main thread.
-- Shimmer, navigation indicator and player-morph progress are read in draw or placement, so animation frames don't recompose screens.
+- Coil loads images off the main thread, Palette runs on `Dispatchers.Default`, Echo clips decode on their own thread (`EchoClipFrames`), the manifest on IO.
+- `ShareManager` writes card files on IO, opening the share sheet on the main thread.
+- Shimmer, navigation indicator and player-morph progress are read in draw or placement; animation frames don't recompose screens.
 - `BoxloreDialog` and the shared sheets keep content state across window changes and folding.
 - `SleepTimerPopup` saves its pick per showing, so its confirmation survives recreation without setting the timer twice.
 
@@ -178,7 +180,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 | Layout and tablet input | `BoxloreWindowLayoutTest`, `BoxloreCardSpecTest`, `EqualHeightPosterGridTest`, `OverflowPackingTest`, `TabletSecondaryClickGestureTest`; `TabletModalTest`, `TabletInputTest` in `:app` |
 | Navigation chrome | `FloatingNavigationChromeTest`, `NavigationIndicatorMotionTest`, `NavigationAccentColorsTest`, `NavigationChromePlacementTest`, `AdaptivePlayerOverlayOffsetTest`, `PredictiveBackPeekTest` |
 | Press feedback, top bar, cards, tabs | `ExpressivePressFeedbackTest`, `TopBarUtilityActionsTest`, `HomeDiscoveryCardTest`, `DiscoveryTabSwitcherTest` in `:feature:home` |
-| Shared controls, skeletons, card text | `BoxloreDropdownMenuTest`, `SharedControlsLongTextTest` |
+| Shared controls, skeletons, card text, server cards | `BoxloreDropdownMenuTest`, `SharedControlsLongTextTest`, `ServerCardSlotTest` |
 | Sleep prompt, playing on a watch, languages | `SleepPromptMotionTest`, `SleepTimerPopupTest`, `PlaceMenuTest`, `RemoveDownloadCopyTest`, `ContentLanguagesSheetCopyTest` |
 | Echo, brief | `EchoCharacterModelTest`, `EchoMotionModelTest`, `BriefingArtworkTest`; `BriefingShowTest` in `:feature:briefing` |
 | Share, links, page views, text | `EpisodeShareLinkTest`, `ShareCardModelTest`, `ShareCardDetailsTest`, `ShareSheetBodyTest`, `SafeLinksTest`, `TrackScreenViewTest`, `UiTextComposeTest`; `ScreenViewCoverageTest` in `:core:testing` |
@@ -190,7 +192,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 
 ## CI relevance
 
-- `unit-tests.yml` runs this module's JVM tests with the project suite; phone goldens stay out of it.
+- `unit-tests.yml` runs this module's JVM tests; phone goldens stay out of it.
 
 ## See also
 

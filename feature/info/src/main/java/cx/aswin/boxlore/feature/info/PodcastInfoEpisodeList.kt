@@ -35,10 +35,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.components.BoxLoreLoader
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
+import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Person
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.feature.info.branded.BrandedShowHeader
 import cx.aswin.boxlore.feature.info.branded.BrandedSpotlight
@@ -135,6 +138,7 @@ internal fun PodcastInfoEpisodeList(
     callbacks: EpisodeListContentCallbacks,
     viewModel: PodcastInfoViewModel,
 ) {
+    val showCards = hasServerCards(ServerCardPlace.SHOW)
     LazyColumn(
         state = contentState.listState,
         modifier = contentState.modifier,
@@ -194,6 +198,13 @@ internal fun PodcastInfoEpisodeList(
             onDismiss = callbacks.onDismissWarning,
             onAction = callbacks.onWarningAction,
         )
+
+        // Server cards above the episodes, as their own keyed item, only while there are any and not searching.
+        if (showCards && !contentState.isSearchActive) {
+            item(key = "server_cards_show", contentType = "server_cards") {
+                ServerCardSlot(ServerCardPlace.SHOW, Modifier.padding(horizontal = 16.dp).animateItem())
+            }
+        }
 
         if (contentState.isHidden && !contentState.isSearchActive) {
             item(key = "hidden_note") { PodcastInfoHiddenNote(onUnhide = callbacks.onUnhide, modifier = Modifier.animateItem()) }

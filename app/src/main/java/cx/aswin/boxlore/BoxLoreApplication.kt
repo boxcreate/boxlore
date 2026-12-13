@@ -242,6 +242,8 @@ class BoxLoreApplication :
         setUpEngagementPrompts()
         scheduleOptionalStartup()
         campaignStartup.start(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+        cx.aswin.boxlore.servercards.ServerCardsStartup({ network -> container.serverCards.refresh(network) }, applicationScope, { startupWorkGate.awaitReady() })
+            .start(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
 
         // Live learner signal log: on by default in debug; release stays off unless the
         // user explicitly opts in via the debug-screen toggle (persisted true).

@@ -116,4 +116,8 @@
     <string name="top_bar_feedback_reply">Feedback, new reply</string>
     <string name="top_bar_settings">Settings</string>
     <string name="search_field_clear">Clear search</string>
+    <!-- Server cards: the × on a card the server put on a screen, its snackbar after hiding it, and the snackbar's button. -->
+    <string name="server_card_hide">Hide this card</string>
+    <string name="server_card_hidden">Card hidden</string>
+    <string name="server_card_undo">Undo</string>
 </resources>

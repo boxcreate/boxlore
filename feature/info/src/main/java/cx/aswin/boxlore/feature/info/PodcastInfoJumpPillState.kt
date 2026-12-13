@@ -12,16 +12,17 @@ import cx.aswin.boxlore.feature.info.logic.FeedItem
 
 /**
  * Whether the jump pill's target row is on screen or above it, so the pill is not needed.
- * [targetJumpIndex] is the row's index among [feedItems], or -1 when there is none; the list puts two rows before them.
+ * [targetJumpIndex] is the row's index among [feedItems], or -1 when there is none; the list puts
+ * [rowsBefore] rows before them ([jumpRowsBefore]).
  */
 @Composable
-internal fun rememberJumpTargetVisible(listState: LazyListState, feedItems: List<FeedItem>, targetJumpIndex: Int): State<Boolean> =
-    remember(feedItems, listState, targetJumpIndex) {
+internal fun rememberJumpTargetVisible(listState: LazyListState, feedItems: List<FeedItem>, targetJumpIndex: Int, rowsBefore: Int = JUMP_ROWS_BEFORE): State<Boolean> =
+    remember(feedItems, listState, targetJumpIndex, rowsBefore) {
         derivedStateOf {
             if (targetJumpIndex == -1 || feedItems.isEmpty()) {
                 true
             } else {
-                val listIndex = targetJumpIndex + 2
+                val listIndex = targetJumpIndex + rowsBefore
                 val visibleItems = listState.layoutInfo.visibleItemsInfo
                 if (visibleItems.isEmpty()) {
                     true
@@ -55,3 +56,10 @@ internal fun rememberListScrollingUp(listState: LazyListState): State<Boolean> {
     }
     return scrollingUp
 }
+
+/** The hero and the toolbar, always before the episode rows. */
+internal const val JUMP_ROWS_BEFORE = 2
+
+/** Rows before the episode rows: [JUMP_ROWS_BEFORE], plus the server card row while it shows (never while searching). */
+internal fun jumpRowsBefore(serverCardShown: Boolean, searching: Boolean): Int =
+    JUMP_ROWS_BEFORE + if (serverCardShown && !searching) 1 else 0

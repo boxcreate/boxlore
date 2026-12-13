@@ -71,9 +71,13 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePosterColumns
 import cx.aswin.boxlore.core.designsystem.list.LazyListKeyPolicy
 import cx.aswin.boxlore.core.designsystem.list.ProgressiveSearchScrollLogic
+import cx.aswin.boxlore.core.designsystem.servercards.KeepTopCardsInView
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
+import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.prefs.ExploreDefaultTab
 import cx.aswin.boxlore.feature.explore.components.ExploreBrowseCardSkeleton
 import cx.aswin.boxlore.feature.explore.components.ExploreBrowseChromeState
@@ -400,6 +404,8 @@ fun ExploreContent(
             val gridPadding = boxloreHorizontalSafeContentPadding(
                 PaddingValues(start = 16.dp, end = 16.dp, top = expandedHeaderHeight, bottom = listBottomPadding),
             )
+            val exploreCards = hasServerCards(ServerCardPlace.EXPLORE)
+            KeepExploreCardsInView(exploreCards, isSearchModeActive, state.currentVibe != null, listOf(topGridState, forYouGridState))
             val feed: @Composable (Int, LazyStaggeredGridState) -> Unit = { browseTab, pageGridState ->
                 ShimmerScope(active = if (state.currentVibe != null) state.isLoading else !isSearchModeActive && if (browseTab == 1) state.isRecommendationsLoading else state.isLoading) {
                     val chart = !isSearchModeActive && state.currentVibe == null && browseTab == 0 && tabletColumns > 0 && displayList.isNotEmpty()
@@ -481,6 +487,12 @@ fun ExploreContent(
                             }
                         } else {
                             // Not searching: standard tab content
+                            // Server cards lead both tabs as their own keyed item, only while there are any.
+                            if (exploreCards) {
+                                item(span = StaggeredGridItemSpan.FullLine, key = "server_cards_explore", contentType = "server_cards") {
+                                    ServerCardSlot(ServerCardPlace.EXPLORE, Modifier.padding(bottom = 4.dp))
+                                }
+                            }
                             // Scrollable headings remain part of the feed.
                             if (browseTab == 0) {
                                 item(span = StaggeredGridItemSpan.FullLine) {
@@ -773,4 +785,11 @@ private fun rememberMoodTitles(chips: List<ExploreMoodChip>): List<Pair<String, 
     return remember(chips, resources, configuration) {
         chips.map { chip -> chip.vibeId to (chip.titleRes?.let(resources::getString) ?: chip.titleFallback) }
     }
+}
+
+/** Cards that arrive above a browse tab's first item start in view while that tab sits at its top. */
+@Composable
+private fun KeepExploreCardsInView(cards: Boolean, searching: Boolean, topic: Boolean, tabs: List<LazyStaggeredGridState>) {
+    val shown = cards && !searching && !topic
+    tabs.forEach { KeepTopCardsInView(shown, it) }
 }

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns `PodcastRepository`, subscriptions, feed addresses, show-page sources, episode links, shares, cloud sync, backup, import, notification registration, content slates, cross-promotion, chapters, transcripts, install referrals, campaigns and app-scoped bridges.
+Owns `PodcastRepository`, subscriptions, feed addresses, show-page sources, episode links, shares, cloud sync, backup, import, notification registration, content slates, cross-promotion, chapters, transcripts, install referrals, campaigns, server cards and app-scoped bridges.
 
 It does not own playback, downloads, Compose UI, Room schema ([`:core:database`](../database/README.md)), feed parsing and copies ([`:core:rss`](../rss/README.md)), network DTOs ([`:core:network`](../network/README.md)) or ranking storage ([`:core:ranking`](../ranking/README.md)).
 
@@ -12,42 +12,42 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 
 - `PodcastRepository` (app-scoped): discovery, Home bootstrap, briefings, content catalog v3, feedback, episode lists; lazy `api`/`apiV2` share one OkHttp client.
 - Episode-list sources: RSS table for `rss:` shows, Room only for ready followed catalogs, else the server's list (`/v2/episodes`, local owner IDs).
-- Limits: 100 per page (`clampPageLimit`), a 200-episode `getEpisodes` window, bounded `TimedLruCache` caches. `getEpisodeWindow`: an episode and up to 199 newer, searched from near the last found row; empty if unlisted.
-- `ApiRouteBudget` (`PodcastRepository.routeBudget`) paces library-wide jobs per route; a 429 holds the route until `Retry-After`.
+- Limits: 100 per page (`clampPageLimit`), 200-episode `getEpisodes` window, bounded `TimedLruCache` caches. `getEpisodeWindow`: an episode and up to 199 newer, searched near the last found row; empty if unlisted.
+- `ApiRouteBudget` (`PodcastRepository.routeBudget`) paces library-wide jobs per route; a 429 holds it until `Retry-After`.
 - An unreadable server-list page is `EpisodePage.failed`, not the end; a list keeps its first page's ID scheme (`ShowListSchemes`); `strict` reads throw.
 - `syncSubscriptions`: each show's latest episode from Room (ready catalogs), cached extras (opted-in shows), else `/sync` in 20-ID calls, two at a time.
 - `loadPiEpisodesForSupplement`: strict Podcast Index baseline for feed-only extras; failure stops their refresh.
 - Discovery and show search use `/v2` (`/v2/search?apple=1` keeps Apple-only shows as `itunes:` IDs); typeahead, onboarding, content catalog, feedback, `/sync` and address lookups stay v1.
 - `DiscoveryEpisodeIds` (`RoomDiscoveryEpisodeIds` in production) maps `/v2` recipe IDs to local owner IDs and sends seeds and exclusions as recipe IDs. Follow seeds and sent followed IDs go by latest play, then follow day (same-day follows take turns daily); picks of followed shows are dropped.
-- Hidden shows leave discovery answers and go out as `excludedPodcastIds`; show search keeps them.
+- Hidden shows leave discovery answers, going out as `excludedPodcastIds`; show search keeps them.
 - Failed `/v2` requests never fall back to v1: they keep the last good answer (`V2DiscoveryLastGood`, not for Lore's new-card check; `RecommendationsLastGood` per country, `fromLastGood`), else mark Home results `failed`, keeping what's shown. Quick-check refusals set `needsCheck`; `/v2` answers cache under separate `v2|` keys.
 - `DiscoveryRouting` shares the ID translation; `BriefingLinks` builds Brief chapters and transcript links.
 - `RolloutSwitches`: feed-first show pages, Home's server section (off, fixed per process); upgrade repair, daily address check (on). Off pauses without marking done.
 - `homeSection(key, allowNetwork)` (`homesection/`): Home's time-of-day section (`/v2/home/section`), reused request-free until expiry (server `Date`, ≤6 h) while its `HomeSectionKey` holds. Failures and session 401s back off; other 4xx and offset mismatches are refused a day ([rules](../../docs/recommendation-system.md)). `cachedHomeSection(key)` never fetches; `HomeSection.drawableRows()`: Home and Explore's row rule.
-- `content.SectionRowStrings`: row title keys (`mood_<vibe>_title`) to mood strings, by explicit table only.
-- `ChapterRepository`, `TranscriptRepository` and their offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; a bounded `TimedLruCache` holds results untranslated, so each return translates related-episode IDs.
+- `content.SectionRowStrings`: row title keys (`mood_<vibe>_title`) to mood strings by explicit table.
+- `ChapterRepository`, `TranscriptRepository` and offline storage: chapters and transcripts, remote, from descriptions or saved for downloads. Remote reads share one `RemoteText` read per address; a bounded `TimedLruCache` holds results untranslated, so each return translates related-episode IDs.
 - `shownotes.ShowNotesParser`: publisher HTML links, handles and description chapters, without fetching pages.
 
 ### Subscriptions and feed addresses
 
-- `SubscriptionRepository`: follows, per-show settings, notification toggles; changes mark rows dirty; unfollowing sets `unsubscribedAt`, starting the catalog's 14-day countdown.
+- `SubscriptionRepository`: follows, per-show settings, notification toggles; changes mark rows dirty; unfollowing sets `unsubscribedAt` (the catalog's 14-day countdown).
 - `toggleSubscription(podcast, shownFollowed)` takes its direction from `shownFollowed`: never a second follow; Subscribe never unfollows.
-- `FeedAddressUpdater` (`SubscriptionRepository.feedAddresses`): sole writer of saved addresses on every path, restores and cloud pulls included.
+- `FeedAddressUpdater` (`SubscriptionRepository.feedAddresses`): sole writer of saved addresses, restores and cloud pulls included.
 - One address write is one compare-and-set transaction (`PodcastDao.replaceFeedAddress`): both addresses, `previousFeedUrl`, source (`FeedUrlSources`), check time, cleared validators, dirty mark; refuses `rss:` shows and non-HTTPS addresses.
 - A cloud pull never restores an address a confirmed correction replaced (`KEPT_CORRECTION`); merges use `PodcastDao.upsertKeepingFeedAddress`.
 - Address writes fail closed: without a `PendingNotificationRegistrations` record first, nothing is written (`NOT_SAVED`).
 - `SubscriptionForegroundSync` (foreground pass): sweeps expired catalogs, recovers addresses (`FeedUrlLookup`), sends shows lacking an HTTPS feed or ready catalog to `/sync`, reads `DirectFeedRefreshBatch`'s picks longest-unread first; pull to refresh (`RefreshReason.PULL`) skips their wait, not the conditional check. Full downloads share `:core:rss`'s feed gate; feeds failing after `DirectFeedRecovery` use `/sync` while `FeedFixToggles.syncFallback` is on.
-- `ForegroundCatchUp` then fills pulled placeholder rows and pending OPML outlines while the app is open.
+- `ForegroundCatchUp` then fills pulled placeholder rows and pending OPML outlines in the foreground.
 - `requestRefresh` respects a cooldown; `refreshNow` (pull to refresh) skips it, waiting at most `PULL_WAIT_MAX_MS` while its pass runs on; `requestCatalogIngest` reads a new follow's feed, app-scoped.
-- `DirectFeedRecovery`: reports a failed read and tries a replacement, saved only if it reads; `FeedFixToggles` stay on without an answer.
+- `DirectFeedRecovery`: reports a failed read, tries a replacement, saves it only if it reads; `FeedFixToggles` stay on without an answer.
 - `FeedAddressDailyCheck`: asks `/v2/shows/feeds` daily per followed show, swapping only a confirmed move that reads; unpushed follows wait.
-- `FollowedShowFeedRead.readNow` reads one followed show's feed past its wait (Home's show chip; callers throttle).
-- `FeedReporter` / `FeedReportLimiter`: broken-feed reports, once per show daily and 20 daily, `FOLLOWED_SHOWS_RESERVE` kept for followed shows; longest-unreported first (`lastReportedAt`), through one app-wide limiter.
+- `FollowedShowFeedRead.readNow` reads a followed show's feed past its wait (Home's show chip; callers throttle).
+- `FeedReporter` / `FeedReportLimiter`: broken-feed reports, once per show daily and 20 daily, `FOLLOWED_SHOWS_RESERVE` kept for followed shows; longest-unreported first (`lastReportedAt`), one app-wide limiter.
 - `RenumberedShowFollows` (`SubscriptionRepository.renumberedFollows`, rules in `RenumberedFollowMerge`) keeps one follow when Podcast Index renumbers a show.
 - `SubscribedEpisodeCatalog`: routes the local catalog port to the Podcast Index or RSS adapter; `FeedMoveFollower` saves permanent feed moves.
-- `UpgradeAddressRepair`: one-time post-upgrade address repair run by the app's `UpgradeRepairWorker`; finished steps survive process death.
+- `UpgradeAddressRepair`: one-time address repair after the upgrade (`UpgradeRepairWorker`); finished steps survive process death.
 - `LegacyRssRepair`: one-time pass turning old OPML `rss:` rows into Podcast Index shows on exact feed-URL or GUID match.
-- `FolderRepository` / `RoomFolderRepository`: folders and auto-organize; deleting one never unfollows its shows.
+- `FolderRepository` / `RoomFolderRepository`: folders and auto-organize; deleting one never unfollows shows.
 - `PlaylistRepository`: show playlists, backed up, never synced, kept through renumbering; `nextEpisodes` mixes followed, unhidden shows' unfinished stored episodes.
 
 ### Show pages and episode sources
@@ -61,27 +61,27 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 ### Episode links and shares
 
 - `resolveEpisodeLink` (`EpisodeLinkResolver`): stored row, trusted alias, API, then one feed read on `needsFeed`, giving `Found`, `NotFound` or `Unavailable`; `getEpisode` skips the feed read.
-- `EpisodeAliasReads` / `RoomEpisodeAliasReads`: trusted alias reads for links, pushes and Android Auto.
-- `EpisodeSharePreparer` never shares a phone-only ID; `EpisodeShareRegistrar.registerOnce` waits at most `DEFAULT_TIMEOUT_MS`; failures go to the app's retry worker.
-- `InstallReferrerManager`: parses Play referrers to `ReferralIntent`, opens the shared page only on fresh installs and reports attribution (`onInstallReferrerResolved`).
+- `EpisodeAliasReads` / `RoomEpisodeAliasReads`: trusted alias reads (links, pushes, Android Auto).
+- `EpisodeSharePreparer` never shares a phone-only ID; `EpisodeShareRegistrar.registerOnce` waits at most `DEFAULT_TIMEOUT_MS`; failures go to a retry worker.
+- `InstallReferrerManager`: Play referrers to `ReferralIntent`; opens the shared page only on fresh installs, reports attribution (`onInstallReferrerResolved`).
 
 ### Cloud sync
 
-- `sync.UserSyncCoordinator`: bounded dirty-row pushes, pulls, account-switch purge, `deleteCloudSyncData`; results: `SyncResult`, `CloudSyncUiStatus`. Watch link: `linkedDeviceRows` (follows, newest history), `applyLinkedDeviceChanges` (merged by pull rules, marked dirty).
+- `sync.UserSyncCoordinator`: bounded dirty-row pushes, pulls, account-switch purge, `deleteCloudSyncData`; results `SyncResult`, `CloudSyncUiStatus`. Watch link: `linkedDeviceRows` (follows, newest history), `applyLinkedDeviceChanges` (merged by pull rules, marked dirty).
 - `SubscriptionSyncResolver`, `HistorySyncResolver` (shields the playing episode) and `QueueSyncResolver` (one entry per episode) merge pulls; `QueueItemHydration` builds pulled queue rows.
-- Pulled placeholder rows (`STUB_TITLE`) fill in while budget allows, the rest via `healStubRows`.
+- Pulled placeholder rows (`STUB_TITLE`) fill in within budget, the rest via `healStubRows`.
 - `SyncEpisodeIdentity` carries identity beside each row's stored ID; catch-up runs once after upgrade or account switch, again on `requestIdentityCatchUp()`. Rules: [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md) §5.
-- `sync.ListeningSync`: uses the listening device ID, not the sync one; days count as sent once accepted. Wire fields: [`core/network/README.md`](../network/README.md).
+- `sync.ListeningSync`: the listening device ID, not the sync one; days count as sent once accepted. Wire fields: [`core/network/README.md`](../network/README.md).
 
 ### Backup and import
 
 - `backup.LibraryBackupManager`: JSON (subscriptions, folders, playlists, stored history, preferences, ranking, identity, listening) and OPML, export and import.
 - Identity, listening and playlist restores only add, never reverse local decisions, and change nothing when repeated.
-- OPML import matches Podcast Index before creating an `rss:` row; unanswered outlines wait in `PendingOpmlImports` for `finishPendingOpmlImports`. OPML export writes saved publisher addresses only.
+- OPML import matches Podcast Index before creating an `rss:` row; unanswered outlines wait in `PendingOpmlImports` for `finishPendingOpmlImports`. Export writes saved publisher addresses only.
 
 ### Notifications
 
-- `PodcastNotificationRegistrar` (`SubscriptionRepository.registerPodcastNotifications`): re-registers a show and waits for Firebase; outcomes `DONE`, `DROPPED` or `RETRY`.
+- `PodcastNotificationRegistrar` (`SubscriptionRepository.registerPodcastNotifications`): re-registers a show, waits for Firebase; `DONE`, `DROPPED` or `RETRY`.
 - RSS notifications need per-feed-URL consent (`DeviceRssNotificationConsent`); `DeviceRssNotificationRegistrations` journals them, `RssNotificationReconciler` publishes and cleans up; no journal, no activation.
 - `canPresentEpisodeNotification` checks saved URL, follow, toggle and consent before showing a notification.
 
@@ -92,6 +92,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `EngagementPromptCoordinator`: one proactive prompt per session, at a finish.
 - `privacy.ConsentManager`: crash and analytics consent.
 - `campaign.CampaignRepository` keeps spec, files and per-id listener state across launches; `activeCampaign`, `boundaries`, `presentedCampaign` (from the first) and `presence` move at boundaries (`presence` also on ×); broken animations show stills.
+- `servercards.ServerCardsRepository`: `/v2/cards` per `ServerCardPlace`, filtered on the phone; asks once the copy expires; keeps hidden ids, daily views.
 
 ### Shared wiring and ports
 
@@ -111,7 +112,7 @@ src/main/java/cx/aswin/boxlore/core/catalog/
   Renumbered*.kt, Upgrade*.kt, LegacyRssRepair.kt, RolloutSwitches.kt
   PodcastNotificationRegistrar.kt, PendingNotificationRegistrations.kt, RssNotification*.kt
   SharedAppDependencies.kt, InstallReferrerManager.kt, ChapterRepository.kt, TranscriptRepository.kt, RemoteText.kt, SharedLoads.kt
-  backup/  campaign/  content/  crosspromo/  homesection/  logic/  ports/  privacy/  shownotes/  sync/
+  backup/  campaign/  content/  crosspromo/  homesection/  logic/  ports/  privacy/  servercards/  shownotes/  sync/
 src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawables
 ```
 
@@ -135,7 +136,7 @@ src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawab
 Never rename these:
 
 - SharedPreferences: `boxlore_discovery_last_good` (keys `v2_recommendations|<personal or home>|<country>`, each with `|fallback`), `boxlore_feed_reports`, `boxlore_notification_reregistrations`, `boxlore_pending_opml_imports` (feed address, `#misses:`, `#first_miss:` and `#last_miss:` keys), `boxlore_upgrade_repair_report`, `content_catalog_cache`, and `boxlore_player` / `boxlore_referrer_prefs`.
-- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), `campaign/`, RSS consent and registration journals (URL fingerprints only).
+- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), `server_cards_v1.json`, `server_cards_memory_v1.json`, `campaign/`, RSS consent and registration journals (URL fingerprints only).
 - `FeedUrlSources` values: `feed_move`, `podcast_lookup`, `cloud_sync`, `feed_report`, `backup_restore`, `registry`, or a `registry:` source.
 - RTDB `tracked_podcasts/<show ID>` holds only `title`, `imageUrl` and optional HTTPS `feedUrl`; RSS rows use per-device keys. FCM topics: `new_ep_<show ID>`; `rss:` becomes `rss_` plus feed fingerprint.
 - Sync metadata version 3 (`IDENTITY_SYNC_METADATA_VERSION`) marks identity catch-up done.
@@ -167,7 +168,7 @@ Tests use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `
 | Cloud sync | `CloudSyncIdentityTest`, `SyncEpisodeIdentityTest`, `ListeningCloudSyncTest`, `sync/*ResolverTest` |
 | Backup | `LibraryBackup*Test` |
 | Notifications | `PodcastNotificationRegistrarTest`, `RssNotificationReconcilerTest` |
-| Content, cross-promotion, campaigns, genre names | `content/*Test`, `crosspromo/*Test`, `campaign/*Test`, `ShowNotesParserTest`, `GenreLabelsTest` |
+| Content, cross-promotion, campaigns, server cards, genre names | `content/*Test`, `crosspromo/*Test`, `campaign/*Test`, `servercards/*Test`, `ShowNotesParserTest`, `GenreLabelsTest` |
 
 ```bash
 ./gradlew :core:catalog:testDebugUnitTest
@@ -176,7 +177,7 @@ Tests use JUnit 5, Robolectric Room and MockWebServer; recorded `/v2` answers: `
 ## CI relevance
 
 - `unit-tests.yml` runs these tests, merges Kover coverage and checks `:core:catalog:dependencyGuard`.
-- `:core:testing` architecture guards check this README and dependency rules.
+- `:core:testing` guards check this README and dependency rules.
 - Release keeps only reflectively used backup and cache models; `release-contracts.yml` verifies them.
 
 ## See also

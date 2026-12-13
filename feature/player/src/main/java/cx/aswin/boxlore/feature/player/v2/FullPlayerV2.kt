@@ -62,6 +62,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreIsShortPane
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardSnackbarHost
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
@@ -352,7 +353,8 @@ fun FullPlayerV2(
     // One Cast picker above the phone and tablet layouts, so its sheet and Android 17's permission
     // answer survive a fold, unfold or resize that swaps the layout.
     val castPicker = rememberCastPickerState()
-    CompositionLocalProvider(LocalCastPicker provides castPicker) {
+    // A server card hidden in the player offers Undo in the player's own snackbar.
+    CompositionLocalProvider(LocalCastPicker provides castPicker, LocalServerCardSnackbarHost provides queueSnackbarHostState) {
         if (tablet) {
             TabletFullPlayerBody(
                 model = FullPlayerBodyModel(state, episode, podcast, nextEpisode, isVideo, isVideoPodcast, FullPlayerDownloadState(isDownloaded, isDownloading)),

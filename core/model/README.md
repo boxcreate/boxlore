@@ -18,6 +18,7 @@ Models:
 - `BoxLoreUser`: the signed-in account (UID, email, display name, verification, anonymous flag, provider).
 - `CrossPromotionResult`, `ResolvedCrossPromotion`, `CrossPromotionConfidence`, `CrossPromotionIndicator`: cross-promotion results; `DISTINCT_ARTWORK` marks an episode whose cover differs from its show's. Indicators live only in UI state.
 - `AutoTranscriptState`, `ShareTarget`, `SleepTimerConstants`: small shared enums and constants.
+- `ServerCard`, `ServerCardPlace`, `ServerCardColor`, `ServerCardButton`, `ServerCardImage` (`ServerCard.kt`): a server card as screens draw it; places and colour roles read by wire name, unknown ones skipped or drawn as surface.
 
 Listening history:
 

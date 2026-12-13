@@ -27,6 +27,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,10 +62,13 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeInsetsDp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
+import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardSnackbarHost
+import cx.aswin.boxlore.core.designsystem.servercards.hasServerCards
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.TrackScreenSession
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.feature.info.branded.LocalBrandedHeaderMotion
 import cx.aswin.boxlore.feature.info.branded.LocalBrandedPage
 import cx.aswin.boxlore.feature.info.branded.brandedShowPageFor
@@ -738,11 +742,8 @@ fun PodcastInfoScreen(
                         )
                     },
                 ) {
-                    PodcastInfoEpisodeList(
-                        contentState = contentState,
-                        callbacks = contentCallbacks,
-                        viewModel = viewModel,
-                    )
+                    // A server card hidden here offers Undo in the page's snackbar.
+                    CompositionLocalProvider(LocalServerCardSnackbarHost provides snackbarHostState) { PodcastInfoEpisodeList(contentState, contentCallbacks, viewModel) }
                 }
 
                 // FIXED HEADER. A branded page keeps its tag in the middle of the bar: only the
@@ -939,7 +940,8 @@ fun PodcastInfoScreen(
                         },
                 )
 
-                val isTargetVisible by rememberJumpTargetVisible(listState, feedItems, targetJumpIndex)
+                val jumpRows = jumpRowsBefore(hasServerCards(ServerCardPlace.SHOW), isSearchActive)
+                val isTargetVisible by rememberJumpTargetVisible(listState, feedItems, targetJumpIndex, jumpRows)
                 val isFabVisible by rememberListScrollingUp(listState)
 
                 val jumpPillVisible =
@@ -965,7 +967,7 @@ fun PodcastInfoScreen(
                     modifier = Modifier.padding(horizontal = readingSide).boxloreHorizontalSafePadding(),
                     onClick = {
                         coroutineScope.launch {
-                            listState.animateScrollToItem(targetJumpIndex + 2)
+                            listState.animateScrollToItem(targetJumpIndex + jumpRows)
                         }
                     },
                 )

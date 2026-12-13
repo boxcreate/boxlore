@@ -115,4 +115,7 @@
     <string name="top_bar_feedback_reply">Feedback, neue Antwort</string>
     <string name="top_bar_settings">Einstellungen</string>
     <string name="search_field_clear">Suche leeren</string>
+    <string name="server_card_hide">Diese Karte ausblenden</string>
+    <string name="server_card_hidden">Karte ausgeblendet</string>
+    <string name="server_card_undo">Rückgängig</string>
 </resources>

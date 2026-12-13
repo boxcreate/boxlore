@@ -409,6 +409,11 @@ class AppContainer(
     /** Campaign page sessions and the one preloaded page; built on first use, on the main thread. */
     internal val campaignPages: CampaignPages by lazy { CampaignPages(appContext, campaigns) }
 
+    /** boxlore's server cards, kept in `noBackupFilesDir`; screens draw them through the root's slot host. */
+    internal val serverCards by lazy {
+        cx.aswin.boxlore.servercards.serverCardsRepository(appContext, { podcastRepository.apiV2 }, userPreferencesRepository, { appLanguage.shownTranslationTag() }, syncScope)
+    }
+
     init {
         // Briefing chapters run outside PodcastRepository (features, playback); they use the same
         // translator. Nothing is opened here.

@@ -91,4 +91,7 @@
     <string name="top_bar_feedback_reply">Comentarios, nueva respuesta</string>
     <string name="top_bar_settings">Ajustes</string>
     <string name="search_field_clear">Borrar búsqueda</string>
+    <string name="server_card_hide">Ocultar esta tarjeta</string>
+    <string name="server_card_hidden">Tarjeta oculta</string>
+    <string name="server_card_undo">Deshacer</string>
 </resources>

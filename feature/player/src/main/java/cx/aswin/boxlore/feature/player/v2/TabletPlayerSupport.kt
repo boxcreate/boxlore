@@ -40,8 +40,10 @@ import cx.aswin.boxlore.core.designsystem.components.DiscoveryTab
 import cx.aswin.boxlore.core.designsystem.components.DiscoveryTabSwitcher
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreCardFamily
 import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveMotion
 import cx.aswin.boxlore.core.model.AutoTranscriptState
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.playback.addSameShowContinuationEpisodes
 import cx.aswin.boxlore.core.playback.dismissSameShowContinuation
 import cx.aswin.boxlore.feature.player.ChaptersSheetContent
@@ -117,24 +119,37 @@ internal fun TabletPlayerSupport(
                         showHeader = false,
                     )
                     PlayerSupportingTab.Transcript -> TabletTranscriptContent(model, dependencies, display, flows, ui)
-                    PlayerSupportingTab.Notes -> {
-                        val notesEmpty = remember(model.episode.description) {
-                            HtmlCompat.fromHtml(model.episode.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().isBlank()
-                        }
-                        if (notesEmpty) {
-                            TabletPlayerEmptyContent(stringResource(R.string.player_no_notes))
-                        } else {
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                NotesPreviewCard(model.episode.description, colors, onOpenEpisodeInfo = {
-                                    cx.aswin.boxlore.core.analytics.PlayerSessionAggregator.logAction("episode_info")
-                                    actions.onCollapse()
-                                    actions.onEpisodeInfoClick(model.episode)
-                                }, expandedState = ui.notesExpandedState)
-                            }
-                        }
-                    }
+                    PlayerSupportingTab.Notes -> TabletNotesContent(model, colors, actions, ui)
                 }
             }
+        }
+    }
+}
+
+/**
+ * The Notes tab: the player's server cards at the top, calm, in the player's colours and as wide as
+ * the notes, then the episode's notes (or that it has none).
+ */
+@Composable
+private fun TabletNotesContent(model: FullPlayerBodyModel, colors: androidx.compose.material3.ColorScheme, actions: FullPlayerActions, ui: FullPlayerUiState) {
+    val notesEmpty = remember(model.episode.description) {
+        HtmlCompat.fromHtml(model.episode.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().isBlank()
+    }
+    val cards = @Composable { MaterialTheme(colorScheme = colors) { ServerCardSlot(ServerCardPlace.PLAYER, Modifier.padding(bottom = 12.dp)) } }
+    if (notesEmpty) {
+        Column(Modifier.fillMaxSize()) {
+            // Long cards scroll in up to half the pane, so the message and every button stay reachable.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { cards() }
+            Box(Modifier.weight(1f)) { TabletPlayerEmptyContent(stringResource(R.string.player_no_notes)) }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            cards()
+            NotesPreviewCard(model.episode.description, colors, onOpenEpisodeInfo = {
+                cx.aswin.boxlore.core.analytics.PlayerSessionAggregator.logAction("episode_info")
+                actions.onCollapse()
+                actions.onEpisodeInfoClick(model.episode)
+            }, expandedState = ui.notesExpandedState)
         }
     }
 }

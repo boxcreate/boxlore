@@ -8,10 +8,10 @@
 
 - `BoxLoreApplication.container` exposes the process-scoped `AppContainer`, read by `MainActivity`, `BoxLoreNavHost` and feature assemblers; nothing else builds repositories or a second graph.
 - `AppContainer` implements `SharedAppDependencies` and `DownloadsDependencies` and fills `SharedAppDependenciesHolder` and `DownloadsDependenciesHolder`, so workers, widgets and Media3 services share it.
-- `ui/BoxLoreAppRoot`: the root composable (theme, NavHost, player overlay, startup effects and the single Turnstile host).
-- `BoxLoreNavHost` and `NavGraph*Destinations` register every route, delegating screen bodies to features.
+- `ui/BoxLoreAppRoot`: the root composable (theme, NavHost, player overlay, startup effects, the Turnstile host, server cards' host).
+- `BoxLoreNavHost` and `NavGraph*Destinations` register every route; features draw screens.
 - `LegacyWorkerFactory` resolves historical worker class names for WorkManager.
-- `PushTargetRouteAllowlist` lists every route a push, link or announcement may open.
+- `PushTargetRouteAllowlist`: every route a push, link, announcement or card may open.
 
 ## Composition root and startup
 
@@ -21,8 +21,8 @@
 - The container gives core modules ports (`feedTelemetry`, `rolloutSwitches`, `DownloadServiceLauncherHolder`), not reverse dependencies.
 - `onCreate` order: API sessions, the Coil image loader, Media3 Cast from `BoxLoreCastOptionsProvider`, `UserPreferencesRepository`, the container and its holders. PostHog starts later (`PostHogStartup`), after `AnalyticsHelper.initPolicy`.
 - `StartupWorkGate` holds optional work (sync, Smart Downloads, repairs, the first widget preview) until the first screen commits, one initializer at a time.
-- Home releases the gate two frames after its content, other routes after two frames, headless launches at the first idle main queue; an early Activity stop releases it, recreation doesn't.
-- The theme fast cache fills missing appearance keys off the main thread, never overwriting choices.
+- Home releases the gate two frames after its content, other routes after two frames, headless launches at the first idle main queue; an early stop releases it, recreation doesn't.
+- The theme fast cache fills missing appearance keys off the main thread, never overwriting.
 - `TabletAlphaStartupGate` shows a one-time notice on tablet-sized windows before the root composes; update and survey prompts wait.
 
 ## Navigation and adaptive shell
@@ -33,8 +33,8 @@
 - `AdaptivePlayerChrome` compacts the Floating bar and docks the mini player while browsing; Lore forces compact. Screens read `LocalAdaptivePlayerCompactProgress` ([product surfaces](../ARCHITECTURE.md#product-surfaces)).
 - `TabletAppShell` keeps both NavHosts (`TabletDetailNavigation`) alive while resizing, with a rail on tablets and player and detail panes in split windows and half-open folds; a hidden detail host drops to CREATED, ignoring Back.
 - `ArtworkNavigationHostTheme` lets detail destinations publish artwork colours per back-stack entry; regular pages use the saved theme from their first frame, even during predictive Back.
-- Email sign-in opens Settings on Account (`ACCOUNT_PAGE_ROUTE`) once per request; Account and onboarding hide the player overlay.
-- Window gates, state retention and transition coverage follow the [adaptive UI and state contract](../ARCHITECTURE.md#adaptive-ui-and-state).
+- Email sign-in opens Settings on Account (`ACCOUNT_PAGE_ROUTE`) once a request; Account and onboarding hide the player overlay.
+- Gates, state retention and transition coverage: the [adaptive UI and state contract](../ARCHITECTURE.md#adaptive-ui-and-state).
 - `AppLanguageController` (`AppContainer.appLanguage`) applies the App language: per-app on Android 13+, else a stored choice in `MainActivity.attachBaseContext`, where notifications, widgets and Android Auto keep the phone's language ([translating](../docs/i18n/TRANSLATING.md)).
 
 ## Push, links and sharing
@@ -45,13 +45,13 @@
 - `BoxLoreFcmService` saves each new-episode push as unique `NewEpisodeDeliveryWorker` work before any network call. Download scheduling and notification display fail independently.
 - `NewEpisodePushHydration` matches a push by GUID or enclosure, then catalog key, then show and recipe ID; unmatched, the notification opens the push's own IDs.
 - New-episode notifications, tagged by show ID, group under `boxlore_new_episodes` (silent summary from two; at most 16, newest replacing oldest). Taps open `MainActivity` with `target_route`, one PendingIntent per show; no quota, no tap action.
-- `dispatchAppAction` opens pushes, launch links and announcement buttons: routes navigate, `player` opens the player, `echo` starts Echo, other links use Navigation (URI-only Intents), the updater or browser; `sanitizeLaunchIntent` drops Navigation's extras.
+- `dispatchAppAction` opens pushes, launch links, announcement and card buttons: routes navigate, `player` opens the player, `echo` starts Echo, other links use Navigation (URI-only Intents), the updater or browser; `sanitizeLaunchIntent` drops Navigation's extras.
 - An `rss:` push shows only if it matches the saved feed URL and local consent; `RssNotificationSyncWorker` reconciles registrations and topics.
 - Announcements are Compose sheets with a Markdown subset (HTML stays text); `poll` pushes stay in-app. Only release alerts get channel and version filters.
 - A `message_id` notification is tagged with it and taps carry it; `MessagePushes` holds it in `MessageNotificationWorker` until `starts_at`, drops it after `ends_at` or a finished card, and a resend only replaces a showing copy. The next card waits while the updater or a Home prompt is up (`PromptSheetGate`), or for the next session after a card's button opened something.
 - `AndroidAutoTip` shows a non-Play install once how to put boxlore on the car's screen (an announcement while driving, else a notification), never after Android Auto opened boxlore; `boxlore_android_auto_tip` isn't backed up.
-- `SupportPushTopicSync` syncs support topics on each conversation refresh. A reply push opens `feedback?thread=<id>`, closing any tablet detail first.
-- `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries a registration that misses its short wait.
+- `SupportPushTopicSync` syncs support topics each conversation refresh. A reply push opens `feedback?thread=<id>`, closing any tablet detail first.
+- `ShareManager.episodeShareTargets` comes from `AppContainer.episodeSharePreparer`; `EpisodeShareRegistrationWorker` retries registrations that miss their short wait.
 - `campaign/` opens campaign pages via `openCampaignPage`: full-window (`campaign/{campaignId}`), or in the browser for `opensIn: browser` or without WebView. Only the page and its `#` links load; share links open their show or episode, others go out.
 - Only `/c/<id>/` pages get the `BoxloreCampaign` bridge (origin-locked `hello`, real-tap actions) and `shell.js`; others get colour, safe area and swipe-down close once their `og:url` or canonical link names them. `CampaignPageSession` survives resizing and recreation.
 
@@ -74,11 +74,11 @@
 - Feed fix switches (`FeedFixSwitches`) fail open: a fix runs unless its switch is on.
 - Job pause switches (`SavedKillSwitch`) follow the live answer and save it; until then the saved answer decides (none: the job runs).
 - Rollouts (`ProcessRolloutSwitch`: `feed_first`, `home_server_rows`) fail closed (saved answer, else off), fixed per process. `RolloutFlagMemory` saves answers when flags load; all reach `:core:catalog` via `AppContainer.rolloutSwitches`.
-- `UpgradeRepairWorker.scheduleIfNeeded` runs every launch (headless too) and enqueues the feed address repair only while work is left, and again after a restore.
-- `PodcastNotificationRegistrationWorker` re-registers a Podcast Index show's notifications after its saved address changes.
-- `LegacyRssRepairLaunchGate` enables legacy RSS repair only for upgraded installs of allow-listed versions; anything else, fresh installs included, fails closed.
-- `AutoDownloadLifecycle` scans cached release claims only while the process is in the foreground; background discovery keeps its own consent.
-- `AutoBackupWorker` writes JSON backups to the picked folder, pruning older `boxlore_auto_backup_*` files; folder loss isn't retried.
+- `UpgradeRepairWorker.scheduleIfNeeded` runs every launch (headless too), enqueuing the feed address repair only while work is left, and after a restore.
+- `PodcastNotificationRegistrationWorker` re-registers a Podcast Index show's notifications after its address changes.
+- `LegacyRssRepairLaunchGate` enables legacy RSS repair only for upgraded installs of allow-listed versions; anything else (fresh installs too) fails closed.
+- `AutoDownloadLifecycle` scans cached release claims only in the foreground; background discovery keeps its own consent.
+- `AutoBackupWorker` writes JSON backups to the picked folder, pruning older `boxlore_auto_backup_*` files; a lost folder isn't retried.
 
 ## Internal structure
 
@@ -87,6 +87,7 @@ src/main/java/cx/aswin/boxlore/
   BoxLoreApplication.kt  AppContainer.kt  MainActivity.kt  LegacyWorkerFactory.kt
   analytics/      PostHogWiring, FeatureAdoptionWiring
   campaign/       CampaignStartup, AppHomeCampaigns, page route, session, bridge, preloader
+  servercards/    cards repository, refresh policy, root slot host
   connectivity/   AndroidConnectivityObserver
   language/       AppLanguageController
   fcm/            BoxLoreFcmService, FcmPayloadParser, NewEpisodePushHydration,
@@ -134,7 +135,7 @@ Shared contracts are in [identity and storage](../ARCHITECTURE.md#identity-and-s
 - Notification channels: `boxlore_announcements_v2`, `boxlore_new_episodes_v1`, `boxlore_silent_v1`, `boxlore_feedback_replies_v1`.
 - SharedPreferences: `boxlore_support`, `boxlore_direct_updates`, `boxlore_play_updates`, `boxlore_update_session` and their `boxlore_test_*` counterparts.
 - FCM topics: `client_caps_1`, joined beside the audience by builds that open every message link form.
-- `noBackupFilesDir` files: `feed_first_flag`, `home_server_rows_flag`, `home_section_v1.json`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
+- `noBackupFilesDir` files: `feed_first_flag`, `home_server_rows_flag`, `home_section_v1.json`, `server_cards_v1.json`, `server_cards_memory_v1.json`, `kill_switch_<switch>`, `upgrade_repair_notifications`, `rss_notification_consent`, `rss_notification_registrations`, `fcm_topics_synced`.
 - Routes: `ACCOUNT_PAGE_ROUTE` (`settings?page=account`), `tablet_context_root`, and every route in `PushTargetRouteAllowlist`.
 - Campaign page contract: `BoxloreCampaign`, `window.boxloreApp` (version 1), the font address.
 - Backup and device transfer include Room, SharedPreferences and `files/datastore/`, excluding WorkManager's database, API session, NPS store, update state, background download consent and `auto_backup` (`res/xml/data_extraction_rules.xml`).
@@ -156,7 +157,7 @@ JVM tests use `:core:testing` fixtures, Robolectric and real NavHosts.
 | Switches and analytics | `FeedFirstSwitchTest`, `SavedKillSwitchTest`, `RolloutFlagMemoryTest`, `PostHogWiringTest` |
 | Updates | `UpdateCheckerTest`, `AppUpdatesTest`, `AppUpdatesPanelTest`, `UpdateSessionTest`, `ApkIdentityTest`, `ServerUpdateAsksTest`, `ServerUpdateAskHostTest` |
 | API sessions | `ApiSessionAppTest`, `TurnstileStepUpControllerTest`, `TurnstileStepUpHostAdaptiveTest` |
-| Campaign pages | `campaign/Campaign*Test` |
+| Campaign pages, cards | `campaign/Campaign*Test`, `ServerCardsAppTest` |
 | Library import | `ImportFlowModelTest`, `ImportDialogAdaptiveTest`, `ImportAccountHandoffTest` |
 | Backup rules | `BackgroundCheckBackupRulesTest` |
 
