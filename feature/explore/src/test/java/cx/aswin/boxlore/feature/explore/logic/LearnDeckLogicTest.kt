@@ -66,6 +66,17 @@ class LearnDeckLogicTest {
         assertSame(input, result)
     }
 
+    @Test
+    fun `cards that would look the same are spread apart, close to their ranked order`() {
+        fun spread(words: String, after: Char? = null) = spreadRepeats(words.toList(), after) { it }.joinToString("")
+
+        assertEquals("WHWHA", spread("WWHHA"))
+        assertEquals("HWA", spread("WHA", after = 'W'))
+        assertEquals("HAW", spread("HAW"))
+        // With nothing else near, a repeat is better than losing a card.
+        assertEquals("WWW", spread("WWW"))
+    }
+
     private data class TestCard(
         val id: String,
         val score: Int = 0,

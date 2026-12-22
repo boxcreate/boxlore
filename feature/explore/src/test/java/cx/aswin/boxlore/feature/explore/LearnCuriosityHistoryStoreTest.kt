@@ -84,6 +84,16 @@ class LearnCuriosityHistoryStoreTest {
     }
 
     @Test
+    fun movingPastAQueuedCardKeepsItQueued() {
+        store.recordDismissal(card("1"), LearnHistoryAction.QUEUE)
+        store.recordDismissal(card("1"), LearnHistoryAction.DISMISS)
+
+        assertEquals(LearnHistoryAction.QUEUE, store.getEntries().single().action)
+        assertTrue(store.isQueued("1"))
+        assertFalse(store.isQueued("2"))
+    }
+
+    @Test
     fun removeEntryClearsDismissedIdAndReturnsEntry() {
         store.recordDismissal(card("e1"), LearnHistoryAction.DISMISS)
 

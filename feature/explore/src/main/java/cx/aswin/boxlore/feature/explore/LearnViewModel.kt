@@ -16,7 +16,11 @@ import cx.aswin.boxlore.core.ranking.RankingObjective
 import cx.aswin.boxlore.core.ranking.RankingSurface
 import cx.aswin.boxlore.feature.explore.logic.LoreHiddenShows
 import cx.aswin.boxlore.feature.explore.logic.filterAndShuffleNewItems
+import cx.aswin.boxlore.feature.explore.logic.spreadRepeats
 import cx.aswin.boxlore.feature.explore.logic.weightedShuffle
+import cx.aswin.boxlore.feature.explore.lore.LoreLook
+import cx.aswin.boxlore.feature.explore.lore.LoreSlide
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,16 +30,20 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface LearnUiState {
     data object Loading : LearnUiState
 
+    /**
+     * The first of [questionsStack] is on screen. [passed] holds the ones already moved past since
+     * the last refresh, latest last, so swiping down can bring them back.
+     */
     data class Success(
         val questionsStack: List<LearnCuriosityCard>,
-        val isRefreshing: Boolean = false
+        val isRefreshing: Boolean = false,
+        val passed: List<LearnCuriosityCard> = emptyList(),
     ) : LearnUiState
 
     data class CaughtUp(val isRefreshing: Boolean = false) : LearnUiState
@@ -55,11 +63,6 @@ class LearnViewModel(
     private val _uiState = MutableStateFlow<LearnUiState>(LearnUiState.Loading)
     val uiState: StateFlow<LearnUiState> = _uiState.asStateFlow()
 
-    private val artworkAccents = LoreArtworkAccentStore(viewModelScope) { sources ->
-        loadLoreArtworkAccent(application, sources)
-    }
-    internal val artworkAccentColors = artworkAccents.colors
-
     // Telemetry tracking fields
     private var sessionStartTime = System.currentTimeMillis()
     private var hasTrackedExit = false
@@ -72,7 +75,6 @@ class LearnViewModel(
 
     fun onScreenResume() {
         applyPendingRestores()
-        artworkAccents.prefetch((_uiState.value as? LearnUiState.Success)?.questionsStack.orEmpty().take(4).map { it.artworkSources })
         if (hasTrackedExit) {
             sessionStartTime = System.currentTimeMillis()
             hasTrackedExit = false
@@ -96,7 +98,7 @@ class LearnViewModel(
                     val merged = restoredCards + currentState.questionsStack.filterNot {
                         it.episodeId in restoredIds
                     }
-                    currentState.copy(questionsStack = merged)
+                    currentState.copy(questionsStack = merged, passed = currentState.passed.filterNot { it.episodeId in restoredIds })
                 }
                 is LearnUiState.CaughtUp -> LearnUiState.Success(restoredCards)
                 else -> currentState
@@ -201,20 +203,17 @@ class LearnViewModel(
             hiddenShowIds.distinctUntilChanged().collect { ids ->
                 hiddenIds = ids
                 val state = _uiState.value as? LearnUiState.Success ?: return@collect
+                val passed = state.passed.withoutHiddenShows()
+                if (passed.size != state.passed.size) _uiState.value = state.copy(passed = passed)
                 when (val change = LoreHiddenShows.change(state.questionsStack, ids, paging.isEndOfContent)) {
                     LoreHiddenShows.Change.None -> Unit
                     LoreHiddenShows.Change.CaughtUp -> showCaughtUp()
                     is LoreHiddenShows.Change.Deck -> {
-                        _uiState.value = state.copy(questionsStack = change.cards)
+                        _uiState.value = state.copy(questionsStack = change.cards, passed = passed)
                         if (change.loadMore) fetchNextPage()
                     }
                 }
             }
-        }
-        viewModelScope.launch {
-            uiState.map { state ->
-                (state as? LearnUiState.Success)?.questionsStack.orEmpty().take(4).map { it.artworkSources }
-            }.distinctUntilChanged().collect(artworkAccents::prefetch)
         }
         loadData()
     }
@@ -261,28 +260,40 @@ class LearnViewModel(
             curiosityScore = LearnCuriosityCard::curiosityScore,
         )
         _uiState.value = LearnUiState.Success(
-            questionsStack = shuffled
+            questionsStack = spreadRepeats(shuffled, key = LearnCuriosityCard::look)
         )
     }
 
-    fun dismissCuriosity(card: LearnCuriosityCard, action: LearnHistoryAction) {
-        val episodeId = card.episodeId
-        historyStore.recordDismissal(card, action)
+    /** Adds [card] to the Lore history as queued. It stays on screen until the listener moves on. */
+    fun queueCuriosity(card: LearnCuriosityCard) = historyStore.recordDismissal(card, LearnHistoryAction.QUEUE)
 
-        val currentState = _uiState.value
-        if (currentState is LearnUiState.Success) {
-            val updatedStack = currentState.questionsStack.filterNot { it.episodeId == episodeId }
-            if (updatedStack.isEmpty() && paging.isEndOfContent) {
-                _uiState.value = LearnUiState.CaughtUp()
-                cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackLearnCaughtUp(0)
-                return
-            }
-
-            _uiState.value = currentState.copy(questionsStack = updatedStack)
-            if (updatedStack.size < 3) {
-                fetchNextPage()
-            }
+    /** Moves past [card] to the next question. One that was queued isn't counted as skipped. */
+    fun nextCuriosity(card: LearnCuriosityCard) {
+        if (!historyStore.isQueued(card.episodeId)) {
+            trackCardDismissed(card)
+            cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackLearnCardDismissed(card.episodeId, card.episodeTitle, card.podcastId, card.podcastTitle)
         }
+        dismissCuriosity(card)
+    }
+
+    /** Brings back the question before the one on screen, and takes its skip back. */
+    fun previousCuriosity() {
+        val state = _uiState.value as? LearnUiState.Success ?: return
+        val card = state.passed.lastOrNull() ?: return
+        if (!historyStore.isQueued(card.episodeId)) historyStore.removeEntry(card.episodeId)
+        _uiState.value = state.copy(
+            questionsStack = listOf(card) + state.questionsStack.filterNot { it.episodeId == card.episodeId },
+            passed = state.passed.dropLast(1),
+        )
+    }
+
+    private fun dismissCuriosity(card: LearnCuriosityCard) {
+        historyStore.recordDismissal(card, LearnHistoryAction.DISMISS)
+        val state = _uiState.value as? LearnUiState.Success ?: return
+        val left = state.questionsStack.filterNot { it.episodeId == card.episodeId }
+        if (left.isEmpty() && paging.isEndOfContent) return showCaughtUp()
+        _uiState.value = state.copy(questionsStack = left, passed = (state.passed + card).takeLast(MAX_PASSED))
+        if (left.size < LOAD_MORE_UNDER) fetchNextPage()
     }
 
     private suspend fun fetchPageAndFilter(
@@ -307,11 +318,18 @@ class LearnViewModel(
     private fun appendCuriositiesToSuccessState(newItems: List<LearnCuriosityCard>) {
         _uiState.update { state ->
             if (state is LearnUiState.Success) {
-                state.copy(questionsStack = state.questionsStack + newItems)
+                state.copy(questionsStack = state.questionsStack + spreadRepeats(newItems, state.questionsStack.lastOrNull(), LearnCuriosityCard::look))
             } else {
                 state
             }
         }
+    }
+
+    /** The last question was passed while more were loading, and none came: say so instead of waiting on. */
+    private fun endEmptyDeck(answered: Boolean) {
+        val state = _uiState.value as? LearnUiState.Success ?: return
+        if (state.questionsStack.isNotEmpty()) return
+        if (answered) showCaughtUp() else _uiState.value = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
     }
 
     private fun fetchNextPage() {
@@ -337,9 +355,14 @@ class LearnViewModel(
 
                 if (accumulatedNew.isNotEmpty()) {
                     appendCuriositiesToSuccessState(accumulatedNew)
+                } else {
+                    endEmptyDeck(answered = paging.isEndOfContent || paging.currentPage >= pageToFetch - 1)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 android.util.Log.e("LearnViewModel", "Failed to load page ${paging.currentPage + 1}", e)
+                endEmptyDeck(answered = false)
             } finally {
                 isLoadingMore = false
             }
@@ -358,11 +381,11 @@ class LearnViewModel(
                     is InitialCuriosityDeckResult.Exhausted,
                     is InitialCuriosityDeckResult.Capped -> showCaughtUp()
                     is InitialCuriosityDeckResult.Failed -> {
-                        _uiState.value = LearnUiState.Error(UiText.res(R.string.lore_error_load_failed))
+                        _uiState.value = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
                     }
                 }
             } catch (e: Exception) {
-                _uiState.value = LearnUiState.Error(e.message?.let(UiText::raw) ?: UiText.res(R.string.lore_error_unknown))
+                _uiState.value = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
             }
         }
     }
@@ -387,7 +410,7 @@ class LearnViewModel(
                         _uiState.value = when (current) {
                             is LearnUiState.Success -> current.copy(isRefreshing = false)
                             is LearnUiState.CaughtUp -> current.copy(isRefreshing = false)
-                            else -> LearnUiState.Error(UiText.res(R.string.lore_error_refresh_failed))
+                            else -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
                         }
                     }
                 }
@@ -395,7 +418,7 @@ class LearnViewModel(
                 _uiState.value = when (current) {
                     is LearnUiState.Success -> current.copy(isRefreshing = false)
                     is LearnUiState.CaughtUp -> current.copy(isRefreshing = false)
-                    else -> LearnUiState.Error(e.message?.let(UiText::raw) ?: UiText.res(R.string.lore_error_unknown))
+                    else -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
                 }
             }
         }
@@ -403,5 +426,11 @@ class LearnViewModel(
 
     companion object {
         private const val MEANINGFUL_LORE_DWELL_MILLIS = 3_000L
+
+        /** How many questions back a listener can swipe. */
+        private const val MAX_PASSED = 20
+        private const val LOAD_MORE_UNDER = 3
     }
 }
+
+private val LearnCuriosityCard.look: LoreLook get() = LoreSlide.of(episodeId, question).look

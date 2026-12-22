@@ -33,7 +33,8 @@
     <string name="explore_question_search_loading">Finding shows and episodes</string>
     <string name="explore_topic_empty">No podcasts to show right now</string>
     <string name="explore_video">Video podcast</string>
-    <string name="lore_action_skip">Skip</string>
+    <string name="lore_next_question">Next question</string>
+    <string name="lore_previous_question">Previous question</string>
     <string name="lore_action_details">Details</string>
     <string name="lore_action_add_to_queue">Add to queue</string>
     <string name="lore_play_episode">Play episode</string>
@@ -96,17 +97,17 @@
     <!-- Lore is a name: never translate it. Logo description. -->
     <string name="lore_name" translatable="false">Lore</string>
     <string name="lore_history">Lore history</string>
-    <string name="lore_caught_up_title">You’re all caught up</string>
-    <string name="lore_caught_up_body">New curiosities arrive daily. Restore a favorite from your Lore history whenever inspiration strikes.</string>
+    <!-- One sentence whose first word is shown very large, so start with a short one. -->
+    <string name="lore_caught_up">All caught up. New curiosities arrive daily.</string>
     <string name="lore_check_new_cards">Check for new cards</string>
     <string name="lore_open_history">Open Lore history</string>
+    <!-- One sentence whose first word is shown very large, so start with a short one. -->
     <string name="lore_error_title">Lore lost the thread</string>
-    <string name="lore_error_load_failed">Failed to load curiosity curation</string>
-    <string name="lore_error_refresh_failed">Failed to refresh curiosity curation</string>
-    <string name="lore_error_unknown">Unknown error occurred</string>
     <!-- Artist shown for a Lore episode whose show name is missing. -->
     <string name="lore_unknown_artist">Unknown</string>
-    <string name="lore_deck_empty">No more curiosities for today!</string>
+    <!-- Listening time left in an episode, such as "9 min left". -->
+    <string name="lore_time_left">%1$s left</string>
+    <string name="lore_loading">Loading questions</string>
     <string name="lore_history_title">Your Lore history</string>
     <string name="lore_history_subtitle">Questions you skipped or queued, ready to rediscover.</string>
     <string name="lore_history_empty_title">No Lore to revisit yet</string>

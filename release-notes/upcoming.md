@@ -23,6 +23,7 @@ Announcement title:
 ## Highlights
 - The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.
 - Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
+- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it for a hint.
 
 ## New
 

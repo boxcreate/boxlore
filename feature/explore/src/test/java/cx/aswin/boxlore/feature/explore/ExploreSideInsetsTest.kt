@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,7 +28,6 @@ import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,16 +80,14 @@ class ExploreSideInsetsTest {
             sendInsets()
             host.settle()
             val root = host.rootBounds()
-            listOf(R.string.lore_play_episode, R.string.lore_action_add_to_queue, R.string.lore_action_skip, R.string.lore_history).forEach { id ->
-                val label = hasContentDescription(host.string(id))
-                val node = if (id == R.string.lore_history) fixture.compose.onNode(label) else host.onActiveCard(label)
-                val rect = host.bounds(node)
+            listOf(R.string.lore_play_episode, R.string.lore_action_add_to_queue, R.string.lore_next_question, R.string.lore_history).forEach { id ->
+                val rect = host.bounds(host.described(id))
                 assertTrue("$size ${host.string(id)} after the cutout", (rect.left - root.left).value >= 31.5f)
                 assertTrue("$size ${host.string(id)} before the buttons", (root.right - rect.right).value >= 47.5f)
             }
         }
         host.moveTo(PHONE)
-        assertEquals("the active card is still the first", true, fixture.compose.onAllNodesWithText("Why do familiar places feel different when we return? (0)", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        host.assertQuestion(0)
     }
 
     @Test

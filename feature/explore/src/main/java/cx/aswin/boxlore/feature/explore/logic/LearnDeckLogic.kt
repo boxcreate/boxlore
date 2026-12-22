@@ -37,3 +37,20 @@ internal fun <T> weightedShuffle(
     }.sortedByDescending { it.second }
         .map { it.first }
 }
+
+/**
+ * The same cards, with one that repeats [key] right after its neighbour swapped for the nearest one
+ * that doesn't: Lore gives each opening word its own shape and colours, so "Why" after "Why" would
+ * look like nothing had changed. [after] is the card already in front of [list].
+ */
+internal fun <T> spreadRepeats(list: List<T>, after: T? = null, key: (T) -> Any): List<T> {
+    val left = list.toMutableList()
+    var last = after?.let(key)
+    return List(list.size) {
+        val index = left.take(REPEAT_LOOKAHEAD).indexOfFirst { key(it) != last }.coerceAtLeast(0)
+        left.removeAt(index).also { last = key(it) }
+    }
+}
+
+/** How far ahead a card may be brought forward, so the ranked order mostly holds. */
+private const val REPEAT_LOOKAHEAD = 5

@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,13 +30,6 @@ import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 @Composable
 internal fun LoreHaloBackground(
     accentColor: Color,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) = LoreHaloBackground(rememberUpdatedState(accentColor), modifier, content)
-
-@Composable
-internal fun LoreHaloBackground(
-    accentColor: State<Color>,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -114,9 +105,8 @@ internal fun LoreHaloBackground(
 }
 
 /** Keep page gradients separate from the animated halo layout and share its color clock. */
-private fun Modifier.lorePageBackground(accentColor: State<Color>, backgroundColor: Color, isDarkTheme: Boolean): Modifier =
+private fun Modifier.lorePageBackground(accent: Color, backgroundColor: Color, isDarkTheme: Boolean): Modifier =
     drawWithCache {
-        val accent = accentColor.value
         val brush = Brush.verticalGradient(
             colors = if (isDarkTheme) {
                 listOf(backgroundColor, backgroundColor)
@@ -144,9 +134,8 @@ private fun Modifier.lorePageBackground(accentColor: State<Color>, backgroundCol
         }
     }
 
-private fun Modifier.loreGlow(accentColor: State<Color>, alpha: Float, innerAlpha: Float = 0f): Modifier =
+private fun Modifier.loreGlow(accent: Color, alpha: Float, innerAlpha: Float = 0f): Modifier =
     clip(CircleShape).drawWithCache {
-        val accent = accentColor.value
         val colors = if (innerAlpha > 0f) {
             listOf(accent.copy(alpha = alpha), accent.copy(alpha = innerAlpha), Color.Transparent)
         } else {

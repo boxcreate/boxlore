@@ -2,7 +2,7 @@
 <resources>
     <!-- Shown after a Lore card's queue action when an existing non-Lore queue would be replaced. -->
     <string name="lore_queue_conflict_title">Começar uma fila do Lore?</string>
-    <string name="lore_queue_conflict_message">Você já tem episódios na fila. Começar uma fila do Lore para a reprodução e substitui sua fila atual por este episódio. Deslize para a direita em outros cards do Lore para adicionar mais.\n\nPara adicionar episódios à sua fila atual, escolha Manter fila atual. Depois toque em um card para abrir os detalhes e escolha Adicionar à fila.</string>
+    <string name="lore_queue_conflict_message">Você já tem episódios na fila. Começar uma fila do Lore para a reprodução e substitui sua fila atual por este episódio. Use o botão da fila em outras perguntas do Lore para adicionar mais.\n\nPara adicionar episódios à sua fila atual, escolha Manter fila atual. Depois toque em uma pergunta, abra o episódio e escolha Adicionar à fila.</string>
     <string name="lore_queue_conflict_replace">Começar fila do Lore</string>
     <string name="lore_queue_conflict_keep">Manter fila atual</string>
 

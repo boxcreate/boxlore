@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns the Explore tab (For You and Top browse, genre and mood topics, show and episode search) and the Lore tab (the curiosity card deck and its history), with their local UI state.
+Owns the Explore tab (For You and Top browse, genre and mood topics, show and episode search) and the Lore tab (its questions and their history), with their local UI state.
 
 It does not own recommendation engines, ranking models, network clients, preference storage, playback services or other feature screens; those come from core modules through app wiring. Routes belong to `:app`.
 
@@ -38,12 +38,11 @@ Used by `:app` navigation:
 ## Lore
 
 - `LearnViewModel` loads curiosity pages through `PodcastRepository.getCuratedCuriosity`, skipping dismissed IDs and cards of hidden shows (its `hiddenShowIds` flow, which also takes them out of the shown deck), and shows `LearnUiState.CaughtUp` when a scan finds no unseen card. A scan reads a bounded number of pages (`findFirstUnseenCuriosityDeck`); each Check for new cards reads page 1 past the cache, then carries on where the last one stopped (`CuriosityScanResume`). A failed check keeps the deck and its paging.
-- Swiping left skips a card; swiping right adds its episode to the queue. Both are recorded in history (`LearnHistoryAction.DISMISS` / `QUEUE`).
+- Each question fills the page, its first word large inside a Material shape. That word picks the shape and the page's colours (`LoreLook`), and `spreadRepeats` keeps two alike apart in the deck.
+- Swiping up, or the next question's button, moves on; swiping down goes back to the ones passed since the last refresh. Moving on records `LearnHistoryAction.DISMISS`, going back takes it out again, and Add to queue records `QUEUE` without leaving the question. Arrows show the ways a swipe can go; screen readers get the same turns as actions on the question.
 - Ranking feedback records each card shown, every queue, and a skip only after the card stayed on screen long enough to be read.
-- Card buttons mirror the swipes: the source row opens the show or details; the bottom row has Skip, Play/Pause and Add to queue. Play starts the episode with the `LEARN` entry point, or toggles it when it is already playing.
-- Cards show their full question, explanation, show name and episode length; `LoreCardText` shrinks spacing first, then headings to a floor, and scrolls the text when even that doesn't fit, so it never clips.
-- Card and page colours come from the cover. `LoreArtworkAccentStore`, owned by the ViewModel, prepares upcoming cards' colours ahead, and `LoreAccentTransition` blends the page colour with the swipe.
-- Cards behind the active one move toward the next pose as it is swiped, so advancing the deck never snaps (`LoreDeckMotion`). Swipe cues (`LoreSwipeFeedback`) are decorative; the labelled buttons remain the accessible actions.
+- Tapping a question opens it in place to its cover and hint, or opens the episode where the window already shows those beside it (`LoreFrame.opens`). Play starts the episode with the `LEARN` entry point, or toggles it when it is already playing; a ring around the shape follows its progress.
+- `LoreFitter` measures the question against the shape's outline. It stays inside while it can be read there; otherwise only the first word does, and the rest is set on the page, scrolling if it must, so text never touches an edge or loses words.
 - Restoring a history entry puts the card back into the deck the next time Lore resumes.
 
 ## Internal structure
@@ -56,9 +55,9 @@ src/main/java/cx/aswin/boxlore/feature/explore/
   LearnScreen.kt, LearnViewModel.kt, LearnPagination.kt
   LearnHistory*.kt                        Lore history: screen, rows, day groups, ViewModel
   LearnCuriosityCard.kt, LearnCuriosityHistoryStore.kt
-  CuriosityCardStack.kt, SwipeableCardState.kt
-  Lore*.kt                                deck header, card text and placeholder, colours,
-                                          deck motion, swipe cues, control feedback, player clearance
+  Lore*.kt      parts Lore shares with its history: header, control feedback, background, player clearance
+  lore/         the Lore page: looks and outlines, text fitting, window layout, turning, drawing the
+                shape, the opened question, loading and message pages
   components/   browse headers, cards, genre and tab selectors, search results and
                 suggestions, topic results and transition, skeletons, empty states
   logic/        pure decisions: browse, tab pager, header scroll, shared recommendations,
@@ -77,8 +76,7 @@ src/main/res/values/strings.xml
 - ViewModels are scoped to their navigation entries; repositories, playback, ranking feedback and prefs are application-scoped instances from app wiring.
 - UI runs on the main thread; search, recommendations and Lore pages use suspend APIs. Reading the shared recommendations cache runs on `Dispatchers.IO`. For You refreshes only while the screen is started (`ExploreForYouRefreshPolicy`), keyed on region, content languages, followed shows and the Picked for you setting. The first key, a region or language change and switching it on refresh at once; follow changes alone are throttled; stale picks refresh once on showing or while shown; an unchanged key asks nothing else. A failure, or an answer that only brings back the last good picks, retries with a capped backoff without showing the loading state again. A newer refresh cancels the older one, which never publishes.
 - Search queries are debounced in the ViewModel, so only the latest query in each mode is sent.
-- Lore palette extraction runs on `Dispatchers.Default`. The palette cache and its jobs stay on the ViewModel scope: requests are deduplicated, obsolete ones cancelled, and a cancelled request never publishes a stale colour.
-- Lore motion and colour are read in draw and graphics layers, so swipes don't recompose the deck each frame.
+- Lore motion and colour are read in draw and graphics layers, so swipes don't recompose the page each frame.
 - Explore and Lore follow the window shell's pane on tablets and foldables; see [adaptive UI and state](../../ARCHITECTURE.md#adaptive-ui-and-state).
 
 ## Persistence & identity
@@ -86,7 +84,7 @@ src/main/res/values/strings.xml
 - This module owns no storage files. Through `:core:prefs` it uses `BoxcastPrefs` keys `cached_recommendations` (shared with Home), `learn_curiosity_history` and `dismissed_curiosities`, and DataStore keys `explore_default_tab` and `discovery_picked_for_you`.
 - Network DTOs map to feature UI models before entering UI state; episode and show IDs come from core modules.
 - Pager tab IDs `0` (Top) and `1` (For You) and the route's `tab` values are stable.
-- Compose test tags used by JVM tests: `explore_browse_pager`, `explore_feed_<tab>`, `explore_header_container`, `explore_search_switcher`, `explore_search_loading`, `explore_topic_toolbar`, `explore_topic_back`, `explore_topic_search`, `explore_rank_badge`, `explore_taste_badge`, `lore_active_card`, `lore_deck_header`, `lore_card_skeleton`, `learn_history_row`.
+- Compose test tags used by JVM tests: `explore_browse_pager`, `explore_feed_<tab>`, `explore_header_container`, `explore_search_switcher`, `explore_search_loading`, `explore_topic_toolbar`, `explore_topic_back`, `explore_topic_search`, `explore_rank_badge`, `explore_taste_badge`, `lore_deck_header`, `lore_question`, `lore_next`, `lore_source`, `lore_episode`, `lore_opened`, `lore_loading`, `lore_arrow_up`, `lore_arrow_down`, `learn_history_row`.
 - Page views (`TrackScreenView`): `explore` and `learn`, then `explore_top`, `explore_for_you`, `explore_search_shows`, `explore_search_episodes`, `explore_topic`, `learn_history` and `learn_history_clear_confirmation`. For You impressions and taps are separate events. See [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
 ## Testing notes
@@ -101,10 +99,9 @@ Hermetic JVM tests live in `feature/explore/src/test`, logic on plain JVM and sc
 | Topics | `ExploreTopicResultsTest` |
 | Search | `ExploreSearchRequestTest`, `ExploreSearchLandingTest`, `ExploreSearchResultsTest`, `ConceptSearchIdleLogicTest` |
 | Tablet grids and resizing | `ExploreGridResizeTest`, `ExploreTabletFeaturedTest` |
-| Lore deck and history | `LearnDeckLogicTest`, `LearnPaginationTest`, `LearnCuriosityHistoryStoreTest`, `LearnHistoryActionTest` |
-| Lore cards and motion | `LoreCardTextTest`, `LoreCardColorsTest`, `LoreDeckMotionTest`, `LoreMotionTest`, `LoreSwipeFeedbackTest` |
-| Lore colours | `LoreArtworkAccentsTest` |
-| Lore on tablets | `LoreTabletPaneSizeTest`, `TabletLoreLayoutTest` |
+| Lore deck and history | `LearnDeckLogicTest`, `LearnDeckTurnTest`, `LearnPaginationTest`, `LearnCuriosityHistoryStoreTest`, `LearnHistoryActionTest` |
+| Lore page in every window and text size | `LoreScreenTest`, `LoreFitTest`, `LoreTabletPaneSizeTest` |
+| Lore looks and turning | `LoreLookTest`, `LoreTurnTest` |
 
 ```bash
 ./gradlew :feature:explore:testDebugUnitTest

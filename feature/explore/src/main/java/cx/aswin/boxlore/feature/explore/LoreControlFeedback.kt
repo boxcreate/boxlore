@@ -20,7 +20,7 @@ internal val LoreControlPressAnimation = tween<Float>(durationMillis = 120, easi
 
 /** Small, bounded feedback for controls; the card itself only follows the swipe. */
 @Composable
-internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onClick: () -> Unit): Modifier {
+internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onClickLabel: String? = null, onClick: () -> Unit): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -36,5 +36,5 @@ internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onCli
             this.shape = shape
         }
         .tabletInputFeedback(interactionSource, shape, enabled)
-        .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .clickable(interactionSource, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
 }
