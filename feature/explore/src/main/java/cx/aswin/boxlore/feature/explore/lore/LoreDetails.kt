@@ -125,6 +125,8 @@ private fun LoreEpisodeRow(card: LearnCuriosityCard, palette: LorePalette, minut
 internal fun LoreBeside(card: LearnCuriosityCard, palette: LorePalette, frame: LoreFrame, minutesLeft: Long?, onPodcast: () -> Unit, onEpisode: () -> Unit) {
     val height = (frame.actionsTop - frame.top - 8f).coerceAtLeast(0f)
     val place = Modifier.loreAt(frame.infoStart, frame.top).size(frame.infoWidth.dp, height.dp)
+    // Held for the short column too, so the long one keeps its place when the window grows back.
+    val scroll = rememberLoreScroll("beside-${card.episodeId}")
     if (height < SHORT_COLUMN) {
         Column(place.padding(top = 6.dp)) {
             LoreSource(card, palette, minutesLeft, metaLines = 2, onPodcast = onPodcast)
@@ -134,7 +136,6 @@ internal fun LoreBeside(card: LearnCuriosityCard, palette: LorePalette, frame: L
     }
     val show = card.podcastTitle ?: stringResource(R.string.lore_podcast_fallback)
     val open = stringResource(R.string.lore_open_podcast, show)
-    val scroll = rememberLoreScroll("beside-${card.episodeId}")
     Column(place.softEnds(scroll, above = palette.ground, below = palette.ground).verticalScroll(scroll)) {
         Column(
             Modifier.padding(top = 20.dp).fillMaxWidth()

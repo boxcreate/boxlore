@@ -29,6 +29,8 @@ internal data class LoreTurnPage(
     val span: Float,
     val commit: Float,
     val hasBack: Boolean,
+    /** Whether pulling down closes the opened question instead of going back. */
+    val closes: Boolean = false,
 )
 
 /**
@@ -38,12 +40,14 @@ internal data class LoreTurnPage(
  *
  * The end of a turn stays on screen until the deck shows the new question ([progressOf] is 0 for
  * any other page), so nothing flashes in between. Touching the page mid-turn finishes it at once.
+ *
+ * [onTurned] says whether the question changes. One that stays on screen goes back to rest.
  */
 @Stable
 internal class LoreTurn(
     private val scope: CoroutineScope,
     private val onCommitPoint: () -> Unit = {},
-    private val onTurned: (LoreWay) -> Unit,
+    private val onTurned: (LoreWay, LoreTurnPage) -> Boolean,
 ) : FlingBehavior {
     private var page = LoreTurnPage("", 1f, 1f, hasBack = false)
     private var key by mutableStateOf<String?>(null)
@@ -56,6 +60,8 @@ internal class LoreTurn(
         private set
 
     val dragState = ScrollableState(::drag)
+
+    val closes: Boolean get() = page.closes
 
     fun update(next: LoreTurnPage) {
         page = next
@@ -78,8 +84,8 @@ internal class LoreTurn(
         }
     }
 
-    /** Puts the page back at rest without turning, for a drag that ended in something else. */
-    fun rest() {
+    /** Puts the page back at rest without turning. */
+    private fun rest() {
         key = null
         progress = 0f
         going = null
@@ -123,7 +129,8 @@ internal class LoreTurn(
             if (way != null && !done) {
                 done = true
                 progress = way.sign.toFloat()
-                onTurned(way)
+                // A deck that arrived mid-turn replaced the question this turn was leaving.
+                if (key != page.key || !onTurned(way, page)) rest()
             }
         }
     }

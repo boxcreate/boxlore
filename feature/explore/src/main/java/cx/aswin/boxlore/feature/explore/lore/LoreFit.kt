@@ -54,8 +54,8 @@ internal sealed interface LoreFit {
  * Fits any question to any shape without a letter crossing its edge.
  *
  * The question starts large and steps down until every line clears the shape. If that would make it
- * too small it moves onto the page, where the shape shrinks before the words do; only then does the
- * page scroll. Turning the phone's text up never makes the question smaller.
+ * too small it moves onto the page, under the largest shape that leaves room for it; only when none
+ * does will the page scroll. Turning the phone's text up never makes the question smaller.
  */
 internal class LoreFitter(private val ruler: LoreRuler) {
     private data class Request(val slide: LoreSlide, val scale: LoreTextScale, val room: LoreRoom)
@@ -134,8 +134,8 @@ internal class LoreFitter(private val ruler: LoreRuler) {
     }
 
     private fun onPage(slide: LoreSlide, room: LoreRoom, largest: Float, smallest: Float): LoreFit.OnPage {
-        val source = if (room.sourceHeight > 0f) room.sourceHeight + PAGE_SOURCE_GAP else 0f
-        // First keep the show in view too, then the question alone; the shape gives way before the words.
+        val source = if (room.sourceHeight > 0f) PAGE_SOURCE_ABOVE + room.sourceHeight + PAGE_SOURCE_BELOW else 0f
+        // First keep the show in view too, then the question alone.
         return wholeOnPage(slide, room, sizes(largest, smallest), reserved = source)
             ?: wholeOnPage(slide, room, sizes(largest, smallest), reserved = 0f)?.copy(scrolls = true)
             ?: scrollingOnPage(slide, room, sizes(largest, smallest), source)
@@ -231,7 +231,6 @@ internal class LoreFitter(private val ruler: LoreRuler) {
 
         val SmallSides = listOf(236f, 196f, 164f, 138f, 118f, 100f)
         const val SHAPE_WORTH_IT = 200f
-        const val PAGE_SOURCE_GAP = 16f
         const val BADGE_WORD_HEIGHT = 0.46f
         const val BADGE_WORD_LEAST = 0.07f
         const val BADGE_SMALLEST_WORD = 11f
@@ -262,6 +261,10 @@ internal fun inkOf(word: String): LoreInk {
 
 /** The space between the small shape and a question set on the page. */
 internal const val PAGE_GAP = 14f
+
+/** The space above and below the show's row where it follows a question set on the page. */
+internal const val PAGE_SOURCE_ABOVE = 16f
+internal const val PAGE_SOURCE_BELOW = 8f
 
 /** The smallest shape that still carries a whole question; below it the question goes on the page. */
 internal const val SMALLEST_SIDE = 220f

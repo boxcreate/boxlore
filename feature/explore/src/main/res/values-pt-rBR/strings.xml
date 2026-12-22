@@ -102,7 +102,7 @@
     <string name="lore_error_title">Lore perdeu o fio da meada</string>
     <!-- Artist shown for a Lore episode whose show name is missing. -->
     <string name="lore_unknown_artist">Desconhecido</string>
-    <string name="lore_time_left">Faltam %1$s</string>
+    <string name="lore_time_left">Tempo restante: %1$s</string>
     <string name="lore_loading">Carregando perguntas</string>
     <string name="lore_history_title">Seu histórico do Lore</string>
     <string name="lore_history_subtitle">Perguntas que você pulou ou pôs na fila, prontas para redescobrir.</string>

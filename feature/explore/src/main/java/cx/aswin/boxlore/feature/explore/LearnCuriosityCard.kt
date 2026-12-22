@@ -71,6 +71,6 @@ internal val LearnCuriosityCard.artworkSources: List<String>
 
 /** An episode's length in whole minutes, rounded up (never 0), or null when it isn't known. */
 internal fun loreDurationMinutes(durationSeconds: Int): Int? =
-    if (durationSeconds <= 0) null else (durationSeconds + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE
+    if (durationSeconds <= 0) null else (durationSeconds - 1) / SECONDS_PER_MINUTE + 1
 
 private const val SECONDS_PER_MINUTE = 60

@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -79,7 +81,7 @@ internal fun LoreMessagePage(
     LoreLayout(surroundings, area.scrollable(rememberScrollableState { 0f }, Orientation.Vertical), { palette.ground }, buttons) { frame ->
         val scene = rememberLoreScene(remember(message, look) { LoreSlide.of(message, message, look) }, palette, frame, scale, type)
         val scroll = rememberLoreScroll(message)
-        LoreStage(scene, { null }, { LoreFrameState(0f, 0f, null, 0f, scroll.value.toFloat(), frame.pageTop * density) })
+        LoreStage(scene, { null }, { LoreFrameState(0f, 0f, null, 0f, scene.scrolledBy(scroll), frame.pageTop * density) })
         val explained = @Composable { place: Modifier, align: TextAlign ->
             if (note != null) Text(note, color = palette.ink, style = loreText(16, 23, 450), textAlign = align, modifier = place)
         }
@@ -88,7 +90,12 @@ internal fun LoreMessagePage(
         LoreQuestion(scene, frame, scroll, type, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             if (follows) explained(Modifier.padding(vertical = 8.dp), TextAlign.Start)
         }
-        if (!follows) explained(Modifier.loreAt(frame.infoStart, frame.sourceTop(scale.smallest)).width(frame.infoWidth.dp), TextAlign.Center)
+        if (!follows) {
+            // Large text in a short window can need more than this place has, so it scrolls clear of the buttons.
+            val top = maxOf(frame.sourceTop(scale.smallest), frame.top)
+            val room = (frame.actionsTop - NOTE_GAP - top).coerceAtLeast(0f)
+            explained(Modifier.loreAt(frame.infoStart, top).width(frame.infoWidth.dp).heightIn(max = room.dp).verticalScroll(rememberScrollState()), TextAlign.Center)
+        }
         val place = Modifier.loreAt(frame.infoStart, frame.actionsTop).width(frame.infoWidth.dp).onSizeChanged { buttons = it.height / density }
         val gap = Arrangement.spacedBy(12.dp)
         // A split-screen half keeps its height for the message.
@@ -174,6 +181,7 @@ internal fun Modifier.loreAt(start: Float, top: Float): Modifier = offset(start.
 internal const val LORE_LOADING_TAG = "lore_loading"
 
 private const val BUTTONS_HEIGHT = 140f
+private const val NOTE_GAP = 8f
 
 /** Pages shorter than this put the buttons side by side, unless the text is too large for that. */
 private const val SHORT_PAGE = 460f

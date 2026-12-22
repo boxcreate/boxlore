@@ -7,14 +7,19 @@ import cx.aswin.boxlore.core.network.model.CuratedCuriosityResponseDto
 import cx.aswin.boxlore.core.network.model.DailyCuriosityDto
 import cx.aswin.boxlore.core.network.model.EpisodeItem
 import cx.aswin.boxlore.core.ranking.RankingFeedbackRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,14 +103,41 @@ class LearnDeckTurnTest {
 
     @Test
     fun `moving past the last question offers another try when more couldn't be read`() {
-        val model = model(1 to listOf(1))
-        model.nextCuriosity(model.deck().questionsStack.first())
-        assertTrue("${model.uiState.value}", model.uiState.value is LearnUiState.Error)
+        // A page after the missing one that says the list has ended doesn't make up for it.
+        for (later in listOf(emptyMap<Int, List<Long>>(), mapOf(3 to emptyList()))) {
+            val model = model(1 to listOf(1), *later.toList().toTypedArray())
+            model.nextCuriosity(model.deck().questionsStack.first())
+            assertTrue("$later: ${model.uiState.value}", model.uiState.value is LearnUiState.Error)
+            store.clearAll()
+        }
     }
 
-    private fun model(vararg pages: Pair<Int, List<Long>>): LearnViewModel {
+    @Test
+    fun `a refresh that fails keeps the question gone back to meanwhile`() {
+        var answers = CompletableDeferred(Unit)
+        val hidden = flow {
+            answers.await()
+            emit(emptySet<String>())
+        }
+        val model = model(1 to listOf(1, 2, 3, 4, 5, 6), 2 to emptyList(), hidden = hidden)
+        val first = model.deck().questionsStack.first()
+        model.nextCuriosity(first)
+
+        answers = CompletableDeferred()
+        model.refresh()
+        assertTrue(model.deck().isRefreshing)
+        model.previousCuriosity()
+        pages = emptyMap()
+        answers.complete(Unit)
+
+        assertFalse(model.deck().isRefreshing)
+        assertEquals(first, model.deck().questionsStack.first())
+        assertTrue(model.deck().passed.isEmpty())
+    }
+
+    private fun model(vararg pages: Pair<Int, List<Long>>, hidden: Flow<Set<String>> = flowOf(emptySet())): LearnViewModel {
         this.pages = pages.toMap()
-        return LearnViewModel(repository, application, mock(RankingFeedbackRepository::class.java), store)
+        return LearnViewModel(repository, application, mock(RankingFeedbackRepository::class.java), store, hidden)
     }
 
     private fun LearnViewModel.deck() = uiState.value as LearnUiState.Success

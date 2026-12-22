@@ -16,6 +16,7 @@ class LearnCuriosityCardTest {
         assertEquals(60, loreDurationMinutes(3_600))
         assertEquals(1, loreDurationMinutes(1))
         assertEquals(2, loreDurationMinutes(61))
+        assertEquals(35_791_395, loreDurationMinutes(Int.MAX_VALUE))
         assertEquals(null, loreDurationMinutes(0))
         assertEquals(null, loreDurationMinutes(-5))
     }

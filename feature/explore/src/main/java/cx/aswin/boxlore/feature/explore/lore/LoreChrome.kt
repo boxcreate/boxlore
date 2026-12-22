@@ -75,7 +75,7 @@ internal fun LoreActions(
     val button = if (height < TALL_ROW) COMPACT_BUTTON else BUTTON
     Row(modifier.height(height.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         LorePlayButton(palette, look.state, button.dp, onPlay)
-        LoreQueueButton(palette, look.state.isQueued, button.dp, onQueue)
+        LoreQueueButton(palette, look.state, button.dp, onQueue)
         LoreNextButton(look.next, look.scene.look, type, height, onNext)
     }
 }
@@ -126,19 +126,24 @@ internal fun LoreButtonLabel(text: String, color: Color, modifier: Modifier = Mo
     )
 }
 
-/** Adds to the queue, then rounds off and shows a tick for as long as the episode is in it. */
+/**
+ * Adds to the queue, then rounds off and shows a tick for as long as the episode is in it. The
+ * episode playing now has nothing to add, so its button waits, dimmed.
+ */
 @Composable
-private fun LoreQueueButton(palette: LorePalette, queued: Boolean, size: Dp, onClick: () -> Unit) {
+private fun LoreQueueButton(palette: LorePalette, episode: LoreEpisodeState, size: Dp, onClick: () -> Unit) {
+    val queued = episode.isQueued
     val rounding by animateFloatAsState(if (queued) 0.5f else 0.35f, label = "LoreQueued")
     val description = stringResource(if (queued) R.string.lore_history_queued else R.string.lore_action_add_to_queue)
     Box(
         Modifier.size(size)
             .semantics { contentDescription = description }
-            .loreControlClickable(enabled = !queued, shape = RoundedCornerShape(size * rounding), onClick = onClick)
+            .loreControlClickable(enabled = !queued && !episode.isCurrent, shape = RoundedCornerShape(size * rounding), onClick = onClick)
             .background(palette.soft),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (queued) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = palette.ink, modifier = Modifier.size(26.dp))
+        val tint = if (episode.isCurrent) palette.ink.copy(alpha = NOTHING_TO_ADD) else palette.ink
+        Icon(if (queued) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
     }
 }
 
@@ -216,6 +221,7 @@ internal fun loreText(size: Int, line: Int, weight: Int, lineBreak: LineBreak = 
 internal const val LORE_NEXT_TAG = "lore_next"
 internal const val LORE_SOURCE_TAG = "lore_source"
 
+private const val NOTHING_TO_ADD = 0.38f
 private const val TALL_ROW = 80f
 private const val BUTTON = 68f
 private const val COMPACT_BUTTON = 56f

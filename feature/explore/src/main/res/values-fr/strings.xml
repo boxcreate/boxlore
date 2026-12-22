@@ -92,7 +92,7 @@
     <string name="lore_open_history">Ouvrir l’historique Lore</string>
     <string name="lore_error_title">Lore a perdu le fil</string>
     <string name="lore_unknown_artist">Inconnu</string>
-    <string name="lore_time_left">%1$s restantes</string>
+    <string name="lore_time_left">Il reste %1$s</string>
     <string name="lore_loading">Chargement des questions</string>
     <string name="lore_history_title">Votre historique Lore</string>
     <string name="lore_history_subtitle">Les questions que vous avez passées ou mises en file, prêtes à être redécouvertes.</string>

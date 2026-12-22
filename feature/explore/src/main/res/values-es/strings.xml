@@ -101,7 +101,7 @@
     <string name="lore_error_title">Lore perdió el hilo</string>
     <!-- Artist shown for a Lore episode whose show name is missing. -->
     <string name="lore_unknown_artist">Desconocido</string>
-    <string name="lore_time_left">Quedan %1$s</string>
+    <string name="lore_time_left">Tiempo restante: %1$s</string>
     <string name="lore_loading">Cargando preguntas</string>
     <string name="lore_history_title">Tu historial de Lore</string>
     <string name="lore_history_subtitle">Preguntas que omitiste o pusiste en cola, listas para redescubrir.</string>

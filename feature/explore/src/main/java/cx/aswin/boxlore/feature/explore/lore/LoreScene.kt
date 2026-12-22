@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.explore.lore
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
@@ -35,6 +36,9 @@ internal class LoreScene(
     class Placed(val layout: TextLayoutResult, val at: Offset)
 
     val look: LoreLook get() = slide.look
+
+    /** How far [scroll] moves the question. One inside its shape never scrolls, though its place on the page is kept. */
+    fun scrolledBy(scroll: ScrollState): Float = if (fit is LoreFit.OnPage) scroll.value.toFloat() else 0f
 
     /** Draws the words around [centre], [scale] times their size. */
     fun DrawScope.drawWords(centre: Offset, scale: Float, shift: Float, alpha: Float = 1f) {

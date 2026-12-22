@@ -24,7 +24,6 @@ Announcement title:
 - The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.
 - Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.
 - Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
-- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it for a hint.
 
 ## New
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
@@ -35,6 +34,7 @@ Announcement title:
 - The Brief stays on Home after you finish it, so you can play it again.
 - On an episode's page, the played button now just says Played and fills in once you've finished the episode.
 - Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.
+- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it for a hint.
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.

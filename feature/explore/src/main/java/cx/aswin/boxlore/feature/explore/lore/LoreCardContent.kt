@@ -71,7 +71,7 @@ internal fun LoreCardContent(
             }
             val onPage = look.scene.fit is LoreFit.OnPage
             LoreQuestion(look.scene, frame, scroll.state, type, Modifier.loreQuestionActions(look.scene.look, actions), scroll.guard) {
-                if (!frame.sideBySide) source(Modifier.padding(top = 16.dp, bottom = 8.dp))
+                if (!frame.sideBySide) source(Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
             }
             if (frame.sideBySide) {
                 LoreBeside(look.card, palette, frame, look.minutesLeft, actions.onPodcast, actions.onEpisode)

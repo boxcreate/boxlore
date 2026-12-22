@@ -19,8 +19,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -95,18 +99,19 @@ fun LearnScreen(
 
     val podcastFallback = stringResource(R.string.lore_podcast_fallback)
     val unknownArtist = stringResource(R.string.lore_unknown_artist)
+    var asked by rememberSaveable { mutableStateOf<String?>(null) }
     val actions = LoreDeckActions(
         onNext = viewModel::nextCuriosity,
         onBack = { viewModel.previousCuriosity() },
         onPlay = { card ->
+            asked = null
             viewModel.trackPlayClicked(card)
             AnalyticsHelper.trackLearnCardPlayClicked(card.episodeId, card.episodeTitle, card.podcastId, card.podcastTitle)
             playLoreEpisode(card.toEpisode(), playerState, playbackRepository, coroutineScope, podcastFallback to unknownArtist)
         },
         onQueue = { card ->
-            viewModel.trackCardQueued(card)
             AnalyticsHelper.trackLearnCardQueued(card.episodeId, card.episodeTitle, card.podcastId, card.podcastTitle)
-            viewModel.queueCuriosity(card)
+            asked = card.episodeId
             onQueueEpisode(card.toEpisode())
         },
         onPodcast = { card ->
@@ -120,6 +125,12 @@ fun LearnScreen(
             AnalyticsHelper.trackLearnCardInfoClicked(card.episodeId, card.episodeTitle, card.podcastId, card.podcastTitle)
         },
     )
+
+    LoreQueueReceipt(asked, uiState, playerState) { card ->
+        asked = null
+        viewModel.trackCardQueued(card)
+        viewModel.queueCuriosity(card)
+    }
 
     val surroundings = remember { LoreSurroundings() }
     // Colour runs edge to edge; everything on it stays clear of the app's bars and a sideways phone's camera.
@@ -167,6 +178,18 @@ fun LearnScreen(
             LoreServerCards()
         }
     }
+}
+
+/**
+ * Counts the question [asked] for as queued once the player holds its episode, not before: the app
+ * may first ask about the queue already there, and the listener can keep that one.
+ */
+@Composable
+private fun LoreQueueReceipt(asked: String?, uiState: LearnUiState, playerState: PlayerState, onQueued: (LearnCuriosityCard) -> Unit) {
+    val latestOnQueued by rememberUpdatedState(onQueued)
+    val card = (uiState as? LearnUiState.Success)?.run { questionsStack + passed }?.find { it.episodeId == asked } ?: return
+    val held = playerState.currentEpisode?.id == asked || playerState.queue.any { it.id == asked }
+    LaunchedEffect(asked, held) { if (held) latestOnQueued(card) }
 }
 
 /** Server cards under the header. The question gives up the room they take, and gets it all in short windows. */

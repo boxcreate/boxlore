@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.explore.lore
 
 import android.app.Application
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
@@ -66,7 +67,8 @@ class LoreFitTest {
         if (fit.questionSize < SMALLEST * scale - 0.01f) add("question is only ${fit.questionSize}")
         val room = frame.room(scale)
         val shape = if (fit.word == null) 0f else fit.side + PAGE_GAP
-        if (!fit.scrolls && shape + fit.lines.height + room.sourceHeight > room.pageHeight) add("runs over the buttons without scrolling")
+        val source = if (room.sourceHeight > 0f) PAGE_SOURCE_ABOVE + room.sourceHeight + PAGE_SOURCE_BELOW else 0f
+        if (!fit.scrolls && shape + fit.lines.height + source > room.pageHeight) add("runs over the buttons without scrolling")
     }
 
     @Test
@@ -86,6 +88,20 @@ class LoreFitTest {
                 assertEquals("$name '$question'", sizes.sorted(), sizes)
             }
         }
+    }
+
+    @Test
+    fun `only a question set on the page moves with its scroll`() {
+        val scroll = ScrollState(40)
+        fun scene(frame: String, scale: Float): LoreScene {
+            val slide = LoreSlide.of("q", Questions.first())
+            return LoreScene.of(slide, slide.look.palette(dark = false), Frames.getValue(frame), LoreTextScale(scale, scale), type, Density(DENSITY, 1f), mirrored = false)
+        }
+        val onPage = scene("split screen", 2f)
+        val inside = scene("phone", 1f)
+        assertTrue(onPage.fit is LoreFit.OnPage && inside.fit is LoreFit.Inside)
+        assertEquals(40f, onPage.scrolledBy(scroll), 0f)
+        assertEquals(0f, inside.scrolledBy(scroll), 0f)
     }
 
     private companion object {

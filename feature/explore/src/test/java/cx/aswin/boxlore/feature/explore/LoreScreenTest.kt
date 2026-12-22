@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
@@ -137,17 +139,57 @@ class LoreScreenTest {
     }
 
     @Test
-    fun `queueing stays on the question, and the episode playing here can be paused`() {
+    fun `swiping an opened question down closes it, and goes back where its details already show`() {
+        host.render()
+        host.question().performClick()
+        host.settle()
+        drag(up = -160f, tag = LORE_OPENED_TAG)
+        assertFalse(host.exists(LORE_OPENED_TAG))
+        host.assertQuestion(0)
+
+        // The page still turns after that.
+        host.node(LORE_NEXT_TAG).performClick()
+        host.settle()
+        host.assertQuestion(1)
+
+        host.question().performClick()
+        host.settle()
+        host.moveTo(PHONE_LAND)
+        drag(up = -160f)
+        host.assertQuestion(0)
+        assertEquals(1, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `a new deck that arrives while a page turns keeps its first question`() {
+        host.render()
+        drag(up = 160f, settles = false)
+        fixture.compose.mainClock.advanceTimeBy(48)
+        host.show(LearnUiState.Success(LoreDeckHost.cards().drop(2)))
+        host.assertQuestion(2)
+        assertEquals(0, host.calls("nextCuriosity"))
+
+        drag(up = 160f)
+        host.assertQuestion(3)
+    }
+
+    @Test
+    fun `queueing stays on the question and counts once the player holds it, and the episode playing here can be paused`() {
         host.render()
         host.described(R.string.lore_action_add_to_queue).performClick()
         host.settle()
         assertEquals(listOf("episode-0"), host.queuedEpisodes)
+        assertEquals("the app may still be asking about the queue already there", 0, host.calls("queueCuriosity"))
+        host.queue("episode-0")
         assertEquals(1, host.calls("queueCuriosity"))
+        host.described(R.string.lore_history_queued).assertIsNotEnabled()
         host.assertQuestion(0)
 
         host.play("episode-0", positionMs = 60_000, durationMs = 3_600_000)
         host.described(R.string.lore_pause_episode).assertExists()
+        host.described(R.string.lore_action_add_to_queue).assertIsNotEnabled()
         host.play("another")
+        host.described(R.string.lore_action_add_to_queue).assertIsEnabled()
         host.described(R.string.lore_play_episode).assertExists()
     }
 
@@ -234,8 +276,8 @@ class LoreScreenTest {
     }
 
     /** A steady drag of [up] dp over the shape, held still at the end so its speed doesn't count. */
-    private fun drag(up: Float) {
-        host.node(LORE_QUESTION_TAG).performTouchInput {
+    private fun drag(up: Float, tag: String = LORE_QUESTION_TAG, settles: Boolean = true) {
+        host.node(tag).performTouchInput {
             down(center)
             repeat(DRAG_STEPS) {
                 advanceEventTime(16)
@@ -247,7 +289,7 @@ class LoreScreenTest {
             }
             up()
         }
-        host.settle()
+        if (settles) host.settle()
     }
 
     private fun tap(text: String) {

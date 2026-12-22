@@ -86,13 +86,15 @@ internal fun LoreDeckPage(
     val latestActions by rememberUpdatedState(actions)
     val opening = rememberLoreOpening(deck.current.episodeId)
     val turn = remember(scope, haptics, opening) {
-        LoreTurn(scope, onCommitPoint = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { way ->
-            val card = latestDeck.current
+        LoreTurn(scope, onCommitPoint = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { way, page ->
+            val shown = latestDeck
+            val turns = way == LoreWay.Next || (!page.closes && shown.previous != null)
             when {
-                way == LoreWay.Next -> latestActions.onNext(card)
-                opening.isOpen(card.episodeId) -> opening.closeNow()
-                else -> latestActions.onBack(card)
+                way == LoreWay.Next -> latestActions.onNext(shown.current)
+                turns -> latestActions.onBack(shown.current)
+                else -> opening.closeNow()
             }
+            turns
         }
     }
     val palettes = rememberLorePalettes()
@@ -180,7 +182,7 @@ internal class LoreDeckStage(
     private val id = deck.current.episodeId
 
     /** Dragging an opened question down closes it instead of going back. */
-    private fun closing(): Boolean = turn.progressOf(id) < 0f && opening.isOpen(id)
+    private fun closing(): Boolean = turn.progressOf(id) < 0f && turn.closes
 
     /** How far the page has turned, either way and by swipe or button. */
     private fun turned(): Float = if (closing()) 0f else turn.progressOf(id)
@@ -323,6 +325,7 @@ private fun LoreTurnSize(view: LoreDeckView) {
             span = max(view.frame.side(view.textScale), SMALLEST_SPAN).dp.toPx(),
             commit = COMMIT.dp.toPx(),
             hasBack = view.deck.previous != null || view.isOpen,
+            closes = view.isOpen,
         )
     }
     view.stage.turn.update(page)
@@ -385,7 +388,7 @@ private fun LoreDeckShape(view: LoreDeckView, scroll: ScrollState, openedScroll:
             val seat = with(density) {
                 LoreOpenSeat(Offset((frame.width / 2f).dp.toPx(), view.openLayout.centreY.dp.toPx() - openedScroll.value), view.openLayout.side.dp.toPx())
             }
-            LoreFrameState(stage.swiped(), view.open(), seat, ring.value, scroll.value.toFloat(), scrollTop)
+            LoreFrameState(stage.swiped(), view.open(), seat, ring.value, current.scrolledBy(scroll), scrollTop)
         },
     )
     if (inside == null) return

@@ -123,6 +123,12 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
         settle()
     }
 
+    /** The player holds episode [id] in its queue, with nothing playing. */
+    fun queue(id: String) {
+        playerState.value = PlayerState(queue = listOf(Episode(id = id, title = "", description = "", audioUrl = "")))
+        settle()
+    }
+
     fun rootBounds(): DpRect = bounds(node(ROOT))
 
     fun node(tag: String): SemanticsNodeInteraction = fixture.compose.onNode(hasTestTag(tag))

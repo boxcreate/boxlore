@@ -68,7 +68,7 @@ src/main/res/values/strings.xml
 ## Dependencies
 
 - Project: `:core:designsystem`, `:core:catalog`, `:core:playback`, `:core:model`, `:core:network`, `:core:analytics`, `:core:ranking`, `:core:prefs`.
-- Libraries: Compose Material 3, Activity Compose (predictive Back), Navigation, lifecycle, Coil, AndroidX Palette, kotlinx serialization. Tests add `:core:testing`, JUnit 5, Turbine, coroutines-test, Robolectric and Compose UI test.
+- Libraries: Compose Material 3, Activity Compose (predictive Back), Navigation, lifecycle, Coil, AndroidX Graphics Shapes, kotlinx serialization. Tests add `:core:testing`, JUnit 5, Turbine, coroutines-test, Robolectric and Compose UI test.
 - No feature → feature edges. Analytics go through `:core:analytics` (`AnalyticsHelper`), never PostHog directly. See [`ARCHITECTURE.md`](../../ARCHITECTURE.md#dependency-direction).
 
 ## Threading / lifecycle

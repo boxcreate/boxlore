@@ -264,7 +264,7 @@ class LearnViewModel(
         )
     }
 
-    /** Adds [card] to the Lore history as queued. It stays on screen until the listener moves on. */
+    /** Adds [card] to the Lore history as queued, once its episode is. It stays on screen until the listener moves on. */
     fun queueCuriosity(card: LearnCuriosityCard) = historyStore.recordDismissal(card, LearnHistoryAction.QUEUE)
 
     /** Moves past [card] to the next question. One that was queued isn't counted as skipped. */
@@ -296,11 +296,12 @@ class LearnViewModel(
         if (left.size < LOAD_MORE_UNDER) fetchNextPage()
     }
 
+    /** The unseen cards of [page], or null when it couldn't be read. */
     private suspend fun fetchPageAndFilter(
         page: Int,
         currentStack: List<LearnCuriosityCard>
-    ): List<LearnCuriosityCard> {
-        val res = podcastRepository.getCuratedCuriosity(page = page, bypassCache = false) ?: return emptyList()
+    ): List<LearnCuriosityCard>? {
+        val res = podcastRepository.getCuratedCuriosity(page = page, bypassCache = false) ?: return null
         if (res.questionsStack.isEmpty()) {
             paging.onListEnded()
             return emptyList()
@@ -332,17 +333,18 @@ class LearnViewModel(
         if (answered) showCaughtUp() else _uiState.value = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
     }
 
-    /** Reads on until a page has unseen cards: the cards, and whether the last page asked for was answered. */
-    private suspend fun findMoreCuriosities(): Pair<List<LearnCuriosityCard>, Boolean> {
-        var page = paging.currentPage
-        var found = emptyList<LearnCuriosityCard>()
+    /**
+     * Reads on until a page has unseen cards; empty when none do. Null when a page couldn't be read:
+     * the next look starts from it again, so its cards are never skipped.
+     */
+    private suspend fun findMoreCuriosities(): List<LearnCuriosityCard>? {
+        var found: List<LearnCuriosityCard>? = emptyList()
         var attempts = 0
-        while (found.isEmpty() && !paging.isEndOfContent && attempts < MAX_PAGES_AHEAD) {
+        while (found?.isEmpty() == true && !paging.isEndOfContent && attempts < MAX_PAGES_AHEAD) {
             attempts++
-            page++
-            found = fetchPageAndFilter(page, (_uiState.value as? LearnUiState.Success)?.questionsStack.orEmpty())
+            found = fetchPageAndFilter(paging.currentPage + 1, (_uiState.value as? LearnUiState.Success)?.questionsStack.orEmpty())
         }
-        return found to (paging.isEndOfContent || paging.currentPage >= page)
+        return found
     }
 
     private fun fetchNextPage() {
@@ -352,8 +354,8 @@ class LearnViewModel(
         isLoadingMore = true
         fetchJob = viewModelScope.launch {
             try {
-                val (found, answered) = findMoreCuriosities()
-                if (found.isNotEmpty()) appendCuriositiesToSuccessState(found) else endEmptyDeck(answered)
+                val found = findMoreCuriosities()
+                if (found.isNullOrEmpty()) endEmptyDeck(answered = found != null) else appendCuriositiesToSuccessState(found)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -402,22 +404,27 @@ class LearnViewModel(
                     is InitialCuriosityDeckResult.Found -> showDeck(result)
                     is InitialCuriosityDeckResult.Exhausted,
                     is InitialCuriosityDeckResult.Capped -> showCaughtUp()
-                    is InitialCuriosityDeckResult.Failed -> {
-                        _uiState.value = when (current) {
-                            is LearnUiState.Success -> current.copy(isRefreshing = false)
-                            is LearnUiState.CaughtUp -> current.copy(isRefreshing = false)
-                            else -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
-                        }
-                    }
+                    is InitialCuriosityDeckResult.Failed -> endFailedRefresh()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                _uiState.value = when (current) {
-                    is LearnUiState.Success -> current.copy(isRefreshing = false)
-                    is LearnUiState.CaughtUp -> current.copy(isRefreshing = false)
-                    else -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
-                }
+                android.util.Log.e("LearnViewModel", "Failed to refresh", e)
+                endFailedRefresh()
             }
         }
+    }
+
+    /** Keeps the deck as it is now, not as it was when the refresh began: the listener may have moved on or back since. */
+    private fun endFailedRefresh() {
+        _uiState.update { state ->
+            when (state) {
+                is LearnUiState.Success -> state.copy(isRefreshing = false)
+                is LearnUiState.CaughtUp -> state.copy(isRefreshing = false)
+                else -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
+            }
+        }
+        endEmptyDeck(answered = false)
     }
 
     companion object {
