@@ -37,6 +37,7 @@ import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningHistoryRemoval
 import cx.aswin.boxlore.core.model.ListeningInsightSummary
 import cx.aswin.boxlore.core.model.ListeningPeriod
+import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
@@ -48,14 +49,12 @@ import cx.aswin.boxlore.feature.history.R as HistoryR
 import cx.aswin.boxlore.feature.history.TimelineUiState
 import cx.aswin.boxlore.feature.history.insights.INSIGHTS_LIST_TAG
 import cx.aswin.boxlore.feature.history.story.StoryCard
-import cx.aswin.boxlore.feature.history.story.StoryLogic
 import cx.aswin.boxlore.feature.history.story.StoryPlayer
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayContent
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayHandle
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayState
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,12 +89,12 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
         val port = boardFor(view)
         val vm = HistoryViewModel(port, zoneId = { ZoneId.systemDefault() }, now = { TODAY })
         fixture.prepare()
-        if (view == "story-hello-sequence") {
-            captureStorySequence(port)
+        if (view == "story-opening-sequence") {
+            captureStorySequence()
             return
         }
         if (view.startsWith("story-")) {
-            captureStory(port, StoryCard.valueOf(view.removePrefix("story-").uppercase()))
+            captureStory(StoryCard.valueOf(view.removePrefix("story-").uppercase()))
             return
         }
         if (view == "jump") {
@@ -224,25 +223,23 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
         return if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
     }
 
-    /** October's story opening on its first card, frame by frame across the first card's 8 seconds and the next card. */
-    private fun captureStorySequence(port: BoardHistory) {
-        val story = requireNotNull(port.story(YearMonth.of(2026, 10), LocalDate.of(2026, 11, 2)))
+    /** The story opening on its first card, frame by frame across the first card's 10 seconds and the next card. */
+    private fun captureStorySequence() {
         val open = mutableStateOf(false)
         fixture.setContent(foldSafeViewport = true) {
             BoxLoreTheme(darkTheme = fixture.configuration.dark, dynamicColor = false) {
-                if (open.value) StoryPlayer(story, StoryCard.HELLO, {}, {}, {}) else Box(Modifier.fillMaxSize())
+                if (open.value) StoryPlayer(StoryBoard.story, StoryCard.OPENING, {}, {}, {}) else Box(Modifier.fillMaxSize())
             }
         }
-        fixture.captureSequence("history-story-hello-sequence", frames = 12, stepMs = 1_000) { open.value = true }
+        fixture.captureSequence("history-story-opening-sequence", frames = 14, stepMs = 1_000) { open.value = true }
     }
 
-    /** October's story as it shows on Nov 2, at [card], once the card's entrance has settled (Echo at rest). */
-    private fun captureStory(port: BoardHistory, card: StoryCard) {
-        val story = requireNotNull(port.story(YearMonth.of(2026, 10), LocalDate.of(2026, 11, 2)))
+    /** The story at [card], once the card's entrance has settled and before it moves on (Echo at rest). */
+    private fun captureStory(card: StoryCard) {
         fixture.setContent(foldSafeViewport = true) {
-            BoxLoreTheme(darkTheme = fixture.configuration.dark, dynamicColor = false) { StoryPlayer(story, card, {}, {}, {}) }
+            BoxLoreTheme(darkTheme = fixture.configuration.dark, dynamicColor = false) { StoryPlayer(StoryBoard.story, card, {}, {}, {}) }
         }
-        repeat(40) {
+        repeat(75) {
             fixture.compose.mainClock.advanceTimeBy(100)
             Thread.sleep(20)
         }
@@ -264,7 +261,7 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
         private val AUDIT_VIEWS = listOf(
             "days", "shows", "jump", "empty", "empty-insights", "insights", "insights-early", "insights-mosaic", "insights-when", "insights-records",
             "timeline-menu", "history-menu", "snackbar", "loading-insights", "loading-timeline", "clear-dialog",
-            "story-hello", "story-records", "story-share", "story-type",
+            "story-opening", "story-changed", "story-binge", "story-share",
         )
 
         /** Views whose subject (a menu or a dialog) lives in its own window. */
@@ -281,7 +278,7 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
                 // Dark checks for the menus' and the red confirm's colours.
                 val dark = listOf("timeline-menu", "clear-dialog").flatMap { view -> listOf(412 to 915, 1_280 to 800).map { (width, height) -> arrayOf<Any>(view, PhoneGoldenConfiguration(width, height, true)) } }
                 return AUDIT_VIEWS.flatMap { view -> sizes.map { arrayOf<Any>(view, it) } } +
-                    sizes.filter { it.auditKey in SEQUENCE_SIZES }.map { arrayOf<Any>("story-hello-sequence", it) } + dark
+                    sizes.filter { it.auditKey in SEQUENCE_SIZES }.map { arrayOf<Any>("story-opening-sequence", it) } + dark
             }
             return listOf("days", "shows", "jump", "empty", "insights", "insights-early").flatMap { view ->
                 listOf(400 to (if (view == "insights") 3_600 else 1_640), 400 to 890, 1280 to 800, 840 to 1280).flatMap { (width, height) ->
@@ -290,7 +287,7 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
             } + STORY_CARDS.flatMap { view ->
                 // The story is its own full-screen frame: the boards' size, a tablet, and a wide fold-out.
                 listOf(400 to 890, 1280 to 800, 840 to 1280).map { (width, height) -> arrayOf<Any>(view, PhoneGoldenConfiguration(width, height, true)) }
-            } + listOf(arrayOf<Any>("story-type", PhoneGoldenConfiguration(400, 890, false)))
+            }
         }
     }
 }
@@ -327,10 +324,14 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
     /** True once Clear all reached the history: every list then answers empty. */
     private val cleared = MutableStateFlow(false)
 
-    /** September (12 h 15 min, 2 h 05 min less than October), August (mostly history) and July (mostly science). */
+    /**
+     * September (12 h 15 min, 2 h 05 min less than October), August (mostly history) and July (mostly science).
+     * September has a story: true crime took over from history, and Science Vs went quiet.
+     */
     private val earlierMonths: List<ListeningDayEpisode> =
         (1..29 step 2).flatMap { day -> SHOW_SPLIT.map { (podcastId, share) -> boardDay(LocalDate.of(2026, 9, day), podcastId, (49 * 60_000L * share).toLong()) } } +
             (3..30 step 3).map { day -> boardDay(LocalDate.of(2026, 8, day), "hc", 62 * 60_000L) } +
+            listOf(4, 8).map { day -> boardDay(LocalDate.of(2026, 8, day), "sci", 40 * 60_000L) } +
             (5..25 step 4).map { day -> boardDay(LocalDate.of(2026, 7, day), "sci", 70 * 60_000L) }
 
     /** Board A2's calendar, each day split like A4: Darknet Diaries first, then the other shows; evenings lead. */
@@ -353,9 +354,6 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
             ListeningPlayedShow("sci", "Science Vs", PhoneGoldenRule.ARTWORK_URL, "Science", 0L, 0L),
         )
 
-    /** A month's story from this history, as of [today]. */
-    fun story(month: YearMonth, today: LocalDate) = StoryLogic.build(month, history, listening, played, today, ZoneId.systemDefault())
-
     /** [value] now ([whenCleared] after Clear all), or never while the board is [loading]. */
     private fun <T> answer(value: T, whenCleared: T = value): Flow<T> = answerAsItStands(MutableStateFlow(value), whenCleared)
 
@@ -373,6 +371,8 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
     override fun observeFullHistoryTimeline(): Flow<List<ListeningHistoryItem>> = answerAsItStands(shownHistory, emptyList())
 
     override fun observeListeningByDay(): Flow<List<ListeningDayEpisode>> = answer(listening, emptyList())
+
+    override suspend fun playsOnDay(localDay: Long): List<ListeningPlay> = emptyList()
 
     override fun observePlayedShows(): Flow<List<ListeningPlayedShow>> = answer(played, emptyList())
 

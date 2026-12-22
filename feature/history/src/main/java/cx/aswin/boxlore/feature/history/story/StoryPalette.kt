@@ -12,37 +12,49 @@ import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import kotlin.math.abs
 
 /**
- * The monthly story's colours (boards A7–A12). They were drawn for boxlore's own theme; on another
+ * The monthly story's colours. They were drawn for boxlore's own theme; on another
  * theme each keeps its tone and moves to the theme's hue, with its colourfulness scaled to the theme's
  * (the primary family follows the theme's primary, the green family its tertiary). On boxlore's own
  * colours they are exactly the boards'.
  */
 @Immutable
 data class StoryPalette(
-    /** Hello and wrap-up cards. */
+    /** The opening card, and light text and shapes on dark cards. */
     val container: Color,
     val onContainer: Color,
-    /** The time card. */
+    /** The deepest purple: What changed and episode length. */
+    val dusk: Color,
     val vivid: Color,
-    /** The night listening-type card, and text on light bubbles. */
+    /** Text on light purple. */
     val deep: Color,
-    val blob: Color,
-    /** The records card. */
+    /** The entry card and the share card's surroundings. */
     val primary: Color,
     val onPrimary: Color,
+    /** The entry card's blob, and the button beside Share. */
     val podium: Color,
-    val shareBlob: Color,
-    val clockRing: Color,
-    val clockWedge: Color,
-    /** Text on the time card's white bubble. */
-    val onWhite: Color,
-    /** The top-show card. */
+    /** The shares of the month before, behind the one a card is about: three steps, brightest first. */
+    val bands: List<Color>,
+    /** The night card, from the first episode to the last. */
+    val ink: Color,
+    val nightFrom: Color,
+    val nightTo: Color,
+    val paper: Color,
+    val onInkQuiet: Color,
+    /** The show that went quiet. */
+    val pale: Color,
+    val paleBar: Color,
+    /** What you finish. */
     val green: Color,
     val onGreen: Color,
-    val greenBlob: Color,
+    val onGreenQuiet: Color,
+    val greenTrack: Color,
     val greenInk: Color,
-    val mint: Color,
-    /** Echo's accents where its own indigo would clash: deep purple on the time card, seafoam on green. */
+    /** Your week. */
+    val slate: Color,
+    val onSlate: Color,
+    val slateBar: Color,
+    val slateInk: Color,
+    /** Echo's accents where its own indigo would clash: deep purple on the vivid card, seafoam on green. */
     val echoDeep: Color,
     val echoSea: Color,
     /** Whether the theme is boxlore's own hue, so Echo keeps its indigo. */
@@ -63,21 +75,29 @@ data class StoryPalette(
             return StoryPalette(
                 container = p(0xFF3F347B),
                 onContainer = p(0xFFECE7FF),
+                dusk = p(0xFF21184F),
                 vivid = p(0xFF5145D8),
                 deep = p(0xFF261D58),
-                blob = p(0xFF4D4194),
                 primary = p(0xFF9C8CFF),
                 onPrimary = p(0xFF21164B),
                 podium = p(0xFFB3A7FF),
-                shareBlob = p(0xFFD6CEFF),
-                clockRing = p(0xFF6A5CC4),
-                clockWedge = p(0xFF544A99),
-                onWhite = p(0xFF3A2FB0),
+                bands = listOf(p(0xFF7566EE), p(0xFF4A3FA8), p(0xFF392F7C)),
+                ink = p(0xFF161A20),
+                nightFrom = p(0xFF2B2362),
+                nightTo = p(0xFFDDD6FF),
+                paper = p(0xFFF5F4EF),
+                onInkQuiet = p(0xFFC9C2EA),
+                pale = p(0xFFE5E0FF),
+                paleBar = p(0xFFB7ABF0),
                 green = t(0xFF274C41),
                 onGreen = t(0xFFD0EFE3),
-                greenBlob = t(0xFF33604F),
+                onGreenQuiet = t(0xFFB5DCCD),
+                greenTrack = t(0xFF3D6456),
                 greenInk = t(0xFF123C32),
-                mint = t(0xFF89C6B5),
+                slate = p(0xFF354258),
+                onSlate = p(0xFFE2E8F3),
+                slateBar = p(0xFF76859F),
+                slateInk = p(0xFF202D42),
                 echoDeep = p(0xFF2E2490),
                 echoSea = t(0xFF36B28F),
                 ownHue = primaryTurn.isOwnHue,

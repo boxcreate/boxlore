@@ -45,7 +45,6 @@ import cx.aswin.boxlore.feature.history.HistoryTab
 import cx.aswin.boxlore.feature.history.InsightsUiState
 import cx.aswin.boxlore.feature.history.insights.INSIGHTS_LIST_TAG
 import cx.aswin.boxlore.feature.history.insights.WHEN_STACKED_TAG
-import cx.aswin.boxlore.feature.history.story.STORY_ENTRY_TOTAL_TAG
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayContent
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayState
 import cx.aswin.boxlore.feature.history.timeline.PLAY_DISC_TAG
@@ -147,15 +146,10 @@ class HistoryControlsTest {
         }
     }
 
-    @Test fun `on a small phone with large text the story total stays on one line and the clock stacks`() {
+    @Test fun `on a small phone with large text the clock stacks`() {
         history.window.value = BoxloreTestWindows.PHONE_SMALL
         history.fontScale.value = 1.3f
         history.render(tab = HistoryTab.INSIGHTS)
-        val total = compose.onNodeWithTag(STORY_ENTRY_TOTAL_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val layout = mutableListOf<TextLayoutResult>()
-        total.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        assertEquals(1, layout.single().lineCount)
-        assertTrue(!layout.single().hasVisualOverflow)
         compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("when")
         compose.onNodeWithTag(WHEN_STACKED_TAG).assertExists()
 

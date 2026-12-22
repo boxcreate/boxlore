@@ -27,11 +27,14 @@ import cx.aswin.boxlore.core.designsystem.echo.EchoSaccadeMillis
 
 /**
  * Where Echo stands on a card, in the 400 × 890 story frame: the box the boards put its picture in
- * (left [x], top [y], [height] tall). [centerX], when set, centres Echo on it instead (the time card's
- * Echo stands on the biggest day's bar).
+ * (left [x], top [y], [height] tall). [centerX], when set, centres Echo on it instead; [right], when
+ * set, ends Echo there.
  */
 @Immutable
-internal data class StoryEchoBox(val x: Float, val y: Float, val height: Float, val centerX: Float? = null)
+internal data class StoryEchoBox(val x: Float, val y: Float, val height: Float, val centerX: Float? = null, val right: Float? = null) {
+    /** Echo stands on the card's right, so its bubble goes to its left. */
+    val onRight: Boolean get() = right != null
+}
 
 /** Echo's square frame on the story frame: left, top and side, in frame dp. */
 @Immutable
@@ -55,8 +58,6 @@ internal object StoryEchoStage {
     const val HOP = "story-hop"
     private const val HELLO = "story-hello"
 
-    /** Echo facing front, happy: on How you listened, where no outfit fits (`front-rest`). */
-    const val FRONT = "story-entry"
     private const val WAVE_CLIP = "wave"
     private const val HOP_CLIP = "hop"
 
@@ -88,7 +89,9 @@ internal object StoryEchoStage {
     private fun fill(reach: EchoReach, box: StoryEchoBox, pad: Float): StoryEchoSquare {
         val side = box.height / (reach.bottom - reach.top + 2 * pad)
         val top = box.y - (reach.top - pad) * side
-        val left = box.centerX?.let { it - (reach.left + reach.right) / 2f * side } ?: (box.x - (reach.left - pad) * side)
+        val left = box.centerX?.let { it - (reach.left + reach.right) / 2f * side }
+            ?: box.right?.let { it - (reach.right + pad) * side }
+            ?: (box.x - (reach.left - pad) * side)
         return StoryEchoSquare(left, top, side)
     }
 
@@ -119,33 +122,27 @@ internal object StoryEchoStage {
         return StoryEchoBounds(square.left + reach.left * square.side, square.left + reach.right * square.side)
     }
 
-    // The refreshed boards (S1–S7): Echo about 40% smaller, a sidekick beside the stats.
-    fun hello(palette: StoryPalette) = StoryEchoCast(HELLO, StoryEchoBox(14f, 676f, 184f), palette.echoOwn, EchoIdles.Hello)
+    /** Echo's place at the foot of every card. */
+    const val FOOT_TOP = 730f
+    const val FOOT_HEIGHT = 144f
+    private const val FOOT_LEFT = 18f
+    private const val FOOT_RIGHT = 384f
 
-    fun time(palette: StoryPalette, barCenterX: Float) =
-        StoryEchoCast(EchoOutfit.HOURGLASS.asset, StoryEchoBox(134f, 540f, 120f, centerX = barCenterX), palette.echoOnVivid, EchoIdles.Hourglass)
-
-    fun topShow(palette: StoryPalette, outfit: EchoOutfit) = StoryEchoCast(
+    /** Echo in [outfit] at the foot of a card, on its left or right. */
+    fun cast(outfit: EchoOutfit, onRight: Boolean, accents: EchoAccents) = StoryEchoCast(
         outfit.asset,
-        StoryEchoBox(226f, 682f, 186f),
-        palette.echoOnGreen,
+        StoryEchoBox(FOOT_LEFT, FOOT_TOP, FOOT_HEIGHT, right = if (onRight) FOOT_RIGHT else null),
+        accents,
         when (outfit) {
-            EchoOutfit.TRUE_CRIME -> EchoIdles.Detective
             EchoOutfit.HELLO -> EchoIdles.Hello
+            EchoOutfit.HOURGLASS -> EchoIdles.Hourglass
+            EchoOutfit.TROPHY -> EchoIdles.Trophy
+            EchoOutfit.CELEBRATE -> EchoIdles.Celebrate
+            EchoOutfit.NIGHT -> EchoIdles.Night
+            EchoOutfit.TRUE_CRIME -> EchoIdles.Detective
             else -> EchoIdles.Genre
         },
     )
-
-    /** On the light How you listened card Echo wears the deep ink, as the card's text does. */
-    fun how(palette: StoryPalette) = StoryEchoCast(FRONT, StoryEchoBox(236f, 690f, 176f), palette.echoOwn, EchoIdles.Hello)
-
-    fun type(palette: StoryPalette, outfit: EchoOutfit) =
-        StoryEchoCast(outfit.asset, StoryEchoBox(14f, 686f, 180f), palette.echoOwn, if (outfit == EchoOutfit.NIGHT) EchoIdles.Night else EchoIdles.Genre)
-
-    fun records(palette: StoryPalette) = StoryEchoCast(EchoOutfit.TROPHY.asset, StoryEchoBox(240f, 638f, 172f), palette.echoOwn, EchoIdles.Trophy)
-
-    /** On the share card's lower right, so the shared picture has him in it. */
-    fun share(palette: StoryPalette) = StoryEchoCast(EchoOutfit.CELEBRATE.asset, StoryEchoBox(212f, 384f, 150f), palette.echoOwn, EchoIdles.Celebrate)
 }
 
 /**

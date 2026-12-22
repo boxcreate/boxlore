@@ -1,82 +1,220 @@
 package cx.aswin.boxlore.feature.history.story
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import cx.aswin.boxlore.core.catalog.genreLabelRes
 import cx.aswin.boxlore.feature.history.R
 import cx.aswin.boxlore.feature.history.insights.DayPart
 import cx.aswin.boxlore.feature.history.insights.InsightsWording
-import cx.aswin.boxlore.feature.history.insights.ListeningType
-import cx.aswin.boxlore.feature.history.insights.perDayText
+import cx.aswin.boxlore.feature.history.timeline.currentLocale
 import cx.aswin.boxlore.feature.history.timeline.durationText
-import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.pow
-import kotlin.math.roundToLong
+import kotlin.math.roundToInt
 
-/** The story's words: month and weekday names, the time card's count-up and lines, Echo's lines. */
+private const val HOUR_MS = 3_600_000L
+
+/** From this much listening, hours are rounded to whole ones; less than that also shows minutes. */
+private const val WHOLE_HOURS_FROM_MS = 5 * HOUR_MS
+
+/** The story's words: month names, rounded hours, and each pattern's headline, teaser and share line. */
 internal object StoryText {
-    /** "October", as a title. */
-    fun monthTitle(month: YearMonth, locale: Locale): String = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-
     /** "October", inside a sentence. */
     fun monthName(month: YearMonth, locale: Locale): String = month.month.getDisplayName(TextStyle.FULL, locale)
 
-    fun weekday(day: DayOfWeek, locale: Locale): String = day.getDisplayName(TextStyle.FULL, locale)
+    /** "October", on its own. */
+    fun monthTitle(month: YearMonth, locale: Locale): String =
+        month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 
-    /** The time card's total in whole minutes, counting up over 1.1s as the card opens (cubic ease out). */
-    fun countUp(totalMs: Long, clock: StoryClock): Long = countUp(totalMs / 60_000L, clock, delay = 0)
+    /** "Oct", under a bar. */
+    fun monthShort(month: YearMonth, locale: Locale): String =
+        month.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 
-    /** [value] counting up from 0 over 1.1s after [delay] (cubic ease out); the value itself with motion off. */
-    fun countUp(value: Long, clock: StoryClock, delay: Int): Long {
-        if (clock.motionOff) return value
-        val p = clock.linear(delay, StoryMotion.COUNT_UP_MS)
-        return (value * (1.0 - (1.0 - p).pow(3))).roundToLong()
-    }
+    fun hours(ms: Long): Int = (ms.toDouble() / HOUR_MS).roundToInt()
 
-    /** "About 29 minutes a day, and 2 h 05 min more than September." */
+    /**
+     * The hours between two amounts, as a card showing both rounded would have them: 31 h and 17 h are
+     * 14 apart. An amount under an hour shows in minutes, so the real difference is rounded then.
+     */
+    fun hoursApart(a: Long, b: Long): Int = if (minOf(a, b) < HOUR_MS) hours(abs(a - b)) else abs(hours(a) - hours(b))
+
+    /** The whole hours a longer amount is told in; null for a shorter one, which is told with its minutes. */
+    fun wholeHours(ms: Long): Int? = if (ms >= WHOLE_HOURS_FROM_MS) hours(ms) else null
+
+    /** A genre inside a sentence: in lower case ("true crime"), except abbreviations and in German, whose nouns keep their capital. */
+    fun genreInside(genre: String, locale: Locale): String =
+        if (locale.language == "de") genre else genre.split(' ').joinToString(" ") { word -> if (word.length > 1 && word == word.uppercase(locale)) word else word.lowercase(locale) }
+
+    /** [genre] as the app shows it in the listener's language; a genre without a translation keeps its own name. */
     @Composable
-    fun timeLine(story: MonthStory, locale: Locale): String {
-        val perDay = perDayText(story.perDayAverageMs)
-        val previous = story.previousMonthMs ?: return stringResource(R.string.history_story_time_only, perDay)
-        val delta = story.totalMs - previous
-        if (abs(delta) < 60_000L) return stringResource(R.string.history_story_time_only, perDay)
-        val before = monthName(story.month.minusMonths(1), locale)
-        val id = if (delta > 0) R.string.history_story_time_more else R.string.history_story_time_less
-        return stringResource(id, perDay, durationText(abs(delta)), before)
-    }
+    fun genre(genre: String): String = genreLabelRes(genre)?.let { stringResource(it) } ?: genre
 
-    /** "at night": where the type card's leading share of the listening fell. */
+    /** "31 h", or "37 min" under an hour; none at all is "0 h". */
     @Composable
-    fun partPhrase(part: DayPart?): String = stringResource(
-        when (part) {
-            DayPart.MORNING -> R.string.history_story_type_morning
-            DayPart.AFTERNOON -> R.string.history_story_type_afternoon
-            DayPart.NIGHT -> R.string.history_story_type_night
-            DayPart.EVENING, null -> R.string.history_story_type_evening
-        },
-    )
+    fun hoursShort(ms: Long): String = if (ms in 1 until HOUR_MS) durationText(ms) else stringResource(R.string.history_story_hours, hours(ms))
 
-    /** "46% of your listening was in the evening, and you finished about 3 in 4 episodes you started." */
+    /** "14 of your 26 hours." for longer totals, "1 h 10 min of your 2 h 05 min" for shorter ones or when both would round to the same: the two amounts to fill in. */
     @Composable
-    fun typeLine(type: ListeningType): String {
-        val part = stringResource(
-            when (type.topPart) {
-                DayPart.MORNING -> R.string.history_story_type_morning
-                DayPart.AFTERNOON -> R.string.history_story_type_afternoon
-                DayPart.NIGHT -> R.string.history_story_type_night
-                DayPart.EVENING, null -> R.string.history_story_type_evening
-            },
-        )
-        val share = InsightsWording.percent(type.topPartShare)
-        val rate = type.finishRate ?: return stringResource(R.string.history_story_type_only, share, part)
-        if (rate >= InsightsWording.ALMOST_ALL_FROM) return stringResource(R.string.history_story_type_finish_all, share, part)
-        if (rate <= 0f) return stringResource(R.string.history_story_type_finish_none, share, part)
-        if (rate < InsightsWording.FEW_BELOW) return stringResource(R.string.history_story_type_finish_few, share, part)
-        val (finished, of) = InsightsWording.nearestFraction(rate)
-        return pluralStringResource(R.plurals.history_story_type_finish, of, share, part, finished, of)
+    fun ofTotal(ms: Long, totalMs: Long): Pair<String, String> =
+        if (totalMs >= WHOLE_HOURS_FROM_MS && hours(ms) < hours(totalMs)) hours(ms).toString() to hoursLong(totalMs) else durationText(ms) to durationText(totalMs)
+
+    /** "47 hours" for longer amounts, "1 h 10 min" for shorter ones. */
+    @Composable
+    fun roughly(ms: Long): String = wholeHours(ms)?.let { hoursText(it) } ?: durationText(ms)
+
+    /** The difference between two amounts, in the same hours as a headline naming it. */
+    @Composable
+    fun roughlyApart(a: Long, b: Long): String = if (wholeHours(abs(a - b)) != null) hoursText(hoursApart(a, b)) else durationText(abs(a - b))
+
+    /** "47 hours", or "50 min" under an hour. */
+    @Composable
+    fun hoursLong(ms: Long): String = if (ms < HOUR_MS) durationText(ms) else hoursText(hours(ms))
+
+    @Composable
+    private fun hoursText(hours: Int): String = pluralStringResource(R.plurals.history_story_hours_long, hours, hours)
+}
+
+/** The group's name on a card: its genre, its show or "Everything else". */
+@Composable
+internal fun ChangeGroup.label(): String = when {
+    name == null -> stringResource(R.string.history_story_changed_rest)
+    isGenre -> StoryText.genre(name)
+    else -> name
+}
+
+/** A pattern in one line, for the opening card and the entry card. */
+@Composable
+internal fun StoryInsight.teaser(month: YearMonth, clock: @Composable (Long) -> String): String = when (this) {
+    is StoryInsight.Changed -> changedTeaser(month)
+    is StoryInsight.OneShow -> stringResource(R.string.history_story_tease_one_show)
+    is StoryInsight.Finishes -> stringResource(finishesTeaser(finishers.size))
+    is StoryInsight.Binge -> times?.takeIf { it.oneTap }?.let { stringResource(R.string.history_story_tease_one_tap, clock(it.endedAt)) }
+        ?: pluralStringResource(R.plurals.history_story_tease_binge, episodes.size, episodes.size)
+    is StoryInsight.DayParts -> stringResource(R.string.history_story_tease_parts)
+    is StoryInsight.Week -> stringResource(if (weekend) R.string.history_story_tease_weekend else R.string.history_story_tease_weekday)
+    is StoryInsight.Length -> stringResource(R.string.history_story_tease_length)
+    is StoryInsight.WentQuiet -> stringResource(R.string.history_story_tease_quiet)
+}
+
+@Composable
+private fun StoryInsight.Changed.changedTeaser(month: YearMonth): String {
+    val before = StoryText.monthName(month.minusMonths(1), currentLocale())
+    return when (kind) {
+        ChangeKind.TOOK_OVER -> pluralStringResource(R.plurals.history_story_tease_took, lostHours(), lostHours(), StoryText.genreInside(lost?.label().orEmpty(), currentLocale()))
+        ChangeKind.ADDED -> pluralStringResource(R.plurals.history_story_tease_added, gainedHours(), gainedHours())
+        ChangeKind.MORE -> pluralStringResource(R.plurals.history_story_tease_more, totalHoursApart(), totalHoursApart(), before)
+        ChangeKind.LESS -> pluralStringResource(R.plurals.history_story_tease_less, totalHoursApart(), totalHoursApart(), before)
     }
 }
+
+@StringRes
+private fun finishesTeaser(shows: Int): Int = when (shows) {
+    1 -> R.string.history_story_tease_finish_one
+    2 -> R.string.history_story_tease_finish_two
+    else -> R.string.history_story_tease_finish_three
+}
+
+/** The hours the card's group gained, the hours the other lost, and the hours between the two months. */
+internal fun StoryInsight.Changed.gainedHours(): Int = StoryText.hoursApart(main.ms, main.previousMs)
+
+internal fun StoryInsight.Changed.lostHours(): Int = lost?.let { StoryText.hoursApart(it.ms, it.previousMs) } ?: 0
+
+internal fun StoryInsight.Changed.totalHoursApart(): Int = StoryText.hoursApart(totalMs, previousMs)
+
+/** A pattern's headline: one sentence, or two that come one after the other. */
+@Composable
+internal fun StoryInsight.headline(month: YearMonth): List<AnnotatedString> = when (this) {
+    is StoryInsight.Changed -> changedHeadline(month)
+    is StoryInsight.OneShow -> listOf(stringResource(R.string.history_story_one_headline, StoryNames.mark(top.name)))
+    is StoryInsight.Finishes -> listOf(finishesHeadline())
+    is StoryInsight.Binge -> bingeHeadline()
+    is StoryInsight.DayParts -> listOf(first, second).map { stringResource(partLine(it.part), StoryNames.mark(it.show.name)) }
+    is StoryInsight.Week -> listOf(stringResource(if (weekend) R.string.history_story_week_weekend else R.string.history_story_week_weekday))
+    is StoryInsight.Length -> listOf(stringResource(lengthHeadline()))
+    is StoryInsight.WentQuiet -> listOf(stringResource(if (resume != null && !backSince) R.string.history_story_quiet_hanging else R.string.history_story_quiet_plain, StoryNames.mark(show.name)))
+}.map(StoryNames::read)
+
+@Composable
+private fun StoryInsight.Finishes.finishesHeadline(): String = when (perfect.size) {
+    0 -> stringResource(R.string.history_story_fin_most, StoryNames.mark(finishers.first().show.name))
+    1 -> stringResource(R.string.history_story_fin_one, StoryNames.mark(perfect.first().show.name))
+    2 -> stringResource(R.string.history_story_fin_two)
+    else -> stringResource(R.string.history_story_fin_three)
+}
+
+@Composable
+private fun StoryInsight.Binge.bingeHeadline(): List<String> {
+    if (times?.oneTap == true) return listOf(stringResource(R.string.history_story_binge_once), stringResource(R.string.history_story_binge_rest, StoryNames.mark(show.name)))
+    val count = if (times?.inOneGo == true) R.plurals.history_story_binge_row else R.plurals.history_story_binge_day
+    return listOf(pluralStringResource(count, episodes.size, episodes.size), stringResource(R.string.history_story_binge_from, StoryNames.mark(show.name)))
+}
+
+@StringRes
+private fun StoryInsight.Length.lengthHeadline(): Int {
+    val toTheEnd = StoryInsight.rate(winners) >= TO_THE_END
+    return when {
+        shortWins && toTheEnd -> R.string.history_story_length_short_end
+        shortWins -> R.string.history_story_length_short_more
+        toTheEnd -> R.string.history_story_length_long_end
+        else -> R.string.history_story_length_long_more
+    }
+}
+
+/** From this share finished, a listener stays to the end. */
+private const val TO_THE_END = 0.8f
+
+/** A group has to move by this much to be named as what moved the month. */
+private const val NAMED_FROM_MS = 30 * 60_000L
+
+@Composable
+private fun StoryInsight.Changed.changedHeadline(month: YearMonth): List<String> {
+    val name = main.nameInSentence()
+    return when (kind) {
+        ChangeKind.TOOK_OVER -> listOf(
+            pluralStringResource(R.plurals.history_story_changed_lost, lostHours(), lostHours(), lost?.nameInSentence().orEmpty()),
+            pluralStringResource(R.plurals.history_story_changed_found, gainedHours(), gainedHours(), name),
+        )
+        ChangeKind.ADDED -> listOf(
+            pluralStringResource(R.plurals.history_story_changed_added, gainedHours(), gainedHours(), name),
+            stringResource(R.string.history_story_changed_share, InsightsWording.percent(main.ms.toFloat() / totalMs)),
+        )
+        ChangeKind.MORE, ChangeKind.LESS -> {
+            val difference = changedTeaser(month)
+            when {
+                !mainMovedMost -> listOf(difference)
+                kind == ChangeKind.MORE && main.gainedMs >= NAMED_FROM_MS -> listOf("$difference.", stringResource(R.string.history_story_changed_most, name))
+                kind == ChangeKind.LESS && main.gainedMs <= -NAMED_FROM_MS -> listOf("$difference.", stringResource(R.string.history_story_changed_least, name))
+                else -> listOf(difference)
+            }
+        }
+    }
+}
+
+private fun partLine(part: DayPart): Int = when (part) {
+    DayPart.MORNING -> R.string.history_story_parts_morning
+    DayPart.AFTERNOON -> R.string.history_story_parts_afternoon
+    DayPart.EVENING -> R.string.history_story_parts_evening
+    DayPart.NIGHT -> R.string.history_story_parts_night
+}
+
+/** "turned to fiction": what the month did, after "My December" on the share card. */
+@Composable
+internal fun StoryInsight.shareLine(): AnnotatedString = when (this) {
+    is StoryInsight.Changed -> when (kind) {
+        ChangeKind.TOOK_OVER, ChangeKind.ADDED -> stringResource(R.string.history_story_share_genre, StoryNames.mark(StoryText.genreInside(main.label(), currentLocale())))
+        ChangeKind.MORE -> stringResource(R.string.history_story_share_more)
+        ChangeKind.LESS -> stringResource(R.string.history_story_share_less)
+    }
+    is StoryInsight.OneShow -> stringResource(R.string.history_story_share_one, StoryNames.mark(top.name))
+    is StoryInsight.Finishes -> stringResource(R.string.history_story_share_finish)
+    is StoryInsight.Binge -> pluralStringResource(R.plurals.history_story_share_binge, episodes.size, episodes.size)
+    is StoryInsight.DayParts -> stringResource(R.string.history_story_share_parts)
+    is StoryInsight.Week -> stringResource(if (weekend) R.string.history_story_share_weekend else R.string.history_story_share_weekday)
+    is StoryInsight.Length -> stringResource(if (shortWins) R.string.history_story_share_short else R.string.history_story_share_long)
+    is StoryInsight.WentQuiet -> stringResource(R.string.history_story_quiet_plain, StoryNames.mark(show.name))
+}.let(StoryNames::read)

@@ -5,6 +5,7 @@ import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningHistoryRemoval
 import cx.aswin.boxlore.core.model.ListeningInsightSummary
 import cx.aswin.boxlore.core.model.ListeningPeriod
+import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
 import kotlinx.coroutines.flow.Flow
 
@@ -24,6 +25,12 @@ interface ListeningHistoryPort {
 
     /** Timed listening per local day and episode, from every phone ([ListeningDayEpisode]). */
     fun observeListeningByDay(): Flow<List<ListeningDayEpisode>>
+
+    /**
+     * The plays of one local day (an epoch day), earliest first, with their clock times. Listening
+     * known only as a daily total (another phone's, or older than the kept sessions) isn't in it.
+     */
+    suspend fun playsOnDay(localDay: Long): List<ListeningPlay>
 
     /** Every show the listener played, with its genre when known ([ListeningPlayedShow]). */
     fun observePlayedShows(): Flow<List<ListeningPlayedShow>>
