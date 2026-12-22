@@ -210,7 +210,9 @@ class AdaptiveLayoutHelpersTest {
         val dialog = ShadowDialog.getLatestDialog()
         fun slides() = ShadowDialog.getLatestDialog().window!!.attributes.windowAnimations == R.style.BoxloreSlideUpWindow
         assertTrue(slides())
-        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) { step ->
+        // A tablet and back, then either side of the 600dp width and 480dp height gates.
+        val gates = listOf(599f to 900f, 600f to 900f, 599f to 900f, 900f to 479f, 900f to 480f, 900f to 479f).map { (width, height) -> BoxloreWindowLayout(width, height) }
+        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE, *gates.toTypedArray()) { step ->
             assertSame(dialog, ShadowDialog.getLatestDialog())
             assertEquals("$step", !step.usesTabletLayout, slides())
         }
