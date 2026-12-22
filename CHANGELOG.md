@@ -17,11 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Listen, Pause, Previous and Next animate as one connected row and answer taps before the player does. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Home's Brief card stays after the edition is finished, until it is hidden. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - The Brief has its own dark-theme colours, and its edition menu, sheets and the navigation bar under its page match it. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Monthly story: `StoryPatterns` replaces the fixed cards with up to five patterns found in the month's listening, and months with fewer than two have no story ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Monthly story share picture leads with the show's cover and exports without transparent corners ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
 - The mini player no longer covers the welcome screen's buttons. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - The Brief page's seek bar no longer moves another episode that is playing. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Pause during the Brief's start is no longer lost. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Monthly story entry card and earlier-story tiles no longer cut the month's name on 360dp phones, in all five languages ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
 
