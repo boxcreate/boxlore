@@ -291,7 +291,7 @@ fun PodcastInfoScreen(
     var showArchived by rememberSaveable(podcastId) { mutableStateOf(false) }
     // An Undo still on offer, saved so a fold that recreates the page offers it again.
     val pendingUndo = rememberPendingUndo(podcastId)
-    val archiveSelection = rememberSelectionArchive(viewModel, snackbarHostState, pendingUndo)
+    val archiveSelection = rememberArchiveWithUndo(viewModel::setEpisodesArchived, snackbarHostState, pendingUndo)
 
     // Wide tablet panes keep text and controls in a centred column; side system buttons and a
     // camera cutout keep their own room on top of that.

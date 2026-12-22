@@ -29,8 +29,10 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,8 +57,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding
+import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
 import cx.aswin.boxlore.core.designsystem.components.RemoveDownloadConfirmationDialog
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreCardFamily
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreMiniPlayerVisible
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
@@ -73,6 +78,10 @@ import cx.aswin.boxlore.feature.info.logic.episodeHeroArtSizeDp
 import cx.aswin.boxlore.feature.info.logic.episodeHeroForm
 import cx.aswin.boxlore.feature.info.logic.hingeCrossesPage
 
+/**
+ * An episode's page. [bottomContentPadding] is the bar's height, with the mini player's while it shows. It has
+ * no default: a caller that left it out would open the page's messages under the mini player.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EpisodeInfoScreen(
@@ -89,10 +98,10 @@ fun EpisodeInfoScreen(
     onPodcastClick: (String) -> Unit,
     onEpisodeClick: (cx.aswin.boxlore.core.model.Episode) -> Unit,
     onPlay: () -> Unit,
+    bottomContentPadding: Dp,
     entryPointContext: android.os.Bundle? = null,
     showMarkPlayedTip: Boolean = false,
     onMarkPlayedTipDismissed: () -> Unit = {},
-    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     TrackScreenView("episode_detail", episodeId, send = {}) // episode_detail_viewed goes out once the episode loads
@@ -106,6 +115,9 @@ fun EpisodeInfoScreen(
     val likedEpisodeIds by viewModel.likedEpisodeIds.collectAsState()
     val completedEpisodeIds by viewModel.completedEpisodeIds.collectAsState()
     val archivedEpisodeIds by viewModel.archivedEpisodeIds.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val pendingUndo = rememberPendingUndo(episodeId)
+    val archiveWithUndo = rememberArchiveWithUndo(viewModel::setEpisodesArchived, snackbarHostState, pendingUndo)
     val queuedEpisodeIds by viewModel.queuedEpisodeIds.collectAsState()
     val listState = rememberLazyListState()
     val isMoreFromScrolling by remember {
@@ -278,6 +290,9 @@ fun EpisodeInfoScreen(
                 is EpisodeInfoUiState.NotFound ->
                     cx.aswin.boxlore.feature.info.components.EpisodeLinkStatus(false, state.podcastId, onPodcastClick, onBack, modifier)
                 is EpisodeInfoUiState.Success -> {
+                    RestorePendingUndo(pendingUndo, snackbarHostState) { undo ->
+                        if (state.episode.id in undo.ids) viewModel.setEpisodesArchived(listOf(state.episode), archive = undo.kind == UndoKind.Unarchive, undo = true)
+                    }
                     Box(modifier = modifier.fillMaxSize()) {
                         cx.aswin.boxlore.feature.info.components.InfoArtworkBackground(
                             imageUrl = state.episode.imageUrl,
@@ -294,7 +309,7 @@ fun EpisodeInfoScreen(
                             boxloreHorizontalSafeContentPadding(
                                 PaddingValues(
                                     top = collapsedHeaderHeight + 16.dp,
-                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + bottomContentPadding + 160.dp, // Extra for miniplayer
+                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + maxOf(160.dp, bottomContentPadding + 16.dp),
                                 ),
                             ),
                             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -335,6 +350,7 @@ fun EpisodeInfoScreen(
                                         isArchived = state.episode.id in archivedEpisodeIds,
                                     ),
                                     onToggleCompletion = viewModel::onToggleCompletion,
+                                    onToggleArchive = { archive -> archiveWithUndo(listOf(state.episode), archive) },
                                     modifier = heroEdges,
                                     onMarkPlayedTipDismissed = onMarkPlayedTipDismissed,
                                     form = heroForm,
@@ -422,6 +438,11 @@ fun EpisodeInfoScreen(
                             onShown = { watchMessage = null },
                             modifier = Modifier.padding(top = collapsedHeaderHeight + 8.dp),
                         )
+                    }
+                    // The phone shell doesn't report its mini player, so the page does, as the show page does.
+                    val isMiniPlayerVisible = bottomContentPadding > appBottomChromeContentPadding(isMiniPlayerVisible = false)
+                    CompositionLocalProvider(LocalBoxloreMiniPlayerVisible provides (LocalBoxloreMiniPlayerVisible.current || isMiniPlayerVisible)) {
+                        BoxloreSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
                     }
                 }
             }

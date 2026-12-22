@@ -65,19 +65,21 @@ internal class EpisodeArchiver(
 }
 
 /**
- * The show page's Archive / Unarchive for a selection: applies it, then shows how many episodes it
- * changed with Undo, which puts exactly those back.
+ * Archive / Unarchive with its message, for the show page's selection and the episode page's button:
+ * applies it, then shows how many episodes it changed with Undo, which puts exactly those back.
+ *
+ * @param setArchived the page's [EpisodeArchiver.setArchived]
  */
 @Composable
-internal fun rememberSelectionArchive(
-    viewModel: PodcastInfoViewModel,
+internal fun rememberArchiveWithUndo(
+    setArchived: (episodes: List<Episode>, archive: Boolean, undo: Boolean) -> List<Episode>,
     snackbarHostState: SnackbarHostState,
     pendingUndo: MutableState<PendingUndo?> = remember { mutableStateOf(null) },
 ): (List<Episode>, Boolean) -> Unit {
     val scope = rememberCoroutineScope()
     val resources = LocalContext.current.resources
     return { selected, archive ->
-        val changed = viewModel.setEpisodesArchived(selected, archive)
+        val changed = setArchived(selected, archive, false)
         if (changed.isNotEmpty()) {
             val message = resources.getQuantityString(
                 if (archive) R.plurals.episode_archive_done else R.plurals.episode_unarchive_done,
@@ -87,7 +89,7 @@ internal fun rememberSelectionArchive(
             val kind = if (archive) UndoKind.Archive else UndoKind.Unarchive
             val undo = PendingUndo(kind, changed.map(Episode::id), undoClockMs() + PendingUndo.durationMs(kind))
             scope.offerUndo(snackbarHostState, pendingUndo, undo, message, resources.getString(R.string.episode_archive_undo), SnackbarDuration.Short) {
-                viewModel.setEpisodesArchived(changed, !archive, undo = true)
+                setArchived(changed, !archive, true)
             }
         }
     }

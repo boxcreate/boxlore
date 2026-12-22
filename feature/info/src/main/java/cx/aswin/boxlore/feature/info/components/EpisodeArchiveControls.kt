@@ -12,7 +12,7 @@ import cx.aswin.boxlore.core.designsystem.theme.ExpressiveShapes
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.feature.info.R
 
-/** Marks an archived episode: its row when Show archived or a search lists it, and its episode page. */
+/** Marks an archived episode's row when Show archived or a search lists it. */
 @Composable
 internal fun EpisodeArchivedPill(modifier: Modifier = Modifier) {
     Surface(

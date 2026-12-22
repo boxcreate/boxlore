@@ -159,8 +159,12 @@ class EpisodeInfoViewModel(
             playbackRepository.setEpisodesDismissed(episodes, show.id, show.title, show.imageUrl, archive)
         }
 
-    /** Archived episodes, under any of their IDs: the page marks its episode when it is one. */
+    /** Archived episodes, under any of their IDs: the page's Archive button is on when its episode is one. */
     val archivedEpisodeIds: StateFlow<Set<String>> = archiver.archivedIds
+
+    /** Archives [episodes] or brings them back; returns the ones it changed, for Undo ([EpisodeArchiver.setArchived]). */
+    fun setEpisodesArchived(episodes: List<Episode>, archive: Boolean, undo: Boolean = false): List<Episode> =
+        archiver.setArchived(episodes, archive, undo)
 
     private val _showRemoveDownloadDialog = MutableStateFlow(false)
     val showRemoveDownloadDialog: StateFlow<Boolean> = _showRemoveDownloadDialog.asStateFlow()

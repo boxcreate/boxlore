@@ -57,6 +57,13 @@ internal fun visibleLatestPodcasts(
     podcastsWithLatest
 }
 
+/**
+ * The number on the New Episodes tab: latest episodes still to hear. Played, swiped to played and
+ * archived ones never count, even while Hide played is off and the list still shows the played ones.
+ */
+internal fun newEpisodesBadgeCount(podcasts: List<Podcast>, dismissedIds: Set<String>, pendingPlayedIds: Set<String>): Int =
+    visibleLatestPodcasts(latestWithoutArchived(podcasts, dismissedIds), hideCompleted = true, pendingPlayedIds).size
+
 /** True once the list no longer shows [episodeId] as unplayed, so a held swipe can let go. */
 internal fun isLatestShownPlayed(podcasts: List<Podcast>, episodeId: String): Boolean =
     podcasts.none { it.latestEpisode?.id == episodeId && it.episodeStatus != EpisodeStatus.COMPLETED }
