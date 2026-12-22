@@ -63,7 +63,10 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
-New features and improvements for the next release are currently in development.
+<b>🐛 Fixed:</b>
+<ul align="left">
+<li>When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.</li>
+</ul>
 <!-- release-upcoming:end -->
 
 

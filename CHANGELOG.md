@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
+### Fixed
+- Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
 
 ### Added
