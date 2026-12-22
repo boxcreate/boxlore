@@ -63,8 +63,19 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+<b>✨ Highlights:</b>
+<ul align="left">
+<li>The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.</li>
+</ul>
+<b>⚡ Improved:</b>
+<ul align="left">
+<li>Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.</li>
+<li>The Brief stays on Home after you finish it, so you can play it again.</li>
+</ul>
 <b>🐛 Fixed:</b>
 <ul align="left">
+<li>Moving the Brief page's progress bar no longer skips around in another episode that's playing.</li>
+<li>The mini player no longer covers the buttons on the welcome screen.</li>
 <li>When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.</li>
 </ul>
 <!-- release-upcoming:end -->

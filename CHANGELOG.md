@@ -9,9 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Story line on Home's Brief card: play from a story, previous and next story, heard progress and the full list (`BriefingCardStories`, `HomeBriefPlace`). ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Shared Brief components in `:core:designsystem`: `BriefingHead`, `BriefingPlayControls`, `BriefingStoryBadge`, `BriefingTimeline`, `BriefingProgress` and `rememberBriefingPlayIntent`. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 ### Changed
+- Redesigned the Home Brief card and the Brief page around each edition's colour, an arched cover and one story line; the page's story pager is gone. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Listen, Pause, Previous and Next animate as one connected row and answer taps before the player does. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Home's Brief card stays after the edition is finished, until it is hidden. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- The Brief has its own dark-theme colours, and its edition menu, sheets and the navigation bar under its page match it. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
+- The mini player no longer covers the welcome screen's buttons. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- The Brief page's seek bar no longer moves another episode that is playing. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Pause during the Brief's start is no longer lost. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
 
