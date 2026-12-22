@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
@@ -179,9 +180,10 @@ class LoreScreenTest {
         host.described(R.string.lore_action_add_to_queue).performClick()
         host.settle()
         assertEquals(listOf("episode-0"), host.queuedEpisodes)
-        assertEquals("the app may still be asking about the queue already there", 0, host.calls("queueCuriosity"))
+        assertEquals(1, host.calls("askToQueue"))
+        assertEquals("the app may still be asking about the queue already there", emptySet<String>(), host.heldByPlayer())
         host.queue("episode-0")
-        assertEquals(1, host.calls("queueCuriosity"))
+        assertEquals(setOf("episode-0"), host.heldByPlayer())
         host.described(R.string.lore_history_queued).assertIsNotEnabled()
         host.assertQuestion(0)
 
@@ -219,6 +221,32 @@ class LoreScreenTest {
         }
         assertEquals("no window change turned the page", 1, host.calls("nextCuriosity"))
         assertEquals(0, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `reading positions survive windows that have no use for them`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { LONG_QUESTION }, explanation = "A long hint of the answer. ".repeat(80)))
+        host.render()
+
+        // A question set on the page, by way of a window where it fits in its shape.
+        host.fontScale.floatValue = 2f
+        host.moveTo(SPLIT_HALF)
+        val question = scrollDown()
+        host.fontScale.floatValue = 1f
+        host.moveTo(PHONE)
+        host.fontScale.floatValue = 2f
+        host.moveTo(SPLIT_HALF)
+        assertEquals(question, scrolling().position, 0.5f)
+
+        // The details beside the shape, by way of windows with no room or too little for them.
+        host.fontScale.floatValue = 1f
+        host.moveTo(TABLET)
+        val beside = scrollDown()
+        for (window in listOf(PHONE, PHONE_LAND)) {
+            host.moveTo(window)
+            host.moveTo(TABLET)
+            assertEquals("by way of $window", beside, scrolling().position, 0.5f)
+        }
     }
 
     @Test
@@ -291,6 +319,20 @@ class LoreScreenTest {
         }
         if (settles) host.settle()
     }
+
+    /** Scrolls the one thing on the page that can, and says how far it went. */
+    private fun scrollDown(): Float {
+        val node = scrolling()
+        fixture.compose.runOnUiThread { node.config[SemanticsActions.ScrollBy].action?.invoke(0f, 40f) }
+        host.settle()
+        return scrolling().position.also { assertTrue("scrolled to $it", it > 0f) }
+    }
+
+    private fun scrolling(): SemanticsNode =
+        fixture.compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
+            .single { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f }
+
+    private val SemanticsNode.position: Float get() = config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun tap(text: String) {
         val node = fixture.compose.onNodeWithText(text)

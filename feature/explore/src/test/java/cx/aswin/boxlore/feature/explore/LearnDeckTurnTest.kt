@@ -85,13 +85,28 @@ class LearnDeckTurnTest {
         val model = model(1 to listOf(1, 2, 3, 4, 5, 6), 2 to emptyList())
         val first = model.deck().questionsStack.first()
 
-        model.queueCuriosity(first)
+        model.askToQueue(first)
+        model.onPlayerHolds(setOf(first.episodeId))
         assertEquals(first, model.deck().questionsStack.first())
         model.nextCuriosity(first)
         model.previousCuriosity()
 
         assertEquals(first, model.deck().questionsStack.first())
         assertTrue(store.isQueued(first.episodeId))
+    }
+
+    @Test
+    fun `a question counts as queued once the player holds it, even after the deck has ended`() {
+        val model = model(1 to listOf(1), 2 to emptyList())
+        val last = model.deck().questionsStack.single()
+
+        model.askToQueue(last)
+        model.nextCuriosity(last)
+        assertEquals(LearnUiState.CaughtUp(), model.uiState.value)
+        assertEquals(LearnHistoryAction.DISMISS, store.getEntries().single().action)
+
+        model.onPlayerHolds(setOf("other", last.episodeId))
+        assertEquals(LearnHistoryAction.QUEUE, store.getEntries().single().action)
     }
 
     @Test

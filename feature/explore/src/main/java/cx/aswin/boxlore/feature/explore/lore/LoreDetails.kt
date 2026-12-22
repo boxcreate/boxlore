@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.explore.lore
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -122,11 +123,9 @@ private fun LoreEpisodeRow(card: LearnCuriosityCard, palette: LorePalette, minut
  * scrolls when large text needs more room; a sideways phone gets a short one that ends cleanly.
  */
 @Composable
-internal fun LoreBeside(card: LearnCuriosityCard, palette: LorePalette, frame: LoreFrame, minutesLeft: Long?, onPodcast: () -> Unit, onEpisode: () -> Unit) {
+internal fun LoreBeside(card: LearnCuriosityCard, palette: LorePalette, frame: LoreFrame, scroll: ScrollState, minutesLeft: Long?, onPodcast: () -> Unit, onEpisode: () -> Unit) {
     val height = (frame.actionsTop - frame.top - 8f).coerceAtLeast(0f)
     val place = Modifier.loreAt(frame.infoStart, frame.top).size(frame.infoWidth.dp, height.dp)
-    // Held for the short column too, so the long one keeps its place when the window grows back.
-    val scroll = rememberLoreScroll("beside-${card.episodeId}")
     if (height < SHORT_COLUMN) {
         Column(place.padding(top = 6.dp)) {
             LoreSource(card, palette, minutesLeft, metaLines = 2, onPodcast = onPodcast)

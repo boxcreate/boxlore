@@ -73,6 +73,9 @@ class LearnViewModel(
     private var infosClickedCount = 0
     private val visibleSince = mutableMapOf<String, Long>()
 
+    /** Questions sent to the queue whose episodes the player doesn't hold yet. */
+    private val askedToQueue = mutableMapOf<String, LearnCuriosityCard>()
+
     fun onScreenResume() {
         applyPendingRestores()
         if (hasTrackedExit) {
@@ -151,7 +154,7 @@ class LearnViewModel(
         recordLoreAction(card, RankingAction.DISMISS)
     }
 
-    fun trackCardQueued(card: LearnCuriosityCard) {
+    private fun trackCardQueued(card: LearnCuriosityCard) {
         cardsQueuedCount++
         visibleSince.remove(card.episodeId)
         recordLoreAction(card, RankingAction.EXPLICIT_QUEUE)
@@ -159,6 +162,7 @@ class LearnViewModel(
 
     fun trackPlayClicked(card: LearnCuriosityCard) {
         playsCount++
+        askedToQueue.remove(card.episodeId)
         recordLoreAction(card, RankingAction.OPEN_DETAILS)
     }
 
@@ -264,8 +268,21 @@ class LearnViewModel(
         )
     }
 
-    /** Adds [card] to the Lore history as queued, once its episode is. It stays on screen until the listener moves on. */
-    fun queueCuriosity(card: LearnCuriosityCard) = historyStore.recordDismissal(card, LearnHistoryAction.QUEUE)
+    /**
+     * Counts [card] as queued once the player holds it, not before: the app may first ask about the
+     * queue already there, and the listener can keep that one. It stays on screen until they move on.
+     */
+    fun askToQueue(card: LearnCuriosityCard) {
+        askedToQueue[card.episodeId] = card
+    }
+
+    /** The player now has [episodeIds], playing or queued. */
+    fun onPlayerHolds(episodeIds: Set<String>) {
+        episodeIds.mapNotNull { askedToQueue.remove(it) }.forEach { card ->
+            trackCardQueued(card)
+            historyStore.recordDismissal(card, LearnHistoryAction.QUEUE)
+        }
+    }
 
     /** Moves past [card] to the next question. One that was queued isn't counted as skipped. */
     fun nextCuriosity(card: LearnCuriosityCard) {

@@ -64,6 +64,8 @@ internal fun LoreCardContent(
 ) {
     val palette = look.scene.palette
     val textScale = loreTextScale().smallest
+    // Held in every window, so the details keep their place while there is no room for them beside the shape.
+    val beside = rememberLoreScroll("beside-${look.card.episodeId}")
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().shownWhile { around() > 0f }.graphicsLayer { alpha = around() }) {
             val source = @Composable { place: Modifier ->
@@ -74,7 +76,7 @@ internal fun LoreCardContent(
                 if (!frame.sideBySide) source(Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
             }
             if (frame.sideBySide) {
-                LoreBeside(look.card, palette, frame, look.minutesLeft, actions.onPodcast, actions.onEpisode)
+                LoreBeside(look.card, palette, frame, beside, look.minutesLeft, actions.onPodcast, actions.onEpisode)
             } else if (!onPage) {
                 source(Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).width(frame.infoWidth.dp))
             }

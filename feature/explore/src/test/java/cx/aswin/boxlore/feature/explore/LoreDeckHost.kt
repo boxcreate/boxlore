@@ -152,6 +152,9 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
 
     fun calls(name: String): Int = mockingDetails(viewModel).invocations.count { it.method.name == name }
 
+    /** The episodes the screen last said the player holds. */
+    fun heldByPlayer(): Any? = mockingDetails(viewModel).invocations.last { it.method.name == "onPlayerHolds" }.arguments.first()
+
     companion object {
         const val ROOT = "lore_test_root"
         private const val SETTLE_MS = 800L
