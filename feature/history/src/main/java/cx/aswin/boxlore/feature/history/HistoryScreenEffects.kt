@@ -7,6 +7,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import cx.aswin.boxlore.feature.history.HistoryUiEvent
 import cx.aswin.boxlore.feature.history.HistoryViewModel
@@ -32,7 +34,7 @@ internal fun HistoryScreenEffects(
         val observer =
             androidx.lifecycle.LifecycleEventObserver { _, event ->
                 when (event) {
-                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> viewModel.trackScreenExit()
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> viewModel.visit.trackExit()
                     androidx.lifecycle.Lifecycle.Event.ON_START -> viewModel.onScreenResume()
                     else -> Unit
                 }
@@ -63,11 +65,12 @@ internal fun HistoryScreenEffects(
     }
 }
 
-/** Scrolls the Timeline for Jump to a day and All in progress, once the reset they asked for has applied. */
+/** Scrolls the Timeline for Jump to a day and All in progress, once the reset they asked for has applied, clear of the [under] pixels the bar covers. */
 @Composable
-internal fun TimelineScrollEffect(viewModel: HistoryViewModel, listState: LazyListState) {
+internal fun TimelineScrollEffect(viewModel: HistoryViewModel, listState: LazyListState, under: Int) {
+    val covered by rememberUpdatedState(under)
     LaunchedEffect(viewModel) {
-        followTimelineScrolls(viewModel.scrollRequests, viewModel.timelineState) { listState.animateScrollToItem(it) }
+        followTimelineScrolls(viewModel.scrollRequests, viewModel.timelineState) { listState.animateScrollToItem(it, -covered) }
     }
 }
 

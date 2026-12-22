@@ -6,12 +6,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,30 +31,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSearchField
-import cx.aswin.boxlore.core.designsystem.list.LazyListKeyPolicy
 import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
+import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.history.R
-import java.time.LocalDate
-import java.time.YearMonth
-
-/** What the Timeline tab shows and how: built content, the chosen filter and grouping, the search text and today. */
-data class TimelineTabState(
-    val content: TimelineContent,
-    val filter: TimelineFilter,
-    val grouping: TimelineGrouping,
-    val query: String,
-    val today: LocalDate,
-)
+import cx.aswin.boxlore.feature.history.insights.HeaderBlock
+import cx.aswin.boxlore.feature.history.insights.HeaderTitle
+import cx.aswin.boxlore.feature.history.insights.HistoryHeader
+import cx.aswin.boxlore.feature.history.story.StoryText
+import cx.aswin.boxlore.feature.history.story.StoryType
+import cx.aswin.boxlore.feature.history.story.headline
+import cx.aswin.boxlore.feature.history.story.rememberStoryPalette
+import cx.aswin.boxlore.feature.history.story.sized
 
 /** The Timeline tab's callbacks. */
 internal data class TimelineTabCallbacks(
@@ -62,129 +65,39 @@ internal data class TimelineTabCallbacks(
     val onOpenCalendar: () -> Unit,
     val onShowAllInProgress: () -> Unit,
     val onOpenShow: (podcastId: String) -> Unit,
+    val onToggleRun: (key: String) -> Unit,
     val episode: TimelineEpisodeActions,
 )
 
-/** One item of the Timeline list, with the day it belongs to (for the fast scroller and Jump to a day). */
-sealed interface TimelineEntry {
-    val key: String
-    val date: LocalDate?
-
-    data object Search : TimelineEntry {
-        override val key = "search"
-        override val date: LocalDate? = null
-    }
-
-    data object JumpBackIn : TimelineEntry {
-        override val key = "jump_back_in"
-        override val date: LocalDate? = null
-    }
-
-    data object Chips : TimelineEntry {
-        override val key = "chips"
-        override val date: LocalDate? = null
-    }
-
-    data class Month(val month: TimelineMonth, val isFirst: Boolean,) : TimelineEntry {
-        override val key = "month_${month.month}"
-        override val date: LocalDate = month.days.firstOrNull()?.date ?: month.month.atEndOfMonth()
-    }
-
-    data class Day(val day: TimelineDay) : TimelineEntry {
-        override val key = "day_${day.date}"
-        override val date: LocalDate = day.date
-    }
-
-    data class Episode(val episode: TimelineEpisode, override val date: LocalDate,) : TimelineEntry {
-        override val key = "episode_${episode.item.episodeId}"
-    }
-
-    data class Show(val show: TimelineShow, val month: YearMonth,) : TimelineEntry {
-        override val key = "show_${month}_${show.podcastId}"
-        override val date: LocalDate = month.atEndOfMonth()
-    }
-
-    data object NoResults : TimelineEntry {
-        override val key = "no_results"
-        override val date: LocalDate? = null
-    }
-}
-
-/** Jump back in shows by day with no search; by show or while searching it folds away. */
-internal fun timelineShowsJumpBackIn(state: TimelineTabState): Boolean =
-    state.grouping == TimelineGrouping.DAYS && state.query.isBlank() && state.content.jumpBackIn.isNotEmpty()
-
-/**
- * The list's entries for [state], top to bottom. Jump back in stays listed while it has episodes, even
- * when [timelineShowsJumpBackIn] is false, so switching Days|Shows folds it smoothly instead of
- * moving everything below, the toggle included, by its full height in one frame.
- */
-internal fun timelineEntries(state: TimelineTabState): List<TimelineEntry> {
-    val entries = mutableListOf<TimelineEntry>(TimelineEntry.Search)
-    if (state.content.jumpBackIn.isNotEmpty()) entries += TimelineEntry.JumpBackIn
-    entries += TimelineEntry.Chips
-    state.content.months.forEachIndexed { index, month ->
-        entries += TimelineEntry.Month(month, isFirst = index == 0)
-        when (state.grouping) {
-            TimelineGrouping.DAYS ->
-                month.days.forEach { day ->
-                    entries += TimelineEntry.Day(day)
-                    LazyListKeyPolicy.deduplicateById(day.episodes) { it.item.episodeId }.forEach { entries += TimelineEntry.Episode(it, day.date) }
-                }
-            TimelineGrouping.SHOWS -> month.shows.forEach { entries += TimelineEntry.Show(it, month.month) }
-        }
-    }
-    if (state.content.months.isEmpty()) entries += TimelineEntry.NoResults
-    // An episode is listed under one day only; drop any repeat key so the list never sees one twice.
-    return LazyListKeyPolicy.deduplicateById(entries) { it.key }
-}
-
-/**
- * The index to scroll to for [target]: its day; else the nearest later day, since an episode heard
- * on [target] shows on the day it was last played (a calendar or mosaic day can be listened on
- * without being any row's last play); else the first day before it, else the oldest day.
- */
-internal fun timelineIndexFor(entries: List<TimelineEntry>, target: LocalDate): Int? {
-    val dayIndexes = entries.withIndex().filter { (_, entry) -> entry is TimelineEntry.Day || entry is TimelineEntry.Month }
-    if (dayIndexes.isEmpty()) return null
-    val days = dayIndexes.filter { (_, entry) -> entry is TimelineEntry.Day }
-    days.firstOrNull { (_, entry) -> entry.date == target }?.let { return it.index }
-    // Newest first: the last day after the target is the nearest one.
-    days.lastOrNull { (_, entry) -> entry.date?.let { it > target } == true }?.let { return it.index }
-    days.firstOrNull { (_, entry) -> entry.date?.let { it <= target } == true }?.let { return it.index }
-    return dayIndexes.firstOrNull { (_, entry) -> entry.date?.let { it <= target } == true }?.index ?: dayIndexes.last().index
-}
-
-/** The Timeline tab (boards A1 and A3): search, Jump back in, filter chips and each month by day or by show. */
+/** The Timeline tab: search, Jump back in, filter chips and each month by day or by show, under the page's [header]. */
 @Composable
-internal fun TimelineTab(state: TimelineTabState, entries: List<TimelineEntry>, callbacks: TimelineTabCallbacks, listState: LazyListState, contentPadding: PaddingValues,) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+internal fun TimelineTab(state: TimelineTabState, entries: List<TimelineEntry>, callbacks: TimelineTabCallbacks, listState: LazyListState, header: HistoryHeader, bottomPadding: Dp) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val rail = if (maxWidth < NARROW) RailSize.Narrow else RailSize.Usual
+        LazyColumn(state = listState, contentPadding = PaddingValues(top = if (header.immersive) 0.dp else header.barHeight, bottom = bottomPadding), modifier = Modifier.fillMaxSize().testTag(TIMELINE_LIST_TAG)) {
             items(entries, key = { it.key }, contentType = { it::class }) { entry ->
-                TimelineEntryContent(entry, state, callbacks)
+                TimelineEntryContent(entry, state, callbacks, header, rail)
             }
         }
         TimelineFastScroller(
             listState = listState,
             dateAt = { index -> entries.getOrNull(index)?.date },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding()),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = header.barHeight, bottom = bottomPadding),
         )
     }
 }
 
+/** Narrower than this, the days at the side are smaller, so the episodes keep their room. */
+private val NARROW = 384.dp
+
+/** The Timeline list's test tag. */
+const val TIMELINE_LIST_TAG = "timeline_list"
+
 @Composable
-private fun TimelineEntryContent(entry: TimelineEntry, state: TimelineTabState, callbacks: TimelineTabCallbacks) {
+private fun TimelineEntryContent(entry: TimelineEntry, state: TimelineTabState, callbacks: TimelineTabCallbacks, header: HistoryHeader, rail: RailSize) {
     val side = Modifier.padding(horizontal = 16.dp)
     when (entry) {
-        // boxlore's shared search box, as on every other screen; its hint shortens with an ellipsis.
-        TimelineEntry.Search -> BoxloreSearchField(
-            query = state.query,
-            onQueryChange = callbacks.onQueryChange,
-            onSearch = {},
-            placeholder = stringResource(R.string.history_search_hint),
-            modifier = side.padding(top = 16.dp),
-            maxWidth = null,
-        )
+        TimelineEntry.Search -> TimelineSearch(state.query, callbacks.onQueryChange, header)
         TimelineEntry.JumpBackIn ->
             AnimatedVisibility(
                 visible = timelineShowsJumpBackIn(state),
@@ -194,36 +107,21 @@ private fun TimelineEntryContent(entry: TimelineEntry, state: TimelineTabState, 
                 Column { JumpBackInSection(state.content, callbacks) }
             }
         TimelineEntry.Chips -> TimelineChipsRow(state.filter, callbacks)
-        is TimelineEntry.Month -> {
-            val month = entry.month
-            val locale = currentLocale()
-            val meta =
-                when (state.grouping) {
-                    TimelineGrouping.DAYS -> {
-                        val episodes = pluralStringResource(R.plurals.history_episode_count, month.episodeCount, month.episodeCount)
-                        if (month.listenedMs > 0L) stringResource(R.string.history_meta_join, episodes, durationText(month.listenedMs)) else episodes
-                    }
-                    TimelineGrouping.SHOWS ->
-                        stringResource(
-                            R.string.history_meta_join,
-                            pluralStringResource(R.plurals.history_show_count, month.shows.size, month.shows.size),
-                            stringResource(R.string.history_shows_last_played_first),
-                        )
-                }
+        is TimelineEntry.Month ->
             TimelineMonthHeader(
-                title = TimelineTime.monthTitle(month.month, state.today, locale),
-                meta = meta,
+                title = TimelineTime.monthTitle(entry.month.month, state.today, currentLocale()).replaceFirstChar { it.titlecase(currentLocale()) },
+                meta = monthMeta(entry.month, state.grouping),
                 grouping = state.grouping.takeIf { entry.isFirst },
                 onGroupingChange = callbacks.onGroupingChange,
-                modifier = side.padding(top = 24.dp, bottom = if (state.grouping == TimelineGrouping.SHOWS) 16.dp else 4.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 34.dp, bottom = if (state.grouping == TimelineGrouping.SHOWS) 16.dp else 0.dp),
             )
-        }
-        is TimelineEntry.Day -> TimelineDayHeader(dayTitle(entry.day.date, state.today), entry.day.listenedMs, side)
-        is TimelineEntry.Episode -> TimelineEpisodeRow(entry.episode, callbacks.episode, side.padding(bottom = 4.dp))
+        is TimelineEntry.Day -> Spacer(Modifier.height(20.dp))
+        is TimelineEntry.Episode -> DayRow(entry.place, state.today, rail) { shape -> TimelineEpisodeRow(entry.episode, callbacks.episode, shape) }
+        is TimelineEntry.Run -> DayRow(entry.place, state.today, rail) { shape -> TimelineRunBlock(entry.run, entry.open, shape) { callbacks.onToggleRun(entry.run.key) } }
         is TimelineEntry.Show ->
             TimelineShowCard(
                 show = entry.show,
-                listenedText = entry.show.listenedMs.takeIf { it > 0L }?.let { durationText(it) },
+                listenedText = entry.show.listenedMs.takeIf { it > 0L }?.let { StoryText.roughly(it) },
                 onResume = callbacks.episode.onPlay,
                 onOpenShow = { callbacks.onOpenShow(it.podcastId) },
                 modifier = side.padding(bottom = 12.dp),
@@ -231,10 +129,42 @@ private fun TimelineEntryContent(entry: TimelineEntry, state: TimelineTabState, 
         TimelineEntry.NoResults ->
             Text(
                 stringResource(R.string.history_no_results),
-                style = MaterialTheme.typography.bodyMedium,
+                style = StoryType.of(16f, 22f),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = side.padding(top = 32.dp),
             )
+    }
+}
+
+/** "52 hours · 51 episodes", or by show "12 shows · last played first". */
+@Composable
+private fun monthMeta(month: TimelineMonth, grouping: TimelineGrouping): String = when (grouping) {
+    TimelineGrouping.DAYS -> {
+        val episodes = pluralStringResource(R.plurals.history_episode_count, month.episodeCount, month.episodeCount)
+        if (month.listenedMs > 0L) stringResource(R.string.history_meta_join, StoryText.roughly(month.listenedMs), episodes) else episodes
+    }
+    TimelineGrouping.SHOWS ->
+        stringResource(
+            R.string.history_meta_join,
+            pluralStringResource(R.plurals.history_show_count, month.shows.size, month.shows.size),
+            stringResource(R.string.history_shows_last_played_first),
+        )
+}
+
+/** The search box, inside the page's header or on its own row under the bar. It is boxlore's shared one, as on every other screen. */
+@Composable
+private fun TimelineSearch(query: String, onQueryChange: (String) -> Unit, header: HistoryHeader) {
+    val colors = MaterialTheme.colorScheme
+    val box: @Composable (Modifier) -> Unit = { modifier ->
+        BoxloreSearchField(query = query, onQueryChange = onQueryChange, onSearch = {}, placeholder = stringResource(R.string.history_search_hint), modifier = modifier, maxWidth = null)
+    }
+    if (header.immersive) {
+        HeaderBlock(header, colors.primaryContainer) {
+            HeaderTitle(colors.onPrimaryContainer)
+            box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp))
+        }
+    } else {
+        box(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
     }
 }
 
@@ -242,21 +172,21 @@ private fun TimelineEntryContent(entry: TimelineEntry, state: TimelineTabState, 
 private fun JumpBackInSection(content: TimelineContent, callbacks: TimelineTabCallbacks) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 24.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.history_jump_back_in), style = TimelineType.header, color = colors.onSurface)
+        Text(stringResource(R.string.history_jump_back_in), style = StoryType.headline().sized(30f), color = colors.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
         Text(
             stringResource(R.string.history_jump_back_in_all, content.inProgressCount),
-            style = TimelineType.label,
+            style = StoryType.of(15f, 20f, GoogleSansWeight.semiBold),
             color = colors.primary,
             modifier =
             Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .expressiveClickable(shape = RoundedCornerShape(12.dp), feedback = ExpressivePressFeedback.Control, onClick = callbacks.onShowAllInProgress)
+                .clip(RoundedCornerShape(14.dp))
+                .expressiveClickable(shape = RoundedCornerShape(14.dp), feedback = ExpressivePressFeedback.Control, onClick = callbacks.onShowAllInProgress)
                 .semantics { role = Role.Button }
-                .padding(horizontal = 4.dp, vertical = 12.dp),
+                .padding(horizontal = 8.dp, vertical = 14.dp),
         )
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -269,20 +199,22 @@ private fun JumpBackInSection(content: TimelineContent, callbacks: TimelineTabCa
 @Composable
 private fun TimelineChipsRow(filter: TimelineFilter, callbacks: TimelineTabCallbacks) {
     val calendarLabel = stringResource(R.string.history_jump_title)
+    val palette = rememberStoryPalette()
     LazyRow(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "calendar") {
             TimelineChip(
                 selected = false,
                 onClick = callbacks.onOpenCalendar,
-                modifier = Modifier.width(48.dp).semantics {
+                modifier = Modifier.width(52.dp).semantics {
                     contentDescription = calendarLabel
                     role = Role.Button
                 },
+                container = palette.onGreen,
             ) {
-                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = palette.greenInk, modifier = Modifier.size(22.dp))
             }
         }
         items(TimelineFilter.entries, key = { it.name }) { option ->
@@ -295,7 +227,7 @@ private fun TimelineChipsRow(filter: TimelineFilter, callbacks: TimelineTabCallb
                     selected = option == filter
                 },
             ) {
-                Text(label, style = TimelineType.label, modifier = Modifier.padding(horizontal = 18.dp))
+                Text(label, style = StoryType.of(15f, 20f, GoogleSansWeight.semiBold), modifier = Modifier.padding(horizontal = 18.dp))
             }
         }
     }

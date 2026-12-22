@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.components.BoxloreScrollableCenteredColumn
 import cx.aswin.boxlore.core.designsystem.layout.boxloreIsShortPane
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
-import cx.aswin.boxlore.feature.history.insights.InsightsBlobShape
+import cx.aswin.boxlore.feature.history.insights.Scallops
 
 /** The empty page's test tag. */
 const val HISTORY_EMPTY_TAG = "history_empty"
@@ -75,7 +74,7 @@ internal fun HistoryEmptyState(
                 title()
             }
         } else {
-            Box(Modifier.size(72.dp).clip(InsightsBlobShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, Scallops.small), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
             }
             Spacer(Modifier.height(20.dp))

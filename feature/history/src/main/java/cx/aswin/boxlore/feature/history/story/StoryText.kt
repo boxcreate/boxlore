@@ -105,7 +105,7 @@ internal fun StoryInsight.teaser(month: YearMonth, clock: @Composable (Long) -> 
 private fun StoryInsight.Changed.changedTeaser(month: YearMonth): String {
     val before = StoryText.monthName(month.minusMonths(1), currentLocale())
     return when (kind) {
-        ChangeKind.TOOK_OVER -> pluralStringResource(R.plurals.history_story_tease_took, lostHours(), lostHours(), StoryText.genreInside(lost?.label().orEmpty(), currentLocale()))
+        ChangeKind.TOOK_OVER -> pluralStringResource(R.plurals.history_story_tease_took, lostHours(), lostHours(), StoryText.genreInside(lost?.label().orEmpty(), currentLocale())).replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
         ChangeKind.ADDED -> pluralStringResource(R.plurals.history_story_tease_added, gainedHours(), gainedHours())
         ChangeKind.MORE -> pluralStringResource(R.plurals.history_story_tease_more, totalHoursApart(), totalHoursApart(), before)
         ChangeKind.LESS -> pluralStringResource(R.plurals.history_story_tease_less, totalHoursApart(), totalHoursApart(), before)

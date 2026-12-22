@@ -109,7 +109,62 @@ class TimelinePiecesTest {
         assertFalse(timelineShowsJumpBackIn(nothingInProgress))
     }
 
-    private fun item(id: String) = ListeningHistoryItem(id, "show", "Episode", null, null, null, "Show", 0L, 0L, false, false, 0L)
+    @Test
+    fun aLongRunOfOneShowFoldsIntoABlockUntilItIsOpened() {
+        val run = (1..4).map { item("s$it", podcast = "sherlock") }
+        val state = dayState(listOf(item("a"), *run.toTypedArray(), item("b"), item("s5", podcast = "sherlock")))
+
+        assertEquals(listOf("day_2026-10-28", "episode_a", "run_s4", "episode_b", "episode_s5"), dayKeys(state))
+        // Its key comes from the episode it began with: a fifth in a row keeps an opened run open.
+        val opened = state.copy(openRuns = setOf("run_s4"))
+        assertEquals(listOf("day_2026-10-28", "episode_a", "run_s4") + run.map { "episode_${it.episodeId}" } + listOf("episode_b", "episode_s5"), dayKeys(opened))
+        // A filter or a search is after episodes, and three in a row are no run.
+        assertFalse(dayKeys(state.copy(filter = TimelineFilter.FINISHED)).any { it.startsWith("run") })
+        assertFalse(dayKeys(state.copy(query = "s")).any { it.startsWith("run") })
+        assertFalse(dayKeys(dayState(run.take(3))).any { it.startsWith("run") })
+    }
+
+    @Test
+    fun onlyTheFirstRowOfADayCarriesTheDay() {
+        val rows = timelineEntries(dayState(listOf(item("a"), item("b"), item("c")))).filterIsInstance<TimelineEntry.Episode>().map { it.place }
+
+        assertEquals(listOf(true, false, false), rows.map { it.day != null })
+        assertEquals(listOf(true, false, false), rows.map { it.first })
+        assertEquals(listOf(false, false, true), rows.map { it.last })
+    }
+
+    @Test
+    fun aRunSaysWhenItBeganOnlyWhenThatWasWithinADay() {
+        val hour = 3_600_000L
+        val episodes = { began: Long -> listOf(item("late").copy(lastPlayedAt = 100 * hour), item("early").copy(firstPlayedAt = began, lastPlayedAt = 97 * hour)).map(HistoryTimelineLogic::episodeOf) }
+
+        assertEquals(96 * hour, TimelineRun(episodes(96 * hour)).startedAt)
+        assertEquals(100 * hour, TimelineRun(episodes(96 * hour)).endedAt)
+        // Begun days before the rest: the run didn't take that long.
+        assertNull(TimelineRun(episodes(20 * hour)).startedAt)
+    }
+
+    @Test
+    fun theBiggestDayOfAMonthStandsOutOnceThereAreThreeToCompare() {
+        val days = listOf(28 to 10L, 20 to 90L, 3 to 40L).map { (day, minutes) -> TimelineDay(LocalDate.of(2026, 10, day), minutes * MINUTE, listOf(HistoryTimelineLogic.episodeOf(item("e$day")))) }
+        val looks = { shown: List<TimelineDay> ->
+            val month = TimelineMonth(YearMonth.of(2026, 10), shown.size, 0L, shown, emptyList())
+            shown.indices.map { TimelineDays.look(month, it, newest = it == 0) }
+        }
+
+        assertEquals(listOf(DayLook.LATEST, DayLook.BIGGEST, DayLook.PLAIN), looks(days))
+        assertEquals(listOf(DayLook.LATEST, DayLook.PLAIN), looks(days.take(2)))
+    }
+
+    private fun dayState(items: List<ListeningHistoryItem>): TimelineTabState {
+        val day = TimelineDay(LocalDate.of(2026, 10, 28), 0L, items.map(HistoryTimelineLogic::episodeOf))
+        val month = TimelineMonth(YearMonth.of(2026, 10), items.size, 0L, listOf(day), emptyList())
+        return TimelineTabState(TimelineContent(emptyList(), 0, listOf(month), emptyMap(), emptySet(), day.date, false), TimelineFilter.ALL, TimelineGrouping.DAYS, "", LocalDate.of(2026, 10, 30))
+    }
+
+    private fun dayKeys(state: TimelineTabState) = timelineEntries(state).map { it.key }.dropWhile { !it.startsWith("day_") }
+
+    private fun item(id: String, podcast: String = "show") = ListeningHistoryItem(id, podcast, "Episode", null, null, null, "Show", 0L, 0L, false, false, 0L)
 
     private companion object {
         const val MINUTE = 60_000L

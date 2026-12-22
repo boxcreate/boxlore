@@ -1,8 +1,10 @@
 package cx.aswin.boxlore.core.playback
 
 import android.media.AudioDeviceInfo
+import cx.aswin.boxlore.core.database.ListeningPlayTime
 import cx.aswin.boxlore.core.database.ListeningSessionValues
 import cx.aswin.boxlore.core.playback.service.ListeningOutputRoute
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -110,5 +112,19 @@ class ListeningSessionDetailsTest {
         assertEquals(5_000L to null, playing.firstPlayedAt to playing.finishedAt)
         assertEquals(5_000L to 5_000L, finished.firstPlayedAt to finished.finishedAt)
         assertEquals(null to null, notStarted.firstPlayedAt to notStarted.finishedAt)
+    }
+
+    @Test
+    fun aPlayCountsInEveryHourItRanThrough() {
+        fun at(hour: Int, minute: Int) = LocalDateTime.of(2026, 12, 4, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
+        // Ninety minutes from half past eleven at night, sped up: 90 minutes of clock time hold 120 of audio.
+        val night = ListeningPlayTime(at(23, 30), at(23, 30) + 90 * 60_000L, 120 * 60_000L)
+        val hours = ListeningSessionRecordLogic.byHour(listOf(night, ListeningPlayTime(at(8, 0), at(8, 0), 5_000L)), ZoneOffset.UTC)
+
+        assertEquals(40 * 60_000L, hours[23])
+        assertEquals(80 * 60_000L, hours[0])
+        // A play without a length counts where it started.
+        assertEquals(5_000L, hours[8])
+        assertEquals(List(24) { 0L }, ListeningSessionRecordLogic.byHour(emptyList(), ZoneOffset.UTC))
     }
 }

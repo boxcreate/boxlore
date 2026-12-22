@@ -69,6 +69,10 @@ interface ListeningSessionDao {
     @Query("SELECT * FROM listening_sessions WHERE localDay = :localDay ORDER BY startedAt ASC, sessionId ASC")
     suspend fun getSessionsOnDay(localDay: Long): List<ListeningSessionEntity>
 
+    /** When each play from [fromDay] to [toDay] (epoch days) ran and how much was heard in it. */
+    @Query("SELECT startedAt, endedAt, consumedMs FROM listening_sessions WHERE localDay BETWEEN :fromDay AND :toDay")
+    suspend fun getPlayTimes(fromDay: Long, toDay: Long): List<ListeningPlayTime>
+
     @Query("SELECT * FROM listening_sessions WHERE episodeId = :episodeId")
     suspend fun getSessionsForEpisode(episodeId: String): List<ListeningSessionEntity>
 
@@ -119,6 +123,9 @@ interface ListeningSessionDao {
     @Query("UPDATE listening_sessions SET deviceId = :deviceId WHERE deviceId IS NULL OR deviceId = ''")
     suspend fun claimLegacySessions(deviceId: String)
 }
+
+/** One play's clock times and the time heard in it ([ListeningSessionDao.getPlayTimes]). */
+data class ListeningPlayTime(val startedAt: Long, val endedAt: Long, val consumedMs: Long)
 
 /** One day's sessions of an episode under one show, added up by [ListeningSessionDao.observeSessionDays]. */
 data class ListeningSessionDay(

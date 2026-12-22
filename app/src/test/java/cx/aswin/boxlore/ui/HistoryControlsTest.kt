@@ -29,8 +29,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -41,10 +41,9 @@ import cx.aswin.boxlore.core.model.ListeningPeriod
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
 import cx.aswin.boxlore.feature.history.HISTORY_EMPTY_TAG
+import cx.aswin.boxlore.feature.history.HISTORY_TOP_BAR_TAG
 import cx.aswin.boxlore.feature.history.HistoryTab
 import cx.aswin.boxlore.feature.history.InsightsUiState
-import cx.aswin.boxlore.feature.history.insights.INSIGHTS_LIST_TAG
-import cx.aswin.boxlore.feature.history.insights.WHEN_STACKED_TAG
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayContent
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayState
 import cx.aswin.boxlore.feature.history.timeline.PLAY_DISC_TAG
@@ -99,23 +98,26 @@ class HistoryControlsTest {
 
     @Test fun `the period selector is one choice group and keeps the period through a window change`() {
         val vm = history.render(tab = HistoryTab.INSIGHTS)
-        val periods = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasAnyAncestor(hasTestTag(INSIGHTS_LIST_TAG)))
+        val periods = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         assertEquals(4, periods.fetchSemanticsNodes().size)
-        assertEquals(44f, periods.fetchSemanticsNodes().first().boundsInRoot.height, 0.5f)
-        compose.onNode(hasText("30d")).performClick()
+        assertEquals(48f, periods.fetchSemanticsNodes().first().boundsInRoot.height, 0.5f)
+        compose.onNode(hasText("30 days")).performClick()
         history.waitUntil { (vm.insightsState.value as? InsightsUiState.Ready)?.period == ListeningPeriod.DAYS_30 }
         compose.walkWindows(history.window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) {
             history.waitUntil { vm.insightsState.value is InsightsUiState.Ready }
-            compose.onNode(hasText("30d") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsOn()
+            compose.onNode(hasText("30 days") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsOn()
         }
     }
 
     @Test fun `a tap just beside a row's small play disc resumes the episode instead of opening it`() {
         history.render()
         val disc = hasTestTag(PLAY_DISC_TAG)
-        timelineList().performScrollToNode(hasContentDescription("Resume Was Jack the Ripper a Freemason?", substring = true))
-        // A row's 26dp disc, not Jump back in's larger one.
-        val bounds = compose.onAllNodes(disc, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.first { it.width in 20f..30f && it.height >= 20f }
+        timelineList().performScrollToNode(hasContentDescription("More options for Was Jack the Ripper a Freemason?"))
+        timelineList().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+        compose.waitForIdle()
+        // A row's small disc clear of the bar and the switcher, not a full-size play button.
+        val clear = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().bottom..history.switcher().top
+        val bounds = compose.onAllNodes(disc, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.first { it.width in 20f..30f && it.top in clear && it.bottom in clear }
         compose.onRoot().performTouchInput { click(Offset(bounds.left - 8f, bounds.center.y)) }
         compose.waitForIdle()
         assertEquals(1, history.plays.size)
@@ -124,7 +126,7 @@ class HistoryControlsTest {
 
     @Test fun `Insights while timing fills in has no period selector and counts one finished episode in the singular`() {
         history.render(BoardHistory(empty = false, timedDays = 2, finished = 1), tab = HistoryTab.INSIGHTS)
-        compose.onNode(hasText("30d")).assertDoesNotExist()
+        compose.onNode(hasText("30 days")).assertDoesNotExist()
         compose.onNodeWithText("episode finished").assertExists()
     }
 
@@ -144,20 +146,6 @@ class HistoryControlsTest {
         } finally {
             uninstall()
         }
-    }
-
-    @Test fun `on a small phone with large text the clock stacks`() {
-        history.window.value = BoxloreTestWindows.PHONE_SMALL
-        history.fontScale.value = 1.3f
-        history.render(tab = HistoryTab.INSIGHTS)
-        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("when")
-        compose.onNodeWithTag(WHEN_STACKED_TAG).assertExists()
-
-        history.fontScale.value = 1f
-        history.window.value = BoxloreTestWindows.PHONE
-        compose.waitForIdle()
-        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("when")
-        compose.onNodeWithTag(WHEN_STACKED_TAG).assertDoesNotExist()
     }
 
     @Test fun `Jump to a day's quick jumps share a line on a phone, wrap on the cover with large text, and still jump`() {

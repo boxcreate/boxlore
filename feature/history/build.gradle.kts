@@ -43,6 +43,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.analytics)
 
+    implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.material3)
     implementation(libs.androidx.ui.tooling.preview)

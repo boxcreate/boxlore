@@ -161,12 +161,8 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
                 tap(fixture.compose.onNodeWithText(shows))
                 withRunningClock { timelineList().performScrollToIndex(0) }
             }
-            "insights-mosaic", "insights-when", "insights-records" -> {
-                val key = mapOf("insights-mosaic" to "mosaic", "insights-when" to "when", "insights-records" to "records").getValue(view)
-                // On large tablets When you listen shares a row keyed by the card beside it.
-                val rowKey = if (key == "when" && fixture.configuration.width >= 1_000) "top_shows" else key
-                withRunningClock { fixture.compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey(rowKey) }
-            }
+            "insights-month", "insights-top_shows", "insights-records" ->
+                withRunningClock { fixture.compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey(view.removePrefix("insights-")) }
             "timeline-menu" -> tap(firstRowMore())
             "history-menu", "clear-dialog" -> {
                 tap(fixture.compose.onNodeWithContentDescription(text(HistoryR.string.history_more_options)))
@@ -259,7 +255,7 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
 
         /** Audit-only views: menus, dialogs, the snackbar, loading, empty Insights, lower Insights cards and the story's first card over time. */
         private val AUDIT_VIEWS = listOf(
-            "days", "shows", "jump", "empty", "empty-insights", "insights", "insights-early", "insights-mosaic", "insights-when", "insights-records",
+            "days", "shows", "jump", "empty", "empty-insights", "insights", "insights-early", "insights-month", "insights-top_shows", "insights-records",
             "timeline-menu", "history-menu", "snackbar", "loading-insights", "loading-timeline", "clear-dialog",
             "story-opening", "story-changed", "story-binge", "story-share",
         )
@@ -373,6 +369,9 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
     override fun observeListeningByDay(): Flow<List<ListeningDayEpisode>> = answer(listening, emptyList())
 
     override suspend fun playsOnDay(localDay: Long): List<ListeningPlay> = emptyList()
+
+    /** Unknown: the parts of the day tell when. */
+    override suspend fun listeningByHour(fromDay: Long, toDay: Long): List<Long> = emptyList()
 
     override fun observePlayedShows(): Flow<List<ListeningPlayedShow>> = answer(played, emptyList())
 

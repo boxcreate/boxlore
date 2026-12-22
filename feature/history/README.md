@@ -21,10 +21,10 @@ Owns Listening history on the app's `library/history` route: an Insights tab (wh
 
 ## Insights
 
-- `InsightsLogic` and `InsightsParts` turn the selected period's listening into cards: time, listening type, top shows, the listening clock, weekdays, records, genres and milestones.
-- Where you listen and New or catching up come from each day's details (`InsightsDetails`). Each shows only once half the period's listening, and at least 30 minutes of it, has the details it needs.
-- New or catching up is a share of the listening whose release date is known (`InsightsDetails.newShare`); an episode without a date counts as neither new nor older.
-- With few timed days, Insights falls back to what the episode history alone can say.
+- `InsightsLogic` turns the selected period's listening into the tab's cards: when in the day you listen (the header), total time and streak, genres against the period before, top shows, this month's days, records, shows you finish and what you left part way. A card the listening can't tell is left out.
+- The header's curve (`InsightsClock`) reads the hours of the period's plays (`ListeningHistoryPort.listeningByHour`). When those hold under 80% of the listening, it uses each day's parts of the day and names no exact hour.
+- Genres (`InsightsGenres`) and finishes come from the monthly story's own patterns, and the cards take the story's palette, headlines and shapes.
+- With fewer than five timed days, Insights shows what the episode history alone can say (`InsightsEarly`).
 
 ## Monthly story
 
@@ -44,18 +44,19 @@ Owns Listening history on the app's `library/history` route: an Insights tab (wh
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). Both tabs share the Reading card column on wide windows, except that wide content lets Insights pair its cards in two columns of the wider Grid column (`InsightsLayout`); each tab keeps its scroll position while the other is open, the open story lives in the ViewModel, and the story frame keeps its card through resizing and rotation.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). On upright phones the header fills the top of the window and the bar takes its colour (`HistoryHeader`, `HistoryTopBar`); elsewhere it is a card under the bar. Wide content lets Insights pair its cards in two columns, and `InsightsPlace` brings the listener back to the same card when the columns change. The Timeline keeps the Reading card column. Each tab keeps its scroll position while the other is open, the open story lives in the ViewModel, and the story frame keeps its card through resizing and rotation.
 
 ## Internal structure
 
 ```text
 src/main/java/cx/aswin/boxlore/feature/history/
   HistoryScreen.kt, HistoryScreenEffects.kt  # screen, tab switcher, screen effects and Timeline scrolls
-  HistoryViewModel.kt                        # tabs, filter, grouping, search, period, stories
+  HistoryTopBar.kt                           # the bar over either tab's header
+  HistoryViewModel.kt, HistoryVisit.kt       # tabs, filter, grouping, search, period, stories; visit analytics
   HistoryDialogs.kt, HistoryEmptyState.kt, HistoryLoading.kt
   HistoryText.kt                             # historyTextStyle
   timeline/                                  # Timeline tab, rows, show cards, Jump to a day, fast scroller
-  insights/                                  # Insights tab, logic, details, cards, wording
+  insights/                                  # Insights tab: header, logic, cards, wording
   story/                                     # monthly story: logic, cards, Echo lines and motion,
                                              #   patterns, palette, window, entry card
 src/main/res/values/story_echo_lines.xml
@@ -89,10 +90,10 @@ Hermetic JVM tests live in `feature/history/src/test`, using fakes from [`:core:
 | :--- | :--- |
 | ViewModel, tabs and stories shelf | `HistoryViewModelTest` |
 | Timeline | `HistoryTimelineLogicTest`, `TimelinePiecesTest`, `TimelineTimeFormatTest`, `TimelineScrollFollowTest` |
-| Insights | `InsightsLogicTest` |
+| Insights and the bar | `InsightsLogicTest`, `BarPlaceTest` |
 | Story patterns, order and layout | `StoryPatternsTest`, `StoryLogicTest`, `StoryNamesTest`, `StoryMonthFitTest`, `StoryDayPartsCardTest`, `StorySharePictureTest` |
 | Echo lines, assets and handoff | `StoryEchoLinesTest`, `StoryEchoAssetsTest`, `StoryEchoHandoffTest` |
-| Screen in the app shell (`:app`) | `HistoryTabsStateTest`, `HistoryTimelineGroupingTest` |
+| Screen in the app shell (`:app`) | `HistoryTabsStateTest`, `HistoryControlsTest`, `HistoryTimelineGroupingTest` |
 
 Text uses `historyTextStyle`, because copying a theme style with another `fontWeight` keeps the font's own weight. `HistoryTabletAuditCaptureTest` in `:app` writes local review captures; see [`docs/TESTING.md#screenshots`](../../docs/TESTING.md#screenshots).
 

@@ -112,6 +112,9 @@ object StoryLogic {
     /** What the patterns read about [month], or null when it holds too little listening. */
     internal fun monthData(month: YearMonth, input: StoryInput): StoryMonthData? = Listening(input).month(month)
 
+    /** What the patterns read about the days in [range], against the days in [before]; null when nothing was timed yet. */
+    internal fun periodData(range: ClosedRange<LocalDate>, before: ClosedRange<LocalDate>?, input: StoryInput): StoryMonthData? = Listening(input).days(range, before)
+
     /** The day whose plays, one by one, tell when [story]'s binge began and ended. */
     fun bingeDay(story: MonthStory): Long? = story.insight<StoryInsight.Binge>()?.date?.toEpochDay()
 
@@ -186,9 +189,17 @@ object StoryLogic {
             return StoryMonthData(month, rows, counted(month.minusMonths(1)), since, lastDayOf, history, names, genres)
         }
 
-        /** Episodes played for at least a minute in the month; boxlore's own briefs say nothing about taste, and a show without a name can't be told about. */
-        private fun counted(month: YearMonth): List<ListeningDayEpisode> =
-            byMonth[month].orEmpty().filterNot { HistoryTimelineLogic.isBrief(it.episodeId, it.podcastId) || names[it.podcastId]?.name.isNullOrBlank() }
+        fun days(range: ClosedRange<LocalDate>, before: ClosedRange<LocalDate>?): StoryMonthData? {
+            val since = firstTimed ?: return null
+            val within = { days: ClosedRange<LocalDate> -> counted(timed.filter { LocalDate.ofEpochDay(it.localDay) in days }) }
+            return StoryMonthData(YearMonth.from(range.endInclusive), within(range), before?.let(within).orEmpty(), since, lastDayOf, history, names, genres)
+        }
+
+        private fun counted(month: YearMonth): List<ListeningDayEpisode> = counted(byMonth[month].orEmpty())
+
+        /** Episodes played for at least a minute in those days; boxlore's own briefs say nothing about taste, and a show without a name can't be told about. */
+        private fun counted(rows: List<ListeningDayEpisode>): List<ListeningDayEpisode> =
+            rows.filterNot { HistoryTimelineLogic.isBrief(it.episodeId, it.podcastId) || names[it.podcastId]?.name.isNullOrBlank() }
                 .groupBy { it.episodeId }.values.filter { rows -> rows.sumOf { it.consumedMs } >= COUNTS_FROM_MS }.flatten()
     }
 }

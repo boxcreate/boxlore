@@ -12,6 +12,8 @@ import cx.aswin.boxlore.core.model.ListeningPeriod
 import cx.aswin.boxlore.core.playback.EpisodeAliasFixtures.SHOW
 import cx.aswin.boxlore.core.playback.EpisodeAliasFixtures.alias
 import cx.aswin.boxlore.core.playback.EpisodeAliasFixtures.history
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -138,6 +140,21 @@ class SwitchedShowPlaybackWritesTest {
 
         assertEquals("A", day.episodeId)
         assertEquals(1_800_000L, day.consumedMs)
+    }
+
+    @Test
+    fun theHoursOfListeningCoverTheDaysAskedFor() = runTest {
+        val dao = database.listeningSessionDao()
+        val start = LocalDate.of(2026, 12, 4).atTime(1, 45).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun play(id: String, day: Long, consumedMs: Long) = ListeningSessionEntity(id, "A", SHOW, startedAt = start, endedAt = start + 30 * 60_000L, consumedMs = consumedMs, completed = false, localDay = day, timeBucket = 0)
+        listOf(play("before", 9L, 7L), play("first", 10L, 1_000L), play("last", 12L, 600L), play("after", 13L, 7L)).forEach { dao.upsertSession(it) }
+
+        val hours = EpisodeAliasFixtures.historyStore(context, database, this).listeningByHour(10L, 12L)
+
+        assertEquals(24, hours.size)
+        // Half of each play ran before two o'clock.
+        assertEquals(listOf(800L, 800L), hours.subList(1, 3))
+        assertEquals(1_600L, hours.sum())
     }
 
     @Test
