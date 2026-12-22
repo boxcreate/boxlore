@@ -33,6 +33,8 @@ sealed interface StoryInsight {
         val main: ChangeGroup,
         /** The group that lost the most, when a genre took over. */
         val lost: ChangeGroup? = null,
+        /** False when listening without a known genre moved more, so [main] can't be said to have moved the most. */
+        val mainMovedMost: Boolean = true,
     ) : StoryInsight {
         override val card get() = StoryCard.CHANGED
         override val shows get() = main.shows

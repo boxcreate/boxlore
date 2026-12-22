@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -26,27 +27,28 @@ internal fun storySharePicture(frame: Bitmap, density: Float): Bitmap {
     val canvas = Canvas(picture)
     canvas.drawBitmap(card, 0f, 0f, null)
     val corner = StoryShareSpot.CORNER * density
-    val (width, height) = card.width.toFloat() to card.height.toFloat()
-    val fill = Paint() // Not softened: it meets the same colour.
     for (atLeft in listOf(true, false)) {
-        for (atTop in listOf(true, false)) {
-            val middle = PointF(if (atLeft) corner else width - corner, if (atTop) corner else height - corner)
-            // The colour just past where the corner's curve meets the card's top or bottom edge.
-            val beside = if (atLeft) middle.x + EDGE_PX else middle.x - EDGE_PX
-            fill.color = card.getPixel(beside.toInt(), if (atTop) 0 else card.height - 1)
-            // A little inside the curve, over its softened edge, which would stay visible as a thin line.
-            val outside = Path().apply {
-                fillType = Path.FillType.EVEN_ODD
-                addRect(middle.x - corner, middle.y - corner, middle.x + corner, middle.y + corner, Path.Direction.CW)
-                addCircle(middle.x, middle.y, corner - EDGE_PX, Path.Direction.CW)
-            }
-            canvas.save()
-            canvas.clipRect(if (atLeft) 0f else middle.x, if (atTop) 0f else middle.y, if (atLeft) middle.x else width, if (atTop) middle.y else height)
-            canvas.drawPath(outside, fill)
-            canvas.restore()
-        }
+        for (atTop in listOf(true, false)) canvas.fillCorner(card, corner, atLeft, atTop)
     }
     return picture
+}
+
+/** Fills one corner of [card] outside its curve, which has the radius [corner]. */
+private fun Canvas.fillCorner(card: Bitmap, corner: Float, atLeft: Boolean, atTop: Boolean) {
+    // The square the corner's quarter circle sits in.
+    val x = if (atLeft) 0f else card.width - corner
+    val y = if (atTop) 0f else card.height - corner
+    val middle = PointF(if (atLeft) corner else x, if (atTop) corner else y)
+    // The colour just past where the curve meets the card's top or bottom edge. Not softened: it meets the same colour.
+    val beside = if (atLeft) middle.x + EDGE_PX else middle.x - EDGE_PX
+    val fill = Paint().apply { color = card.getPixel(beside.toInt(), if (atTop) 0 else card.height - 1) }
+    // A little inside the curve, over its softened edge, which would stay visible as a thin line.
+    val outside = Path().apply {
+        fillType = Path.FillType.EVEN_ODD
+        addRect(middle.x - corner, middle.y - corner, middle.x + corner, middle.y + corner, Path.Direction.CW)
+        addCircle(middle.x, middle.y, corner - EDGE_PX, Path.Direction.CW)
+    }
+    withClip(x, y, x + corner, y + corner) { drawPath(outside, fill) }
 }
 
 /** How far the curve's softened edge reaches into the card. */

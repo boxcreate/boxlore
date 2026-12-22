@@ -73,6 +73,33 @@ private fun storyFit(texts: List<AnnotatedString>, room: StoryRoom, style: TextS
     } ?: room.smallest
 }
 
+/** How many lines each sentence takes at [size], cut down to what [room] holds when they need more. */
+@Composable
+private fun rememberLines(texts: List<AnnotatedString>, room: StoryRoom, style: TextStyle, size: Float): List<Int> {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val density = LocalDensity.current
+    return remember(texts, room, style, size, density) {
+        val width = with(density) { room.width.dp.roundToPx() }
+        val needed = texts.map { measurer.measure(it, style.sized(size), constraints = Constraints(maxWidth = width), density = density).lineCount }
+        StoryLines.share(needed, budget = (room.height / (size * STORY_LINE) + LINE_ROUNDING).toInt())
+    }
+}
+
+/** Lines fit when their height, rounded to whole pixels, does. */
+private const val LINE_ROUNDING = 0.05f
+
+internal object StoryLines {
+    /** Shares [budget] lines between sentences that need [needed]: the shortest share grows first, and each gets at least one. */
+    fun share(needed: List<Int>, budget: Int): List<Int> {
+        val lines = MutableList(needed.size) { 1 }
+        repeat(budget - needed.size) {
+            val next = lines.indices.filter { lines[it] < needed[it] }.minByOrNull { lines[it] } ?: return lines
+            lines[next]++
+        }
+        return lines
+    }
+}
+
 /** This style at [size], its lines keeping their share of it. */
 internal fun TextStyle.sized(size: Float): TextStyle = copy(fontSize = size.sp, lineHeight = (size * STORY_LINE).sp)
 
@@ -103,14 +130,14 @@ internal fun BoxScope.StoryTop(eyebrow: String, sentences: List<AnnotatedString>
     Text(eyebrow, style = StoryType.of(16f, 22f, GoogleSansWeight.semiBold), color = ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.zIndex(StoryLayers.FRONT).at(20f, 92f).width(330.dp).storyRise(clock))
     val style = StoryType.headline()
     val size = rememberStoryFit(sentences, room, style)
-    val lines = (room.height / (size * STORY_LINE)).toInt().coerceAtLeast(sentences.size)
+    val lines = rememberLines(sentences, room, style, size)
     Column(Modifier.zIndex(StoryLayers.FRONT).at(20f, 122f).width(room.width.dp).semantics(mergeDescendants = true) { heading() }) {
         sentences.forEachIndexed { index, sentence ->
             Text(
                 StoryNames.colored(sentence, ink.names),
                 style = style.sized(size),
                 color = ink.text,
-                maxLines = lines - (sentences.size - 1),
+                maxLines = lines[index],
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.storyRise(clock, if (index == 0) StoryMotion.HEADLINE_MS else secondDelay),
             )

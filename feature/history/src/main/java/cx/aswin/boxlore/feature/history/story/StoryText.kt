@@ -186,6 +186,7 @@ private fun StoryInsight.Changed.changedHeadline(month: YearMonth): List<String>
         ChangeKind.MORE, ChangeKind.LESS -> {
             val difference = changedTeaser(month)
             when {
+                !mainMovedMost -> listOf(difference)
                 kind == ChangeKind.MORE && main.gainedMs >= NAMED_FROM_MS -> listOf("$difference.", stringResource(R.string.history_story_changed_most, name))
                 kind == ChangeKind.LESS && main.gainedMs <= -NAMED_FROM_MS -> listOf("$difference.", stringResource(R.string.history_story_changed_least, name))
                 else -> listOf(difference)

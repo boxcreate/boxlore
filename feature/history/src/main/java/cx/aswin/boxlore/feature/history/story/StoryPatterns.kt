@@ -117,7 +117,9 @@ internal object StoryPatterns {
     }
 
     private const val SAME_GO_GAP_MS = 5 * MINUTE_MS
-    private const val BY_ITSELF_GAP_MS = 2 * MINUTE_MS
+
+    /** The queue moves on within seconds; a listener picking the next episode takes longer. */
+    private const val BY_ITSELF_GAP_MS = 30 * 1_000L
     private const val PLAYS_COVER = 0.9f
     private const val NIGHT_FROM = 22
     private const val NIGHT_UNTIL = 7
@@ -128,10 +130,11 @@ internal object StoryPatterns {
         val own = plays.filter { it.episodeId in ids && it.consumedMs > 0L }.sortedBy { it.startedAt }
         if (own.mapTo(HashSet()) { it.episodeId } != ids || own.sumOf { it.consumedMs } < binge.episodes.sumOf { it.ms } * PLAYS_COVER) return binge
         val order = own.map { it.episodeId }.distinct()
-        val steps = own.zipWithNext()
-        val inOneGo = steps.all { (a, b) -> b.startedAt - a.endedAt <= SAME_GO_GAP_MS }
-        val oneTap = inOneGo && !own.first().startedByItself && steps.all { (a, b) -> b.startedByItself && a.completed && a.episodeId != b.episodeId && b.startedAt - a.endedAt <= BY_ITSELF_GAP_MS }
+        val inOneGo = own.zipWithNext().all { (a, b) -> b.startedAt - a.endedAt <= SAME_GO_GAP_MS }
         val start = own.first().startedAt
+        // Everything played from the first of them to the last, other episodes too: one picked in between is another tap.
+        val between = plays.filter { it.startedAt in start..own.last().startedAt }.sortedBy { it.startedAt }
+        val oneTap = inOneGo && !own.first().startedByItself && between.zipWithNext().all { (a, b) -> followedByItself(a, b) }
         val end = own.maxOf { it.endedAt }
         val endHour = Instant.ofEpochMilli(end).atZone(zoneId).hour
         return binge.copy(
@@ -139,6 +142,9 @@ internal object StoryPatterns {
             times = BingeTimes(start, end, inOneGo, oneTap, lateNight = endHour >= NIGHT_FROM || endHour < NIGHT_UNTIL),
         )
     }
+
+    private fun followedByItself(before: ListeningPlay, after: ListeningPlay): Boolean =
+        after.startedByItself && before.completed && before.episodeId != after.episodeId && after.startedAt - before.endedAt <= BY_ITSELF_GAP_MS
 
     // Different shows for different times of day
 

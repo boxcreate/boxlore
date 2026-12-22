@@ -43,10 +43,17 @@ internal object StoryChangePattern {
             kind = kind,
             previousMs = data.previousMs,
             totalMs = data.totalMs,
-            groups = shown(all, setOfNotNull(main, lost)),
+            groups = shown(all, main, lost),
             main = main,
+            mainMovedMost = movedMost(main, all),
             lost = lost.takeIf { kind == ChangeKind.TOOK_OVER },
         )
+    }
+
+    /** Whether [main] moved at least as much as the listening whose genre or show isn't known. */
+    private fun movedMost(main: ChangeGroup, all: List<ChangeGroup>): Boolean {
+        val unnamed = all.firstOrNull { it.name == null } ?: return true
+        return if (main.gainedMs < 0L) main.gainedMs <= unnamed.gainedMs else main.gainedMs >= unnamed.gainedMs
     }
 
     /** Both months hold enough listening, and the one before was timed nearly from its start. */
@@ -63,23 +70,28 @@ internal object StoryChangePattern {
     private fun shareRise(group: ChangeGroup, data: StoryMonthData): Float = group.ms.toFloat() / data.totalMs - group.previousMs.toFloat() / data.previousMs
 
     private fun groups(data: StoryMonthData, byGenre: Boolean): List<ChangeGroup> {
-        val key = { row: ListeningDayEpisode -> if (byGenre) data.genre(row.podcastId) else data.show(row.podcastId, 0L).name.ifEmpty { null } }
+        val showName = { podcastId: String -> data.show(podcastId, 0L).name.ifEmpty { null } }
+        // Shows by their id: two may share a name.
+        val key = { row: ListeningDayEpisode -> if (byGenre) data.genre(row.podcastId) else row.podcastId.takeIf { showName(it) != null } }
         val now = data.rows.groupBy(key)
         val before = data.previous.groupBy(key)
-        return (now.keys + before.keys).map { name ->
-            val rows = now[name].orEmpty()
+        return (now.keys + before.keys).map { group ->
+            val rows = now[group].orEmpty()
+            val name = if (byGenre) group else group?.let(showName)
             // A group that is gone shows what it used to be.
-            ChangeGroup(name, before[name].orEmpty().sumOf { it.consumedMs }, rows.sumOf { it.consumedMs }, data.shows(rows.ifEmpty { before[name].orEmpty() }).take(GROUP_SHOWS), byGenre)
+            ChangeGroup(name, before[group].orEmpty().sumOf { it.consumedMs }, rows.sumOf { it.consumedMs }, data.shows(rows.ifEmpty { before[group].orEmpty() }).take(GROUP_SHOWS), byGenre)
         }
     }
 
-    /** The groups [keep] and the biggest others by name, then the rest together; the one that grew most comes last. */
-    private fun shown(all: List<ChangeGroup>, keep: Set<ChangeGroup>): List<ChangeGroup> {
+    /**
+     * [lost] and the biggest others by name, then the rest together, and [main] last: a month's end of its
+     * band can be too thin for its label, which then has the open space under the chart.
+     */
+    private fun shown(all: List<ChangeGroup>, main: ChangeGroup, lost: ChangeGroup?): List<ChangeGroup> {
         val named = all.filter { it.name != null }.sortedByDescending { it.previousMs + it.ms }
-        val picked = (keep + named).distinct().take(GROUPS).sortedByDescending { it.previousMs }
+        val picked = (listOfNotNull(main, lost) + named).distinct().take(GROUPS).sortedByDescending { it.previousMs }
         val rest = all - picked.toSet()
         val other = ChangeGroup(null, rest.sumOf { it.previousMs }, rest.sumOf { it.ms }, emptyList()).takeIf { it.previousMs + it.ms > 0L }
-        val grower = picked.filter { it.gainedMs > 0L && it in keep }.maxByOrNull { it.gainedMs }
-        return (picked - setOfNotNull(grower)) + listOfNotNull(other, grower)
+        return (picked - main) + listOfNotNull(other, main)
     }
 }

@@ -12,6 +12,7 @@ import cx.aswin.boxlore.core.designsystem.echo.EchoScreenTrack
 import cx.aswin.boxlore.feature.history.story.StoryFixtures.days
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -87,6 +88,14 @@ class StoryLogicTest {
     }
 
     @Test
+    fun sentencesThatDontFitShareTheHeadlinesLines() {
+        assertEquals(listOf(2, 2), StoryLines.share(listOf(5, 6), budget = 4))
+        assertEquals(listOf(1, 3), StoryLines.share(listOf(1, 6), budget = 4))
+        assertEquals(listOf(1, 2), StoryLines.share(listOf(1, 2), budget = 4))
+        assertEquals(listOf(1, 1), StoryLines.share(listOf(3, 3), budget = 1))
+    }
+
+    @Test
     fun aLongBingeFitsItsCardAndCountsWhatItLeavesOut() {
         val blocks = StoryBlocks.of(List(20) { BingeEpisode("e$it", "Part $it", 30 * StoryFixtures.MINUTE) })
 
@@ -101,6 +110,27 @@ class StoryLogicTest {
         assertEquals(EchoOutfit.HEALTH, StoryLogic.genreOutfit("Health & Fitness"))
         assertEquals(EchoOutfit.HELLO, StoryLogic.genreOutfit(null))
         assertEquals("story-history-still", StoryLogic.tileSequence(EchoOutfit.HISTORY))
+    }
+
+    @Test
+    fun echoDressesForWhatEachCardIsAbout() {
+        val palette = StoryPalette.forTheme(0xFF9C8CFF.toInt(), 0xFF89C6B5.toInt(), dark = true)
+        val december = StoryLogic.build(StoryFixtures.december, StoryFixtures.input)!!
+        fun echo(card: StoryCard, story: MonthStory = december) = card.echo(story, palette).let { it.sequence to it.box.onRight }
+
+        assertEquals(EchoOutfit.HELLO.asset to false, echo(StoryCard.OPENING))
+        assertEquals(EchoOutfit.CELEBRATE.asset to false, echo(StoryCard.SHARE))
+        assertEquals(EchoOutfit.FICTION.asset to true, echo(StoryCard.CHANGED))
+        assertEquals(EchoOutfit.TRUE_CRIME.asset to false, echo(StoryCard.FINISHES))
+        assertEquals(EchoOutfit.HISTORY.asset to false, echo(StoryCard.WENT_QUIET))
+        // By day Echo dresses for the show, late at night for bed.
+        assertEquals(EchoOutfit.FICTION.asset to true, echo(StoryCard.BINGE))
+        val late = StoryLogic.withPlays(december, StoryFixtures.nightPlays(StoryFixtures.night.atTime(1, 41).toInstant(ZoneOffset.UTC).toEpochMilli()), ZoneOffset.UTC)
+        assertEquals(EchoOutfit.NIGHT.asset to true, echo(StoryCard.BINGE, late))
+        // Without a known genre each card has a look of its own.
+        val unknown = december.copy(echo = december.echo.copy(genreOf = emptyMap()))
+        assertEquals(EchoOutfit.TROPHY.asset, echo(StoryCard.FINISHES, unknown).first)
+        assertEquals(EchoOutfit.HOURGLASS.asset, echo(StoryCard.BINGE, unknown).first)
     }
 
     @Test

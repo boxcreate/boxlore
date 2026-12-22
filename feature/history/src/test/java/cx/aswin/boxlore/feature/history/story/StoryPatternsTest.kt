@@ -50,6 +50,43 @@ class StoryPatternsTest {
     }
 
     @Test
+    fun aGroupIsOnlySaidToMoveTheMostWhenNothingUnknownMovedMore() {
+        val played = StoryFixtures.played + StoryFixtures.show("none", "A show without a genre", genre = null)
+        fun change(vararg december: Pair<String, Long>): StoryInsight.Changed {
+            val listening = listOf("vc", "ct").flatMap { days(11, 1..5, it, 60) } + december.flatMap { (id, minutes) -> days(12, 1..5, id, minutes) }
+            return StoryPatterns.all(StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played))!!).filterIsInstance<StoryInsight.Changed>().single()
+        }
+
+        // Technology grew by half an hour, listening without a genre by four and a half.
+        val unknown = change("vc" to 66, "ct" to 60, "none" to 54)
+        assertEquals(ChangeKind.MORE to "Technology", unknown.kind to unknown.main.name)
+        assertFalse(unknown.mainMovedMost)
+        assertTrue(change("vc" to 80, "ct" to 90).mainMovedMost)
+        assertTrue(change("vc" to 10, "ct" to 50).mainMovedMost)
+    }
+
+    @Test
+    fun theGroupTheCardIsAboutComesLastEvenWhenItIsGone() {
+        val gone = patterns(days(11, 1..10, "ct", 60) + days(11, 1..10, "vc", 30) + days(12, 1..10, "vc", 30)).filterIsInstance<StoryInsight.Changed>().single()
+
+        assertEquals(ChangeKind.LESS to "True Crime", gone.kind to gone.main.name)
+        // Its label goes under its thin end, where no other band is.
+        assertEquals(gone.main, gone.groups.last())
+        assertEquals(0L, gone.groups.last().ms)
+    }
+
+    @Test
+    fun twoShowsWithOneNameStayTwo() {
+        val played = listOf("a", "b").map { StoryFixtures.show(it, "The Daily", genre = null) } + StoryFixtures.show("c", "Serial", genre = null)
+        val listening = listOf("a", "b", "c").flatMap { days(11, 1..5, it, 60) } + days(12, 1..5, "a", 120) + days(12, 1..5, "b", 60) + days(12, 1..5, "c", 60)
+        val change = StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played))!!.let(StoryPatterns::all).filterIsInstance<StoryInsight.Changed>().single()
+
+        assertEquals(listOf("The Daily", "The Daily", "Serial").sorted(), change.groups.mapNotNull { it.name }.sorted())
+        assertEquals("a", change.main.shows.single().podcastId)
+        assertEquals(600 * MINUTE, change.main.ms)
+    }
+
+    @Test
     fun oneShowNeedsMoreThanHalfOfTheMonthAmongAtLeastThree() {
         fun top(minutes: Long, others: List<String>) = patterns(days(12, 1..5, "ct", minutes) + others.flatMap { days(12, 1..2, it, 100) }).filterIsInstance<StoryInsight.OneShow>().firstOrNull()
 
@@ -94,6 +131,13 @@ class StoryPatternsTest {
         val picked = times(plays.mapIndexed { index, play -> if (index == 4) play.copy(startedByItself = false) else play })!!
         assertFalse(picked.oneTap)
         assertTrue(picked.inOneGo)
+        // The next part a minute later: a listener may have started it.
+        assertFalse(times(plays.mapIndexed { index, play -> if (index < 5) play else play.copy(startedAt = play.startedAt + MINUTE, endedAt = play.endedAt + MINUTE) })!!.oneTap)
+        // A clip picked by hand between two parts is another tap, though it isn't part of the binge.
+        val clip = plays[4].copy(episodeId = "clip", podcastId = "ct", startedAt = plays[4].endedAt, endedAt = plays[4].endedAt + 500L, startedByItself = false)
+        val interrupted = times(plays + clip)!!
+        assertFalse(interrupted.oneTap)
+        assertEquals(alone.startedAt to alone.endedAt, interrupted.startedAt to interrupted.endedAt)
         // Another phone played part of it, so the clock times aren't known.
         assertNull(times(plays.drop(3)))
     }

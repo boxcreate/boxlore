@@ -93,7 +93,8 @@ object ListeningSessionRecordLogic {
 
     /**
      * Whether a play stored with [source] was the queue moving on. The Smart Queue marks its episodes the
-     * same however they start, so a reader also checks that the play before ran to its end.
+     * same however they start, so a reader also checks that the play before ran to its end and that this one
+     * followed at once.
      */
     fun startedByItself(source: String?): Boolean = source == ListeningSessionValues.SOURCE_SMART_QUEUE || source == ENTRY_POINT_AUTO_ADVANCE
 
