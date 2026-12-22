@@ -1,7 +1,7 @@
 <resources>
     <!-- Shown after a Lore card's queue action when an existing non-Lore queue would be replaced. -->
     <string name="lore_queue_conflict_title">¿Empezar una cola de Lore?</string>
-    <string name="lore_queue_conflict_message">Ya tienes episodios en tu cola. Al empezar una cola de Lore, se detiene la reproducción y tu cola actual se reemplaza por este episodio. Desliza a la derecha en otras tarjetas de Lore para añadir más.\n\nSi prefieres añadir episodios a tu cola actual, elige Mantener cola actual. Después toca una tarjeta para abrir sus detalles y elige Añadir a la cola.</string>
+    <string name="lore_queue_conflict_message">Ya tienes episodios en tu cola. Al empezar una cola de Lore, se detiene la reproducción y tu cola actual se reemplaza por este episodio. Usa el botón de la cola en otras preguntas de Lore para añadir más.\n\nSi prefieres añadir episodios a tu cola actual, elige Mantener cola actual. Después toca una pregunta, abre su episodio y elige Añadir a la cola.</string>
     <string name="lore_queue_conflict_replace">Empezar cola de Lore</string>
     <string name="lore_queue_conflict_keep">Mantener cola actual</string>
 

@@ -63,7 +63,6 @@ class ExplorePhoneGoldenTest(configuration: PhoneGoldenConfiguration) {
                 ),
             ),
         )
-        `when`(viewModel.artworkAccentColors).thenReturn(MutableStateFlow(emptyMap()))
         val playback = mock(PlaybackRepository::class.java)
         `when`(playback.playerState).thenReturn(MutableStateFlow(PlayerState()))
         render("lore", "learn") {

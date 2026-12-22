@@ -9,12 +9,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import cx.aswin.boxlore.core.designsystem.component.BoxLoreNavigationBar
@@ -32,6 +32,8 @@ import cx.aswin.boxlore.core.testing.SystemInsets
 import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
 import cx.aswin.boxlore.feature.explore.logic.ExploreMoodChip
+import cx.aswin.boxlore.feature.explore.lore.LORE_NEXT_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_QUESTION_TAG
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -63,15 +65,24 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
             else -> renderExplore()
         }
         when (scene) {
-            "lore-skip" -> {
-                // The active card's Skip, pressed the way a tap does, while the clock is paused.
-                val skip = fixture.compose.onAllNodes(hasContentDescription(string(R.string.lore_action_skip)))[0].fetchSemanticsNode()
-                fixture.captureSequence("explore-$scene", frames = SEQUENCE_FRAMES, stepMs = SEQUENCE_STEP_MS) { skip.config[SemanticsActions.OnClick].action?.invoke() }
+            "lore-turn" -> {
+                // Moved on the way a screen reader does, so the swipe's own motion plays from start to end.
+                val question = fixture.compose.onNodeWithTag(LORE_QUESTION_TAG).fetchSemanticsNode()
+                fixture.captureSequence("explore-$scene", frames = SEQUENCE_FRAMES, stepMs = SEQUENCE_STEP_MS) { question.config[SemanticsActions.CustomActions].first().action() }
+                return
+            }
+            "lore-grow" -> {
+                val next = fixture.compose.onNodeWithTag(LORE_NEXT_TAG).fetchSemanticsNode()
+                fixture.captureSequence("explore-$scene", frames = SEQUENCE_FRAMES, stepMs = SEQUENCE_STEP_MS) { next.config[SemanticsActions.OnClick].action?.invoke() }
                 return
             }
             "lore-load" -> {
                 fixture.captureSequence("explore-$scene", frames = SEQUENCE_FRAMES, stepMs = SEQUENCE_STEP_MS) { loreState.value = LearnUiState.Success(loreCards()) }
                 return
+            }
+            "lore-opened" -> {
+                fixture.compose.onNodeWithTag(LORE_QUESTION_TAG).performClick()
+                repeat(OPEN_STEPS) { fixture.compose.mainClock.advanceTimeBy(SHEET_STEP_MS) }
             }
             "top-100" -> fixture.compose.onNode(hasScrollToIndexAction() and hasTestTag("explore_feed_0")).performScrollToIndex(RANK_100_INDEX)
             "genre-sheet" -> openMoreGenres()
@@ -126,43 +137,40 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
 
     private val loreState = MutableStateFlow<LearnUiState>(LearnUiState.Loading)
 
-    private fun loreCards() = List(4) { index ->
-        LearnCuriosityCard(
-            "episode-$index", "Why do familiar places feel different when we return?", "Discover how memory and attention shape the places we call home.", 8,
-            "How we find our way", "Curious world", PhoneGoldenRule.ARTWORK_URL, PhoneGoldenRule.ARTWORK_URL, "1", null, 3_600, null,
-        )
+    private fun loreCards(): List<LearnCuriosityCard> {
+        val questions = if (scene == "lore-long") listOf(LONG_QUESTION, SHORT_QUESTION, SHORT_QUESTION, SHORT_QUESTION) else LORE_QUESTIONS
+        return questions.mapIndexed { index, question ->
+            LearnCuriosityCard(
+                "episode-$index", question, if (scene == "lore-long") LONG_EXPLANATION else "Discover how memory and attention shape the places we call home.", 8,
+                if (scene == "lore-long") "The night the lights went out across a whole continent" else "How we find our way",
+                if (scene == "lore-long") LONG_SHOW else "Curious world",
+                PhoneGoldenRule.ARTWORK_URL, PhoneGoldenRule.ARTWORK_URL, "1", null, 3_600, null,
+            )
+        }
     }
 
     private fun renderLore() {
         val viewModel = mock(LearnViewModel::class.java)
-        val cards = List(4) { index ->
-            if (scene == "lore-long") {
-                LearnCuriosityCard(
-                    "episode-$index", LONG_QUESTION, LONG_EXPLANATION, 8, "The night the lights went out across a whole continent", LONG_SHOW,
-                    PhoneGoldenRule.ARTWORK_URL, PhoneGoldenRule.ARTWORK_URL, "1", null, 5_400, null,
-                )
-            } else {
-                LearnCuriosityCard(
-                    "episode-$index", "Why do familiar places feel different when we return?", "Discover how memory and attention shape the places we call home.", 8,
-                    "How we find our way", "Curious world", PhoneGoldenRule.ARTWORK_URL, PhoneGoldenRule.ARTWORK_URL, "1", null, 3_600, null,
-                )
-            }
-        }
+        val cards = loreCards()
         val state: LearnUiState = when (scene) {
             "lore-loading", "lore-load" -> LearnUiState.Loading
             "lore-caught-up", "lore-caught-up-mini" -> LearnUiState.CaughtUp()
-            "lore-error" -> LearnUiState.Error(UiText.res(R.string.lore_error_load_failed))
+            "lore-error" -> LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
+            "lore-back" -> LearnUiState.Success(cards.drop(1), passed = cards.take(1))
             else -> LearnUiState.Success(cards)
         }
         loreState.value = state
         `when`(viewModel.uiState).thenReturn(loreState)
-        `when`(viewModel.artworkAccentColors).thenReturn(MutableStateFlow(emptyMap()))
         val mini = scene == "lore-caught-up-mini"
         val playback = mock(PlaybackRepository::class.java)
-        val playing = if (mini) PlayerState(currentEpisode = Episode(id = "playing", title = "Playing", description = "", audioUrl = "")) else PlayerState()
+        val playing = when {
+            mini -> PlayerState(currentEpisode = Episode(id = "playing", title = "Playing", description = "", audioUrl = ""))
+            scene == "lore-playing" -> PlayerState(currentEpisode = cards.first().toEpisode(), isPlaying = true, position = 24 * MINUTE_MS, duration = HOUR_MS)
+            else -> PlayerState()
+        }
         `when`(playback.playerState).thenReturn(MutableStateFlow(playing))
         withChrome("learn") {
-            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = mini), {}, {}, { _, _, _, _ -> }, {})
+            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = playing.currentEpisode != null), {}, {}, { _, _, _, _ -> }, {})
         }
     }
 
@@ -247,6 +255,15 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
         /** All, five top genres, then More. */
         private const val COMPACT_MORE_INDEX = 6
         private const val HOUR_MS = 3_600_000L
+        private const val MINUTE_MS = 60_000L
+        private const val OPEN_STEPS = 12
+        private const val SHORT_QUESTION = "Why do familiar places feel different when we return?"
+        private val LORE_QUESTIONS = listOf(
+            SHORT_QUESTION,
+            "How did Krakatoa’s eruption affect the entire planet?",
+            "What kind of bizarre experiments have scientists conducted in the name of science?",
+            "Is reality just an illusion created by our brains?",
+        )
         const val LONG_SHOW = "The Rest Is History: ancient worlds, lost empires and strange tales"
         const val LONG_QUESTION = "Why did a single faulty relay in a quiet substation leave fifty million people in the dark for days, and what did it teach engineers?"
         const val LONG_EXPLANATION = "Follow the minute-by-minute cascade of the 2003 blackout, from an overgrown tree line in Ohio to the control rooms that missed the warning signs, and the rules that changed afterwards."
@@ -257,7 +274,7 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
         val AuditScenes = TabletAfterScenes + listOf(
             "for-you", "for-you-empty", "genre-sheet", "show-landing", "ask-landing", "failed-topic", "search-ime", "top-genre",
             "lore-loading", "lore-caught-up", "lore-caught-up-mini", "lore-error", "lore-long", "lore-history", "lore-history-empty", "lore-history-clear",
-            "top-100", "lore-skip", "lore-load",
+            "top-100", "lore", "lore-back", "lore-opened", "lore-playing", "lore-turn", "lore-grow", "lore-load",
         )
 
         /** Sequences and the long chart need only a few sizes; sheets and history also render dark. */
@@ -273,10 +290,11 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
 
         /** Rank 101: the heading and the featured show come before the grid's first poster. */
         private const val RANK_100_INDEX = 101
-        private val DarkScenes = setOf("genre-sheet", "lore-history", "lore-history-clear")
+        private val DarkScenes = setOf("genre-sheet", "lore-history", "lore-history-clear", "lore", "lore-playing", "lore-caught-up")
         private val DarkExtras = listOf(PhoneGoldenConfiguration(412, 915, true), PhoneGoldenConfiguration(1_280, 800, true))
         private val SceneSizes = mapOf(
-            "lore-skip" to setOf("1280x800", "915x412"),
+            "lore-turn" to setOf("412x915", "1280x800"),
+            "lore-grow" to setOf("412x915", "1280x800"),
             "lore-load" to setOf("412x915"),
             "top-100" to setOf("412x915", "800x1280", "1280x800"),
         )

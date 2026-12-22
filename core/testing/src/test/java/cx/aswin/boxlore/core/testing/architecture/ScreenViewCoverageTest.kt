@@ -134,6 +134,9 @@ class ScreenViewCoverageTest {
                 "settings:feature/settings/pages/SupportDevelopmentPage.kt#SupportPageScreen" to SHEET_CONTENT,
                 "history:feature/history/timeline/TimelineTab.kt#TimelineTab" to SHEET_CONTENT,
                 "history:feature/history/insights/InsightsTab.kt#InsightsTab" to SHEET_CONTENT,
+                "explore:feature/explore/lore/LoreDeckPage.kt#LoreDeckPage" to SHEET_CONTENT,
+                "explore:feature/explore/lore/LoreMessagePage.kt#LoreMessagePage" to SHEET_CONTENT,
+                "explore:feature/explore/lore/LoreMessagePage.kt#LoreLoadingPage" to SHEET_CONTENT,
             )
     }
 }
