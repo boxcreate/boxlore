@@ -56,17 +56,21 @@ fun BoxloreDialog(
     // Full screen on phones, so it opens and closes as one; tablets show a panel, which appears in place.
     val fillsPhone = !properties.usePlatformDefaultWidth && !properties.decorFitsSystemWindows
     BoxloreDialogHost(onDismissRequest, properties, LocalBoxloreWindowLayout.current.usesTabletLayout, maxWidth, scrimColor, panelTag) {
-        if (fillsPhone && !LocalBoxloreWindowLayout.current.usesTabletLayout) SlideUpDialogWindow()
+        if (fillsPhone) SlideUpDialogWindow(enabled = !LocalBoxloreWindowLayout.current.usesTabletLayout)
         content()
     }
 }
 
-/** Makes the full-screen dialog around this slide up over the app as it opens, and back down as it closes. */
+/**
+ * Makes the full-screen dialog around this slide up over the app as it opens, and back down as it closes.
+ * While not [enabled], as after a resize to a tablet's panel, the same window keeps the animation it came with.
+ */
 @Composable
-fun SlideUpDialogWindow() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+fun SlideUpDialogWindow(enabled: Boolean = true) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val own = remember(window) { window.attributes.windowAnimations }
     // While composing, which is before the window first shows.
-    remember(window) { window?.setWindowAnimations(R.style.BoxloreSlideUpWindow) }
+    remember(window, enabled) { window.setWindowAnimations(if (enabled) R.style.BoxloreSlideUpWindow else own) }
 }
 
 /**

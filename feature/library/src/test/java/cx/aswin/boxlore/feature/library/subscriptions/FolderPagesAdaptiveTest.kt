@@ -33,6 +33,7 @@ import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.library.FolderSaveParams
 import cx.aswin.boxlore.feature.library.SubscriptionSort
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -189,6 +190,16 @@ class FolderPagesAdaptiveTest {
         val width = pickerCoverWidth(BoxloreTestWindows.PHONE_LAND)
         // Three covers would be 281dp each.
         assertTrue("$width", width <= (915f - 32f - 40f) / 5f + 1f)
+    }
+
+    @Test
+    fun `only the open folder reorders its shows, and none does once it closes`() {
+        val reordering = ReorderMode.FolderShows("f")
+        assertTrue(reordering.isFor("f"))
+        assertFalse(reordering.isFor("later"))
+        // A closing folder stays on screen as it slides away, with none open any more.
+        assertFalse(ReorderMode.Inactive.isFor(null))
+        assertFalse(reordering.isFor(null))
     }
 
     @Test

@@ -9,7 +9,7 @@
 - `BoxLoreApplication.container` exposes the process-scoped `AppContainer`, read by `MainActivity`, `BoxLoreNavHost` and feature assemblers; nothing else builds repositories or a second graph.
 - `AppContainer` implements `SharedAppDependencies` and `DownloadsDependencies` and fills `SharedAppDependenciesHolder` and `DownloadsDependenciesHolder`, so workers, widgets and Media3 services share it.
 - `ui/BoxLoreAppRoot`: the root composable (theme, NavHost, player overlay, startup effects, the Turnstile host, server cards' host).
-- `BoxLoreNavHost`, `NavGraph*Destinations` register routes with `PageNavHost`'s `page`; features draw screens.
+- `BoxLoreNavHost`, `NavGraph*Destinations` register routes with `PageNavHost`; features draw screens.
 - `LegacyWorkerFactory` resolves historical worker class names for WorkManager.
 - `PushTargetRouteAllowlist`: every route a push, link, announcement or card may open.
 

@@ -56,6 +56,9 @@ sealed interface ReorderMode {
     data object RootShows : ReorderMode
 }
 
+/** Whether this reorders the shows of the folder with [folderId]; never while none is open. */
+internal fun ReorderMode.isFor(folderId: String?): Boolean = this is ReorderMode.FolderShows && this.folderId == folderId
+
 internal data class ReorderBarContent(
     val title: UiText?,
     val subtitle: UiText?,

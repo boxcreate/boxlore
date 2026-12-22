@@ -65,7 +65,7 @@ internal interface FolderPagesActions {
  */
 @Composable
 internal fun OpenFolderPage(overlay: PageOverlayState<SubscriptionFolder>, state: FolderPagesState, data: FolderPagesData, actions: FolderPagesActions, bottomPadding: Dp) {
-    val reordering = (data.reorderMode as? ReorderMode.FolderShows)?.folderId == state.openFolderId
+    val reordering = data.reorderMode.isFor(state.openFolderId)
     // Back while reordering only stops that, so the folder stays put.
     PageOverlay(overlay, onBack = state::closeFolder.takeUnless { reordering }) { folder ->
         OpenFolderContent(folder, reordering, state, data, actions, bottomPadding)

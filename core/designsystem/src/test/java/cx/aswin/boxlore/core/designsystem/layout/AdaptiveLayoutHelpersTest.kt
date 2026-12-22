@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,11 +30,15 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialog
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.walkWindows
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * Fold-safe placement helpers: the region that holds a pane or an anchor, menus that open in the
@@ -188,6 +194,29 @@ class AdaptiveLayoutHelpersTest {
         compose.waitForIdle()
         val spanning = compose.onNodeWithTag("boxlore_dialog_panel").fetchSemanticsNode().boundsInRoot
         assertTrue("$spanning", spanning.right <= 456f)
+    }
+
+    @Test
+    fun `a dialog slides up only while it fills a phone, in the same window as it resizes`() {
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        var fullScreen by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                val properties = if (fullScreen) DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false) else DialogProperties()
+                key(fullScreen) { BoxloreDialog(onDismissRequest = {}, properties = properties) { Text("Editor") } }
+            }
+        }
+        compose.waitForIdle()
+        val dialog = ShadowDialog.getLatestDialog()
+        fun slides() = ShadowDialog.getLatestDialog().window!!.attributes.windowAnimations == R.style.BoxloreSlideUpWindow
+        assertTrue(slides())
+        compose.walkWindows(window, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) { step ->
+            assertSame(dialog, ShadowDialog.getLatestDialog())
+            assertEquals("$step", !step.usesTabletLayout, slides())
+        }
+        fullScreen = false
+        compose.waitForIdle()
+        assertFalse(slides())
     }
 
     @Test

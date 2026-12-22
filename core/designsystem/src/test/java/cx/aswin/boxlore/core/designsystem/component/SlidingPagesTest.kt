@@ -59,6 +59,25 @@ class SlidingPagesTest {
     }
 
     @Test
+    fun `a page opened while a cancelled swipe is still returning is the one that shows`() {
+        pages()
+        open("sound")
+        swipeTo(0.6f)
+        composeRule.mainClock.autoAdvance = false
+        dispatcher { dispatchOnBackCancelled() }
+        composeRule.mainClock.advanceTimeBy(64)
+        composeRule.runOnUiThread { page = "theme" }
+        composeRule.mainClock.advanceTimeBy(64)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals(0f, left("theme"))
+        assertEquals(listOf(null, null), listOf(left("sound"), left("hub")))
+        // And the next swipe back still follows the finger.
+        swipeTo(0.4f)
+        assertEquals(0.4f * WIDTH, left("theme")!!, 1f)
+    }
+
+    @Test
     fun `a page keeps its state beneath another and starts afresh once Back left it`() {
         pages()
         count("hub", 3)

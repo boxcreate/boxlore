@@ -29,6 +29,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 /**
@@ -54,9 +56,12 @@ fun <T : Any> SlidingPages(
     val order = remember { mutableMapOf<T, Float>() }
     var swipe by remember { mutableStateOf(PageSwipe.NONE) }
     val target by rememberUpdatedState(backTo)
+    // The page coming back after a cancelled swipe, until something newer moves the pages.
+    val returning = remember { mutableStateOf<Job?>(null) }
 
     PredictiveBackHandler(enabled = backTo != null) { events ->
         try {
+            returning.value?.cancelAndJoin()
             events.collect { event ->
                 swipe = PageSwipe.HELD
                 target?.let { pages.seekTo(event.progress.coerceIn(0f, 1f), it) }
@@ -64,14 +69,18 @@ fun <T : Any> SlidingPages(
             if (swipe == PageSwipe.HELD) swipe = PageSwipe.LET_GO
             onBack()
         } catch (_: CancellationException) {
-            scope.launch {
-                animate(pages.fraction, 0f, animationSpec = PageSlide.settleSpec()) { value, _ -> scope.launch { pages.seekTo(value) } }
+            returning.value = scope.launch {
+                animate(pages.fraction, 0f, animationSpec = PageSlide.settleSpec()) { value, _ -> launch { pages.seekTo(value) } }
                 pages.snapTo(pages.currentState)
                 swipe = PageSwipe.NONE
             }
         }
     }
     LaunchedEffect(page, swipe == PageSwipe.LET_GO) {
+        returning.value?.takeIf { it.isActive }?.let {
+            it.cancelAndJoin()
+            swipe = PageSwipe.NONE
+        }
         pages.animateTo(page)
         if (swipe == PageSwipe.LET_GO) swipe = PageSwipe.NONE
     }
