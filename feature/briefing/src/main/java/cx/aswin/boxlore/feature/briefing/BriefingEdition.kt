@@ -120,6 +120,7 @@ internal fun BriefingEditionContent(state: BriefingUiState.Success, stories: Bri
         BriefingSeekBar(
             listening.progress,
             seekable = state.duration > 0,
+            playing = listening.intent.showsPlaying,
             onSeek = listening.seek,
             modifier = Modifier.padding(start = 14.5.dp, top = 6.dp, end = 20.dp),
         )
