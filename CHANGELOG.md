@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Story line on Home's Brief card: play from a story, previous and next story, heard progress and the full list (`BriefingCardStories`, `HomeBriefPlace`). ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Shared Brief components in `:core:designsystem`: `BriefingHead`, `BriefingPlayControls`, `BriefingStoryBadge`, `BriefingTimeline`, `BriefingProgress` and `rememberBriefingPlayIntent`. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Archive button with Undo on the episode page (`EpisodeStatusButtons`) ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- `CampaignSpots`: separate campaigns for Home's logo, hero and strip through `campaign_logo`, `campaign_hero` and `campaign_strip`, beside the shared `campaign` flag ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Campaign loops of 1 to 20 or endless, up to 20 seconds each ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Changed
 - Redesigned the Home Brief card and the Brief page around each edition's colour, an arched cover and one story line; the page's story pager is gone. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Listen, Pause, Previous and Next animate as one connected row and answer taps before the player does. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Monthly story: `StoryPatterns` replaces the fixed cards with up to five patterns found in the month's listening, and months with fewer than two have no story ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Monthly story share picture leads with the show's cover and exports without transparent corners ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - The episode page's Mark played button reads Played and fills in once finished ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Home's campaign strip has a smaller close button, and two strips share one swiping row ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
 - The mini player no longer covers the welcome screen's buttons. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
