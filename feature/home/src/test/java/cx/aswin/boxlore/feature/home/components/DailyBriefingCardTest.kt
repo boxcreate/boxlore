@@ -76,9 +76,9 @@ class DailyBriefingCardTest {
     }
 
     /** The player on the Brief at [positionMs]. */
-    private fun playAt(positionMs: Long, playing: Boolean = true) {
+    private fun playAt(positionMs: Long, playing: Boolean = true, status: EpisodeStatus = EpisodeStatus.IN_PROGRESS) {
         place.value = BriefPlace("brief", positionMs, 480_000)
-        playback.value = DailyBriefingPlayback(isPlaying = playing, status = EpisodeStatus.IN_PROGRESS, place = { place.value })
+        playback.value = DailyBriefingPlayback(isPlaying = playing, isCurrent = true, status = status, place = { place.value })
         compose.waitForIdle()
     }
 
@@ -132,6 +132,19 @@ class DailyBriefingCardTest {
         assertEquals(chapters.map { it.title }.take(3), shownStories())
         compose.onNodeWithText("Listen").performClick()
         assertEquals(listOf<Long?>(0L), played)
+    }
+
+    @Test fun `the player's place says whether a Brief heard before is over`() {
+        render()
+        playAt(200_000, status = EpisodeStatus.COMPLETED)
+        // Paused while it is played again: saved as finished until its new place is saved.
+        playAt(200_000, playing = false, status = EpisodeStatus.COMPLETED)
+        compose.onNodeWithText("Resume").performClick()
+        assertEquals(listOf<Long?>(null), played)
+        playAt(480_000, playing = false)
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithText("Listen").performClick()
+        assertEquals("Played to its end", listOf(null, 0L), played)
     }
 
     @Test fun `few or no stories leave out what they can't fill`() {
@@ -194,6 +207,21 @@ class DailyBriefingCardTest {
             assertEquals("$width: the cover above the headline", !beside, headline.top >= cover.bottom)
             assertEquals("$width: the full list", 6, shownStories().size)
         }
+    }
+
+    @Test fun `a story the player hasn't started yet stays asked for when the card changes layout or is asked to hide`() {
+        render()
+        compose.onNodeWithText(chapters[1].title).performClick()
+        val asked = hasText(chapters[1].title) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playing")
+        for (width in listOf(720.dp, 364.dp)) {
+            cardWidth.value = width
+            compose.waitForIdle()
+            compose.onNode(asked).assertExists()
+            compose.onNodeWithText("Pause").assertExists()
+        }
+        compose.onNodeWithContentDescription("Hide the Brief").performClick()
+        compose.onNodeWithContentDescription("Cancel hiding the Brief").performClick()
+        compose.onNode(asked).assertExists()
     }
 
     private fun assertPairFillsCard(step: String) {

@@ -46,5 +46,6 @@ class BriefingStoriesStateTest {
         assertNull(scroll.targetFor(1_100f))
         assertEquals(0, scroll.targetFor(40f))
         assertFalse(BriefingStoryScroll(ScrollState(0), 100, 0, 0).amongStories(0f), "At the page's top the listener is at the buttons")
+        assertTrue(BriefingStoryScroll(ScrollState(0), 100, 0, 0, storiesOnly = true).amongStories(0f), "Beside the buttons there are only stories")
     }
 }

@@ -61,6 +61,7 @@ internal fun DailyBriefingFeedCard(feedState: PodcastFeedUiState, playback: Podc
             playback = DailyBriefingPlayback(
                 isPlaying = playback.player.isPlaying && current,
                 isBuffering = playback.player.isPlayerLoading && current,
+                isCurrent = current,
                 status = saved?.first,
                 progress = saved?.second,
                 place = { place?.value?.takeIf { it.episodeId == briefingId } },

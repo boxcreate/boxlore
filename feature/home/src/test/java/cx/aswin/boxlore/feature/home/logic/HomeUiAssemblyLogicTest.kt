@@ -183,7 +183,7 @@ class HomeUiAssemblyLogicTest {
     }
 
     @Test
-    fun `briefing surfaces when present and not dismissed or completed`() = runTest {
+    fun `briefing surfaces until dismissed, also once completed`() = runTest {
         val shown = assemble(rawBriefing = briefing)
         assertEquals(briefing, shown.briefing)
 
@@ -198,7 +198,7 @@ class HomeUiAssemblyLogicTest {
                 rawBriefing = briefing,
                 completedEpisodeIds = setOf("briefing_${briefing.region}_${briefing.date}"),
             )
-        assertNull(completed.briefing)
+        assertEquals(briefing, completed.briefing)
 
         assertNull(assemble(rawBriefing = null).briefing)
     }

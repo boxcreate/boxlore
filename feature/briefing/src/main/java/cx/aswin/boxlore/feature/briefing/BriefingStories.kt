@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.briefing
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,6 +122,7 @@ internal fun BriefingStoryLine(texts: BriefingStoryTexts, progress: BriefingProg
         tops.edges = edges
         tops.gap = gap
         stories.line.headerHeights = headers
+        stories.line.tops = edges
         stories.line.gap = gap
         layout(constraints.maxWidth, (edges.last() - gap).coerceAtLeast(0)) {
             for (story in headers.indices) {
@@ -215,15 +216,18 @@ private fun StoryText(texts: BriefingStoryTexts, story: Int, chapter: Chapter, p
     }
 }
 
-/** Plays this story from its start, or pauses it, with the same bending sign as the Brief's own button. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Plays this story from its start, or pauses it: round at rest, squarer and in the accent colour while it plays, with the Brief's bending sign. */
 @Composable
 private fun StoryPlayButton(title: String, playing: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val label = stringResource(if (playing) R.string.briefing_pause_story_named else R.string.briefing_play_story_named, title)
     val bend = animateFloatAsState(if (playing) 1f else 0f, ExpressiveMotion.FormalSpring, label = "briefStorySign")
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(if (playing) scheme.tertiary else scheme.primary, label = "briefStoryButton")
+    val ink by animateColorAsState(if (playing) scheme.onTertiary else scheme.onPrimary, label = "briefStoryInk")
     Button(
         onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
+        shape = RoundedCornerShape((24 - 10 * bend.value).coerceAtLeast(0f).dp),
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = ink),
         contentPadding = PaddingValues(start = 14.dp, end = 20.dp),
         modifier = modifier.heightIn(min = 48.dp).testTag(STORY_PLAY_BUTTON_TAG).semantics { contentDescription = label },
     ) {

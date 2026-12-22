@@ -176,8 +176,9 @@ private fun rememberListening(state: BriefingUiState.Success, stories: BriefingS
     val timeline = remember(state.chapters, state.duration) { BriefingTimeline(state.chapters, state.duration) }
     val player by rememberUpdatedState(state.currentPosition)
     val intent = rememberBriefingPlayIntent(briefing.region to briefing.date, state.isPlaying, state.isBuffering) { player }
-    val finished = state.duration > 0 && state.currentPosition >= state.duration - ENDED_WITHIN_MS && !intent.showsPlaying && !intent.isMoving
-    val started = !finished && (intent.showsPlaying || intent.hasPlayed || state.currentPosition > 0)
+    val finished = !intent.showsPlaying && !intent.isMoving && (state.isCompleted || timeline.isOverAt(state.currentPosition))
+    // A place asked for counts from the moment it is asked, so the seek bar never jumps back while the player gets there.
+    val started = !finished && (intent.showsPlaying || intent.hasPlayed || intent.isMoving || state.currentPosition > 0)
     val progress = remember(timeline, started, finished, intent) { BriefingProgress(timeline, started, finished) { intent.placeMs(player) } }
     val latest by rememberUpdatedState(actions)
     return remember(progress, briefing) {
@@ -210,6 +211,7 @@ private fun rememberStoryScroll(layout: BriefingPageLayout): BriefingStoryScroll
                 topInset = (layout.top + if (twoPane) 8.dp else BRIEFING_TOP_BAND_HEIGHT + 4.dp).roundToPx(),
                 bottomInset = layout.bottom.roundToPx(),
                 minimumShown = MINIMUM_STORY_SHOWN.roundToPx(),
+                storiesOnly = twoPane,
             )
         }
     }
@@ -221,21 +223,44 @@ private fun StoriesFollowPlayback(stories: BriefingStoriesState, listening: Brie
     FollowPlayingStory(stories, current, listening.intent.showsPlaying, scroll)
 }
 
+/** Where the listener was among the stories, for the next layout. */
+private class StoryPlace {
+    /** They had scrolled to the stories. */
+    var among = false
+
+    /** The first story showing. */
+    var first = 0
+
+    /** The open story was showing. */
+    var openShown = false
+}
+
 /** Turning, folding or resizing into another layout keeps the listener at their story, or at the top if they were there. */
 @Composable
 private fun KeepPlaceAcrossLayouts(stories: BriefingStoriesState, layout: BriefingPageLayout, scroll: BriefingStoryScroll) {
     val lastMode = remember { arrayOf(layout.mode) }
-    val amongStories = remember { booleanArrayOf(false) }
+    val place = remember { StoryPlace() }
     LaunchedEffect(scroll) {
         val changed = lastMode[0] != layout.mode
         lastMode[0] = layout.mode
-        if (changed && (amongStories[0] || !stories.follows)) {
+        val target = when {
+            !changed -> null
+            place.openShown || stories.hold.following -> stories.open ?: place.first
+            place.among -> place.first
+            // The story they opened, though they hadn't scrolled.
+            stories.follows -> null
+            else -> stories.open
+        }
+        if (target != null) {
             // The new layout has to be placed before its stories have a position.
             withFrameNanos {}
-            stories.open?.let { stories.reveal(it, scroll, animate = false) }
+            stories.restore(target, scroll)
         }
-        snapshotFlow { scroll.state.value }.collect { value ->
-            amongStories[0] = if (layout.mode == BriefingLayoutMode.TwoPane) value > 0 else stories.line.top()?.let(scroll::amongStories) == true
+        snapshotFlow { scroll.state.value to stories.open }.collect { (value, open) ->
+            val shown = stories.line.shownIn(scroll)
+            place.among = !shown.isEmpty() && if (layout.mode == BriefingLayoutMode.TwoPane) value > 0 else stories.line.top()?.let(scroll::amongStories) == true
+            place.openShown = place.among && open in shown
+            if (place.among) place.first = shown.first
         }
     }
 }
@@ -402,6 +427,3 @@ internal val BRIEFING_TOP_BAND_HEIGHT = 64.dp
 
 /** How much of an opened story shows before the page scrolls to show more. */
 private val MINIMUM_STORY_SHOWN = 220.dp
-
-/** The player stops a moment short of the end. */
-private const val ENDED_WITHIN_MS = 1_500L

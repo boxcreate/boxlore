@@ -22,7 +22,7 @@ Owns the Brief page: loading a regional edition, the cover and headline, the sto
 
 ## Stories and playback
 
-- The page uses the edition's colours in both app themes (`BriefingEditorialTheme`); sheets and menus use the app's own. The logo, cover, date, buttons and story shapes are the shared pieces in `:core:designsystem` `briefing/`, so the page continues Home's Brief card.
+- The page uses the edition's colours in both app themes (`BriefingEditorialTheme`), as do its menus and sheets (`BriefingSheetTheme`). The logo, cover, date, buttons and story shapes are the shared pieces in `:core:designsystem` `briefing/`, so the page continues Home's Brief card.
 - `BriefingLayoutMode` picks the layout from the pane: one column, or, where a readable story list fits, the edition at the start with its stories scrolling beside it, split at the hinge on a foldable held like a book (`BriefingWideLayout.kt`).
 - `BriefingStoriesState` keeps one story open above both layouts, so it survives turning, folding and resizing. It follows playback until the listener opens or closes another story; Listen, Previous, Next and Play story go back to following. Playback brings its story into view only when the listener is among the stories and hasn't just scrolled.
 - Buttons and stories answer a tap before the player does (`rememberBriefingPlayIntent` in `:core:designsystem`) and return to the player's real state if it never answers.

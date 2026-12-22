@@ -10,8 +10,11 @@
     <string name="briefing_story_position">Notícia %1$d de %2$d</string>
     <!-- TalkBack: the state of the story the listener is on. -->
     <string name="briefing_story_playing">Tocando agora</string>
-    <!-- Time left in the Brief; the argument is a length such as "6 min". -->
-    <string name="briefing_time_left">Faltam %1$s</string>
+    <!-- Time left in the Brief; the argument is a length in whole minutes such as "6 min", and the number of minutes picks the form. -->
+    <plurals name="briefing_time_left">
+        <item quantity="one">Falta %1$s</item>
+        <item quantity="other">Faltam %1$s</item>
+    </plurals>
     <string name="briefing_play_story">Tocar notícia</string>
     <string name="briefing_pause_story">Pausar notícia</string>
     <string name="briefing_play_story_named">Tocar notícia: %1$s</string>

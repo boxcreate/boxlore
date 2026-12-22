@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,6 +24,12 @@ class BriefingPlayIntent internal constructor(playing: Boolean) {
     private var asked by mutableStateOf<Boolean?>(null)
     private var settled by mutableStateOf(playing)
 
+    /** Counts what the listener asked for, so each request gets its own full wait for the player's answer. */
+    internal var playRequests by mutableIntStateOf(0)
+        private set
+    internal var placeRequests by mutableIntStateOf(0)
+        private set
+
     /** The place the listener asked for, until the player gets there. */
     internal var askedPlaceMs by mutableStateOf<Long?>(null)
         private set
@@ -37,22 +44,23 @@ class BriefingPlayIntent internal constructor(playing: Boolean) {
     /** The listener asked for a place the player hasn't reached yet. */
     val isMoving: Boolean get() = askedPlaceMs != null
 
-    internal val waiting: Boolean get() = asked != null
-
     /** The listener asked to play, from [placeMs] when given. */
     fun play(placeMs: Long? = null) {
         asked = true
-        if (placeMs != null) askedPlaceMs = placeMs
+        playRequests++
+        if (placeMs != null) seek(placeMs)
     }
 
     /** The listener asked to pause. */
     fun pause() {
         asked = false
+        playRequests++
     }
 
     /** The listener moved to [placeMs] without asking to play. */
     fun seek(placeMs: Long) {
         askedPlaceMs = placeMs
+        placeRequests++
     }
 
     /** The place to show while the player is at [playerMs]. */
@@ -70,13 +78,12 @@ class BriefingPlayIntent internal constructor(playing: Boolean) {
 
     internal suspend fun followPlace(playerMs: () -> Long) {
         val place = askedPlaceMs ?: return
-        withTimeoutOrNull(ANSWER_WAIT_MS) { snapshotFlow(playerMs).first { it in place - ARRIVED_BEFORE_MS..place + ARRIVED_AFTER_MS } }
+        withTimeoutOrNull(ANSWER_WAIT_MS) { snapshotFlow(playerMs).first { it in place - BriefingTimeline.SEEK_SLACK_MS..place + ARRIVED_AFTER_MS } }
         askedPlaceMs = null
     }
 
     private companion object {
         const val ANSWER_WAIT_MS = 5_000L
-        const val ARRIVED_BEFORE_MS = 1_000L
         const val ARRIVED_AFTER_MS = 5_000L
     }
 }
@@ -86,7 +93,7 @@ class BriefingPlayIntent internal constructor(playing: Boolean) {
 fun rememberBriefingPlayIntent(edition: Any?, isPlaying: Boolean, isBuffering: Boolean, playerMs: () -> Long): BriefingPlayIntent {
     val intent = remember(edition) { BriefingPlayIntent(isPlaying) }
     val place by rememberUpdatedState(playerMs)
-    LaunchedEffect(intent, isPlaying, isBuffering, intent.waiting) { intent.follow(isPlaying, isBuffering) }
-    LaunchedEffect(intent, intent.askedPlaceMs) { intent.followPlace { place() } }
+    LaunchedEffect(intent, isPlaying, isBuffering, intent.playRequests) { intent.follow(isPlaying, isBuffering) }
+    LaunchedEffect(intent, intent.placeRequests) { intent.followPlace { place() } }
     return intent
 }

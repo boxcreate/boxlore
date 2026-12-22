@@ -32,7 +32,7 @@
 - Floating and Classic navigation share Home, Explore, Library and Lore (`learn`). Reselecting Explore while it shows opens search (`ExploreSearchRequestKey`).
 - `AdaptivePlayerChrome` compacts the Floating bar and docks the mini player while browsing; Lore forces compact. Screens read `LocalAdaptivePlayerCompactProgress` ([product surfaces](../ARCHITECTURE.md#product-surfaces)).
 - `TabletAppShell` keeps both NavHosts (`TabletDetailNavigation`) alive while resizing, with a rail on tablets and player and detail panes in split windows and half-open folds; a hidden detail host drops to CREATED, ignoring Back.
-- `ArtworkNavigationHostTheme` lets detail destinations publish artwork colours per back-stack entry; regular pages use the saved theme from their first frame, even during predictive Back.
+- `ArtworkNavigationHostTheme` lets details and the Brief colour navigation per back-stack entry; regular pages use the saved theme from their first frame, even during predictive Back.
 - Email sign-in opens Settings on Account (`ACCOUNT_PAGE_ROUTE`) once a request; Account and onboarding hide the player overlay.
 - Gates, state retention and transition coverage: the [adaptive UI and state contract](../ARCHITECTURE.md#adaptive-ui-and-state).
 - `AppLanguageController` (`AppContainer.appLanguage`) applies the App language: per-app on Android 13+, else a stored choice in `MainActivity.attachBaseContext`, where notifications, widgets and Android Auto keep the phone's language ([translating](../docs/i18n/TRANSLATING.md)).

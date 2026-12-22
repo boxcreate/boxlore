@@ -3,6 +3,7 @@ package cx.aswin.boxlore.core.designsystem.briefing
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -11,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -48,8 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -97,15 +99,17 @@ class BriefingControlsLook(val listen: String, val pause: String, val resume: St
 
 /**
  * The Brief's buttons as one connected row. Starting it is one movement: the play button gives way
- * to Previous and Next, which grow out from beside it, and its corners tighten with them. One number
- * drives every edge, so the gaps never open or close on the way. Pausing changes only the sign and
- * the word, so nothing under the listener's finger moves.
+ * to Previous and Next, which grow out from beside it. One number drives every edge, so the gaps
+ * never open or close on the way. While it plays, the play button is the row's selected one: a full
+ * pill in the accent colour; paused, it is a block between its neighbours again. It keeps its place
+ * and width, so nothing under the listener's finger moves.
  */
 @Composable
 fun BriefingPlayControls(state: BriefingControlsState, look: BriefingControlsLook, actions: BriefingControlsActions, modifier: Modifier = Modifier) {
     val opened = animateFloatAsState(if (state.started) 1f else 0f, ExpressiveMotion.FormalSpring, label = "briefControls")
     val swap = animateFloatAsState(if (state.started) 1f else 0f, if (state.started) tween(IN_MS, OUT_MS / 2) else tween(OUT_MS), label = "briefControlsSwap")
     val leaving = animateFloatAsState(if (state.started) 0f else 1f, if (state.started) tween(OUT_MS) else tween(IN_MS, OUT_MS / 2), label = "briefControlsLeaving")
+    val on = animateFloatAsState(if (state.playing) 1f else 0f, ExpressiveMotion.FormalSpring, label = "briefControlsOn")
     val style = briefingTextStyle(look.textSize, look.textSize + 5)
     val scheme = MaterialTheme.colorScheme
     val rowHeight = maxOf(look.height, with(LocalDensity.current) { style.lineHeight.toDp() } + 24.dp)
@@ -121,10 +125,10 @@ fun BriefingPlayControls(state: BriefingControlsState, look: BriefingControlsLoo
                 SideButton(Icons.Rounded.SkipPrevious, stringResource(R.string.briefing_previous_story), state.started, true, actions.onPrevious, SideMotion(opened, swap), Corners(round, JOINT))
                 ControlButton(
                     onClick = actions.onPlayPause,
-                    tint = ControlTint(scheme.primary, scheme.onPrimary),
+                    tint = playTint(state.playing, on),
                     corners = { open ->
                         val end = if (state.end == BriefingControlsEnd.None) round else JOINT
-                        Corners(mix(round, STARTED_CORNER, open), mix(end, STARTED_CORNER, open))
+                        Corners(mix(mix(round, JOINT, open), round, on.value), mix(mix(end, JOINT, open), round, on.value))
                     },
                     opened = opened,
                     modifier = Modifier.testTag(BRIEFING_PLAY_BUTTON_TAG),
@@ -133,7 +137,7 @@ fun BriefingPlayControls(state: BriefingControlsState, look: BriefingControlsLoo
                 if (state.end != BriefingControlsEnd.None) {
                     val open = state.end == BriefingControlsEnd.Open
                     val label = stringResource(if (open) R.string.briefing_open else R.string.briefing_sources)
-                    ControlButton(actions.onEnd, ControlTint(scheme.surfaceContainer, scheme.onSurface), { Corners(JOINT, round) }, opened, Modifier.semantics { contentDescription = label }) {
+                    ControlButton(actions.onEnd, ControlTint(scheme.onSurface) { scheme.surfaceContainer }, { Corners(JOINT, round) }, opened, Modifier.semantics { contentDescription = label }) {
                         if (open) {
                             // The words keep the width they have at rest, so they fade in place while the button narrows.
                             Text(
@@ -192,8 +196,17 @@ internal fun briefingControlEdges(width: Float, side: Float, gap: Float, opened:
 private class Corners(val start: Dp, val end: Dp)
 
 /** A button's fill and what stands on it. */
-@Immutable
-private class ControlTint(val container: Color, val content: Color)
+/** A button's ink and its [container], which can move between two colours while it is drawn. */
+@Stable
+private class ControlTint(val content: Color, val container: () -> Color)
+
+/** The play button's colours, moving to the accent as it turns [on]. */
+@Composable
+private fun playTint(playing: Boolean, on: State<Float>): ControlTint {
+    val scheme = MaterialTheme.colorScheme
+    val ink by animateColorAsState(if (playing) scheme.onTertiary else scheme.onPrimary, label = "briefControlsInk")
+    return ControlTint(ink) { lerp(scheme.primary, scheme.tertiary, on.value.coerceIn(0f, 1f)) }
+}
 
 /** How far the row has [opened], and how far Previous and Next's signs have [shown]. */
 @Stable
@@ -206,7 +219,7 @@ private fun SideButton(icon: ImageVector, description: String, started: Boolean,
     val dim by animateFloatAsState(if (enabled) 1f else DISABLED_ALPHA, label = "briefControlDim")
     ControlButton(
         onClick = onClick,
-        tint = ControlTint(scheme.surfaceContainer, scheme.onSurface),
+        tint = ControlTint(scheme.onSurface) { scheme.surfaceContainer },
         corners = { corners },
         opened = motion.opened,
         enabled = available,
@@ -243,12 +256,12 @@ private fun ControlButton(
             modifier
                 .graphicsLayer {
                     val now = corners(opened.value)
-                    val start = mix(now.start, STARTED_CORNER, squeeze.value)
-                    val end = mix(now.end, STARTED_CORNER, squeeze.value)
+                    val start = mix(now.start, PRESSED_CORNER, squeeze.value)
+                    val end = mix(now.end, PRESSED_CORNER, squeeze.value)
                     shape = RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
                     clip = true
                 }
-                .background(tint.container)
+                .drawBehind { drawRect(tint.container()) }
                 .clickable(interactions, ripple(), enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
             content = inside,
@@ -306,7 +319,7 @@ private val GAP = 3.dp
 private val SIDE_WIDTH = 64.dp
 private val MIN_SIDE_WIDTH = 48.dp
 private val JOINT = 8.dp
-private val STARTED_CORNER = 18.dp
+private val PRESSED_CORNER = 14.dp
 private val ICON_SIZE = 26.dp
 private val ROLL = 10.dp
 private val LabelMinSize = 11.sp

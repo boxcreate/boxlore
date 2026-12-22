@@ -216,7 +216,6 @@ internal object HomeUiAssemblyLogic {
         val showBriefing =
             HomePlaybackStateLogic.shouldShowBriefing(
                 rawBriefing = rawBriefing,
-                completedEpisodeIds = completedEpisodeIds,
                 briefingDismissedDate = briefingDismissedDate,
                 briefingDismissedForever = briefingDismissedForever,
             )

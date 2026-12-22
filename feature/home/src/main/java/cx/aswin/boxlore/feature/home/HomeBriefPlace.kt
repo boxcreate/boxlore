@@ -8,7 +8,6 @@ import cx.aswin.boxlore.core.model.PlaybackEntryPoint
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.playback.PlayerState
 import cx.aswin.boxlore.core.playback.getSession
-import cx.aswin.boxlore.core.playback.pause
 import cx.aswin.boxlore.core.playback.playQueue
 import cx.aswin.boxlore.core.playback.resume
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +66,7 @@ internal fun HomeViewModel.observeBriefPlace(): StateFlow<BriefPlace?> = briefPl
 
 /** Plays the Brief: from [positionMs] when given, otherwise from where the listener left it. */
 internal fun HomeViewModel.playBriefing(episode: Episode, show: Podcast, positionMs: Long?) {
+    briefPause.onPlay(episode.id)
     viewModelScope.launch {
         val player = playbackRepository.playerState.value
         if (player.currentEpisode?.id != episode.id) {
@@ -80,8 +80,7 @@ internal fun HomeViewModel.playBriefing(episode: Episode, show: Podcast, positio
     }
 }
 
-/** Pauses the Brief. Another episode that has started since is left alone. */
+/** Pauses the Brief, also while it is still starting. Another episode that is playing is left alone. */
 internal fun HomeViewModel.pauseBriefing() {
-    val current = playbackRepository.playerState.value.currentEpisode?.id
-    if (current == _briefingState.value?.let { briefingEpisodeId(it.region, it.date) }) playbackRepository.pause()
+    _briefingState.value?.let { briefPause.pause(briefingEpisodeId(it.region, it.date)) }
 }

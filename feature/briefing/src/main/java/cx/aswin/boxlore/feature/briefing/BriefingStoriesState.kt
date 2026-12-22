@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -76,6 +77,9 @@ internal class BriefingLineLayout {
     var scroller: LayoutCoordinates? = null
     var line: LayoutCoordinates? = null
     var headerHeights: IntArray = IntArray(0)
+
+    /** Each story's top among the stories as they stand, then the end of the last one. */
+    var tops: IntArray = IntArray(1)
     var gap: Int = 0
 
     /** The stories' top in the scrolled content, or null before they are placed. */
@@ -85,12 +89,24 @@ internal class BriefingLineLayout {
         return from.localPositionOf(to, Offset.Zero).y
     }
 
+    /** Where [story]'s title stands now. */
+    fun placedTop(story: Int): Float? = top()?.let { it + tops[story.coerceIn(0, tops.lastIndex)] }
+
+    /** The stories with something showing in [scroll]. */
+    fun shownIn(scroll: BriefingStoryScroll): IntRange {
+        val top = top() ?: return IntRange.EMPTY
+        val from = scroll.state.value + scroll.topInset
+        val to = scroll.state.value + scroll.state.viewportSize - scroll.bottomInset
+        val first = (0 until tops.lastIndex).firstOrNull { top + tops[it + 1] > from } ?: return IntRange.EMPTY
+        return first..((first until tops.lastIndex).lastOrNull { top + tops[it] < to } ?: first)
+    }
+
     /** Where [story]'s title ends up once every story above it has closed. */
     fun titleTop(story: Int): Float? = top()?.let { top -> top + (0 until minOf(story, headerHeights.size)).sumOf { headerHeights[it] + gap } }
 }
 
-/** A scroller of stories: what covers its top and bottom, in pixels. */
-internal class BriefingStoryScroll(val state: ScrollState, val topInset: Int, val bottomInset: Int, val minimumShown: Int) {
+/** A scroller of stories: what covers its top and bottom, in pixels, and whether it holds the [storiesOnly], with the buttons beside it. */
+internal class BriefingStoryScroll(val state: ScrollState, val topInset: Int, val bottomInset: Int, val minimumShown: Int, private val storiesOnly: Boolean = false) {
     /** Where to scroll so [titleTop] is clear of the top buttons with some of its text showing, or null when it is already. */
     fun targetFor(titleTop: Float): Int? {
         val first = state.value + topInset
@@ -99,19 +115,20 @@ internal class BriefingStoryScroll(val state: ScrollState, val topInset: Int, va
         return (titleTop - topInset).toInt().coerceAtLeast(0)
     }
 
-    /** The listener has scrolled as far as the stories, which start at [lineTop]. */
-    fun amongStories(lineTop: Float): Boolean = state.value > 0 && lineTop < state.value + state.viewportSize / 2f
+    /** The listener has scrolled as far as the stories, which start at [lineTop]; always so when nothing else is in the scroller. */
+    fun amongStories(lineTop: Float): Boolean = storiesOnly || state.value > 0 && lineTop < state.value + state.viewportSize / 2f
 }
 
-/** Brings [story] into view in [scroll], or leaves it alone when it is. */
-internal suspend fun BriefingStoriesState.reveal(story: Int, scroll: BriefingStoryScroll, animate: Boolean = true) {
+/** Brings [story], which is opening, into view in [scroll], or leaves it alone when it is. */
+internal suspend fun BriefingStoriesState.reveal(story: Int, scroll: BriefingStoryScroll) {
     val target = line.titleTop(story)?.let(scroll::targetFor) ?: return
-    hold.following = true
-    try {
-        if (animate) scroll.state.animateScrollTo(target, RevealSpring) else scroll.state.scrollTo(target)
-    } finally {
-        hold.following = false
-    }
+    hold.whileFollowing { scroll.state.animateScrollTo(target, RevealSpring) }
+}
+
+/** Puts [story] in view in [scroll] at once, as the stories stand after a change of layout. */
+internal suspend fun BriefingStoriesState.restore(story: Int, scroll: BriefingStoryScroll) {
+    val target = line.placedTop(story)?.let(scroll::targetFor) ?: return
+    hold.whileFollowing { scroll.state.scrollTo(target) }
 }
 
 /**
@@ -124,12 +141,15 @@ internal fun FollowPlayingStory(stories: BriefingStoriesState, current: Int, pla
     LaunchedEffect(scroll.state, stories) {
         snapshotFlow { scroll.state.isScrollInProgress }.collect { stories.hold.onScrolling(it, System.currentTimeMillis()) }
     }
-    LaunchedEffect(current, playing) {
+    // The layout can change while this waits, so it asks for the scroller it needs at the end.
+    val latest by rememberUpdatedState(scroll)
+    LaunchedEffect(stories, current, playing) {
         if (stories.followed == current) return@LaunchedEffect
         while (playing && !stories.hold.mayFollow(System.currentTimeMillis())) delay(HOLD_CHECK_MS)
-        val among = stories.line.top()?.let(scroll::amongStories) == true
+        val shown = latest
+        val among = stories.line.top()?.let(shown::amongStories) == true
         stories.onPlaybackAt(current)
-        if (playing && among && stories.follows) stories.reveal(current, scroll)
+        if (playing && among && stories.follows) stories.reveal(current, shown)
     }
 }
 
@@ -151,6 +171,16 @@ internal class StoryFollowHold {
                 listenerScrolling = false
                 listenerScrollEnded = nowMs
             }
+        }
+    }
+
+    /** Runs one of the page's own moves. */
+    suspend fun whileFollowing(move: suspend () -> Unit) {
+        following = true
+        try {
+            move()
+        } finally {
+            following = false
         }
     }
 

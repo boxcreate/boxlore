@@ -2,6 +2,7 @@ package cx.aswin.boxlore.core.designsystem.briefing
 
 import cx.aswin.boxlore.core.model.Chapter
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -31,7 +32,9 @@ class BriefingTimelineTest {
         assertEquals(5_000L, timeline.previousFrom(70_000))
         assertEquals(0L, timeline.previousFrom(20_000))
         assertEquals(60_000L, timeline.nextFrom(20_000))
+        assertEquals(60_000L, timeline.nextFrom(1_000), "The greeting is part of the first story, so Next goes to the second")
         assertNull(timeline.nextFrom(130_000))
+        assertNull(BriefingTimeline(listOf(Chapter(5.0, "Only")), 60_000).nextFrom(1_000))
     }
 
     @Test fun `the length is known before the player knows it, and without stories`() {
@@ -40,6 +43,11 @@ class BriefingTimelineTest {
         assertEquals(0L, BriefingTimeline(emptyList(), 0).totalMs)
         assertEquals(listOf(8, 1), listOf(briefingMinutes(480_000), briefingMinutes(5_000)))
         assertEquals(listOf(6, 1), listOf(briefingMinutesLeft(480_000, 130_000), briefingMinutesLeft(480_000, 479_000)))
+    }
+
+    @Test fun `it is over only at a known end`() {
+        assertEquals(listOf(false, false, true, true), listOf(0L, 178_000L, 179_000L, 180_000L).map(timeline::isOverAt))
+        assertFalse(BriefingTimeline(listOf(Chapter(0.0, "One")), 0).isOverAt(30_000))
     }
 
     @Test fun `three rows roll with the current story kept in view`() {

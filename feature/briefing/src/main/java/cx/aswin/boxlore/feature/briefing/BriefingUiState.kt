@@ -13,6 +13,8 @@ sealed interface BriefingUiState {
         val currentPosition: Long = 0L,
         val duration: Long = 0L,
         val isBuffering: Boolean = false,
+        /** Heard to the end before, and not in the player now. */
+        val isCompleted: Boolean = false,
         val chapters: List<Chapter> = emptyList(),
         /** Stories are still being fetched; empty [chapters] then means "not yet", not "unavailable". */
         val chaptersLoading: Boolean = false,

@@ -133,17 +133,22 @@ private fun DrawScope.drawPieces(timeline: BriefingTimeline, share: Float, piece
     val half = PIECE_GAP.toPx() / 2
     val outer = CornerRadius(5.dp.toPx())
     val inner = CornerRadius(3.dp.toPx())
+    val filled = share * size.width
+    val handle = HANDLE_WIDTH.toPx() / 2
+    val sliver = TRACK_HEIGHT.toPx() / 2
     var left = 0f
     for (story in 0 until pieces) {
         val right = if (story == pieces - 1) size.width else left + timeline.shareOf(story) * size.width
         val first = if (story == 0) outer else inner
         val last = if (story == pieces - 1) outer else inner
-        val from = if (story == 0) left else left + half
-        val to = (if (story == pieces - 1) right else right - half).coerceAtLeast(from)
+        var from = if (story == 0) left else left + half
+        var to = (if (story == pieces - 1) right else right - half).coerceAtLeast(from)
+        // Beside the handle, an end too short to read as part of the bar is left out.
+        if (filled > from && filled - handle - from < sliver) from = minOf(filled, to)
+        if (filled < to && to - filled - handle < sliver) to = maxOf(filled, from)
         piece.rewind()
         piece.addRoundRect(RoundRect(Rect(from, 0f, to, size.height), topLeft = first, topRight = last, bottomRight = last, bottomLeft = first))
         drawPath(piece, rest)
-        val filled = share * size.width
         if (filled > from) clipPath(piece) { drawRect(heard, size = size.copy(width = filled)) }
         left = right
     }

@@ -2,7 +2,7 @@ package cx.aswin.boxlore.core.designsystem.briefing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
 import cx.aswin.boxlore.core.model.Chapter
@@ -14,7 +14,7 @@ import java.util.Locale
  * player knows it; [totalMs] then ends the last story [LAST_STORY_MS] after it starts.
  */
 @Immutable
-class BriefingTimeline(chapters: List<Chapter>, durationMs: Long) {
+class BriefingTimeline(chapters: List<Chapter>, private val durationMs: Long) {
     private val starts: List<Long> = chapters.map { (it.startTime * 1000).toLong() }
 
     val storyCount: Int = starts.size
@@ -44,15 +44,21 @@ class BriefingTimeline(chapters: List<Chapter>, durationMs: Long) {
     /** The start of the story before the one at [positionMs]; the Brief's own start from the first. */
     fun previousFrom(positionMs: Long): Long = storyAt(positionMs).let { if (it == 0) 0L else starts[it - 1] }
 
-    /** The start of the next story after [positionMs], or null on the last one. */
-    fun nextFrom(positionMs: Long): Long? = starts.firstOrNull { it > positionMs + SEEK_SLACK_MS }
+    /** The start of the story after the one at [positionMs], or null on the last one. */
+    fun nextFrom(positionMs: Long): Long? = starts.getOrNull(storyAt(positionMs) + 1)
+
+    /** Whether [positionMs] is the end of the audio; never before the player knows its length. */
+    fun isOverAt(positionMs: Long): Boolean = durationMs > 0 && positionMs >= durationMs - ENDED_WITHIN_MS
 
     private fun beginOf(story: Int): Long = if (story == 0) 0L else starts[story]
 
     private fun endOf(story: Int): Long = if (story == starts.lastIndex) totalMs else starts[story + 1]
 
-    private companion object {
-        const val LAST_STORY_MS = 30_000L
+    internal companion object {
+        private const val LAST_STORY_MS = 30_000L
+
+        /** Players stop a moment short of the end. */
+        private const val ENDED_WITHIN_MS = 1_500L
 
         /** A seek can land a moment before its story; it still counts as that story. */
         const val SEEK_SLACK_MS = 250L
@@ -69,7 +75,7 @@ fun briefingMinutesLeft(totalMs: Long, positionMs: Long): Int = ((totalMs - posi
 @Composable
 fun briefingLengthText(totalMs: Long, minutesLeft: Int?): String {
     val length = LocaleFormats.duration((minutesLeft ?: briefingMinutes(totalMs)) * 60L, currentLocale())
-    return if (minutesLeft == null) length else stringResource(R.string.briefing_time_left, length)
+    return if (minutesLeft == null) length else pluralStringResource(R.plurals.briefing_time_left, minutesLeft, length)
 }
 
 /** A place in the Brief as a clock ("1:15"). */

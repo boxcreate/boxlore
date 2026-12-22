@@ -58,10 +58,11 @@ import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.catalog.PodcastRepository
 import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingAppTheme
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingEditorialTheme
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingPageStatusBars
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingNavigationBarColors
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingPageSystemBars
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingRoundButton
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingSheetTheme
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
@@ -160,8 +161,8 @@ fun BriefingScreen(
         }
     }
     BriefingEditorialTheme(uiState.region()) {
-        // The page is the edition's dark colour in both themes, so its status icons are always white.
-        BriefingPageStatusBars(coverVisible = boxlorePaneOwnsStatusBar())
+        BriefingPageSystemBars(spansWindow = boxlorePaneOwnsStatusBar())
+        BriefingNavigationBarColors()
         val page by animateColorAsState(MaterialTheme.colorScheme.surface, label = "briefPage")
         Surface(modifier.fillMaxSize(), color = page) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -181,8 +182,7 @@ fun BriefingScreen(
                 }
             }
         }
-        // Sheets open in the app's own colours.
-        BriefingAppTheme {
+        BriefingSheetTheme(uiState.region()) {
             if (showPreferences) {
                 BriefingPreferencesSheet(defaultEdition, onSelect = { onDefaultEditionSelect(it) }, onDismiss = { showPreferences = false })
             }

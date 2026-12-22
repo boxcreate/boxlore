@@ -16,8 +16,10 @@ import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.PlaybackEntryPoint
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.model.lastSeenWithArchived
+import cx.aswin.boxlore.core.playback.StartingEpisodePause
 import cx.aswin.boxlore.core.playback.completedEpisodeIds
 import cx.aswin.boxlore.core.playback.dismissedEpisodeIds
+import cx.aswin.boxlore.core.playback.pause
 import cx.aswin.boxlore.core.playback.playQueue
 import cx.aswin.boxlore.core.playback.togglePlayPause
 import cx.aswin.boxlore.core.playback.unfinishedEpisodes
@@ -142,6 +144,8 @@ class HomeViewModel(
 
     /** Where the listener is in the Brief; see [LocalBriefPlace] for why it isn't in [uiState]. */
     internal val briefPlace by lazy { observeBriefPlace() }
+
+    internal val briefPause by lazy { StartingEpisodePause(viewModelScope, playbackRepository.playerState) { playbackRepository.pause() } }
 
     internal val _seemsToLikePodcast = MutableStateFlow<Podcast?>(null)
     internal val _becauseYouLikeRecommendations = MutableStateFlow<List<Episode>>(emptyList())

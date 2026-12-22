@@ -1,14 +1,19 @@
 package cx.aswin.boxlore.core.designsystem.components
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -19,9 +24,11 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MenuGroupShapes
+import androidx.compose.material3.MenuItemShapes
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +52,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -83,6 +91,9 @@ class BoxloreMenuState internal constructor(expanded: Boolean) {
  */
 @Composable
 fun rememberBoxloreMenuState(key: Any? = null): BoxloreMenuState = rememberSaveable(key, saver = BoxloreMenuState.Saver) { BoxloreMenuState(false) }
+
+/** How a menu draws its rows: plain ones on the menu, or each on a block of its own, with gaps between them. */
+enum class BoxloreMenuRows { Plain, Blocks }
 
 /** One row of a menu, as [BoxloreMenuScope] collects it. */
 internal sealed interface BoxloreMenuEntry {
@@ -183,8 +194,10 @@ fun BoxloreDropdownMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset((-12).dp, 4.dp),
     anchorAlignment: Alignment.Horizontal = Alignment.End,
+    rows: BoxloreMenuRows = BoxloreMenuRows.Plain,
     content: BoxloreMenuScope.() -> Unit,
 ) {
+    val blocks = rows == BoxloreMenuRows.Blocks
     val foldSafe = rememberBoxloreFoldSafePopupPositionProvider(offset, preferEndAligned = anchorAlignment == Alignment.End)
     val placed = LocalBoxloreMenuPlacement.current
     val provider = remember(foldSafe, placed) { MenuPositionProvider(foldSafe, placed) }
@@ -205,11 +218,12 @@ fun BoxloreDropdownMenu(
             DropdownMenuGroup(
                 shapes = menuGroupShapes(index, groups.size),
                 modifier = Modifier.fillMaxWidth().widthIn(min = MenuMinWidth, max = MenuMaxWidth),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = if (blocks) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 0.dp,
                 shadowElevation = MenuShadowElevation,
+                contentPadding = if (blocks) PaddingValues(horizontal = MenuBlockInset - MenuRowMargin, vertical = MenuBlockInset) else MenuDefaults.DropdownMenuGroupContentPadding,
             ) {
-                MenuGroupRows(entries, state)
+                MenuGroupRows(entries, state, blocks)
             }
         }
     }
@@ -217,7 +231,7 @@ fun BoxloreDropdownMenu(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MenuGroupRows(entries: List<BoxloreMenuEntry>, state: BoxloreMenuState) {
+private fun MenuGroupRows(entries: List<BoxloreMenuEntry>, state: BoxloreMenuState, blocks: Boolean) {
     val rows = entries.count { it !is BoxloreMenuEntry.Label }
     var row = 0
     entries.forEach { entry ->
@@ -225,7 +239,10 @@ private fun MenuGroupRows(entries: List<BoxloreMenuEntry>, state: BoxloreMenuSta
             MenuDefaults.DropdownMenuGroupLabel { Text(entry.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             return@forEach
         }
-        val shapes = MenuDefaults.itemShape(row++, rows)
+        if (blocks && row > 0) Spacer(Modifier.height(MenuBlockGap))
+        val shapes = if (blocks) menuBlockShapes(row, rows) else MenuDefaults.itemShape(row, rows)
+        row++
+        val rowModifier = if (blocks) Modifier.heightIn(min = MenuBlockHeight) else Modifier
         when (entry) {
             is BoxloreMenuEntry.Action -> {
                 val colors = if (entry.destructive) {
@@ -251,44 +268,67 @@ private fun MenuGroupRows(entries: List<BoxloreMenuEntry>, state: BoxloreMenuSta
                     state.dismiss()
                     entry.onClick()
                 },
-                text = { MenuText(entry.text) },
+                text = { MenuText(entry.text, blockTextStyle(blocks, entry.selected)) },
                 shapes = shapes,
+                modifier = rowModifier,
                 leadingIcon = entry.leadingIcon?.let { icon -> { Icon(icon, contentDescription = null) } },
-                selectedLeadingIcon = { Icon(Icons.Rounded.Check, contentDescription = null) },
-                colors = menuChoiceColors(),
+                selectedLeadingIcon = { MenuCheck(blocks) },
+                colors = menuChoiceColors(blocks),
             )
             is BoxloreMenuEntry.Toggle -> CheckableDropdownMenuItem(
                 checked = entry.checked,
                 onCheckedChange = entry.onCheckedChange,
-                text = { MenuText(entry.text) },
+                text = { MenuText(entry.text, blockTextStyle(blocks, entry.checked)) },
                 shapes = shapes,
-                checkedLeadingIcon = { Icon(Icons.Rounded.Check, contentDescription = null) },
-                colors = menuChoiceColors(),
+                modifier = rowModifier,
+                checkedLeadingIcon = { MenuCheck(blocks) },
+                colors = menuChoiceColors(blocks),
             )
             is BoxloreMenuEntry.Label -> Unit
         }
     }
 }
 
+/** Blocks keep the menu's round outer corners and meet in tight ones; the current one is a full pill. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun menuBlockShapes(row: Int, rows: Int): MenuItemShapes {
+    val top = if (row == 0) MenuBlockOuterCorner else MenuBlockInnerCorner
+    val bottom = if (row == rows - 1) MenuBlockOuterCorner else MenuBlockInnerCorner
+    return MenuItemShapes(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom), CircleShape)
+}
+
 /**
  * Choice and on/off rows: the current one filled in `secondaryContainer`, the others flush on the
- * group like plain rows, not a lighter row of their own.
+ * group like plain rows, or on [blocks] of `surfaceContainerHigh`.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun menuChoiceColors() = MenuDefaults.selectableItemColors(
-    containerColor = Color.Transparent,
-    disabledContainerColor = Color.Transparent,
+private fun menuChoiceColors(blocks: Boolean) = MenuDefaults.selectableItemColors(
+    containerColor = if (blocks) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+    disabledContainerColor = if (blocks) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
     selectedTrailingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
 )
 
+@Composable
+private fun MenuCheck(blocks: Boolean) {
+    Icon(Icons.Rounded.Check, contentDescription = null, modifier = if (blocks) Modifier.size(MenuBlockIcon) else Modifier)
+}
+
 /** Long labels wrap to a second line instead of being cut; only a third line is shortened. */
 @Composable
-private fun MenuText(text: String) {
-    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun MenuText(text: String, style: TextStyle = LocalTextStyle.current) {
+    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
+}
+
+/** Blocks are read at body size, with the [chosen] one a step bolder. */
+@Composable
+private fun blockTextStyle(blocks: Boolean, chosen: Boolean): TextStyle = when {
+    !blocks -> LocalTextStyle.current
+    chosen -> MaterialTheme.typography.titleMedium
+    else -> MaterialTheme.typography.bodyLarge
 }
 
 /** Each group's outer corners use the theme's extra-large shape; corners between groups stay small. */
@@ -385,6 +425,15 @@ internal fun menuTransformOrigin(anchor: IntRect, menu: IntRect): TransformOrigi
 private val MenuMinWidth = 240.dp
 private val MenuMaxWidth = 320.dp
 private val MenuInnerCorner = 4.dp
+private val MenuBlockInset = 6.dp
+
+/** The margin Material's rows bring at their sides. */
+private val MenuRowMargin = 4.dp
+private val MenuBlockIcon = 20.dp
+private val MenuBlockGap = 3.dp
+private val MenuBlockHeight = 52.dp
+private val MenuBlockOuterCorner = 22.dp
+private val MenuBlockInnerCorner = 10.dp
 private val MenuShadowElevation = 8.dp
 private val MenuShadowRoom = 4.dp
 private val MenuScrollFade = 16.dp

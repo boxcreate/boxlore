@@ -127,7 +127,7 @@ private const val SMALL_HEAD = 0.95f
 
 /** How far the date's ring reaches below the arch. */
 private val BADGE_DROP = 14.dp
-private val BADGE_RING = 6.dp
+internal val BADGE_RING = 6.dp
 
 /** The boxlore brief's logo, white on the edition's colour. */
 @Composable

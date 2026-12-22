@@ -47,8 +47,8 @@ internal fun ArtworkNavigationHostTheme(navController: NavHostController, conten
     val visibleEntries by navController.visibleEntries.collectAsState()
     val transitioning = visibleEntries.count { it.destination is ComposeNavigator.Destination } > 1
     val previewAppEntry = rememberAppThemePreviewEntry(navController, entry, transitioning)
-    val isDetail = isArtworkDetailRoute(entry?.destination?.route)
-    // Only detail pages inherit the departing colours. Going back to a regular page shows the
+    val isDetail = hasOwnNavigationColors(entry?.destination?.route)
+    // Only these pages inherit the departing colours. Going back to a regular page shows the
     // app's own colours from the first frame, rather than the detail page's lingering on.
     val initial = if (enabled && isDetail) palettes?.initialColorsFor(entry?.id) ?: base else base
     val handoffKey = entry?.id to palettes?.handoffKeyFor(entry?.id)
@@ -94,10 +94,18 @@ private fun rememberAppThemePreviewEntry(navController: NavHostController, entry
     }
     // visibleEntries can still contain only the source during a native preview.
     // Remembering the resumed source also excludes an ordinary forward slide.
-    if (entry == null || entry.id != settledEntryId || !isArtworkDetailRoute(entry.destination.route)) return null
+    if (entry == null || entry.id != settledEntryId || !hasOwnNavigationColors(entry.destination.route)) return null
     return previous?.takeIf {
-        previousLifecycle?.isAtLeast(Lifecycle.State.STARTED) == true && !isArtworkDetailRoute(it.destination.route)
+        previousLifecycle?.isAtLeast(Lifecycle.State.STARTED) == true && !hasOwnNavigationColors(it.destination.route)
     }?.id
 }
+
+/** Pages that give the navigation bar their own colours: show and episode pages, and the Brief. */
+internal fun hasOwnNavigationColors(route: String?): Boolean = isArtworkDetailRoute(route) || isBriefRoute(route)
+
+/** Whether the bar takes [route]'s colours. The Brief's are its edition's, so the artwork colours switch leaves them on. */
+internal fun tintsNavigationBar(route: String?, artworkColorsEnabled: Boolean): Boolean = isBriefRoute(route) || (artworkColorsEnabled && isArtworkDetailRoute(route))
+
+private fun isBriefRoute(route: String?): Boolean = route?.substringBefore('?') == "briefing"
 
 internal fun isArtworkDetailRoute(route: String?): Boolean = route?.let { it.startsWith("podcast/") || it.startsWith("episode/") } == true

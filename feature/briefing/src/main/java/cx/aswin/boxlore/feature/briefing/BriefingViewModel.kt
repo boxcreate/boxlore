@@ -12,6 +12,8 @@ import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Chapter
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.playback.PlaybackRepository
+import cx.aswin.boxlore.core.playback.StartingEpisodePause
+import cx.aswin.boxlore.core.playback.completedEpisodeIds
 import cx.aswin.boxlore.core.playback.getSession
 import cx.aswin.boxlore.core.playback.pause
 import cx.aswin.boxlore.core.playback.resume
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 class BriefingViewModel(
@@ -48,6 +51,8 @@ class BriefingViewModel(
 
     private val _uiState = MutableStateFlow<BriefingUiState>(BriefingUiState.Loading())
     val uiState: StateFlow<BriefingUiState> = _uiState.asStateFlow()
+
+    private val briefPause = StartingEpisodePause(viewModelScope, playbackRepository.playerState) { playbackRepository.pause() }
 
     private val loader = BriefingLoader(
         scope = viewModelScope,
@@ -113,8 +118,9 @@ class BriefingViewModel(
             combine(
                 briefingSubState,
                 playbackRepository.playerState,
-                _savedSession
-            ) { subState, playerState, savedSession ->
+                _savedSession,
+                playbackRepository.completedEpisodeIds.onStart { emit(emptySet()) },
+            ) { subState, playerState, savedSession, completedIds ->
                 val briefing = subState.briefing
                 val isLoading = subState.isLoading
                 val error = subState.error
@@ -138,6 +144,7 @@ class BriefingViewModel(
                             currentPosition = currentPos,
                             duration = dur,
                             isBuffering = isCurrentBriefing && playerState.isLoading,
+                            isCompleted = !isCurrentBriefing && briefingEpisodeId in completedIds,
                             chapters = stories.chapters,
                             chaptersLoading = stories.loading,
                         )
@@ -237,9 +244,9 @@ class BriefingViewModel(
         run(briefing, resolveBriefingPlaybackAction(isCurrent(briefing), player.isPlaying, positionMs))
     }
 
-    /** Pauses the page's Brief. Another episode that is playing is left alone. */
+    /** Pauses the page's Brief, also while it is still starting. Another episode that is playing is left alone. */
     fun pause() {
-        if (_briefingState.value?.let(::isCurrent) == true) playbackRepository.pause()
+        _briefingState.value?.let { briefPause.pause(getBriefingEpisodeId(it)) }
     }
 
     /** The seek bar was moved to [positionMs]. */
@@ -251,6 +258,7 @@ class BriefingViewModel(
     private fun isCurrent(briefing: Briefing): Boolean = playbackRepository.playerState.value.currentEpisode?.id == getBriefingEpisodeId(briefing)
 
     private fun run(briefing: Briefing, action: BriefingPlaybackAction) {
+        briefPause.onPlay(getBriefingEpisodeId(briefing))
         when (action) {
             is BriefingPlaybackAction.StartBriefing -> playBriefing(briefing, action.initialPositionMs)
             BriefingPlaybackAction.Resume -> playbackRepository.resume()

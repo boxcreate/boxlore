@@ -84,6 +84,8 @@ enum class DailyBriefingCardState { NORMAL, CONFIRM_DISMISS, CONFIRM_FOREVER }
 class DailyBriefingPlayback(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** The player has the Brief loaded, playing or not. */
+    val isCurrent: Boolean = false,
     val status: EpisodeStatus? = null,
     /** The saved share heard, used until [place] is known. */
     val progress: Float? = null,
@@ -117,6 +119,8 @@ fun DailyBriefingCard(
     modifier: Modifier = Modifier,
 ) {
     val card = rememberBriefCardState(briefing)
+    // Kept above the card's two layouts and its hide question, so a tap the player hasn't answered yet survives them.
+    val listening = rememberBriefListening(briefing, chapters, playback)
     val tablet = LocalBoxloreWindowLayout.current.usesTabletLayout
     BriefingEditorialTheme(briefing.region) {
         Surface(
@@ -126,7 +130,7 @@ fun DailyBriefingCard(
             modifier = modifier.boxloreCardWidth(if (tablet) BoxloreCardFamily.Reading else BoxloreCardFamily.Hero).fillMaxWidth(),
         ) {
             BoxWithConstraints {
-                val body: @Composable () -> Unit = { BriefingCardBody(briefing, chapters, playback, actions, card) }
+                val body: @Composable () -> Unit = { BriefingCardBody(briefing, chapters, listening, actions, card) }
                 val hide: @Composable (Modifier, Boolean) -> Unit = { hideModifier, ringed -> BriefingHideButton(briefing, card, hideModifier, ringed) }
                 if (maxWidth >= SIDE_BY_SIDE_WIDTH) SideBySideCard(briefing, hide, body) else StackedCard(briefing, hide, body)
             }
@@ -203,10 +207,10 @@ private fun BriefingHideButton(briefing: Briefing, card: BriefCardState, modifie
 
 /** Under the head: the headline, buttons and stories, or the question a hide asks. */
 @Composable
-private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, playback: DailyBriefingPlayback, actions: DailyBriefingActions, card: BriefCardState) {
+private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState) {
     AnimatedContent(card.step, label = "briefHomeState") { step ->
         when (step) {
-            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, playback, actions, card)
+            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, listening, actions, card)
             DailyBriefingCardState.CONFIRM_DISMISS -> HideQuestion(
                 title = stringResource(R.string.briefing_hide_today_title),
                 description = stringResource(R.string.briefing_hide_today_description),
@@ -250,17 +254,32 @@ private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, playba
     }
 }
 
+/** Where the listener is in the card's Brief, and what its buttons show. */
+private class BriefListening(val progress: BriefingProgress, val intent: BriefingPlayIntent, val isBuffering: Boolean)
+
 @Composable
-private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, playback: DailyBriefingPlayback, actions: DailyBriefingActions, card: BriefCardState) {
+private fun rememberBriefListening(briefing: Briefing, chapters: List<Chapter>, playback: DailyBriefingPlayback): BriefListening {
     val live by rememberUpdatedState(playback)
+    // The length alone, so the place moving while it plays never recomposes the card.
+    val durationMs by remember { derivedStateOf { live.place()?.durationMs ?: 0L } }
+    val timeline = remember(chapters, durationMs) { BriefingTimeline(chapters, durationMs) }
     // Without a saved place the share heard still says where the listener is.
-    val timeline = remember(chapters, playback.place()?.durationMs) { BriefingTimeline(chapters, playback.place()?.durationMs ?: 0) }
     val playerMs = remember(timeline) { { live.place()?.positionMs ?: ((live.progress?.takeIf { it.isFinite() } ?: 0f) * timeline.totalMs).toLong() } }
     val edition = HomeSectionsUiState.briefKey(briefing.region, briefing.date)
     val intent = rememberBriefingPlayIntent(edition, playback.isPlaying, playback.isBuffering, playerMs)
-    val finished = playback.status == EpisodeStatus.COMPLETED && !intent.showsPlaying
-    val started = !finished && (intent.showsPlaying || intent.hasPlayed || playback.status == EpisodeStatus.IN_PROGRESS)
+    val over by remember(playerMs) { derivedStateOf { timeline.isOverAt(playerMs()) } }
+    val begun by remember(playerMs) { derivedStateOf { playerMs() > 0 } }
+    // While the player has the Brief its place decides, so pausing a replay never shows it as heard to the end.
+    val finished = !intent.showsPlaying && !intent.isMoving && (over || (playback.status == EpisodeStatus.COMPLETED && !playback.isCurrent))
+    val started = !finished && (intent.showsPlaying || intent.hasPlayed || playback.status == EpisodeStatus.IN_PROGRESS || (playback.isCurrent && begun))
     val progress = remember(timeline, started, finished, intent) { BriefingProgress(timeline, started, finished) { intent.placeMs(playerMs()) } }
+    return BriefListening(progress, intent, playback.isBuffering)
+}
+
+@Composable
+private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState) {
+    val (progress, intent) = listening.progress to listening.intent
+    val timeline = progress.timeline
     val playFrom = { action: String, placeMs: Long ->
         briefing.track(action, mapOf("chapter_index" to timeline.storyAt(placeMs), "source" to "home_banner"))
         intent.play(placeMs)
@@ -274,7 +293,7 @@ private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, playb
             overflow = TextOverflow.Ellipsis,
             style = briefingHeadlineStyle(25, 30),
         )
-        BriefingCardButtons(progress, intent, playback.isBuffering, actions, playFrom, Modifier.padding(top = 18.dp))
+        BriefingCardButtons(progress, intent, listening.isBuffering, actions, playFrom, Modifier.padding(top = 18.dp))
         AnimatedVisibility(chapters.isNotEmpty(), label = "briefStories") {
             BriefingCardStories(
                 chapters = chapters,
@@ -285,7 +304,7 @@ private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, playb
                     briefing.track("card_chapters_toggled", mapOf("expanded" to expanded))
                 },
                 onPlayStory = { story -> playFrom("story_play_clicked", timeline.startOf(story)) },
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 12.dp),
             )
         }
     }

@@ -26,13 +26,14 @@ It does not own the Room schema ([`:core:database`](../database/README.md)), pre
 ### Queue and Smart Queue
 
 - `QueueRepository`: the saved queue and the `QueueSyncPort` for cloud sync. Each mutation is one Room transaction that calls `QueueDao.bumpQueueVersion` (version, device, dirty mark, removal tombstones).
-- `QueueManager` orchestrates screen queues: `playContextEpisodes` (New Episodes), `playPlaylist`, `upNextSnapshot`/`restoreUpNext` (Undo).
-- The queue holds at most `PlaybackRepository.QUEUE_LIMIT` (50) episodes; `addToQueue` returns false past it or for an episode already queued.
+- `QueueManager` starts screen queues: `playContextEpisodes` (New Episodes), `playPlaylist`, `upNextSnapshot`/`restoreUpNext` (Undo).
+- `StartingEpisodePause` also pauses an episode still loading.
+- The queue holds `PlaybackRepository.QUEUE_LIMIT` (50) episodes; `addToQueue` returns false past it or for duplicates.
 - "Play next" on a queued episode moves it after the current item (`QueueMath.placeNext`).
 - `QueueShowPolicy`: every entry plays under its own show, another show's fields only filling gaps.
 - `PlaybackQueueCoordinator`, `PlaybackTransportHelper` and `PlaybackMediaControllerBridge` build media items, follow transitions and save the current entry's show.
 - `SmartQueueEngine`, `SmartQueueSources`, `SmartQueueRefillPolicy`, `QueueSkipMemory`, `MixtapeEngine` and `MixtapeResumePolicy` choose refill and mixtape episodes.
-- Same-show continuation reads a bounded window around the current episode, never a whole feed; `SmartQueueEngine.SHOW_BINGE_SOURCES` lists sources allowed deep same-show runs. Trailers (`Episode.isTrailer`) and episodes without audio are never refilled.
+- Same-show continuation reads a bounded window, never a whole feed; `SmartQueueEngine.SHOW_BINGE_SOURCES` lists sources allowed deep same-show runs. Trailers (`Episode.isTrailer`) and episodes without audio are never refilled.
 - With Smart Queue off, refill offers same-show continuation only; turning it on refills at once when the queue is low.
 - `SameShowContinuation*`: the optional "more from this show" offer, capped at `MAX_CONTINUATION_OFFER`.
 - Only `BoxLorePlaybackService` refills (`service.SmartQueueRefillCoordinator`, `ContextQueueContinuationCoordinator`, `PlaylistQueueContinuation`), never screens or workers.

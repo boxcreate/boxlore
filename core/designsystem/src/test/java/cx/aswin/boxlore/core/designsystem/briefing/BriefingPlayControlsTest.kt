@@ -86,6 +86,34 @@ class BriefingPlayControlsTest {
         assertShows("Listen")
     }
 
+    @Test fun `each tap waits for the player in full`() {
+        render()
+        val button = compose.onNodeWithTag(BRIEFING_PLAY_BUTTON_TAG)
+        button.performClick()
+        compose.mainClock.advanceTimeBy(3_000)
+        button.performClick()
+        button.performClick()
+        assertShows("Pause")
+        // Past the first tap's wait, inside the last one's.
+        compose.mainClock.advanceTimeBy(3_000)
+        assertShows("Pause")
+        compose.mainClock.advanceTimeBy(3_000)
+        assertShows("Listen")
+    }
+
+    @Test fun `a story asked for stays current until the player reaches it`() {
+        val playerMs = mutableStateOf(59_200L)
+        lateinit var intent: BriefingPlayIntent
+        compose.setContent { intent = rememberBriefingPlayIntent("today", true, false) { playerMs.value } }
+        compose.runOnIdle { intent.play(60_000) }
+        compose.mainClock.advanceTimeBy(1_000)
+        // A second before the story is still the story before it.
+        assertEquals(60_000L, compose.runOnIdle { intent.placeMs(playerMs.value) })
+        playerMs.value = 60_400
+        compose.waitForIdle()
+        assertEquals(60_400L, compose.runOnIdle { intent.placeMs(playerMs.value) })
+    }
+
     private fun assertShows(word: String) {
         compose.waitForIdle()
         for (other in listOf("Listen", "Pause", "Resume")) {

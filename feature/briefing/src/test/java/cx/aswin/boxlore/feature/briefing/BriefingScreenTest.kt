@@ -7,6 +7,7 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -37,13 +38,20 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.luminance
 import androidx.core.view.WindowCompat
+import cx.aswin.boxlore.core.designsystem.briefing.briefingEditionColors
+import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors
+import cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationEntryId
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.BriefingSource
 import cx.aswin.boxlore.core.model.Chapter
+import cx.aswin.boxlore.core.model.Episode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +67,7 @@ class BriefingScreenTest {
     @get:Rule val compose = createComposeRule()
     private val playback = mutableListOf<Long?>()
     private val seeks = mutableListOf<Long>()
+    private val episodes = mutableListOf<Episode>()
     private var pauses = 0
     private var region = ""
     private var defaultRegion = ""
@@ -92,7 +101,7 @@ class BriefingScreenTest {
                                 onRegionSelect = { region = it },
                                 onPlayClick = { _, position -> playback.add(position) },
                                 onSeekTo = { seeks.add(it) },
-                                onEpisodeClick = {},
+                                onEpisodeClick = { episodes += it },
                                 onFeedbackClick = {},
                                 defaultEdition = "global",
                                 onDefaultEditionSelect = { defaultRegion = it },
@@ -106,12 +115,12 @@ class BriefingScreenTest {
     }
 
     @Test
-    fun `the page is one colour in both themes, with its head clear of the buttons`() {
+    fun `the page is dark in both themes, deeper in the dark one, under white status icons`() {
         render(sampleEdition(), phone = true)
         val background = pageColor()
         assertFalse(statusIconsAreDark())
         compose.runOnIdle { darkTheme.value = true }
-        assertEquals(background, pageColor())
+        assertTrue("Deeper in the dark theme", pageColor().luminance < background.luminance)
         assertFalse(statusIconsAreDark())
         compose.onNodeWithTag("briefingArticle").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 450f) }
         assertFalse("Also once the cover has scrolled away", statusIconsAreDark())
@@ -193,8 +202,35 @@ class BriefingScreenTest {
         assertTrue(statusIconsAreDark())
     }
 
+    @Test
+    fun `the navigation bar takes the edition's colours and gives them back`() {
+        val bars = ArtworkNavigationColors()
+        val app = lightColorScheme()
+        bars.beginEntry("brief", app, enabled = false)
+        val state = mutableStateOf<BriefingUiState>(BriefingUiState.Loading("global"))
+        val shown = mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalArtworkNavigationColors provides bars, LocalArtworkNavigationEntryId provides "brief") {
+                BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+                    Box(Modifier.width(380.dp)) { if (shown.value) BriefingScreen(state.value, {}, {}, { _, _ -> }, {}, {}, {}) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals("Also while it loads", briefingEditionColors(app, "global").surface, bars.colorsFor("brief")?.surface)
+        state.value = sampleEdition().copy(briefing = briefing.copy(region = "in"), selectedRegion = "in")
+        compose.waitForIdle()
+        assertEquals(briefingEditionColors(app, "in").surface, bars.colorsFor("brief")?.surface)
+        assertEquals(briefingEditionColors(app, "in").primary, bars.colorsFor("brief")?.primary)
+        shown.value = false
+        compose.waitForIdle()
+        assertNull(bars.colorsFor("brief"))
+    }
+
     private fun statusIconsAreDark(): Boolean = compose.runOnIdle {
-        WindowCompat.getInsetsController((view.context as Activity).window, view).isAppearanceLightStatusBars
+        val icons = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        assertEquals("The system's buttons match its status icons", icons.isAppearanceLightStatusBars, icons.isAppearanceLightNavigationBars)
+        icons.isAppearanceLightStatusBars
     }
 
     /** The page's colour, read off the screen beside the logo. */
@@ -262,6 +298,36 @@ class BriefingScreenTest {
         compose.onNodeWithText("Finished").assertIsDisplayed()
         compose.onNodeWithText("Listen to the Brief").performClick()
         assertEquals(listOf<Long?>(0L, 0L), playback)
+    }
+
+    @Test
+    fun `a Brief heard before shows as finished and starts over`() {
+        render(sampleEdition().copy(isCompleted = true))
+        compose.onNodeWithText("Finished").assertIsDisplayed()
+        compose.onNodeWithText("Listen to the Brief").performClick()
+        assertEquals(listOf<Long?>(0L), playback)
+    }
+
+    @Test
+    fun `seeking a Brief not started yet shows the new place at once`() {
+        render(sampleEdition())
+        val seekbar = compose.onNodeWithTag("briefingSeekbar")
+        seekbar.performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        assertEquals(listOf(90_000L), seeks)
+        assertEquals(0.5f, seekbar.progress(), 0.01f)
+    }
+
+    @Test
+    fun `an open story offers its related episodes`() {
+        val related = Episode(id = "42", title = "Where the grid goes next", description = "", audioUrl = "https://example.invalid/42", podcastTitle = "Power Lines", duration = 1_800)
+        val edition = sampleEdition()
+        render(edition.copy(chapters = listOf(edition.chapters[0].copy(relatedEpisodes = listOf(related)), edition.chapters[1])))
+        compose.onNodeWithTag(RELATED_EPISODE_TILE_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(related), episodes)
+        // The other story has none, so it shows no row.
+        compose.onNode(hasTestTag(BRIEFING_STORY_TAG) and hasText("Digital policy")).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Listen further").assertDoesNotExist()
     }
 
     @Test

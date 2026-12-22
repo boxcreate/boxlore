@@ -137,6 +137,35 @@ class BriefingWideLayoutTest {
         story(6).assertIsDisplayed()
     }
 
+    @Test fun `a layout change while the listener is left alone still brings the next story into view`() {
+        window.value = BoxloreTestWindows.PHONE_LAND
+        state.value = edition().copy(isPlaying = true, currentPosition = 1_000)
+        render()
+        compose.onNodeWithTag(BRIEFING_STORY_LIST_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 30f) }
+        state.value = edition().copy(isPlaying = true, currentPosition = 5 * 75_000L + 1_000)
+        compose.waitForIdle()
+        window.value = BoxloreTestWindows.GATE_599x479
+        compose.waitUntil(LISTENER_SCROLL_HOLD_MS * 3) {
+            compose.mainClock.advanceTimeBy(250)
+            openStory() == 5
+        }
+        compose.waitForIdle()
+        story(6).assertIsDisplayed()
+    }
+
+    @Test fun `with every story closed, the stories in view stay in view through a layout change`() {
+        window.value = BoxloreTestWindows.PHONE_LAND
+        render()
+        story(1).performClick()
+        compose.onNodeWithTag(BRIEFING_STORY_LIST_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }
+        compose.waitForIdle()
+        compose.walkWindows(window, BoxloreTestWindows.GATE_599x479, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.GATE_599x479) { size ->
+            compose.waitForIdle()
+            assertEquals("$size: no story opened", null, openStory())
+            story(4).assertIsDisplayed()
+        }
+    }
+
     @Test fun `another edition opens at its first story`() {
         render()
         story(3).performScrollTo().performClick()

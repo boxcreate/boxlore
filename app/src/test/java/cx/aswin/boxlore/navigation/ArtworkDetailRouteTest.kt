@@ -16,6 +16,16 @@ class ArtworkDetailRouteTest {
         }
     }
 
+    @Test fun `the Brief colours the bar in its edition's colours whatever the artwork colours switch says`() {
+        for (route in listOf("briefing", "briefing?region={region}")) {
+            assertTrue(hasOwnNavigationColors(route))
+            assertTrue(tintsNavigationBar(route, artworkColorsEnabled = false))
+        }
+        assertTrue(tintsNavigationBar("podcast/{podcastId}", artworkColorsEnabled = true))
+        assertFalse(tintsNavigationBar("podcast/{podcastId}", artworkColorsEnabled = false))
+        listOf(null, "home", "learn/history").forEach { assertFalse(tintsNavigationBar(it, artworkColorsEnabled = true)) }
+    }
+
     @Test fun `going back to a regular page shows its own background at once, even mid-transition`() {
         val base = Color(0xFFFDF8FD)
         val departing = Color(0xFF3A1020)
