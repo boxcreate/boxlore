@@ -262,7 +262,6 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
             entryPointContext = playContext,
             showMarkPlayedTip = !hasSeenMarkPlayedTip,
             onMarkPlayedTipDismissed = { scope.launch { userPrefs.markMarkPlayedTipSeen() } },
-            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }
@@ -408,7 +407,6 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
                     queueManager.playEpisode(current.episode, podcast)
                 }
             },
-            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }
