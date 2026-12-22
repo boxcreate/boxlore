@@ -10,9 +10,6 @@
     <string name="history_empty_title">Aucun historique d’écoute pour l’instant</string>
     <string name="history_empty_body">Lancez un épisode et vos statistiques commenceront à se construire ici.</string>
     <string name="history_empty_explore">Explorer les podcasts</string>
-    <string name="history_period_7d">7 j</string>
-    <string name="history_period_30d">30 j</string>
-    <string name="history_period_180d">180 j</string>
     <string name="history_period_all">Tout</string>
     <string name="history_filter_all">Tous</string>
     <string name="history_filter_in_progress">En cours</string>
@@ -109,7 +106,7 @@
     <string name="history_scroll_to_date">Parcourir votre historique</string>
     <string name="history_no_results">Aucun épisode ne correspond à votre recherche.</string>
     <string name="history_jump_title">Aller à un jour</string>
-    <string name="history_jump_body">Les jours d’écoute sont colorés. Plus c’est foncé, plus c’est long.</string>
+    <string name="history_jump_body">Les jours d’écoute sont colorés.</string>
     <string name="history_jump_previous_month">Mois précédent</string>
     <string name="history_jump_next_month">Mois suivant</string>
     <string name="history_jump_less">Moins</string>
@@ -122,7 +119,7 @@
     <string name="history_jump_played">écouté</string>
     <string name="history_share_listening">Partager vos écoutes</string>
     <string name="history_period_group">Période</string>
-    <string name="history_ins_time_title">Temps d’écoute</string>
+    <string name="history_ins_time_title">Vous avez écouté</string>
     <plurals name="history_ins_per_day_minutes">
         <item quantity="one">Environ %1$d minute par jour</item>
         <item quantity="other">Environ %1$d minutes par jour</item>
@@ -130,138 +127,20 @@
     <string name="history_ins_per_day_under_minute">Moins d’une minute par jour</string>
     <string name="history_ins_more_than_7">%1$s de plus que les 7 jours précédents</string>
     <string name="history_ins_more_than_30">%1$s de plus que les 30 jours précédents</string>
-    <string name="history_ins_more_than_180">%1$s de plus que les 180 jours précédents</string>
+    <string name="history_ins_more_than_180">%1$s de plus que les 6 mois précédents</string>
     <string name="history_ins_less_than_7">%1$s de moins que les 7 jours précédents</string>
     <string name="history_ins_less_than_30">%1$s de moins que les 30 jours précédents</string>
-    <string name="history_ins_less_than_180">%1$s de moins que les 180 jours précédents</string>
+    <string name="history_ins_less_than_180">%1$s de moins que les 6 mois précédents</string>
     <plurals name="history_ins_best_run">
         <item quantity="one">Record : %1$d jour d’affilée</item>
         <item quantity="other">Record : %1$d jours d’affilée</item>
     </plurals>
-    <string name="history_ins_type_title">Votre profil d’écoute</string>
-    <string name="history_type_morning_finisher">Finisseur du matin</string>
-    <string name="history_type_morning_listener">Auditeur du matin</string>
-    <string name="history_type_morning_sampler">Butineur du matin</string>
-    <string name="history_type_daytime_finisher">Finisseur en journée</string>
-    <string name="history_type_daytime_listener">Auditeur en journée</string>
-    <string name="history_type_daytime_sampler">Butineur en journée</string>
-    <string name="history_type_evening_finisher">Finisseur du soir</string>
-    <string name="history_type_evening_listener">Auditeur du soir</string>
-    <string name="history_type_evening_sampler">Butineur du soir</string>
-    <string name="history_type_late_night_finisher">Finisseur noctambule</string>
-    <string name="history_type_late_night_listener">Auditeur noctambule</string>
-    <string name="history_type_late_night_sampler">Butineur noctambule</string>
-    <string name="history_type_all_day_finisher">Finisseur à toute heure</string>
-    <string name="history_type_all_day_listener">Auditeur à toute heure</string>
-    <string name="history_type_all_day_sampler">Butineur à toute heure</string>
-    <string name="history_part_most_morning">Vous écoutez surtout le matin.</string>
-    <string name="history_part_most_afternoon">Vous écoutez surtout l’après-midi.</string>
-    <string name="history_part_most_evening">Vous écoutez surtout le soir.</string>
-    <string name="history_part_most_night">Vous écoutez surtout la nuit.</string>
-    <string name="history_part_half_morning">Près de la moitié de vos écoutes ont lieu le matin.</string>
-    <string name="history_part_half_afternoon">Près de la moitié de vos écoutes ont lieu l’après-midi.</string>
-    <string name="history_part_half_evening">Près de la moitié de vos écoutes ont lieu le soir.</string>
-    <string name="history_part_half_night">Près de la moitié de vos écoutes ont lieu la nuit.</string>
-    <string name="history_part_share_morning">%1$d %% de vos écoutes ont lieu le matin.</string>
-    <string name="history_part_share_afternoon">%1$d %% de vos écoutes ont lieu l’après-midi.</string>
-    <string name="history_part_share_evening">%1$d %% de vos écoutes ont lieu le soir.</string>
-    <string name="history_part_share_night">%1$d %% de vos écoutes ont lieu la nuit.</string>
-    <plurals name="history_finish_rate">
-        <item quantity="one">Vous terminez environ %1$d épisode commencé sur %2$d.</item>
-        <item quantity="other">Vous terminez environ %1$d épisodes commencés sur %2$d.</item>
-    </plurals>
-    <string name="history_finish_almost_all">Vous terminez presque tous les épisodes que vous commencez.</string>
-    <string name="history_finish_few">Vous terminez quelques-uns des épisodes que vous commencez.</string>
-    <string name="history_finish_none">Vous n’avez encore terminé aucun épisode commencé.</string>
-    <string name="history_ins_top_shows">Vos podcasts favoris</string>
-    <string name="history_ins_by_time">par temps d’écoute</string>
-    <string name="history_ins_top_share">%1$s, %2$d %% de vos écoutes</string>
-    <plurals name="history_ins_episodes_finished">
-        <item quantity="one">%1$d épisode terminé</item>
-        <item quantity="other">%1$d épisodes terminés</item>
-    </plurals>
-    <string name="history_ins_when">Quand vous écoutez</string>
-    <string name="history_ins_mostly_morning">Surtout le matin</string>
-    <string name="history_ins_mostly_afternoon">Surtout l’après-midi</string>
-    <string name="history_ins_mostly_evening">Surtout le soir</string>
-    <string name="history_ins_mostly_night">Surtout la nuit</string>
-    <string name="history_ins_lead_morning">Le matin en tête</string>
-    <string name="history_ins_lead_afternoon">L’après-midi en tête</string>
-    <string name="history_ins_lead_evening">Le soir en tête</string>
-    <string name="history_ins_lead_night">La nuit en tête</string>
-    <string name="history_ins_all_through_day">Tout au long de la journée</string>
-    <string name="history_ins_part_share">%1$s %2$d %%</string>
-    <string name="history_clock_12am">0 h</string>
-    <string name="history_clock_6am">6 h</string>
-    <string name="history_clock_12pm">12 h</string>
-    <string name="history_clock_6pm">18 h</string>
-    <string name="history_ins_big_day">Les %1$s, c’est votre grand jour</string>
-    <string name="history_ins_big_day_7">%1$s les %2$s sur les 7 derniers jours</string>
-    <string name="history_ins_big_day_30">%1$s les %2$s sur les 30 derniers jours</string>
-    <string name="history_ins_big_day_180">%1$s les %2$s sur les 6 derniers mois</string>
-    <string name="history_ins_big_day_all">%1$s les %2$s depuis le début</string>
-    <string name="history_ins_weekday_chart">Écoute par jour de la semaine : les %1$s en tête</string>
     <string name="history_ins_your_month">Votre mois : %1$s</string>
-    <plurals name="history_ins_days_of">
-        <item quantity="one">%1$d jour sur %2$d</item>
-        <item quantity="other">%1$d jours sur %2$d</item>
-    </plurals>
-    <string name="history_ins_mosaic_hint">Chaque jour affiche le podcast que vous avez le plus écouté. Appuyez sur un jour pour l’ouvrir.</string>
-    <string name="history_ins_records">Records</string>
-    <string name="history_rec_biggest_day">Plus grosse journée</string>
-    <string name="history_rec_longest_run">Plus longue série</string>
-    <string name="history_rec_longest_sitting">Plus longue session</string>
-    <string name="history_rec_most_in_day">Le plus en un jour</string>
-    <plurals name="history_rec_days">
-        <item quantity="one">%1$d jour</item>
-        <item quantity="other">%1$d jours</item>
-    </plurals>
-    <string name="history_rec_range">du %1$s au %2$s</string>
-    <string name="history_rec_of_show">de %1$s, le %2$s</string>
-    <string name="history_ins_genres">Ce que vous écoutez</string>
-    <string name="history_ins_genres_hint">Selon les genres des podcasts écoutés</string>
     <string name="history_ins_percent">%1$d %%</string>
-    <string name="history_ins_where">Où vous écoutez</string>
-    <string name="history_ins_where_mostly_headphones">Surtout au casque</string>
-    <string name="history_ins_where_mostly_bluetooth">Surtout en Bluetooth</string>
-    <string name="history_ins_where_mostly_car">Surtout en voiture</string>
-    <string name="history_ins_where_mostly_speaker">Surtout sur le haut-parleur du téléphone</string>
-    <string name="history_ins_where_mostly_cast">Surtout diffusé sur un autre appareil</string>
-    <string name="history_ins_where_spread">Réparti entre vos appareils</string>
-    <string name="history_ins_output_headphones">Casque</string>
-    <string name="history_ins_output_bluetooth">Bluetooth</string>
-    <string name="history_ins_output_car">Voiture</string>
-    <string name="history_ins_output_speaker">Haut-parleur</string>
-    <string name="history_ins_output_cast">Cast</string>
-    <string name="history_ins_fresh">Nouveautés ou rattrapage</string>
-    <string name="history_ins_fresh_mostly_new">Surtout des nouveaux épisodes</string>
-    <string name="history_ins_fresh_mostly_back">Surtout du rattrapage</string>
-    <string name="history_ins_fresh_half">Environ la moitié de nouveaux épisodes</string>
-    <string name="history_ins_fresh_new">Nouveaux %1$d %%</string>
-    <string name="history_ins_fresh_older">Plus anciens %1$d %%</string>
-    <string name="history_ins_fresh_hint">Nouveau : sorti depuis une semaine ou moins quand vous l’avez écouté</string>
-    <string name="history_ins_from_lore">%1$d %% lancés depuis Lore</string>
-    <string name="history_ins_from_smart_queue">%1$d %% ajoutés par la file d’attente intelligente</string>
-    <string name="history_ins_genre_other">Autres</string>
-    <plurals name="history_ins_finished_count">
-        <item quantity="one">%1$d terminé</item>
-        <item quantity="other">%1$d terminés</item>
-    </plurals>
-    <string name="history_ins_all_time">depuis le début</string>
     <plurals name="history_ins_to_milestone">
         <item quantity="one">Plus que %1$d pour atteindre %2$d.</item>
         <item quantity="other">Plus que %1$d pour atteindre %2$d.</item>
     </plurals>
-    <plurals name="history_ins_in_progress_title">
-        <item quantity="one">%1$d épisode en cours</item>
-        <item quantity="other">%1$d épisodes en cours</item>
-    </plurals>
-    <plurals name="history_ins_in_progress_stale">
-        <item quantity="one">%1$d d’entre eux n’a pas été écouté depuis plus d’un mois. Reprenez-le ou marquez-le comme écouté.</item>
-        <item quantity="other">%1$d d’entre eux n’ont pas été écoutés depuis plus d’un mois. Reprenez-en quelques-uns ou marquez-les comme écoutés.</item>
-    </plurals>
-    <string name="history_ins_in_progress_fresh">Reprenez là où vous en étiez, ou marquez-les comme écoutés.</string>
-    <string name="history_ins_review_in_progress">Voir les épisodes en cours</string>
     <string name="history_early_title">Vos écoutes jusqu’ici</string>
     <!-- The count is shown in large type beside these words, so the words carry no number. -->
     <plurals name="history_early_finished" tools:ignore="ImpliedQuantity">
@@ -277,7 +156,6 @@
     <string name="history_early_timing_body">Depuis le %1$s, boxlore enregistre votre temps d’écoute. Revenez après quelques jours d’écoute pour avoir une vue complète.</string>
     <string name="history_early_timing_body_new">boxlore commencera à enregistrer votre temps d’écoute à votre prochaine lecture. Revenez après quelques jours d’écoute pour avoir une vue complète.</string>
     <string name="history_early_most_played">Podcasts les plus écoutés</string>
-    <string name="history_early_by_episodes">par épisodes</string>
     <string name="history_early_clock">Votre horloge d’écoute</string>
     <plurals name="history_early_clock_more_days">
         <item quantity="one">Écoutez encore %1$d jour pour voir quand vous écoutez le plus.</item>
@@ -450,17 +328,85 @@
     <string name="history_story_entry_title">Votre story : %1$s</string>
     <string name="history_story_watch">Voir votre story : %1$s</string>
     <string name="history_story_earlier">Stories précédentes</string>
-    <string name="history_weekday_plural_monday">lundis</string>
-    <string name="history_weekday_plural_tuesday">mardis</string>
-    <string name="history_weekday_plural_wednesday">mercredis</string>
-    <string name="history_weekday_plural_thursday">jeudis</string>
-    <string name="history_weekday_plural_friday">vendredis</string>
-    <string name="history_weekday_plural_saturday">samedis</string>
-    <string name="history_weekday_plural_sunday">dimanches</string>
-    <string name="history_list_pair">%1$s, %2$s</string>
     <plurals name="history_story_earlier_all">
         <item quantity="one">Voir %d story</item>
         <item quantity="other">Voir les %d stories</item>
     </plurals>
     <string name="history_story_earlier_fewer">Voir moins de stories</string>
+    <string name="history_period_7">7 jours</string>
+    <string name="history_period_30">30 jours</string>
+    <string name="history_period_180">6 mois</string>
+    <string name="history_ins_nothing">Aucune écoute sur cette période</string>
+    <string name="history_ins_clock_midnight">Vous écoutez surtout [après minuit]</string>
+    <string name="history_ins_clock_midnight_fact">%1$s sur %2$s, après minuit</string>
+    <string name="history_ins_clock_morning">Vous écoutez surtout [le matin]</string>
+    <string name="history_ins_clock_morning_fact">%1$s sur %2$s, le matin</string>
+    <string name="history_ins_clock_afternoon">Vous écoutez surtout [l’après-midi]</string>
+    <string name="history_ins_clock_afternoon_fact">%1$s sur %2$s, l’après-midi</string>
+    <string name="history_ins_clock_evening">Vous écoutez surtout [le soir]</string>
+    <string name="history_ins_clock_evening_fact">%1$s sur %2$s, le soir</string>
+    <string name="history_ins_clock_night">Vous écoutez surtout [la nuit]</string>
+    <string name="history_ins_clock_night_fact">%1$s sur %2$s, la nuit</string>
+    <string name="history_ins_clock_all_day">Vous écoutez [tout au long de la journée]</string>
+    <string name="history_ins_clock_all_day_fact">Aucun moment de la journée ne domine</string>
+    <string name="history_ins_clock_peak">votre moment préféré</string>
+    <string name="history_ins_per_day_hours">Environ %1$s heures par jour</string>
+    <string name="history_ins_streak_none">Pas encore de série</string>
+    <plurals name="history_ins_streak_days">
+        <item quantity="one">%1$d jour de suite</item>
+        <item quantity="other">%1$d jours de suite</item>
+    </plurals>
+    <string name="history_ins_streak_waiting">Écoutez aujourd’hui pour continuer.</string>
+    <string name="history_ins_streak_level">À égalité avec votre record. Encore un jour pour le battre.</string>
+    <string name="history_ins_streak_longest">Votre plus longue série.</string>
+    <plurals name="history_ins_streak_week">
+        <item quantity="one">Écouté %1$d jour sur les %2$d derniers</item>
+        <item quantity="other">Écouté %1$d jours sur les %2$d derniers</item>
+    </plurals>
+    <string name="history_ins_genre_new">%1$s : sorti de nulle part</string>
+    <string name="history_ins_genre_grew">%1$s : en hausse</string>
+    <string name="history_ins_genre_shrank">%1$s : en baisse</string>
+    <string name="history_ins_genre_leads">Ce qui vous fait revenir : %1$s</string>
+    <string name="history_ins_genre_mostly">Surtout %1$s</string>
+    <string name="history_ins_genre_is_new">nouveau cette fois</string>
+    <string name="history_ins_genre_same">à peu près autant</string>
+    <string name="history_ins_genre_up">en hausse (%1$s avant)</string>
+    <string name="history_ins_genre_down">en baisse (%1$s avant)</string>
+    <string name="history_ins_before_7">les 7 jours précédents</string>
+    <string name="history_ins_before_30">les 30 jours précédents</string>
+    <string name="history_ins_before_180">les 6 mois précédents</string>
+    <string name="history_ins_now">maintenant</string>
+    <string name="history_ins_share">%1$d %% de vos écoutes</string>
+    <string name="history_ins_shows_only">Tout pour %1$s</string>
+    <plurals name="history_ins_shows_lead">
+        <item quantity="one">%1$s mène avec %2$d heure d’avance</item>
+        <item quantity="other">%1$s mène avec %2$d heures d’avance</item>
+    </plurals>
+    <string name="history_ins_shows_ahead">%1$s mène de peu</string>
+    <string name="history_ins_shows_close">Vos deux premiers sont au coude à coude</string>
+    <string name="history_ins_big_day_was">Le %1$s, votre grand jour</string>
+    <string name="history_ins_big_day_mostly">%1$s, surtout %2$s.</string>
+    <plurals name="history_ins_big_day_across">
+        <item quantity="one">%1$s avec %2$d podcast.</item>
+        <item quantity="other">%1$s avec %2$d podcasts.</item>
+    </plurals>
+    <plurals name="history_ins_most_in_day" tools:ignore="ImpliedQuantity">
+        <item quantity="one">épisode en un jour</item>
+        <item quantity="other">épisodes en un jour</item>
+    </plurals>
+    <string name="history_ins_left_one">Vous en avez laissé un en plan</string>
+    <string name="history_ins_left_two">Vous en avez laissé deux en plan</string>
+    <string name="history_ins_left_three">Vous en avez laissé trois en plan</string>
+    <plurals name="history_ins_in_progress">
+        <item quantity="one">Voir %1$d en cours</item>
+        <item quantity="other">Voir les %1$d en cours</item>
+    </plurals>
+    <plurals name="history_run_title">
+        <item quantity="one">%1$d d’affilée</item>
+        <item quantity="other">%1$d d’affilée</item>
+    </plurals>
+    <string name="history_run_times">%1$s à %2$s</string>
+    <string name="history_run_until">jusqu’à %1$s</string>
+    <string name="history_run_open">Tout voir</string>
+    <string name="history_run_fold">Voir moins</string>
 </resources>

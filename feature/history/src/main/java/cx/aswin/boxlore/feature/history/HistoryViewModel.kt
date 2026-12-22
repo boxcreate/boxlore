@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Listening history's two tabs, in their order: Insights first (it opens on it), then the Timeline. */
@@ -76,8 +77,10 @@ sealed interface TimelineUiState {
         val today: LocalDate,
         /** The list's rows, built off the main thread. */
         val entries: List<TimelineEntry> = emptyList(),
+        /** The runs of one show the listener opened, by key. */
+        val openRuns: Set<String> = emptySet(),
     ) : TimelineUiState {
-        val tabState: TimelineTabState get() = TimelineTabState(content, filter, grouping, query, today)
+        val tabState: TimelineTabState get() = TimelineTabState(content, filter, grouping, query, today, openRuns)
     }
 }
 
@@ -120,6 +123,7 @@ class HistoryViewModel(
     private val filter = MutableStateFlow(TimelineFilter.ALL)
     private val grouping = MutableStateFlow(TimelineGrouping.DAYS)
     private val query = MutableStateFlow("")
+    private val openRuns = MutableStateFlow(emptySet<String>())
     private val period = MutableStateFlow(ListeningPeriod.DAYS_30)
     private val today = MutableStateFlow(now())
 
@@ -132,9 +136,9 @@ class HistoryViewModel(
 
     val selectedTab: StateFlow<HistoryTab> = tab.asStateFlow()
 
-    private data class Selection(val filter: TimelineFilter, val grouping: TimelineGrouping, val query: String, val today: LocalDate,)
+    private data class Selection(val filter: TimelineFilter, val grouping: TimelineGrouping, val query: String, val today: LocalDate, val openRuns: Set<String>)
 
-    private val selection = combine(filter, grouping, query, today) { f, g, q, t -> Selection(f, g, q, t) }
+    private val selection = combine(filter, grouping, query, today, openRuns) { f, g, q, t, runs -> Selection(f, g, q, t, runs) }
 
     val timelineState: StateFlow<TimelineUiState> =
         tab.whileOpen(HistoryTab.TIMELINE) {
@@ -146,6 +150,7 @@ class HistoryViewModel(
                         grouping = chosen.grouping,
                         query = chosen.query,
                         today = chosen.today,
+                        openRuns = chosen.openRuns,
                     )
                 ready.copy(entries = timelineEntries(ready.tabState)) as TimelineUiState
             }
@@ -161,7 +166,9 @@ class HistoryViewModel(
                 period,
                 today,
             ) { history, listening, played, chosen, day ->
-                val content = InsightsLogic.build(InsightsLogic.Input(history, listening, played, chosen, day, zoneId()))
+                val days = InsightsLogic.periodDays(chosen, day, listening)
+                val hours = listeningHistoryPort.listeningByHour(days.start.toEpochDay(), days.endInclusive.toEpochDay())
+                val content = InsightsLogic.build(InsightsLogic.Input(history, listening, played, chosen, day, zoneId(), hours))
                 InsightsUiState.Ready(content, chosen, day) to StoryLogic.months(StoryInput(history, listening, played), day)
             }.combine(storySeen) { (ready, months), seen ->
                 val lastMonth = YearMonth.from(ready.today).minusMonths(1)
@@ -234,6 +241,11 @@ class HistoryViewModel(
         query.value = text
     }
 
+    /** Opens a day's run of one show, or folds it again. */
+    fun toggleRun(key: String) {
+        openRuns.update { if (key in it) it - key else it + key }
+    }
+
     fun setPeriod(selected: ListeningPeriod) {
         period.value = selected
     }
@@ -259,7 +271,7 @@ class HistoryViewModel(
     fun removeHistoryItem(episodeId: String) {
         viewModelScope.launch {
             val removal = listeningHistoryPort.removeHistoryItem(episodeId) ?: return@launch
-            itemsDeletedCount++
+            visit.itemsDeleted++
             eventsChannel.send(HistoryUiEvent.ShowUndoDelete(removal))
         }
     }
@@ -271,36 +283,18 @@ class HistoryViewModel(
     fun clearAllHistory() {
         viewModelScope.launch {
             listeningHistoryPort.clearHistory()
-            itemsDeletedCount++
+            visit.itemsDeleted++
             eventsChannel.send(HistoryUiEvent.HistoryCleared)
         }
     }
 
-    var sessionStartTime: Long = 0L
-    private var hasTrackedExit = false
-
-    var episodesClickedCount = 0
-    var itemsDeletedCount = 0
+    /** What the listener did on this visit, for analytics. */
+    val visit = HistoryVisit()
 
     /** Called when the screen starts: a screen left open past midnight reads the new day. */
     fun onScreenResume() {
         today.value = now()
-        if (sessionStartTime == 0L) {
-            sessionStartTime = System.currentTimeMillis()
-            hasTrackedExit = false
-        }
-    }
-
-    fun trackScreenExit() {
-        if (sessionStartTime == 0L || hasTrackedExit) return
-        val timeSpent = (System.currentTimeMillis() - sessionStartTime) / 1000f
-        cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackLibraryHistorySession(
-            timeSpentSeconds = timeSpent,
-            episodesClickedCount = episodesClickedCount,
-            itemsDeletedCount = itemsDeletedCount,
-        )
-        hasTrackedExit = true
-        sessionStartTime = 0L
+        visit.start()
     }
 
     private companion object {

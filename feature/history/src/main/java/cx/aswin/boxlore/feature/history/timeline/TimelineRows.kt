@@ -1,93 +1,95 @@
 package cx.aswin.boxlore.feature.history.timeline
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDropdownMenu
-import cx.aswin.boxlore.core.designsystem.components.ConnectedOptionSelector
 import cx.aswin.boxlore.core.designsystem.components.OptimizedImage
 import cx.aswin.boxlore.core.designsystem.components.rememberBoxloreMenuState
 import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.history.R
-import cx.aswin.boxlore.feature.history.historyTextStyle
+import cx.aswin.boxlore.feature.history.insights.BigNumber
+import cx.aswin.boxlore.feature.history.insights.ColorShape
+import cx.aswin.boxlore.feature.history.insights.JoinGap
+import cx.aswin.boxlore.feature.history.insights.PlayButton
+import cx.aswin.boxlore.feature.history.insights.Scallops
+import cx.aswin.boxlore.feature.history.insights.WavyProgress
+import cx.aswin.boxlore.feature.history.insights.joinedShape
+import cx.aswin.boxlore.feature.history.story.StoryType
+import cx.aswin.boxlore.feature.history.story.headline
+import cx.aswin.boxlore.feature.history.story.rememberStoryPalette
+import cx.aswin.boxlore.feature.history.story.sized
+import java.time.LocalDate
+import java.time.format.TextStyle
 
-/** Type of the Timeline: 14/18 medium titles, 12/16 facts with 0.3 tracking, 16/22 headers, 22/28 month names. */
+/** The Timeline's type. */
 internal object TimelineType {
-    val title @Composable get() = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = GoogleSansWeight.semiBold)
-    val meta @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp)
-    val status @Composable get() = historyTextStyle(12f, 16f, GoogleSansWeight.semiBold)
-    val header @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = GoogleSansWeight.semiBold, letterSpacing = 0.sp)
-
-    // The theme's titleLarge carries its weight in its font; this draws the boards' regular weight.
-    val month @Composable get() = historyTextStyle(22f, 28f, GoogleSansWeight.regular)
-
-    val label @Composable get() = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = GoogleSansWeight.semiBold, letterSpacing = 0.sp)
-}
-
-/** A 4dp progress track: surfaceVariant with the played part in primary. */
-@Composable
-internal fun TimelineProgressTrack(progress: Float, modifier: Modifier = Modifier) {
-    Box(
-        modifier =
-        modifier
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.primary),
-        )
-    }
+    val title @Composable get() = StoryType.of(16f, 20f, GoogleSansWeight.semiBold)
+    val meta @Composable get() = StoryType.of(14f, 18f)
+    val status @Composable get() = StoryType.of(14f, 18f, GoogleSansWeight.medium)
+    val header @Composable get() = StoryType.of(17f, 22f, GoogleSansWeight.semiBold)
+    val month @Composable get() = StoryType.headline().sized(28f)
+    val label @Composable get() = StoryType.of(14f, 20f, GoogleSansWeight.semiBold)
 }
 
 /**
@@ -122,36 +124,20 @@ internal fun TimelinePlayDisc(contentDescription: String, size: Int, iconSize: I
 private const val PLAY_DISC_TOUCH = 48
 const val PLAY_DISC_TAG = "history_play_disc"
 
+/** "Finished", or how far the listener got and what is left; and whether it is liked. */
 @Composable
 internal fun TimelineEpisodeStatus(episode: TimelineEpisode, modifier: Modifier = Modifier) {
-    if (episode.isFinished) {
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.history_row_finished), style = TimelineType.status, color = MaterialTheme.colorScheme.primary)
-            if (episode.item.isLiked) {
-                Icon(
-                    Icons.Rounded.Favorite,
-                    contentDescription = stringResource(R.string.history_row_liked),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+    val colors = MaterialTheme.colorScheme
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (episode.isFinished) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.history_row_finished), style = TimelineType.status, color = colors.primary)
+        } else {
+            // The words come first: the wave takes what they leave.
+            WavyProgress(episode.progress, colors.primary, colors.outlineVariant, Modifier.weight(1f, fill = false).widthIn(max = 54.dp))
+            if (episode.item.durationMs > 0L) Text(timeLeftText(episode.remainingMs), style = TimelineType.meta, color = colors.onSurfaceVariant)
         }
-    } else {
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimelineProgressTrack(episode.progress, Modifier.weight(1f))
-            if (episode.item.durationMs > 0L) {
-                Text(timeLeftText(episode.remainingMs), style = TimelineType.status, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-            if (episode.item.isLiked) {
-                Icon(
-                    Icons.Rounded.Favorite,
-                    contentDescription = stringResource(R.string.history_row_liked),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
+        if (episode.item.isLiked) Icon(Icons.Rounded.Favorite, contentDescription = stringResource(R.string.history_row_liked), tint = colors.primary, modifier = Modifier.requiredSize(16.dp))
     }
 }
 
@@ -163,57 +149,157 @@ internal data class TimelineEpisodeActions(
     val onRemove: (TimelineEpisode) -> Unit,
 )
 
-/**
- * An episode of a day: surfaceContainerLow, 20dp corners; the 60dp cover (with a play disc while
- * unfinished), title, "Show · 8:12 pm", the status line, and a ⋮ menu (go to show, remove).
- */
+/** How large the days at the list's side are. */
+internal enum class RailSize(val width: Dp, val shape: Dp, val number: Float) {
+    Usual(66.dp, 60.dp, 26f),
+    Narrow(54.dp, 50.dp, 22f),
+}
+
+/** A row of a day: the day itself at the side of the first one, and [content] in its place among the connected rows. */
 @Composable
-internal fun TimelineEpisodeRow(episode: TimelineEpisode, actions: TimelineEpisodeActions, modifier: Modifier = Modifier) {
+internal fun DayRow(place: RowPlace, today: LocalDate, rail: RailSize, content: @Composable (RoundedCornerShape) -> Unit) {
+    val alone = place.first && place.last
+    Layout(
+        content = {
+            Box { place.day?.let { DayRail(it, place.look, today, rail) } }
+            Box { content(joinedShape(place.first, place.last, large = 28f)) }
+        },
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = JoinGap),
+    ) { (day, row), constraints ->
+        val side = rail.width.roundToPx() + RAIL_GAP.roundToPx()
+        val dayAt = day.measure(Constraints.fixedWidth(rail.width.roundToPx()))
+        val rowAt = row.measure(Constraints.fixedWidth(maxOf(0, constraints.maxWidth - side)))
+        // Beside more rows the day may run past the first one: only a day with a single row has to hold it.
+        layout(constraints.maxWidth, if (alone) maxOf(dayAt.height, rowAt.height) else rowAt.height) {
+            dayAt.placeRelative(0, 0)
+            rowAt.placeRelative(side, 0)
+        }
+    }
+}
+
+private val RAIL_GAP = 10.dp
+
+/** A day at the list's side: its number in a shape, its weekday and its listening. */
+@Composable
+private fun DayRail(day: TimelineDay, look: DayLook, today: LocalDate, rail: RailSize) {
+    val palette = rememberStoryPalette()
+    val locale = currentLocale()
+    val (color, text) = when (look) {
+        DayLook.LATEST -> palette.vivid to Color.White
+        DayLook.BIGGEST -> palette.onGreen to palette.greenInk
+        DayLook.PLAIN -> palette.nightTo to palette.deep
+    }
+    val title = dayTitle(day.date, today)
+    val listened = day.listenedMs.takeIf { it > 0L }?.let { durationText(it) }
+    Column(
+        Modifier.width(rail.width).testTag(DAY_RAIL_TAG).clearAndSetSemantics {
+            contentDescription = listOfNotNull(title, listened).joinToString()
+            heading()
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ColorShape(color, if (look == DayLook.BIGGEST) Scallops.small else CircleShape, Modifier.size(rail.shape)) {
+            BigNumber(day.date.dayOfMonth.toString(), rail.number, 14f, text)
+        }
+        Text(day.date.dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale), style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        if (listened != null) {
+            Text(
+                listened,
+                style = StoryType.of(13f, 17f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp),
+            )
+        }
+    }
+}
+
+/** A day at the Timeline's side: its test tag. */
+const val DAY_RAIL_TAG = "timeline_day"
+
+/** An episode of a day: its cover (with a play disc while unfinished), title, show and how it stands, and a menu (go to show, remove). */
+@Composable
+internal fun TimelineEpisodeRow(episode: TimelineEpisode, actions: TimelineEpisodeActions, shape: RoundedCornerShape) {
     val item = episode.item
-    val shape = RoundedCornerShape(20.dp)
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier =
-        modifier
+        Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(colors.surfaceContainer)
             .expressiveClickable(shape = shape) { actions.onOpen(episode) }
-            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(modifier = Modifier.size(60.dp)) {
+        Box(modifier = Modifier.size(64.dp)) {
             OptimizedImage(
                 url = item.episodeImageUrl,
                 fallbackUrls = listOf(item.podcastImageUrl),
-                proxyWidth = 128,
+                proxyWidth = 256,
                 contentDescription = null,
-                modifier = Modifier.size(60.dp).clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
             )
             if (episode.isUnfinished) {
                 TimelinePlayDisc(
                     contentDescription = stringResource(R.string.history_resume, item.episodeTitle),
-                    size = 26,
-                    iconSize = 14,
+                    size = 28,
+                    iconSize = 16,
                     onClick = { actions.onPlay(episode) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 4.dp),
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.episodeTitle, style = TimelineType.title, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                stringResource(R.string.history_meta_join, item.podcastName, clockTime(item.lastPlayedAt)),
-                style = TimelineType.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(item.episodeTitle, style = TimelineType.title, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.podcastName, style = TimelineType.meta, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TimelineEpisodeStatus(episode)
         }
         TimelineRowMenu(episode, actions)
     }
 }
+
+/** Many episodes of one show in a row, as one block: how many, from when to when, and a way to see them all. */
+@Composable
+internal fun TimelineRunBlock(run: TimelineRun, open: Boolean, shape: RoundedCornerShape, onToggle: () -> Unit) {
+    val palette = rememberStoryPalette()
+    val latest = run.episodes.first().item
+    val count = run.episodes.size
+    Column(Modifier.fillMaxWidth().clip(shape).background(palette.dusk).padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { }) {
+            OptimizedImage(url = latest.podcastImageUrl ?: latest.episodeImageUrl, proxyWidth = 256, contentDescription = null, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(19.dp)))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(pluralStringResource(R.plurals.history_run_title, count, count), style = StoryType.headline().sized(22f), color = palette.onContainer)
+                Text(latest.podcastName, style = StoryType.of(15f, 19f, GoogleSansWeight.medium), color = palette.onGreen, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            // Oldest first, each as long as its episode.
+            run.episodes.reversed().forEachIndexed { index, episode ->
+                Box(Modifier.weight(episode.item.durationMs.coerceIn(SHORTEST_PART, LONGEST_PART).toFloat()).height(14.dp).clip(CircleShape).background(if (index % 2 == 0) palette.onGreen else palette.primary))
+            }
+        }
+        FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            val from = run.startedAt
+            val ended = clockTime(run.endedAt)
+            Text(if (from != null) stringResource(R.string.history_run_times, clockTime(from), ended) else stringResource(R.string.history_run_until, ended), style = StoryType.of(14f, 18f), color = palette.nightTo, modifier = Modifier.padding(vertical = 4.dp))
+            val pill = RoundedCornerShape(24.dp)
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(pill).background(palette.bands.last()).expressiveClickable(shape = pill, feedback = ExpressivePressFeedback.Control, onClick = onToggle).semantics { role = Role.Button }.padding(start = 16.dp, end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(if (open) R.string.history_run_fold else R.string.history_run_open), style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold), color = palette.onContainer)
+                Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = palette.onContainer, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+private const val SHORTEST_PART = 5 * 60_000L
+private const val LONGEST_PART = 180 * 60_000L
 
 @Composable
 private fun TimelineRowMenu(episode: TimelineEpisode, actions: TimelineEpisodeActions) {
@@ -237,109 +323,36 @@ private fun TimelineRowMenu(episode: TimelineEpisode, actions: TimelineEpisodeAc
     }
 }
 
-/** A Jump back in card: 148dp cover with a 44dp play disc, the time-left line, title and show. */
+private val JUMP_COVER = 172.dp
+private val JUMP_CORNER = 36.dp
+
+/** A Jump back in card: the whole cover, how far the listener got with a play button beside it, and the title. */
 @Composable
 internal fun JumpBackInCard(episode: TimelineEpisode, actions: TimelineEpisodeActions, modifier: Modifier = Modifier) {
     val item = episode.item
-    val coverShape = RoundedCornerShape(20.dp)
+    val colors = MaterialTheme.colorScheme
     Column(
-        // Rounded at the top only: the press layer clips to its shape, and the cover's corners are the card's.
-        modifier = modifier.width(148.dp).expressiveClickable(shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) { actions.onOpen(episode) },
+        // The press layer clips to its shape: at the top, the card's corners are the cover's.
+        modifier = modifier.width(JUMP_COVER).expressiveClickable(shape = RoundedCornerShape(topStart = JUMP_CORNER, topEnd = JUMP_CORNER)) { actions.onOpen(episode) },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(modifier = Modifier.size(148.dp)) {
-            OptimizedImage(
-                url = item.episodeImageUrl,
-                fallbackUrls = listOf(item.podcastImageUrl),
-                proxyWidth = 320,
-                contentDescription = null,
-                modifier = Modifier.size(148.dp).clip(coverShape),
-            )
-            TimelinePlayDisc(
-                contentDescription = stringResource(R.string.history_resume, item.episodeTitle),
-                size = 44,
-                iconSize = 20,
-                onClick = { actions.onPlay(episode) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp),
-            )
-        }
-        TimelineEpisodeStatus(episode)
-        Text(item.episodeTitle, style = TimelineType.title, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(item.podcastName, style = TimelineType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** A day's header: 16/22 title on the left, the day's listening time on the right (none before timing began). */
-@Composable
-internal fun TimelineDayHeader(title: String, listenedMs: Long, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp).semantics(mergeDescendants = true) { },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(title, style = TimelineType.header, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false))
-        if (listenedMs > 0L) {
-            Spacer(Modifier.width(12.dp))
-            Text(durationText(listenedMs), style = TimelineType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/**
- * A month's header: the 22/28 month name and its facts, with the Days|Shows toggle on the right
- * when [grouping] is given (the first month).
- */
-@Composable
-internal fun TimelineMonthHeader(
-    title: String,
-    meta: String,
-    grouping: TimelineGrouping?,
-    onGroupingChange: (TimelineGrouping) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = TimelineType.month, color = MaterialTheme.colorScheme.onSurface)
-            Text(meta, style = TimelineType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (grouping != null) TimelineGroupingToggle(grouping, onGroupingChange)
-    }
-}
-
-/** Days|Shows: two 40dp halves, 2dp apart, outer corners 20 and inner 6; the chosen one primary. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun TimelineGroupingToggle(grouping: TimelineGrouping, onChange: (TimelineGrouping) -> Unit) {
-    val label = stringResource(R.string.history_group_by)
-    val options = listOf(TimelineGrouping.DAYS to stringResource(R.string.history_group_days), TimelineGrouping.SHOWS to stringResource(R.string.history_group_shows))
-    // As wide as its two equal segments need (the connected selector fills whatever width it gets).
-    val style = TimelineType.label
-    val measurer = rememberTextMeasurer()
-    val widest = with(LocalDensity.current) { options.maxOf { (_, text) -> measurer.measure(text, style).size.width }.toDp() }
-    val segment = widest + GroupingPadding * 2 + 2.dp
-    val wanted = segment * 2 + ButtonGroupDefaults.ConnectedSpaceBetween
-    BoxWithConstraints {
-        ConnectedOptionSelector(
-            options = options,
-            selected = grouping,
-            onSelect = onChange,
-            labelStyle = style,
-            contentPadding = PaddingValues(horizontal = GroupingPadding),
-            colors = historySelectorColors(),
-            modifier = Modifier.width(wanted).then(groupingToggleHeight(maxWidth, wanted)?.let { Modifier.height(it) } ?: Modifier).semantics { contentDescription = label },
+        OptimizedImage(
+            url = item.episodeImageUrl,
+            fallbackUrls = listOf(item.podcastImageUrl),
+            proxyWidth = 512,
+            contentDescription = null,
+            modifier = Modifier.size(JUMP_COVER).clip(RoundedCornerShape(JUMP_CORNER)),
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WavyProgress(episode.progress, colors.primary, colors.outlineVariant)
+                if (item.durationMs > 0L) Text(timeLeftText(episode.remainingMs), style = TimelineType.meta, color = colors.onSurfaceVariant, maxLines = 2)
+            }
+            PlayButton(stringResource(R.string.history_resume, item.episodeTitle)) { actions.onPlay(episode) }
+        }
+        Text(item.episodeTitle, style = TimelineType.title, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
-
-/**
- * The toggle's fixed height when it gets the [wanted] width out of [available]: then both halves sit
- * side by side. In less room the selector may wrap or stack its options, so its height is left free.
- */
-internal fun groupingToggleHeight(available: Dp, wanted: Dp): Dp? = if (available >= wanted) GroupingHeight else null
-
-private val GroupingHeight = 40.dp
-
-private val GroupingPadding = 14.dp
 
 /** History's selectors: surfaceContainerHigh segments, the chosen one primary, as on the boards. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -354,21 +367,18 @@ internal fun historySelectorColors(): ToggleButtonColors {
     )
 }
 
-/** A 48dp chip: surfaceContainerHigh, or primaryContainer when [selected]. */
+/** A 48dp chip on [container]; once [selected], a primary pill. */
 @Composable
-internal fun TimelineChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit,) {
+internal fun TimelineChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.surfaceContainerHighest, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val corner by animateDpAsState(if (selected) 24.dp else 14.dp, label = "chipCorner")
+    val color by animateColorAsState(if (selected) colors.primary else container, label = "chipColour")
+    val shape = RoundedCornerShape(corner)
     Box(
-        modifier =
-        modifier
-            .height(48.dp)
-            // The press layer wraps the colour, so the whole chip shrinks as one piece.
-            .expressiveClickable(shape = RoundedCornerShape(24.dp), feedback = ExpressivePressFeedback.Control, onClick = onClick)
-            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh, RoundedCornerShape(24.dp)),
+        // The press layer wraps the colour, so the whole chip shrinks as one piece.
+        modifier = modifier.height(48.dp).expressiveClickable(shape = shape, feedback = ExpressivePressFeedback.Control, onClick = onClick).background(color, shape),
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides if (selected) colors.onPrimaryContainer else colors.onSurface,
-        ) { content() }
+        CompositionLocalProvider(LocalContentColor provides if (selected) colors.onPrimary else colors.onSurface) { content() }
     }
 }

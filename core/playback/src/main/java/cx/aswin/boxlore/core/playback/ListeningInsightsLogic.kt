@@ -2,6 +2,7 @@ package cx.aswin.boxlore.core.playback
 
 import cx.aswin.boxlore.core.analytics.AnalyticsGlossary
 import cx.aswin.boxlore.core.database.ListeningInsightsMaintenance
+import cx.aswin.boxlore.core.database.ListeningPlayTime
 import cx.aswin.boxlore.core.database.ListeningRollupEntity
 import cx.aswin.boxlore.core.database.ListeningSessionDao
 import cx.aswin.boxlore.core.database.ListeningSessionEntity
@@ -13,6 +14,7 @@ import cx.aswin.boxlore.core.model.ListeningTopShow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToLong
 
 object ListeningSessionRecordLogic {
     const val MIN_CONSUMED_MS = 5_000L
@@ -51,6 +53,34 @@ object ListeningSessionRecordLogic {
         .atZone(zoneId)
         .toLocalDate()
         .toEpochDay()
+
+    /** What was heard in each hour of the day: a play across several hours is shared between them by its time in each. */
+    fun byHour(plays: List<ListeningPlayTime>, zoneId: ZoneId): List<Long> {
+        val hours = DoubleArray(HOURS_IN_DAY)
+        plays.forEach { play ->
+            var at = play.startedAt
+            val span = play.endedAt - play.startedAt
+            if (span <= 0L) hours[Instant.ofEpochMilli(at).atZone(zoneId).hour] += play.consumedMs.toDouble()
+            while (at < play.endedAt) {
+                val next = minOf(nextHour(at, zoneId), play.endedAt)
+                hours[Instant.ofEpochMilli(at).atZone(zoneId).hour] += play.consumedMs.toDouble() * (next - at) / span
+                at = next
+            }
+        }
+        return hours.map { it.roundToLong() }
+    }
+
+    /** When the clock next shows another hour, or is put forward or back: always later than [epochMs]. */
+    private fun nextHour(epochMs: Long, zoneId: ZoneId): Long {
+        val at = Instant.ofEpochMilli(epochMs)
+        val hour = epochMs + HOUR_MS - at.atZone(zoneId).toLocalTime().toNanoOfDay() / NANOS_IN_MS % HOUR_MS
+        val change = zoneId.rules.nextTransition(at)?.instant?.toEpochMilli() ?: return hour
+        return minOf(hour, change)
+    }
+
+    private const val HOUR_MS = 3_600_000L
+    private const val NANOS_IN_MS = 1_000_000L
+    private const val HOURS_IN_DAY = 24
 
     fun shouldPersist(consumedMs: Long): Boolean = consumedMs >= MIN_CONSUMED_MS
 

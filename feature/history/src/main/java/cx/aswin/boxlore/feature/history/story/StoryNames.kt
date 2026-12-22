@@ -30,6 +30,9 @@ internal object StoryNames {
         }
     }
 
+    /** [sentence] from the resources, where square brackets mark the words to colour: "You’re a [midnight] listener". */
+    fun readBrackets(sentence: String): AnnotatedString = read(sentence.replace('[', MARK).replace(']', MARK))
+
     /** [sentence] with its show names in [color]. */
     fun colored(sentence: AnnotatedString, color: Color): AnnotatedString = buildAnnotatedString {
         append(sentence)

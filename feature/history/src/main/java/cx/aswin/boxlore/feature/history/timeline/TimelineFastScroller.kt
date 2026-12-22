@@ -63,15 +63,19 @@ object TimelineScrollerLogic {
 /**
  * The Timeline's fast scroller (board A1): a 6×56 primary thumb 3dp from the right edge that shows
  * while the list moves, and while dragged a primaryContainer bubble with the date at the top of
- * the list. [dateAt] gives the date of an item index (null for the items above the first day).
+ * the list. [dateAt] gives the date of an item index (null for the items above the first day), and
+ * [under] is how much of the list's top the bar covers, in pixels.
  */
 @Composable
-internal fun TimelineFastScroller(listState: LazyListState, dateAt: (Int) -> LocalDate?, modifier: Modifier = Modifier,) {
+internal fun TimelineFastScroller(listState: LazyListState, under: Int, dateAt: (Int) -> LocalDate?, modifier: Modifier = Modifier) {
     val layout by remember { derivedStateOf { listState.layoutInfo } }
     val total = layout.totalItemsCount
     val visible = layout.visibleItemsInfo.size
     val currentTotal by rememberUpdatedState(total)
     val currentVisible by rememberUpdatedState(visible)
+    val covered by rememberUpdatedState(under)
+    // The first item with something below the bar.
+    val top by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > covered }?.index ?: listState.firstVisibleItemIndex } }
     if (!TimelineScrollerLogic.isLongEnough(total, visible)) return
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableStateOf(0f) }
@@ -85,7 +89,7 @@ internal fun TimelineFastScroller(listState: LazyListState, dateAt: (Int) -> Loc
             shown = false
         }
     }
-    val fraction = if (dragging) dragFraction else TimelineScrollerLogic.fraction(listState.firstVisibleItemIndex, total, visible)
+    val fraction = if (dragging) dragFraction else TimelineScrollerLogic.fraction(top, total, visible)
     val description = stringResource(R.string.history_scroll_to_date)
     BoxWithConstraints(modifier = modifier.fillMaxHeight().width(160.dp)) {
         val density = LocalDensity.current
@@ -112,7 +116,7 @@ internal fun TimelineFastScroller(listState: LazyListState, dateAt: (Int) -> Loc
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     dragging = true
-                                    dragFraction = TimelineScrollerLogic.fraction(listState.firstVisibleItemIndex, currentTotal, currentVisible)
+                                    dragFraction = TimelineScrollerLogic.fraction(top, currentTotal, currentVisible)
                                 },
                                 onDragEnd = { dragging = false },
                                 onDragCancel = { dragging = false },
@@ -120,7 +124,7 @@ internal fun TimelineFastScroller(listState: LazyListState, dateAt: (Int) -> Loc
                                 change.consume()
                                 dragFraction = (dragFraction + dragAmount / currentTravel).coerceIn(0f, 1f)
                                 val index = TimelineScrollerLogic.indexAt(dragFraction, currentTotal, currentVisible)
-                                scope.launch { listState.scrollToItem(index) }
+                                scope.launch { listState.scrollToItem(index, -covered) }
                             }
                         } finally {
                             dragging = false
@@ -136,7 +140,7 @@ internal fun TimelineFastScroller(listState: LazyListState, dateAt: (Int) -> Loc
                 )
             }
         }
-        val date = dateAt(listState.firstVisibleItemIndex)
+        val date = dateAt(top)
         if (dragging && date != null) {
             Box(
                 modifier =
