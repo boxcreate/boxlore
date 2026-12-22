@@ -35,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -65,8 +64,8 @@ internal fun NavGraphWiring.openCampaignPage(campaign: ActiveCampaign, entry: Ca
     openCampaign(
         campaign,
         entry,
-        // Only the hero and pill read presence: Home already built the repository to show them.
-        presence = { container.campaigns.presence.value },
+        // Only the hero and pill read presence: Home already built the campaigns to show them.
+        presence = { container.campaigns.presenceOf(campaign.key) },
         // Reads the package only; loading the web view here would stall the tap.
         hasWebView = { AndroidCampaignWebViewProbe(context).currentVersion() != null },
         openBrowser = { open -> openInBrowser(context, campaign, open) },
@@ -217,7 +216,7 @@ private fun CampaignRouteContent(w: NavGraphWiring, backStackEntry: NavBackStack
                             // Built off the main thread: the repository opens its files.
                             val campaigns = withContext(Dispatchers.IO) { container.campaigns }
                             // However long the first boundary takes (a download may hold the repository): only its answer can end the page.
-                            campaigns.presentedCampaign.first()
+                            campaigns.presentedCampaign(campaignId)
                         },
                         sessionFor = { container.campaignPages.sessionFor(it) },
                     )

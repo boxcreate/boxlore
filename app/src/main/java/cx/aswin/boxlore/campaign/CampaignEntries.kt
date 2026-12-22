@@ -4,44 +4,45 @@ import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
-import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
+import cx.aswin.boxlore.core.catalog.campaign.ShownCampaign
 import cx.aswin.boxlore.navigation.NavGraphWiring
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Home showed [entry] of the active campaign with Home resumed; see [reportCampaignShown]. */
-internal fun NavGraphWiring.markCampaignShown(entry: CampaignEntry) = markCampaignShown(container.campaigns, entry, scope)
+/** Home showed [entry] of [shown] with Home resumed; see [reportCampaignShown]. */
+internal fun NavGraphWiring.markCampaignShown(shown: ShownCampaign, entry: CampaignEntry) = markCampaignShown(container.campaigns, shown, entry, scope)
 
-/** Reports [entry] of [campaigns]' active campaign shown ([reportCampaignShown]) in [scope], on [io]. */
+/** Reports [entry] of [shown] ([reportCampaignShown]) in [scope], on [io]. */
 internal fun markCampaignShown(
-    campaigns: CampaignRepository,
+    campaigns: CampaignSpots,
+    shown: ShownCampaign,
     entry: CampaignEntry,
     scope: CoroutineScope,
     io: CoroutineContext = Dispatchers.IO,
     track: (id: String, rev: Int, entry: String, surface: String?, placement: String?) -> Unit = CampaignAnalyticsTracks::trackShown,
 ) {
-    // Where it was when Home showed it: a × right after can't change that before the work runs.
-    val shown = campaigns.presence.value
-    scope.launch(io) { reportCampaignShown(campaigns, entry, presence = { shown }, track = track) }
+    // Its presence is from when Home showed it: a × right after can't change that before the work runs.
+    scope.launch(io) { reportCampaignShown(campaigns, shown, entry, track) }
 }
 
 /**
- * Sends `campaign_action` `shown` for [entry] of the active campaign once per campaign id, rev and
- * entry on this install ([CampaignRepository.markShown]); [track] is the event, with the pill's
- * [campaignSurface] and the hero's or pill's [campaignPlacement] from [presence], the presence Home
+ * Sends `campaign_action` `shown` for [entry] of [shown] once per campaign id, rev and entry on this
+ * install ([CampaignSpots.markShown]); [track] is the event, with the pill's
+ * [campaignSurface] and the hero's or pill's [campaignPlacement] from the presence Home
  * showed it in. A later rev keeps where the listener's hero went, so its first `shown` can come from the end.
  */
 internal suspend fun reportCampaignShown(
-    campaigns: CampaignRepository,
+    campaigns: CampaignSpots,
+    shown: ShownCampaign,
     entry: CampaignEntry,
-    presence: () -> CampaignPresence? = { campaigns.presence.value },
     track: (id: String, rev: Int, entry: String, surface: String?, placement: String?) -> Unit = CampaignAnalyticsTracks::trackShown,
 ) {
-    val key = campaigns.markShown(entry) ?: return
-    track(key.id, key.rev, entry.wire, campaignSurface(entry.wire), campaignPlacement(entry, key, presence))
+    val key = shown.campaign.key
+    if (campaigns.markShown(entry, key)) track(key.id, key.rev, entry.wire, campaignSurface(entry.wire), campaignPlacement(entry, key) { shown.presence })
 }
 
 /** The `surface` analytics adds for an [entry] wire name: `pill` for the pill, none for the others. */

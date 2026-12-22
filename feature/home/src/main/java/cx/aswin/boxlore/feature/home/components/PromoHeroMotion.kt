@@ -43,15 +43,16 @@ import kotlinx.coroutines.flow.first
 /**
  * Whether the campaign slide's animation has had its one play. It outlives the cards that draw the
  * slide (a swipe away, a fold, a resize, another screen over Home), so the slide never plays twice;
- * a new campaign version brings a fresh one.
+ * a new campaign version brings a fresh one. An [endless] animation has no last play: [finish] leaves
+ * it playing whenever it is in front of the listener.
  */
 @Stable
-class HeroPromoPlays {
+class HeroPromoPlays(val endless: Boolean = false) {
     var played by mutableStateOf(false)
         private set
 
     fun finish() {
-        played = true
+        if (!endless) played = true
     }
 }
 
@@ -89,12 +90,18 @@ internal object PromoMotionRules {
 internal fun promoPlayPending(pages: HeroPages, settled: Int, promo: HeroPromo?): Boolean =
     promo != null && pages.isPromo(settled) && promo.ui.art.motion?.available == true && !promo.plays.played
 
-/** How long [promo]'s animation still has to play, so Marquee stays on it until then; 0 once played or without one. */
+/**
+ * How long Marquee stays on [promo] for its animation: the play it still has to finish, or one loop of
+ * an endless one, and never past [MAX_PROMO_STAY_MS] unless one loop is longer; 0 once played or without one.
+ */
 internal fun promoPlayMillis(promo: HeroPromo?): Long {
     if (promo == null || promo.plays.played) return 0L
     val motion = promo.ui.art.motion?.takeIf { it.available } ?: return 0L
-    return motion.loopMs * promo.ui.loops
+    if (promo.plays.endless) return motion.loopMs
+    return (motion.loopMs * promo.ui.loops).coerceAtMost(maxOf(MAX_PROMO_STAY_MS, motion.loopMs))
 }
+
+private const val MAX_PROMO_STAY_MS = 15_000L
 
 /**
  * What the hero around the slide knows: whether it has played ([plays]), whether it is still on screen,

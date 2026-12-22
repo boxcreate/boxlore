@@ -22,8 +22,8 @@ object CampaignWebpRules {
 
     /** The pill art's canvas, at most this long on either side. */
     const val MAX_PILL_CANVAS_PX = 2048
-    const val MAX_LOOP_MS = 5_000L
-    const val MAX_FRAMES = 300
+    const val MAX_LOOP_MS = 20_000L
+    const val MAX_FRAMES = 600
 
     private const val SHAPE_TOLERANCE = 0.01
 

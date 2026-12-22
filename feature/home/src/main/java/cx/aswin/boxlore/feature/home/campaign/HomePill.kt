@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -15,8 +16,11 @@ import androidx.compose.ui.platform.LocalDensity
 import com.airbnb.lottie.LottieComposition
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
+import cx.aswin.boxlore.core.catalog.campaign.ShownCampaign
 import cx.aswin.boxlore.feature.home.HomeCampaignActions
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 import java.io.File
@@ -58,8 +62,16 @@ class HomePill(
     val onClose: () -> Unit,
 )
 
-/** The pill Home shows below Your shows; null while the active campaign shows none. */
-val LocalHomePill = staticCompositionLocalOf<HomePill?> { null }
+/** The pills Home shows below Your shows, in their order; empty while no campaign shows one. */
+val LocalHomePills = staticCompositionLocalOf<List<HomePill>> { emptyList() }
+
+/** The pill of each campaign in [strips] whose art is decoded, with what [actionsFor] it do. */
+@Composable
+internal fun rememberHomePills(strips: List<ShownCampaign>, actionsFor: (ShownCampaign) -> HomeCampaignActions): List<HomePill> {
+    val pills = strips.mapNotNull { shown -> key(shown.campaign.key) { rememberHomePill(shown.campaign, shown.presence, remember(shown, actionsFor) { actionsFor(shown) }) } }
+    // The same list while its pills are the same, so Home isn't drawn again for an equal one.
+    return remember(pills) { pills }
+}
 
 /**
  * The active campaign's pill while [presence] shows it, opening its page, reporting its showing and
@@ -83,7 +95,7 @@ internal fun rememberHomePill(campaign: ActiveCampaign?, presence: CampaignPrese
             pill = pill,
             art = decoded,
             // Kept per campaign version apart from the decoded art: the animation plays once in this run, even after A, B, A.
-            plays = HomePillArtCache.plays(key),
+            plays = HomePillArtCache.plays(key, pill.loops),
             onOpen = { current.onOpen(CampaignEntry.PILL) },
             onShown = { current.onShown(CampaignEntry.PILL) },
             onClose = { current.onClose(CampaignSurface.PILL) },
@@ -92,20 +104,20 @@ internal fun rememberHomePill(campaign: ActiveCampaign?, presence: CampaignPrese
 }
 
 /**
- * Decodes the pill's files once per campaign version and keeps the last, so coming back to Home, a
+ * Decodes a pill's files once per campaign version and keeps the last few (a row's worth), so coming back to Home, a
  * resize or a fold never decodes it again. Whether its animation has played ([HeroPromoPlays]) is
- * kept per key for the last few keys, apart from the one decoded art, so a campaign that comes back
+ * kept per key for the last few keys, apart from the decoded art, so a campaign that comes back
  * (A, B, A) never plays again. A pill whose still fails to decode is remembered as failed: it stays
  * out until the campaign changes.
  */
 internal object HomePillArtCache {
-    private class Entry(val key: String, val art: HomePillArt?)
-
-    @Volatile private var last: Entry? = null
-
-    private val plays = object : LinkedHashMap<String, HeroPromoPlays>(PLAYS_KEPT, LOAD_FACTOR, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HeroPromoPlays>?) = size > PLAYS_KEPT
+    private class Recent<V>(private val kept: Int) : LinkedHashMap<String, V>(kept, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>?) = size > kept
     }
+
+    /** Each recent key's art; null for one that failed. */
+    private val arts = Recent<HomePillArt?>(CampaignSpot.entries.size)
+    private val plays = Recent<HeroPromoPlays>(PLAYS_KEPT)
 
     /** The longest side a pill still is decoded at: its widest allowed art. */
     private const val MAX_PILL_PX = 2048
@@ -114,23 +126,23 @@ internal object HomePillArtCache {
 
     fun keyOf(campaign: ActiveCampaign): String? = campaign.pill?.let { pill -> "${campaign.key.digest}|${pill.files.joinToString("|") { it.path }}" }
 
-    fun get(key: String): HomePillArt? = last?.takeIf { it.key == key }?.art
+    fun get(key: String): HomePillArt? = synchronized(arts) { arts[key] }
 
-    /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
-    fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
+    /** Whether [key]'s animation, playing [loops] times, has played in this run of the app; the same object for the same key. */
+    fun plays(key: String, loops: Int): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key) { HeroPromoPlays(CampaignLoops.isEndless(loops)) } }
 
     /**
      * [pill]'s art for [key], decoded off the main thread the first time. Its animated WebPs are decoded
      * no taller than the pill's 72dp at [density], the most any window draws its art.
      */
     suspend fun load(key: String, pill: ActiveCampaign.Pill, density: Float, webps: AnimatedWebpDecoder = platformWebpDecoder): HomePillArt? {
-        last?.takeIf { it.key == key }?.let { return it.art }
+        synchronized(arts) { if (key in arts) return arts[key] }
         val art = withContext(Dispatchers.Default) { decode(pill, ceil(CampaignPillFit.HEIGHT * density).toInt(), webps) }
-        last = Entry(key, art)
+        synchronized(arts) { arts[key] = art }
         return art
     }
 
-    /** Lottie's own cache is skipped: this one keeps the last decode, so an older version's pictures are let go. */
+    /** Lottie's own cache is skipped: this one keeps the last few decodes, so an older version's pictures are let go. */
     private fun decode(pill: ActiveCampaign.Pill, heightPx: Int, webps: AnimatedWebpDecoder): HomePillArt? {
         fun decodedWebp(file: File?) = file?.let { CampaignWebpFiles.read(it, pill.loops, webps) { canvas -> CampaignWebpFiles.heightScale(canvas.height, heightPx) } }
         fun image(still: File, lottie: File?, webp: File?, pictures: CampaignPictureLimits): PillImage? =

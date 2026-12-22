@@ -33,13 +33,12 @@ object CampaignSpecParser {
     const val MAX_ART_LOTTIE_BYTES = 500 * 1024
 
     /** Each animated WebP ([CampaignWebpRules]): the logo's, the hero's and the pill art's. */
-    const val MAX_ANIMATED_WEBP_BYTES = 500 * 1024
+    const val MAX_ANIMATED_WEBP_BYTES = 1536 * 1024
     const val MAX_HERO_ART_BYTES = 160 * 1024
-    const val MAX_TOTAL_ASSET_BYTES = 1536 * 1024
+    const val MAX_TOTAL_ASSET_BYTES = 3 * 1024 * 1024
 
     private const val MIN_ASPECT_RATIO = 2.0
     private const val MAX_ASPECT_RATIO = 8.0
-    private const val MAX_LOOPS = 3
     private const val LOGO_LABEL_LENGTH = 40
     private const val TAP_HINT_LENGTH = 24
     private const val HERO_LABEL_LENGTH = 24
@@ -122,8 +121,7 @@ object CampaignSpecParser {
         require(tint != CampaignLogoTint.NONE || dark != null) { "tint none needs dark art" }
         val aspectRatio = source.double("aspectRatio")
         require(aspectRatio in MIN_ASPECT_RATIO..MAX_ASPECT_RATIO) { "aspectRatio out of range" }
-        val loops = source.optInt("loops") ?: 1
-        require(loops in 1..MAX_LOOPS) { "loops out of range" }
+        val loops = CampaignLoops.read(source)
         return CampaignLogo(
             light = light,
             dark = dark.takeIf { tint == CampaignLogoTint.NONE },
@@ -182,8 +180,7 @@ object CampaignSpecParser {
 
     /** `lottie`, `animatedWebp` or both (the WebP plays), and `loops` for either. */
     private fun heroAnimation(source: JsonObject, id: String): CampaignHeroAnimation {
-        val loops = source.optInt("loops") ?: 1
-        require(loops in 1..MAX_LOOPS) { "loops out of range" }
+        val loops = CampaignLoops.read(source)
         val lottie = source.optObj("lottie")?.let { CampaignSpecParts.asset(it, id, CampaignAssetKind.LOTTIE, MAX_ART_LOTTIE_BYTES) }
         val webp = animatedWebp(source, id)
         require(lottie != null || webp != null) { "hero animation needs lottie or animatedWebp" }

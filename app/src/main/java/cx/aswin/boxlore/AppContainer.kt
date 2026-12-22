@@ -45,6 +45,8 @@ import cx.aswin.boxlore.core.catalog.UpgradeRepairPorts
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetFetcher
 import cx.aswin.boxlore.core.catalog.campaign.CampaignAssetStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.lookupFeedUrlWhenRoom
 import cx.aswin.boxlore.core.catalog.ports.SmartDownloadSyncPort
@@ -384,14 +386,16 @@ class AppContainer(
     }
 
     /**
-     * The campaign the `campaign` flag offers, kept in `noBackupFilesDir/campaign` so the next
-     * launch shows what this one armed. Home's Lottie art check arms a spec once its files are
+     * The campaign each [CampaignSpot]'s flag offers, kept in a `noBackupFilesDir` folder named after
+     * the flag so the next launch shows what this one armed. Home's Lottie art check arms a spec once its files are
      * verified; Home draws the logo from the next presentation boundary.
      */
-    val campaigns: CampaignRepository by lazy {
-        val root = File(appContext.noBackupFilesDir, CampaignStore.DIRECTORY)
+    val campaigns: CampaignSpots by lazy { CampaignSpots(CampaignSpot.entries.associateWith(::campaignRepository)) }
+
+    private fun campaignRepository(spot: CampaignSpot): CampaignRepository {
+        val root = File(appContext.noBackupFilesDir, spot.flag)
         val files = CampaignAssetStore(File(root, CampaignAssetStore.DIRECTORY))
-        CampaignRepository(
+        return CampaignRepository(
             store = CampaignStore(File(root, CampaignStore.FILE_NAME)),
             files = files,
             source = CampaignAssetFetcher(files),
@@ -403,8 +407,8 @@ class AppContainer(
         )
     }
 
-    /** Home's view of [campaigns]; the repository is built on first use, off the main thread. */
-    internal val homeCampaigns: AppHomeCampaigns by lazy { AppHomeCampaigns(repository = { campaigns }) }
+    /** Home's view of [campaigns], which are built on first use, off the main thread. */
+    internal val homeCampaigns: AppHomeCampaigns by lazy { AppHomeCampaigns(spots = { campaigns }) }
 
     /** Campaign page sessions and the one preloaded page; built on first use, on the main thread. */
     internal val campaignPages: CampaignPages by lazy { CampaignPages(appContext, campaigns) }

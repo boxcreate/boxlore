@@ -5,6 +5,7 @@ import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLineup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -15,7 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -60,7 +63,9 @@ class HomeCampaignLogoPresenter(
         campaigns = source ?: return
         scope.launch {
             // The app may build its repository on first use, which touches storage: not on the main thread.
-            val boundaries = withContext(decodeDispatcher) { source.boundaries }
+            val lineup = withContext(decodeDispatcher) { source.lineup }
+            // A × changes the lineup within a boundary, never its logo.
+            val boundaries = lineup.map { it.logoBoundary() }.distinctUntilChanged()
             var latest: CampaignBoundary? = null
             val early = launch {
                 boundaries.collect { boundary ->
@@ -70,7 +75,7 @@ class HomeCampaignLogoPresenter(
             }
             firstSnapshot()
             early.cancel()
-            val first = latest ?: boundaries.value
+            val first = latest ?: lineup.value.logoBoundary()
             // The decode this boundary already started, finished or not; a failed one waits for the next boundary.
             val started = decode?.takeIf { it.campaign == first.campaign }?.art ?: artFor(first.campaign)
             show(first.campaign, started?.readyArt())
@@ -85,7 +90,7 @@ class HomeCampaignLogoPresenter(
     fun onLogoShown(logo: HomeCampaignLogo) {
         if (logo.shownReported || !isActive(logo)) return
         logo.shownReported = true
-        scope.launch { if (campaigns?.markShown(CampaignEntry.LOGO) == true) onFirstShown(logo.campaign) }
+        scope.launch { if (campaigns?.markShown(CampaignEntry.LOGO, logo.campaign.key) == true) onFirstShown(logo.campaign) }
     }
 
     /**
@@ -101,7 +106,7 @@ class HomeCampaignLogoPresenter(
         }
         logo.hint = CampaignHintStep.ASKING
         scope.launch {
-            val allowed = source.noteHint(CampaignHint.SHOWING)
+            val allowed = source.noteHint(CampaignHint.SHOWING, logo.campaign.key)
             if (logo.hint == CampaignHintStep.ASKING) logo.hint = if (allowed) CampaignHintStep.SHOW else CampaignHintStep.DONE
         }
     }
@@ -113,7 +118,7 @@ class HomeCampaignLogoPresenter(
     fun onLogoClick(logo: HomeCampaignLogo): ActiveCampaign? {
         logo.hint = CampaignHintStep.DONE
         if (!isActive(logo)) return null
-        scope.launch { campaigns?.noteHint(CampaignHint.TAPPED) }
+        scope.launch { campaigns?.noteHint(CampaignHint.TAPPED, logo.campaign.key) }
         return logo.campaign
     }
 
@@ -141,8 +146,10 @@ class HomeCampaignLogoPresenter(
         shown.value = if (campaign != null && logo != null && art != null) HomeCampaignLogo(campaign, logo, art) else null
     }
 
-    /** Counts, hints and taps go to the repository's active campaign, so only while it is still this one. */
-    private fun isActive(logo: HomeCampaignLogo): Boolean = campaigns?.boundaries?.value?.campaign?.key == logo.campaign.key
+    /** Counts, hints and taps are for the logo of the current boundary, so only while it is still this one. */
+    private fun isActive(logo: HomeCampaignLogo): Boolean = campaigns?.lineup?.value?.logo?.campaign?.key == logo.campaign.key
+
+    private fun CampaignLineup.logoBoundary() = CampaignBoundary(number, logo?.campaign)
 
     companion object {
         /** How long a boundary after Home's first snapshot waits for its art before keeping the wordmark. */

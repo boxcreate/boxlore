@@ -28,6 +28,7 @@ Announcement title:
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
+- The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.
 - On an episode's page, the played button now just says Played and fills in once you've finished the episode.

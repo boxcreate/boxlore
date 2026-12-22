@@ -126,14 +126,14 @@ class CampaignPreloaderTest {
     @Test
     fun `a new or withdrawn campaign releases a page prepared for the old one`() {
         preload()
-        preloader.onActiveCampaign(campaign)
+        preloader.onActiveCampaigns(listOf(campaign))
         assertNotNull(preloader.preparedKey)
 
-        preloader.onActiveCampaign(testCampaign(rev = 2))
+        preloader.onActiveCampaigns(listOf(testCampaign(rev = 2)))
         assertNull(preloader.preparedKey)
 
         preload()
-        preloader.onActiveCampaign(null)
+        preloader.onActiveCampaigns(emptyList())
         assertNull(preloader.preparedKey)
         assertTrue(pages.created.all { it.destroyed })
     }

@@ -1,13 +1,12 @@
 package cx.aswin.boxlore.campaign
 
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
-import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
-import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
-import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLineup
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
 import kotlinx.coroutines.flow.StateFlow
@@ -18,20 +17,18 @@ import kotlinx.coroutines.flow.StateFlow
  * as they happen.
  */
 internal class AppHomeCampaigns(
-    repository: () -> CampaignRepository,
+    spots: () -> CampaignSpots,
     private val onHidden: (id: String, rev: Int, surface: String, outcome: String) -> Unit = CampaignAnalyticsTracks::trackHidden,
     private val onCapped: (id: String, rev: Int) -> Unit = CampaignAnalyticsTracks::trackCapped,
     private val onUnhidden: (id: String, rev: Int, surface: String) -> Unit = CampaignAnalyticsTracks::trackUnhidden,
 ) : HomeCampaigns {
-    private val campaigns by lazy(repository)
+    private val campaigns by lazy(spots)
 
-    override val boundaries: StateFlow<CampaignBoundary> get() = campaigns.boundaries
+    override val lineup: StateFlow<CampaignLineup> get() = campaigns.lineup
 
-    override val presence: StateFlow<CampaignPresence?> get() = campaigns.presence
+    override suspend fun markShown(entry: CampaignEntry, key: CampaignSpecKey): Boolean = campaigns.markShown(entry, key)
 
-    override suspend fun markShown(entry: CampaignEntry): Boolean = campaigns.markShown(entry) != null
-
-    override suspend fun noteHint(event: CampaignHint): Boolean = campaigns.noteHint(event)
+    override suspend fun noteHint(event: CampaignHint, key: CampaignSpecKey): Boolean = campaigns.noteHint(event, key)
 
     // The repository acts only on the campaign and boundary Home showed, and returns the one it acted on.
     override suspend fun noteHeroSeen(key: CampaignSpecKey, boundary: Int) {
@@ -45,8 +42,8 @@ internal class AppHomeCampaigns(
     }
 
     // Names the campaign the repository restored, never whichever one is active by the time it answers.
-    override suspend fun undoClose(surface: CampaignSurface): Boolean {
-        val restored = campaigns.undoClose(surface) ?: return false
+    override suspend fun undoClose(surface: CampaignSurface, key: CampaignSpecKey): Boolean {
+        val restored = campaigns.undoClose(surface, key) ?: return false
         onUnhidden(restored.id, restored.rev, surface.wire)
         return true
     }
