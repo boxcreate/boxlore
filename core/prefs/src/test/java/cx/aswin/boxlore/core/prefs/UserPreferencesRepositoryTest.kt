@@ -78,6 +78,10 @@ class UserPreferencesRepositoryTest {
         assertEquals(FullPlayerStyle.BUNPOD, restored.cachedFullPlayerStyle)
         assertTrue(restored.miniPlayerSeekButtonsEnabledStream.first())
         assertEquals(15_000L, restored.seekBackwardMsStream.first())
+        with(FullPlayerStyle) { listOf(SHAPES, STACK, HEADLINE, STAGE, WHEEL) }.forEach {
+            restored.setFullPlayerStyle(it)
+            assertEquals(it, UserPreferencesRepository(context).fullPlayerStyleStream.first())
+        }
         restored.setFullPlayerStyle("unknown")
         assertEquals(FullPlayerStyle.STANDARD, restored.fullPlayerStyleStream.first())
     }

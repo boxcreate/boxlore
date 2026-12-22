@@ -216,7 +216,7 @@ private fun QueueSheetHeader(visible: Boolean, count: Int, colorScheme: ColorSch
 }
 
 @Composable
-private fun QueueEmptyState(
+internal fun QueueEmptyState(
     smartQueueEnabled: Boolean,
     colorScheme: ColorScheme,
     onEnableSmartQueue: () -> Unit,

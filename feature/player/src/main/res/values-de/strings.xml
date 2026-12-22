@@ -8,6 +8,11 @@
     <string name="player_chapters">Kapitel</string>
     <string name="player_transcript">Transkript</string>
     <string name="player_queue">Warteschlange</string>
+    <string name="player_more">Weitere Optionen</string>
+    <!-- Under a length of time, such as "23 min": how much of the episode is left -->
+    <string name="player_time_left">übrig</string>
+    <!-- Under a number of minutes, such as "36" -->
+    <string name="player_minutes_left">Min. übrig</string>
     <string name="player_off">Aus</string>
     <string name="player_on">An</string>
     <string name="player_playing">Wird abgespielt</string>
@@ -134,4 +139,9 @@
     <!-- Mini player -->
     <string name="player_mini_time_left">Noch %1$s</string>
     <string name="player_mini_swipe_to_dismiss">← Zum Schließen wischen →</string>
+    <!-- A made-up transcript in the Settings preview of the Headline player -->
+    <string name="player_preview_line_1">Wo fängt man da überhaupt an?</string>
+    <string name="player_preview_line_2">Man fängt an zuzuhören. Richtig zuzuhören.</string>
+    <string name="player_preview_line_3">Und dann schreibt man auf, was man gehört hat.</string>
+    <string name="player_preview_line_4">Die meisten lassen diesen Teil aus.</string>
 </resources>

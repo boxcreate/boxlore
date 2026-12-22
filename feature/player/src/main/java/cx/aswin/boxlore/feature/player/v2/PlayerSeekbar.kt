@@ -197,7 +197,7 @@ private fun PlayerSeekbarContent(progressFlows: PlayerProgressFlows, model: Seek
     }
 }
 
-private fun Modifier.seekbarGestures(
+internal fun Modifier.seekbarGestures(
     durationMs: Long,
     haptics: HapticFeedback,
     onPreview: (Float?) -> Unit,

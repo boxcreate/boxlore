@@ -638,7 +638,7 @@ internal fun SleepAction(
 
 /** The time left on a running sleep timer, such as "24:59", ticking every second; empty when none runs. */
 @Composable
-private fun rememberSleepCountdown(sleepTimerEnd: Long?): String {
+internal fun rememberSleepCountdown(sleepTimerEnd: Long?): String {
     var remainingTime by remember { mutableStateOf("") }
     LaunchedEffect(sleepTimerEnd) {
         if (sleepTimerEnd != null && sleepTimerEnd > System.currentTimeMillis()) {

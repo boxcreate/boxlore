@@ -68,7 +68,7 @@ internal fun TabletPlayerSupport(
     actions: FullPlayerActions,
     flows: FullPlayerFlows,
     ui: FullPlayerUiState,
-    resources: TabletPlayerResources,
+    resources: PlayerBodyResources,
 ) {
     val colors = display.colorScheme
     Surface(
@@ -161,7 +161,7 @@ private fun TabletQueueContent(
     colors: androidx.compose.material3.ColorScheme,
     actions: FullPlayerActions,
     ui: FullPlayerUiState,
-    resources: TabletPlayerResources,
+    resources: PlayerBodyResources,
 ) {
     val sameShowOnly by dependencies.userPrefs.sameShowQueueOnlyStream.collectAsStateWithLifecycle(initialValue = false)
     QueueSheetContent(

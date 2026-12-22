@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.tabletInputFeedback
 import cx.aswin.boxlore.core.playback.CastMediaEligibility
 import cx.aswin.boxlore.feature.player.R
+import cx.aswin.boxlore.feature.player.v2.logic.PlayerStyleSection
 import cx.aswin.boxlore.feature.player.v2.logic.TabletHeroKind
 import cx.aswin.boxlore.feature.player.v2.logic.TabletPlayerArrangement
 import cx.aswin.boxlore.feature.player.v2.logic.TabletPlayerRegions
@@ -63,15 +65,22 @@ import cx.aswin.boxlore.feature.player.v2.logic.intersectPlayerBounds
 import cx.aswin.boxlore.feature.player.v2.logic.planTabletArtwork
 import cx.aswin.boxlore.feature.player.v2.logic.tabletPlayerRegions
 import cx.aswin.boxlore.feature.player.v2.logic.usesLargePlayerTitle
+import cx.aswin.boxlore.feature.player.v2.styles.CastingPill
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleBindings
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleTop
+import cx.aswin.boxlore.feature.player.v2.styles.TabletPlayerStyle
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal data class TabletPlayerResources(
+/** What a player's body needs besides the episode, on a phone or a tablet, and which style draws it. */
+internal data class PlayerBodyResources(
     val body: FullPlayerBodyResources,
     val queue: PlayerQueueSheetResources,
     val minimalActions: MinimalPlayerActions,
     val minimal: Boolean,
+    /** The expressive look in use, or null for Standard and bunpod. */
+    val style: PlayerStyleBindings? = null,
 )
 
 @Composable
@@ -82,7 +91,7 @@ internal fun TabletFullPlayerBody(
     actions: FullPlayerActions,
     flows: FullPlayerFlows,
     ui: FullPlayerUiState,
-    resources: TabletPlayerResources,
+    resources: PlayerBodyResources,
 ) {
     val window = LocalBoxloreWindowLayout.current
     val pane = LocalBoxlorePaneBounds.current
@@ -101,7 +110,9 @@ internal fun TabletFullPlayerBody(
     // resize moves it between the scrolling stack and its own column.
     val support = remember { movableContentOf { args: TabletSupportArgs -> TabletPlayerSupport(args.model, args.dependencies, args.display, args.actions, args.flows, args.ui, args.resources) } }
     MaterialTheme(colorScheme = display.colorScheme) {
-        BoxWithConstraints(resources.body.modifier.fillMaxSize().playerCanvas(display.colorScheme)) {
+        val style = resources.style
+        val page = if (style == null) Modifier.playerCanvas(display.colorScheme) else Modifier.background(style.page.colors.surface)
+        BoxWithConstraints(resources.body.modifier.fillMaxSize().then(page)) {
             val origin = pane ?: BoxloreLayoutBounds(0f, 0f, maxWidth.value, min(maxHeight.value, window.heightDp))
             val viewport = intersectPlayerBounds(origin, safeWindow) ?: origin
             val regions = tabletPlayerRegions(window, viewport, display.isContextPane) ?: return@BoxWithConstraints
@@ -110,9 +121,11 @@ internal fun TabletFullPlayerBody(
                 regions = regions,
                 origin = origin,
                 scrollStack = !resources.minimal && regions.arrangement in STACKED_ARRANGEMENTS,
-                header = { TabletPlayerHeader(model, display, actions, ui) },
+                header = { TabletPlayerHeader(model, if (style == null) display else display.copy(colorScheme = style.page.colors), actions, ui, style?.top) },
                 artwork = {
-                    if (resources.minimal) {
+                    if (style != null) {
+                        TabletStyleRegion(style, display, regions, heading = true)
+                    } else if (resources.minimal) {
                         MinimalPlayerContent(
                             model.state,
                             display,
@@ -127,7 +140,9 @@ internal fun TabletFullPlayerBody(
                     }
                 },
                 controls = {
-                    if (resources.minimal) {
+                    if (style != null) {
+                        TabletStyleRegion(style, display, regions, heading = false)
+                    } else if (resources.minimal) {
                         MinimalPlayerContent(
                             model.state,
                             display,
@@ -156,7 +171,7 @@ private data class TabletSupportArgs(
     val actions: FullPlayerActions,
     val flows: FullPlayerFlows,
     val ui: FullPlayerUiState,
-    val resources: TabletPlayerResources,
+    val resources: PlayerBodyResources,
 )
 
 @Composable
@@ -225,11 +240,24 @@ private fun TabletPlayerScrollStack(viewportHeightDp: Float, scroll: ScrollState
 }
 
 private val SUPPORT_MIN_HEIGHT = 200.dp
+
+/** An expressive look in the artwork's region ([heading]) or the controls' one, which holds all of it where there is no artwork region. */
+@Composable
+private fun TabletStyleRegion(style: PlayerStyleBindings, display: FullPlayerDisplay, regions: TabletPlayerRegions, heading: Boolean) {
+    val section = when {
+        heading -> PlayerStyleSection.Heading
+        regions.artwork == null -> PlayerStyleSection.Full
+        else -> PlayerStyleSection.Transport
+    }
+    val region = if (heading) regions.artwork else regions.controls
+    TabletPlayerStyle(style, display.sheetNestedScrollConnection, section, (region?.height ?: 0f).dp, scrolls = heading || regions.arrangement !in STACKED_ARRANGEMENTS)
+}
+
 private val SUPPORT_GAP = 12.dp
 private val SUPPORT_BOTTOM_MARGIN = 16.dp
 
 @Composable
-private fun TabletPlayerHeader(model: FullPlayerBodyModel, display: FullPlayerDisplay, actions: FullPlayerActions, ui: FullPlayerUiState) {
+private fun TabletPlayerHeader(model: FullPlayerBodyModel, display: FullPlayerDisplay, actions: FullPlayerActions, ui: FullPlayerUiState, styleTop: PlayerStyleTop?) {
     CompositionLocalProvider(LocalContentColor provides display.colorScheme.onSurface) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -242,7 +270,11 @@ private fun TabletPlayerHeader(model: FullPlayerBodyModel, display: FullPlayerDi
             colorScheme = display.colorScheme,
         )
         val watchOffer = LocalWatchPlayOffer.current
-        if (watchOffer != null) {
+        if (styleTop != null && styleTop.route.isRemote) {
+            // The expressive looks keep their page while casting; the device's controls open from here.
+            CastingPill(styleTop, display.colorScheme, Modifier.weight(1f, fill = false).padding(start = 4.dp))
+            Spacer(Modifier.weight(1f))
+        } else if (watchOffer != null) {
             // The same control as on a phone, at the start of the header where the label was.
             PlayingOnPill(offer = watchOffer, colorScheme = display.colorScheme)
             Spacer(Modifier.weight(1f))
@@ -326,7 +358,7 @@ private fun TabletPlayerControls(
     actions: FullPlayerActions,
     flows: FullPlayerFlows,
     ui: FullPlayerUiState,
-    resources: TabletPlayerResources,
+    resources: PlayerBodyResources,
     regions: TabletPlayerRegions,
     scrollContent: Boolean,
 ) {

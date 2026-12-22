@@ -165,6 +165,13 @@ data class AppearanceActions(
  */
 typealias AppearanceHeroPreview = @Composable (style: String, coverShade: String, collection: Boolean, modifier: Modifier) -> Unit
 
+/**
+ * Draws the full player in a [style] as a phone screen fitted into the modifier's bounds, with
+ * [special] in the state that sets the style apart; only one that [moves] waves and turns. The app
+ * supplies it from the player feature; without it the tiles stand empty.
+ */
+typealias AppearancePlayerPreview = @Composable (style: String, special: Boolean, moves: Boolean, modifier: Modifier) -> Unit
+
 /** Where each Appearance row leads, so the page needs no navigation types of its own. */
 internal enum class AppearanceSection { Theme, Home, ShowPages, Player, Navigation, Text, Widgets, Language }
 
@@ -224,7 +231,7 @@ internal data class AppearanceSummary(
 
 internal fun appearanceSummary(state: AppearanceUiState): AppearanceSummary {
     val look = UiText.res(themeLookOptions().firstOrNull { it.key == state.selectedLookKey() }?.name ?: R.string.settings_theme_look_custom)
-    val player = UiText.res(if (FullPlayerStyle.sanitize(state.fullPlayerStyle) == FullPlayerStyle.BUNPOD) R.string.player_style_bunpod else R.string.player_style_standard)
+    val player = UiText.res(playerStyleName(state.fullPlayerStyle))
     val start = UiText.res(
         when (state.currentOpenAppTo) {
             OpenAppTo.SUBSCRIPTIONS -> R.string.settings_navigation_start_subscriptions

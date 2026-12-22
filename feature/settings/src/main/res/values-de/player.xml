@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_style_title">Player-Stil</string>
+    <string name="player_style_footer">Jeder Stil nimmt seine Farben vom Cover und behält denselben Miniplayer. Videos laufen immer in Standard.</string>
     <string name="player_style_standard">Standard</string>
+    <string name="player_style_standard_description">Ein großes Cover, dazu Tempo, Sleeptimer und Kapitel direkt auf der Seite.</string>
+    <string name="player_style_shapes">Formen</string>
+    <string name="player_style_shapes_description">Jede Taste hat ihre eigene Form. Die wichtigsten sind am größten.</string>
+    <string name="player_style_stack">Stapel</string>
+    <string name="player_style_stack_description">Deine Warteschlange schaut unter dem Player hervor. Tippe auf eine Folge, um sie abzuspielen.</string>
+    <string name="player_style_headline">Schlagzeile</string>
+    <string name="player_style_headline_description">Der Folgentitel füllt den Bildschirm. Ein Tippen tauscht ihn gegen das Transkript.</string>
+    <string name="player_style_stage">Bühne</string>
+    <string name="player_style_stage_description">Das Cover steht auf Formen, die sich beim Hören drehen.</string>
+    <string name="player_style_wheel">Rad</string>
+    <string name="player_style_wheel_description">Ein Punkt wandert beim Hören um ein großes Rad. Drehe am Rad, um ihn zu bewegen.</string>
     <string name="player_style_bunpod">bunpod</string>
-    <string name="player_style_description">Die Player-Oberfläche von bunpod stellt Titel und Steuerung nach vorn. Beide Stile nutzen Cover-Farben und denselben Miniplayer. Videos laufen im Standard-Player.</string>
+    <string name="player_style_bunpod_description">Nur Titel, Restzeit und die wichtigsten Tasten, ohne Cover. Inspiriert von BunPod.</string>
     <string name="player_style_credit">Design inspiriert von BunPod · Kamran Bekirov ↗</string>
+    <!-- %1$s: the style's name, such as Stack -->
+    <string name="player_style_look_title">Stil: %1$s</string>
+    <string name="player_style_preview_description">Vorschau des Players %1$s</string>
 </resources>

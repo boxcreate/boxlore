@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_style_title">Style du lecteur</string>
+    <string name="player_style_footer">Chaque style prend ses couleurs sur la pochette et garde le même mini-lecteur. Les vidéos s’ouvrent toujours en Standard.</string>
     <string name="player_style_standard">Standard</string>
+    <string name="player_style_standard_description">Une grande pochette, avec la vitesse, la minuterie et les chapitres sur la page.</string>
+    <string name="player_style_shapes">Formes</string>
+    <string name="player_style_shapes_description">Chaque commande a sa propre forme. Les plus utilisées sont les plus grandes.</string>
+    <string name="player_style_stack">Pile</string>
+    <string name="player_style_stack_description">Votre file d’attente dépasse sous le lecteur. Touchez un épisode pour le lire.</string>
+    <string name="player_style_headline">Gros titre</string>
+    <string name="player_style_headline_description">Le titre de l’épisode remplit l’écran. Un geste le remplace par la transcription.</string>
+    <string name="player_style_stage">Scène</string>
+    <string name="player_style_stage_description">La pochette repose sur des formes qui tournent pendant l’écoute.</string>
+    <string name="player_style_wheel">Molette</string>
+    <string name="player_style_wheel_description">Un point fait le tour d’une grande molette pendant l’écoute. Tournez-la pour le déplacer.</string>
     <string name="player_style_bunpod">bunpod</string>
-    <string name="player_style_description">Le lecteur bunpod met le titre et les commandes en avant. Les deux styles reprennent les couleurs de l’illustration et gardent le même mini-lecteur. Les vidéos utilisent le lecteur standard.</string>
+    <string name="player_style_bunpod_description">Seulement le titre, le temps restant et les commandes principales, sans pochette. Inspiré de BunPod.</string>
     <string name="player_style_credit">Design inspiré de BunPod · Kamran Bekirov ↗</string>
+    <!-- %1$s: the style's name, such as Stack -->
+    <string name="player_style_look_title">Style %1$s</string>
+    <string name="player_style_preview_description">Aperçu du lecteur %1$s</string>
 </resources>

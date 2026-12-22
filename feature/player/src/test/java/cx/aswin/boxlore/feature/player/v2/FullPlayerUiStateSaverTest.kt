@@ -52,6 +52,18 @@ class FullPlayerUiStateSaverTest {
     }
 
     @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `what an expressive player had open is still open after a restart, each on its own`() {
+        val surfaces = listOf(FullPlayerUiState::showToolsSheet, FullPlayerUiState::showNotesSheet, FullPlayerUiState::showCastSheet, FullPlayerUiState::stackQueueOpen)
+        surfaces.forEach { open ->
+            val saved = with(FullPlayerUiStateSaver) { SaverScope { true }.save(FullPlayerUiState().apply { open.set(this, true) }) } as List<Boolean>
+            val restored = requireNotNull(FullPlayerUiStateSaver.restore(saved))
+            surfaces.forEach { assertEquals(it == open, it.get(restored), "${it.name} after ${open.name}") }
+        }
+        assertFalse(requireNotNull(FullPlayerUiStateSaver.restore(List(21) { false })).stackQueueOpen)
+    }
+
+    @Test
     fun `resizing an open supporting surface moves it to its tablet tab`() {
         val state = FullPlayerUiState().apply { showInlineTranscript = true }
         state.updateSupportingContent(true)
@@ -65,6 +77,14 @@ class FullPlayerUiStateSaverTest {
         state.updateSupportingContent(true)
         assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
         assertFalse(state.showQueueSheet)
+        state.showNotesSheet = true
+        state.updateSupportingContent(true)
+        assertEquals(PlayerSupportingTab.Notes, state.supportingTab)
+        assertFalse(state.showNotesSheet)
+        state.stackQueueOpen = true
+        state.updateSupportingContent(true)
+        assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
+        assertFalse(state.stackQueueOpen)
     }
 
     @Test

@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_style_title">Estilo del reproductor</string>
+    <string name="player_style_footer">Todos los estilos toman sus colores de la portada y mantienen el mismo minirreproductor. Los videos siempre usan Estándar.</string>
     <string name="player_style_standard">Estándar</string>
+    <string name="player_style_standard_description">Una portada grande, con velocidad, temporizador y capítulos en la misma página.</string>
+    <string name="player_style_shapes">Formas</string>
+    <string name="player_style_shapes_description">Cada control tiene su propia forma. Los que más usas son los más grandes.</string>
+    <string name="player_style_stack">Pila</string>
+    <string name="player_style_stack_description">Tu cola asoma por debajo del reproductor. Toca un episodio para reproducirlo.</string>
+    <string name="player_style_headline">Titular</string>
+    <string name="player_style_headline_description">El título del episodio llena la pantalla. Un toque lo cambia por la transcripción.</string>
+    <string name="player_style_stage">Escenario</string>
+    <string name="player_style_stage_description">La portada se apoya en formas que giran mientras escuchas.</string>
+    <string name="player_style_wheel">Rueda</string>
+    <string name="player_style_wheel_description">Un punto recorre una rueda grande mientras escuchas. Gira la rueda para moverlo.</string>
     <string name="player_style_bunpod">bunpod</string>
-    <string name="player_style_description">La interfaz del reproductor bunpod pone primero el título y los controles. Ambos estilos usan los colores de la portada y mantienen el mismo minirreproductor. Los videos usan el reproductor estándar.</string>
+    <string name="player_style_bunpod_description">Solo el título, el tiempo restante y los controles principales, sin portada. Inspirado en BunPod.</string>
     <string name="player_style_credit">Diseño inspirado en BunPod · Kamran Bekirov ↗</string>
+    <!-- %1$s: the style's name, such as Stack -->
+    <string name="player_style_look_title">Estilo %1$s</string>
+    <string name="player_style_preview_description">Vista previa del reproductor %1$s</string>
 </resources>

@@ -466,7 +466,7 @@ private fun CaptureAppearanceSubpage(destination: ProfileSettingsDestination, ap
     when (destination) {
         ProfileSettingsDestination.AppearanceHome -> AppearanceHomePage(appearance.state, appearance.actions, null, {})
         ProfileSettingsDestination.AppearanceShowPages -> AppearanceShowPagesPage(appearance.state, appearance.actions, {})
-        ProfileSettingsDestination.AppearancePlayer -> AppearancePlayerPage(appearance.state, appearance.actions, {})
+        ProfileSettingsDestination.AppearancePlayer -> AppearancePlayerPage(appearance.state, appearance.actions, playerPreview = null, onBack = {})
         ProfileSettingsDestination.AppearanceNavigation -> AppearanceNavigationPage(appearance.state, appearance.actions, {})
         ProfileSettingsDestination.AppearanceWidgets -> AppearanceWidgetsPage(appearance.state, appearance.actions, {})
         ProfileSettingsDestination.AppearanceLanguage -> AppearanceLanguagePage(appearance.state, appearance.actions, {})
