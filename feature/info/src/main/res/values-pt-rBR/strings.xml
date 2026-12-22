@@ -54,6 +54,8 @@
     <string name="episode_info_mark_played">Marcar como ouvido</string>
     <string name="episode_info_played">Ouvido</string>
     <string name="episode_info_mark_unplayed">Marcar como não ouvido</string>
+    <string name="episode_info_archive">Arquivar</string>
+    <string name="episode_info_unarchive">Desarquivar</string>
     <string name="episode_info_mark_tip">Marque como ouvido para tirar este episódio da sua lista de não ouvidos.</string>
     <string name="episode_info_featured_show">Podcast em destaque</string>
     <string name="episode_info_featured_show_possible">Possível podcast em destaque</string>

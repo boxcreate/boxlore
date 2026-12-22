@@ -78,6 +78,16 @@ class LatestSwipeLogicTest {
     }
 
     @Test
+    fun theTabBadgeCountsOnlyEpisodesStillToHear() {
+        // Reported: the badge said 8 while the tab listed 3; played and archived episodes were counted too.
+        val rows = listOf(podcast("new"), podcast("started", EpisodeStatus.IN_PROGRESS), podcast("played", EpisodeStatus.COMPLETED), podcast("archived"), podcast("swiped")) +
+            Podcast(id = "empty", title = "empty", artist = "", imageUrl = "")
+
+        assertEquals(2, newEpisodesBadgeCount(rows, dismissedIds = setOf("archived_ep"), pendingPlayedIds = setOf("swiped_ep")))
+        assertEquals(4, newEpisodesBadgeCount(rows, dismissedIds = emptySet(), pendingPlayedIds = emptySet()))
+    }
+
+    @Test
     fun heldPlayedRowStaysWhenHidePlayedIsOff() {
         val rows = listOf(podcast("a"), podcast("c", EpisodeStatus.COMPLETED))
 

@@ -54,6 +54,8 @@
     <string name="episode_info_mark_played">Als gehört markieren</string>
     <string name="episode_info_played">Gehört</string>
     <string name="episode_info_mark_unplayed">Als ungehört markieren</string>
+    <string name="episode_info_archive">Archivieren</string>
+    <string name="episode_info_unarchive">Aus dem Archiv holen</string>
     <string name="episode_info_mark_tip">Markiere die Folge als gehört, um sie aus deiner Liste ungehörter Folgen zu nehmen.</string>
     <string name="episode_info_featured_show">Vorgestellter Podcast</string>
     <string name="episode_info_featured_show_possible">Möglicherweise vorgestellter Podcast</string>

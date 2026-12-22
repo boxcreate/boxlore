@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Chapter
 import cx.aswin.boxlore.core.model.CrossPromotionConfidence
@@ -148,7 +149,7 @@ class InfoPhoneGoldenTest(configuration: PhoneGoldenConfiguration) {
     private fun episodePage(model: EpisodeInfoViewModel, shown: Episode, showTip: Boolean = false) {
         EpisodeInfoScreen(
             shown.id, shown.title, shown.description, PhoneGoldenRule.ARTWORK_URL, shown.audioUrl, shown.duration, "1", podcast.title, model,
-            {}, {}, {}, {},
+            {}, {}, {}, {}, 0.dp,
             showMarkPlayedTip = showTip,
         )
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
@@ -194,39 +196,27 @@ class EpisodePageSectionsTest {
     }
 
     @Test
-    fun `in English on a regular phone the details and Mark played share a line`() {
-        render()
-        val details = fixture.compose.onNodeWithTag(EPISODE_DETAILS_TAG).getBoundsInRoot()
-        val markPlayed = fixture.compose.onNode(hasText("Mark played")).getBoundsInRoot()
-        val detailsCentre = (details.top.value + details.bottom.value) / 2
-        val pillCentre = (markPlayed.top.value + markPlayed.bottom.value) / 2
-        assertEquals(detailsCentre, pillCentre, 2f)
-        assertFalse("Mark played is whole", cutOff(textLayout(fixture.compose.onNode(hasText("Mark played"), useUnmergedTree = true))))
-    }
-
-    @Test
-    fun `beside Archived and a season number, Mark played stays whole at the end of the scrolling details' line`() {
+    fun `Played and Archive sit side by side at the end of the scrolling details' line`() {
         val rich = richState().let { it.copy(episode = it.episode.copy(seasonNumber = 3, episodeNumber = 14, duration = 4_380)) }
         render(rich, archived = setOf(EPISODE_ID))
-        val markPlayed = fixture.compose.onNode(hasText("Mark played"), useUnmergedTree = true)
-        assertFalse("Mark played is whole", cutOff(textLayout(markPlayed)))
-        assertFalse("Archived is whole", cutOff(textLayout(fixture.compose.onNode(hasText("Archived"), useUnmergedTree = true))))
-        assertTrue("inside the page", markPlayed.getBoundsInRoot().right.value <= BoxloreTestWindows.PHONE.widthDp)
+        assertFalse("Played is whole", cutOff(textLayout(fixture.compose.onNode(hasText("Played"), useUnmergedTree = true))))
         val details = fixture.compose.onNodeWithTag(EPISODE_DETAILS_TAG)
-        val detailsBounds = details.getBoundsInRoot()
-        val pillBounds = markPlayed.getBoundsInRoot()
-        assertEquals("Mark played shares the details' line", (detailsBounds.top.value + detailsBounds.bottom.value) / 2, (pillBounds.top.value + pillBounds.bottom.value) / 2, 2f)
-        assertTrue("the details end before the pills", detailsBounds.right <= fixture.compose.onNode(hasText("Archived"), useUnmergedTree = true).getBoundsInRoot().left)
+        val played = playedButton().getBoundsInRoot()
+        val archive = archiveButton().getBoundsInRoot()
+        assertEquals("the buttons share the details' line", centreY(details.getBoundsInRoot()), centreY(played), 2f)
+        assertEquals(centreY(played), centreY(archive), 1f)
+        assertTrue("the details end before the buttons", details.getBoundsInRoot().right <= played.left)
+        assertTrue("Archive follows Played inside the page", played.right <= archive.left && archive.right.value <= BoxloreTestWindows.PHONE.widthDp)
         assertEquals("the details run on one line, to scroll", 1, textLayout(details).lineCount)
         assertFalse("the details never wrap", textLayout(details).layoutInput.softWrap)
-        // A narrow short pane puts the small cover beside the title, leaving a column too narrow for both pills.
+        // A narrow short pane puts the small cover beside the title, leaving a column too narrow for the details too.
         val narrowShort = BoxloreWindowLayout(320f, 420f)
         fixture.compose.runOnIdle { window.value = narrowShort }
         fixture.compose.waitForIdle()
-        assertFalse("Mark played is whole at $narrowShort", cutOff(textLayout(fixture.compose.onNode(hasText("Mark played"), useUnmergedTree = true))))
-        assertFalse("Archived is whole at $narrowShort", cutOff(textLayout(fixture.compose.onNode(hasText("Archived"), useUnmergedTree = true))))
-        val narrowPlayed = fixture.compose.onNode(hasText("Mark played"), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("inside the page at $narrowShort ($narrowPlayed)", narrowPlayed.right.value <= narrowShort.widthDp)
+        assertFalse("Played is whole at $narrowShort", cutOff(textLayout(fixture.compose.onNode(hasText("Played"), useUnmergedTree = true))))
+        assertTrue("the buttons move below the details at $narrowShort", playedButton().getUnclippedBoundsInRoot().top >= details.getUnclippedBoundsInRoot().bottom)
+        assertEquals("the buttons stay together", centreY(playedButton().getUnclippedBoundsInRoot()), centreY(archiveButton().getUnclippedBoundsInRoot()), 1f)
+        assertTrue("inside the page at $narrowShort", archiveButton().getUnclippedBoundsInRoot().right.value <= narrowShort.widthDp)
     }
 
     @Test
@@ -257,6 +247,12 @@ class EpisodePageSectionsTest {
         assertNotEquals(0f, episodeHeaderColor(scheme, 0.5f, contentUnder = false).red + episodeHeaderColor(scheme, 0.5f, contentUnder = false).green)
     }
 
+    private fun playedButton() = fixture.compose.onNode(hasText("Played") and isToggleable())
+
+    private fun archiveButton() = fixture.compose.onNode(hasContentDescription("Archived") and isToggleable())
+
+    private fun centreY(bounds: DpRect) = (bounds.top.value + bounds.bottom.value) / 2
+
     private fun style(node: SemanticsNodeInteraction) = textLayout(node).layoutInput.style.let { it.fontSize to it.fontWeight }
 
     private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {
@@ -279,7 +275,7 @@ class EpisodePageSectionsTest {
                     BoxLoreTheme(dynamicColor = false) {
                         Surface {
                             EpisodeInfoScreen(
-                                EPISODE_ID, "", "", "", "", 0, "1", "Curious world", model, {}, {}, {}, {},
+                                EPISODE_ID, "", "", "", "", 0, "1", "Curious world", model, {}, {}, {}, {}, 0.dp,
                                 showMarkPlayedTip = showTip.value,
                                 onMarkPlayedTipDismissed = { tipsDismissed++ },
                             )
@@ -321,7 +317,7 @@ class EpisodePageSectionsTest {
     }
 }
 
-/** German on regular phones: the details wrap instead of scrolling, and the pills move below whole rather than shrink. */
+/** German on regular phones, up to large text: the details scroll on one line beside the whole Played and Archive buttons. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -329,7 +325,7 @@ class EpisodeDetailsLongTextTest(private val configuration: PhoneGoldenConfigura
     @get:Rule val fixture = PhoneGoldenRule(configuration)
 
     @Test
-    fun `long German details scroll on one line beside a whole Mark played`() {
+    fun `long German details scroll on one line beside whole status buttons`() {
         val model = mock(EpisodeInfoViewModel::class.java)
         val episode = TestFixtures.episode(id = "de", title = "Wie wir nach Hause finden", podcastId = "1", podcastTitle = "Neugierige Welt", duration = 4_380, publishedDate = 1_731_000_000L)
             .copy(seasonNumber = 3, episodeNumber = 14)
@@ -340,7 +336,7 @@ class EpisodeDetailsLongTextTest(private val configuration: PhoneGoldenConfigura
         fixture.compose.setContent {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window, LocalBoxlorePaneWidth provides window.widthDp) {
                 BoxLoreTheme(dynamicColor = false) {
-                    Surface { EpisodeInfoScreen("de", "", "", "", "", 0, "1", "Neugierige Welt", model, {}, {}, {}, {}) }
+                    Surface { EpisodeInfoScreen("de", "", "", "", "", 0, "1", "Neugierige Welt", model, {}, {}, {}, {}, 0.dp) }
                 }
             }
         }
@@ -350,18 +346,14 @@ class EpisodeDetailsLongTextTest(private val configuration: PhoneGoldenConfigura
         assertFalse("the details never wrap", detailsLayout.layoutInput.softWrap)
         assertEquals("the details run on one line", 1, detailsLayout.lineCount)
         assertFalse("the details are whole", cutOff(detailsLayout))
-        val markPlayedNode = fixture.compose.onNode(hasText("Als gehört markieren"), useUnmergedTree = true)
-        assertFalse("Mark played is whole", cutOff(textLayout(markPlayedNode)))
+        val playedNode = fixture.compose.onNode(hasText("Gehört"), useUnmergedTree = true)
+        assertFalse("Played is whole", cutOff(textLayout(playedNode)))
         val details = fixture.compose.onNodeWithTag(EPISODE_DETAILS_TAG).getBoundsInRoot()
-        val markPlayed = markPlayedNode.getBoundsInRoot()
-        if (configuration.fontScale > 1f) {
-            // Large German pills leave no room for the details, which then take the whole line above them.
-            assertTrue("the pills sit below the details", markPlayed.top >= details.bottom)
-        } else {
-            assertEquals("Mark played shares the details' line", (details.top.value + details.bottom.value) / 2, (markPlayed.top.value + markPlayed.bottom.value) / 2, 2f)
-        }
+        val played = playedNode.getBoundsInRoot()
+        assertEquals("Played shares the details' line", (details.top.value + details.bottom.value) / 2, (played.top.value + played.bottom.value) / 2, 2f)
+        assertTrue("the details keep room to scroll in", (details.right - details.left) >= MinDetailsWidth)
         assertTrue("the details stay inside the page", details.right.value <= window.widthDp)
-        assertTrue("Mark played stays inside the page", markPlayed.right.value <= window.widthDp)
+        assertTrue("Played stays inside the page", played.right.value <= window.widthDp)
     }
 
     private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {

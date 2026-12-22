@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import cx.aswin.boxlore.BoxLoreApplication
@@ -14,6 +17,8 @@ import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPaddin
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 // PixelPlayer-inspired transition specs (same values as MainActivity)
 private const val TRANSITION_DURATION = 350
@@ -411,6 +416,15 @@ internal fun entryPointBundle(entryPoint: String?, vibeId: String = "", carousel
 
 @androidx.compose.runtime.Composable
 internal fun miniPlayerBottomPadding(isPlayerVisible: Boolean): androidx.compose.ui.unit.Dp = appBottomChromeContentPadding(isMiniPlayerVisible = isPlayerVisible)
+
+/** [miniPlayerBottomPadding] for a page outside the tabs, which asks [playbackRepository] itself whether an episode is loaded. */
+@androidx.compose.runtime.Composable
+internal fun miniPlayerBottomPadding(playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository): androidx.compose.ui.unit.Dp {
+    val isPlayerVisible by remember(playbackRepository) {
+        playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
+    }.collectAsState(initial = false)
+    return miniPlayerBottomPadding(isPlayerVisible)
+}
 
 internal fun launchInAppReview(context: android.content.Context) {
     val activity = context as? androidx.activity.ComponentActivity ?: return
