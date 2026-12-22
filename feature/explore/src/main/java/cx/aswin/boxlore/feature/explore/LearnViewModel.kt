@@ -332,6 +332,19 @@ class LearnViewModel(
         if (answered) showCaughtUp() else _uiState.value = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
     }
 
+    /** Reads on until a page has unseen cards: the cards, and whether the last page asked for was answered. */
+    private suspend fun findMoreCuriosities(): Pair<List<LearnCuriosityCard>, Boolean> {
+        var page = paging.currentPage
+        var found = emptyList<LearnCuriosityCard>()
+        var attempts = 0
+        while (found.isEmpty() && !paging.isEndOfContent && attempts < MAX_PAGES_AHEAD) {
+            attempts++
+            page++
+            found = fetchPageAndFilter(page, (_uiState.value as? LearnUiState.Success)?.questionsStack.orEmpty())
+        }
+        return found to (paging.isEndOfContent || paging.currentPage >= page)
+    }
+
     private fun fetchNextPage() {
         if (isLoadingMore || paging.isEndOfContent || fetchJob?.isActive == true) return
         if (_uiState.value !is LearnUiState.Success) return
@@ -339,25 +352,8 @@ class LearnViewModel(
         isLoadingMore = true
         fetchJob = viewModelScope.launch {
             try {
-                var pageToFetch = paging.currentPage + 1
-                var accumulatedNew = emptyList<LearnCuriosityCard>()
-                var pageAttempts = 0
-                val maxAttempts = 5
-
-                while (accumulatedNew.isEmpty() && !paging.isEndOfContent && pageAttempts < maxAttempts) {
-                    pageAttempts++
-                    val currentStack = (_uiState.value as? LearnUiState.Success)?.questionsStack ?: emptyList()
-                    accumulatedNew = fetchPageAndFilter(pageToFetch, currentStack)
-                    if (!paging.isEndOfContent) {
-                        pageToFetch++
-                    }
-                }
-
-                if (accumulatedNew.isNotEmpty()) {
-                    appendCuriositiesToSuccessState(accumulatedNew)
-                } else {
-                    endEmptyDeck(answered = paging.isEndOfContent || paging.currentPage >= pageToFetch - 1)
-                }
+                val (found, answered) = findMoreCuriosities()
+                if (found.isNotEmpty()) appendCuriositiesToSuccessState(found) else endEmptyDeck(answered)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -425,6 +421,9 @@ class LearnViewModel(
     }
 
     companion object {
+        /** How many pages of seen cards one look ahead reads past. */
+        private const val MAX_PAGES_AHEAD = 5
+
         private const val MEANINGFUL_LORE_DWELL_MILLIS = 3_000L
 
         /** How many questions back a listener can swipe. */
