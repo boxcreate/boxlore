@@ -43,15 +43,16 @@ class BriefingPlaybackLogicTest {
     }
 
     @Test
-    fun `main play button pauses only the active briefing`() {
-        assertEquals(
-            BriefingPlaybackAction.Pause,
-            resolveBriefingPlaybackAction(
-                isCurrentBriefing = true,
-                isPlaying = true,
-                requestedPositionMs = null,
-            ),
-        )
+    fun `Listen resumes the loaded Brief and starts it over anything else`() {
+        assertEquals(BriefingPlaybackAction.Resume, resolveBriefingPlaybackAction(isCurrentBriefing = true, isPlaying = false, requestedPositionMs = null))
+        assertEquals(BriefingPlaybackAction.StartBriefing(null), resolveBriefingPlaybackAction(isCurrentBriefing = false, isPlaying = true, requestedPositionMs = null))
+    }
+
+    @Test
+    fun `the seek bar never moves another episode that is playing`() {
+        assertEquals(BriefingPlaybackAction.StartBriefing(60_000L), resolveBriefingSeekAction(isCurrentBriefing = false, positionMs = 60_000L))
+        // Moving a paused Brief leaves it paused.
+        assertEquals(BriefingPlaybackAction.SeekToStory(60_000L, resumeAfterSeek = false), resolveBriefingSeekAction(isCurrentBriefing = true, positionMs = 60_000L))
     }
 
     @Test

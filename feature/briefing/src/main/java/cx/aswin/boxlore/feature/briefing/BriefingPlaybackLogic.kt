@@ -5,8 +5,6 @@ internal sealed interface BriefingPlaybackAction {
         val initialPositionMs: Long?,
     ) : BriefingPlaybackAction
 
-    data object Pause : BriefingPlaybackAction
-
     data object Resume : BriefingPlaybackAction
 
     data class SeekToStory(
@@ -15,6 +13,7 @@ internal sealed interface BriefingPlaybackAction {
     ) : BriefingPlaybackAction
 }
 
+/** The listener asked to play, from [requestedPositionMs] when given. */
 internal fun resolveBriefingPlaybackAction(
     isCurrentBriefing: Boolean,
     isPlaying: Boolean,
@@ -27,6 +26,12 @@ internal fun resolveBriefingPlaybackAction(
             resumeAfterSeek = !isPlaying,
         )
 
-    isPlaying -> BriefingPlaybackAction.Pause
     else -> BriefingPlaybackAction.Resume
 }
+
+/**
+ * The listener moved the seek bar to [positionMs]. While the player has something else, the Brief
+ * starts there; the other episode is never the one that moves.
+ */
+internal fun resolveBriefingSeekAction(isCurrentBriefing: Boolean, positionMs: Long): BriefingPlaybackAction =
+    if (isCurrentBriefing) BriefingPlaybackAction.SeekToStory(positionMs, resumeAfterSeek = false) else BriefingPlaybackAction.StartBriefing(positionMs)

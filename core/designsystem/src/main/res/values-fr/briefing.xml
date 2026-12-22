@@ -4,9 +4,14 @@
     <string name="briefing_show_author">boxlore</string>
     <string name="briefing_show_all_stories">Afficher les %1$d sujets</string>
     <string name="briefing_show_fewer_stories">Afficher moins de sujets</string>
-    <string name="briefing_all_stories_inline">Les %1$d</string>
-    <string name="briefing_less_inline">Moins</string>
-    <string name="briefing_story_label">Sujet %1$d</string>
+    <string name="briefing_previous_story">Sujet précédent</string>
+    <string name="briefing_next_story">Sujet suivant</string>
+    <!-- TalkBack: where a story stands in the Brief, e.g. "Story 2 of 6". -->
+    <string name="briefing_story_position">Sujet %1$d sur %2$d</string>
+    <!-- TalkBack: the state of the story the listener is on. -->
+    <string name="briefing_story_playing">En cours de lecture</string>
+    <!-- Time left in the Brief; the argument is a length such as "6 min". -->
+    <string name="briefing_time_left">%1$s restantes</string>
     <string name="briefing_play_story">Écouter le sujet</string>
     <string name="briefing_pause_story">Mettre le sujet en pause</string>
     <string name="briefing_play_story_named">Écouter le sujet : %1$s</string>
@@ -24,8 +29,6 @@
     <string name="briefing_sources">Sources</string>
     <string name="briefing_open_sources">Ouvrir les sources</string>
     <string name="briefing_try_again">Réessayer</string>
-    <string name="briefing_pause">Mettre le Brief en pause</string>
-    <string name="briefing_resume">Reprendre le Brief</string>
     <string name="briefing_listen">Écouter le Brief</string>
     <string name="briefing_finished">Terminé</string>
     <string name="briefing_default_region">Région par défaut du Brief</string>
@@ -38,8 +41,6 @@
     <string name="briefing_load_error">Impossible de charger cette édition. Vérifiez votre connexion et réessayez.</string>
     <string name="briefing_hide">Masquer le Brief</string>
     <string name="briefing_cancel_hide">Ne plus masquer le Brief</string>
-    <string name="briefing_listen_minutes">~%1$d min d’écoute</string>
-    <string name="briefing_remaining_minutes">~%1$d min restantes</string>
     <string name="briefing_hide_today_title">Masquer le Brief du jour ?</string>
     <string name="briefing_hide_today_description">Il reviendra avec la prochaine édition quotidienne.</string>
     <string name="briefing_hide_today">Masquer aujourd’hui</string>

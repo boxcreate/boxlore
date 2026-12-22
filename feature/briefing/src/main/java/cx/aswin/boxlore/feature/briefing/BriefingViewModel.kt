@@ -231,33 +231,34 @@ class BriefingViewModel(
         }
     }
 
-    fun togglePlayPause(briefing: Briefing, initialPositionMs: Long? = null) {
-        val state = _uiState.value
-        if (state is BriefingUiState.Success) {
-            val briefingEpisodeId = getBriefingEpisodeId(briefing)
-            val playerState = playbackRepository.playerState.value
-            when (
-                val action = resolveBriefingPlaybackAction(
-                    isCurrentBriefing = playerState.currentEpisode?.id == briefingEpisodeId,
-                    isPlaying = playerState.isPlaying,
-                    requestedPositionMs = initialPositionMs,
-                )
-            ) {
-                is BriefingPlaybackAction.StartBriefing ->
-                    playBriefing(briefing, action.initialPositionMs)
-
-                BriefingPlaybackAction.Pause -> playbackRepository.pause()
-                BriefingPlaybackAction.Resume -> playbackRepository.resume()
-                is BriefingPlaybackAction.SeekToStory -> {
-                    playbackRepository.seekTo(action.positionMs)
-                    if (action.resumeAfterSeek) playbackRepository.resume()
-                }
-            }
-        }
+    /** Plays [briefing]: from [positionMs] when given, otherwise from where the listener left it. */
+    fun play(briefing: Briefing, positionMs: Long? = null) {
+        val player = playbackRepository.playerState.value
+        run(briefing, resolveBriefingPlaybackAction(isCurrent(briefing), player.isPlaying, positionMs))
     }
 
+    /** Pauses the page's Brief. Another episode that is playing is left alone. */
+    fun pause() {
+        if (_briefingState.value?.let(::isCurrent) == true) playbackRepository.pause()
+    }
+
+    /** The seek bar was moved to [positionMs]. */
     fun seekTo(positionMs: Long) {
-        playbackRepository.seekTo(positionMs)
+        val briefing = _briefingState.value ?: return
+        run(briefing, resolveBriefingSeekAction(isCurrent(briefing), positionMs))
+    }
+
+    private fun isCurrent(briefing: Briefing): Boolean = playbackRepository.playerState.value.currentEpisode?.id == getBriefingEpisodeId(briefing)
+
+    private fun run(briefing: Briefing, action: BriefingPlaybackAction) {
+        when (action) {
+            is BriefingPlaybackAction.StartBriefing -> playBriefing(briefing, action.initialPositionMs)
+            BriefingPlaybackAction.Resume -> playbackRepository.resume()
+            is BriefingPlaybackAction.SeekToStory -> {
+                playbackRepository.seekTo(action.positionMs)
+                if (action.resumeAfterSeek) playbackRepository.resume()
+            }
+        }
     }
 
     private fun getBriefingEpisodeId(briefing: Briefing): String = BriefingIdentity.episodeId(briefing)

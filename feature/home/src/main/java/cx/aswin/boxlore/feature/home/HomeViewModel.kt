@@ -140,6 +140,9 @@ class HomeViewModel(
     internal val _briefingChaptersState = MutableStateFlow<List<cx.aswin.boxlore.core.model.Chapter>>(emptyList())
     internal val _briefingDismissedForever = MutableStateFlow(false)
 
+    /** Where the listener is in the Brief; see [LocalBriefPlace] for why it isn't in [uiState]. */
+    internal val briefPlace by lazy { observeBriefPlace() }
+
     internal val _seemsToLikePodcast = MutableStateFlow<Podcast?>(null)
     internal val _becauseYouLikeRecommendations = MutableStateFlow<List<Episode>>(emptyList())
     internal val _becauseYouLikePodcasts = MutableStateFlow<List<Podcast>>(emptyList())

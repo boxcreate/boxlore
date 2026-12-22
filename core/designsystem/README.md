@@ -95,7 +95,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 
 ### The boxlore brief
 
-- `BriefingCover`, `BriefingEditorialTheme`, `BriefingRegionMenu`: the brief's cover, editorial colours and region menu.
+- `BriefingHead`, `BriefingRegionMenu`, `BriefingEditorialTheme`, `BriefingPlayControls`, `BriefingStoryBadge`, `BriefingProgress`, `rememberBriefingPlayIntent`: what Home's card and the Brief page share.
 - `briefingCoverResource`, `briefingPlayerResource`: weekday covers per region and the fixed player square, through `:core:model`'s `BriefingArtwork`.
 - `briefingShowPodcast`: the brief's show identity; player, notifications, history and Android Auto match the masthead.
 
@@ -124,7 +124,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 ```text
 src/main/java/cx/aswin/boxlore/core/designsystem/
   analytics/    TrackScreenView
-  briefing/     brief cover, artwork, editorial theme, region menu, show identity
+  briefing/     shared brief UI, artwork, show identity
   component/    navigation bar and rail, indicator motion, player overlay offset, predictive back
   components/   OptimizedImage and artwork loading, cards, dialogs and sheets, selectors, sleep prompt
   echo/         EchoCharacter, manifest model, clip decoding, motion, accent tint
@@ -182,7 +182,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 | Press feedback, top bar, cards, tabs | `ExpressivePressFeedbackTest`, `TopBarUtilityActionsTest`, `HomeDiscoveryCardTest`, `DiscoveryTabSwitcherTest` in `:feature:home` |
 | Shared controls, skeletons, card text, server cards | `BoxloreDropdownMenuTest`, `SharedControlsLongTextTest`, `ServerCardSlotTest` |
 | Sleep prompt, playing on a watch, languages | `SleepPromptMotionTest`, `SleepTimerPopupTest`, `PlaceMenuTest`, `RemoveDownloadCopyTest`, `ContentLanguagesSheetCopyTest` |
-| Echo, brief | `EchoCharacterModelTest`, `EchoMotionModelTest`, `BriefingArtworkTest`; `BriefingShowTest` in `:feature:briefing` |
+| Echo, brief | `EchoCharacterModelTest`, `EchoMotionModelTest`, `Briefing*Test`; `BriefingShowTest` in `:feature:briefing` |
 | Share, links, page views, text | `EpisodeShareLinkTest`, `ShareCardModelTest`, `ShareCardDetailsTest`, `ShareSheetBodyTest`, `SafeLinksTest`, `TrackScreenViewTest`, `UiTextComposeTest`; `ScreenViewCoverageTest` in `:core:testing` |
 | Genres and lists | `GenreIconsTest`, `GenreSuggestionsTest`, `LazyListKeyPolicyTest`, `ProgressiveSearchScrollLogicTest` |
 

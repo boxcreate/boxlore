@@ -148,6 +148,9 @@ data class HomeFeedCallbacks(
     val onToggleHomePin: (String) -> Unit = {},
     val onDismissFeaturedVideoShowcaseForever: () -> Unit = {},
     val onRetrySelectedShow: () -> Unit = {},
+    /** Plays the Brief, from a place in it (milliseconds) or, with null, from where the listener left it. */
+    val onPlayBriefing: (Episode, Podcast, Long?) -> Unit = { _, _, _ -> },
+    val onPauseBriefing: () -> Unit = {},
 )
 
 @androidx.compose.runtime.Stable
@@ -365,6 +368,8 @@ fun HomeRoute(
                     onToggleHomePin = viewModel::toggleHomePin,
                     onDismissFeaturedVideoShowcaseForever = viewModel::dismissFeaturedVideoShowcaseForever,
                     onRetrySelectedShow = viewModel::retrySelectedShow,
+                    onPlayBriefing = viewModel::playBriefing,
+                    onPauseBriefing = viewModel::pauseBriefing,
                 ),
                 onNavigateToSettings = onNavigateToSettings,
                 onForceReviewPrompt = viewModel::forceReviewPrompt,
@@ -399,6 +404,7 @@ fun HomeRoute(
     val heroPromo = rememberHeroPromo(campaign, campaignState.presence, campaignActions, campaignState.boundary)
     val homePill = rememberHomePill(campaign, campaignState.presence, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalBriefPlace provides viewModel.briefPlace,
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
         LocalLastSeenEpisodes provides lastSeenEpisodes,
         LocalHeroCardStyle provides homeHeroStyle(heroCardStyle, LocalBoxloreWindowLayout.current.usesTabletLayout),

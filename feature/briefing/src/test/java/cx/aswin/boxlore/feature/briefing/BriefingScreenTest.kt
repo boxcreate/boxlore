@@ -7,11 +7,9 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -21,8 +19,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,13 +38,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
-import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.BriefingSource
 import cx.aswin.boxlore.core.model.Chapter
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,11 +59,12 @@ class BriefingScreenTest {
     @get:Rule val compose = createComposeRule()
     private val playback = mutableListOf<Long?>()
     private val seeks = mutableListOf<Long>()
+    private var pauses = 0
     private var region = ""
     private var defaultRegion = ""
     private lateinit var view: View
-    private var pageBackground = 0
     private val pageVisible = mutableStateOf(true)
+    private val darkTheme = mutableStateOf(false)
     private val briefing = Briefing(
         date = "2026-10-11",
         region = "global",
@@ -76,35 +75,6 @@ class BriefingScreenTest {
         sources = listOf(BriefingSource("Original reporting", "https://example.invalid/story")),
     )
 
-    @Test
-    @Config(qualifiers = "w1280dp-h1400dp-mdpi")
-    fun `tablet edition page and loading cover sit in a bounded centred frame in both orientations`() {
-        val window = mutableStateOf(BoxloreWindowLayout(1280f, 800f))
-        val state = mutableStateOf<BriefingUiState>(sampleEdition())
-        compose.setContent {
-            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
-                BoxLoreTheme(dynamicColor = false) {
-                    Box(Modifier.width(window.value.widthDp.dp).height(window.value.heightDp.dp)) {
-                        BriefingScreen(state.value, {}, {}, { _, _ -> }, {}, {}, {})
-                    }
-                }
-            }
-        }
-        for (layout in listOf(BoxloreWindowLayout(1280f, 800f), BoxloreWindowLayout(800f, 1280f))) {
-            compose.runOnIdle { window.value = layout }
-            for (content in listOf(sampleEdition(), BriefingUiState.Loading("global"))) {
-                compose.runOnIdle { state.value = content }
-                val frame = compose.onNodeWithTag("briefing_reading_frame").fetchSemanticsNode().boundsInRoot
-                val back = compose.onNodeWithTag("briefingBack").fetchSemanticsNode().boundsInRoot
-                // A landscape tablet's edition, and its loading page, sit in two panes in a wider frame; a portrait one reads at 720dp.
-                val twoPane = layout.widthDp > layout.heightDp
-                assertEquals(if (twoPane) BRIEFING_TWO_PANE_MAX_WIDTH_DP else 720f, frame.width, 1f)
-                assertEquals(layout.widthDp / 2, frame.center.x, 1f)
-                assertTrue(back.left >= frame.left && back.right <= frame.right)
-            }
-        }
-    }
-
     private fun render(state: BriefingUiState, large: Boolean = false, dark: Boolean = large, phone: Boolean = false) {
         compose.setContent {
             view = LocalView.current
@@ -113,20 +83,20 @@ class BriefingScreenTest {
                 LocalDensity provides Density(density.density, if (large) 2f else 1f),
                 LocalLayoutDirection provides if (large) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                BoxLoreTheme(darkTheme = dark, dynamicColor = false) {
-                    pageBackground = MaterialTheme.colorScheme.background.toArgb()
+                BoxLoreTheme(darkTheme = dark || darkTheme.value, dynamicColor = false) {
                     Box(Modifier.width(320.dp).then(if (phone) Modifier.height(720.dp) else Modifier).testTag("briefingViewport")) {
                         if (pageVisible.value) {
                             BriefingScreen(
                                 uiState = state,
                                 onBackClick = {},
                                 onRegionSelect = { region = it },
-                                onPlayPauseClick = { _, position -> playback.add(position) },
+                                onPlayClick = { _, position -> playback.add(position) },
                                 onSeekTo = { seeks.add(it) },
                                 onEpisodeClick = {},
                                 onFeedbackClick = {},
                                 defaultEdition = "global",
                                 onDefaultEditionSelect = { defaultRegion = it },
+                                onPauseClick = { pauses++ },
                             )
                         }
                     }
@@ -136,27 +106,15 @@ class BriefingScreenTest {
     }
 
     @Test
-    fun `light page cover reaches the status area and navigation leaves the logo clear`() {
+    fun `the page is one colour in both themes, with its head clear of the buttons`() {
         render(sampleEdition(), phone = true)
-        assertCoverLayout()
-        assertSolidPageBackground()
+        val background = pageColor()
         assertFalse(statusIconsAreDark())
-        writeScreenshot("light")
-        scrollArticleToStory()
-        assertTrue(statusIconsAreDark())
-        writeScreenshot("light-story")
-    }
-
-    @Test
-    fun `dark page keeps the same cover composition and white status icons`() {
-        render(sampleEdition(), dark = true, phone = true)
-        assertCoverLayout()
-        assertSolidPageBackground()
+        compose.runOnIdle { darkTheme.value = true }
+        assertEquals(background, pageColor())
         assertFalse(statusIconsAreDark())
-        writeScreenshot("dark")
-        scrollArticleToStory()
-        assertFalse(statusIconsAreDark())
-        writeScreenshot("dark-story")
+        compose.onNodeWithTag("briefingArticle").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 450f) }
+        assertFalse("Also once the cover has scrolled away", statusIconsAreDark())
     }
 
     private fun sampleEdition() = BriefingUiState.Success(
@@ -167,14 +125,13 @@ class BriefingScreenTest {
     )
 
     @Test
-    fun `thin progress track keeps accessible seeking and remaining time on one row`() {
+    fun `the seek bar is easy to grab, says the time left once, and seeks`() {
         render(sampleEdition().copy(currentPosition = 60_000, isPlaying = true))
         val seekbar = compose.onNodeWithTag("briefingSeekbar")
         seekbar.assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
         val bounds = seekbar.getUnclippedBoundsInRoot()
-        val remaining = compose.onNodeWithText("2m left").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val remaining = compose.onNodeWithText("2 min left").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(remaining.left >= bounds.right)
-        assertEquals((bounds.top.value + bounds.bottom.value) / 2f, (remaining.top.value + remaining.bottom.value) / 2f, 0.5f)
         seekbar.performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
         assertEquals(listOf(90_000L), seeks)
         assertTrue(playback.isEmpty())
@@ -190,7 +147,7 @@ class BriefingScreenTest {
                         uiState = state.value,
                         onBackClick = {},
                         onRegionSelect = {},
-                        onPlayPauseClick = { _, position -> playback.add(position) },
+                        onPlayClick = { _, position -> playback.add(position) },
                         onSeekTo = { seeks.add(it) },
                         onEpisodeClick = {},
                         onFeedbackClick = {},
@@ -215,7 +172,7 @@ class BriefingScreenTest {
     private fun SemanticsNodeInteraction.progress(): Float = fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
 
     @Test
-    fun `thin progress track preserves seeking with enlarged RTL controls`() {
+    fun `seeking works with enlarged RTL controls`() {
         render(sampleEdition(), large = true)
         compose.onNodeWithTag("briefingSeekbar").performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0.75f) }
@@ -229,54 +186,24 @@ class BriefingScreenTest {
     }
 
     @Test
-    fun `leaving the cover restores the light theme status icons`() {
+    fun `leaving the page restores the light theme status icons`() {
         render(sampleEdition(), phone = true)
         assertFalse(statusIconsAreDark())
         compose.runOnIdle { pageVisible.value = false }
         assertTrue(statusIconsAreDark())
     }
 
-    private fun assertCoverLayout() {
-        val cover = compose.onNodeWithTag("briefingPageCover").getUnclippedBoundsInRoot()
-        val viewport = compose.onNodeWithTag("briefingViewport").getUnclippedBoundsInRoot()
-        val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val back = compose.onNodeWithTag("briefingBack").getUnclippedBoundsInRoot()
-        assertEquals(viewport.top, cover.top)
-        assertTrue("Navigation must not push the masthead down", logo.top.value - cover.top.value < 48f)
-        assertTrue("Back must stay beside the masthead, not over it", back.right <= logo.left)
-    }
-
     private fun statusIconsAreDark(): Boolean = compose.runOnIdle {
         WindowCompat.getInsetsController((view.context as Activity).window, view).isAppearanceLightStatusBars
     }
 
-    private fun assertSolidPageBackground() {
-        val cover = compose.onNodeWithTag("briefingPageCover").getUnclippedBoundsInRoot()
-        compose.runOnIdle {
+    /** The page's colour, read off the screen beside the logo. */
+    private fun pageColor(): Int {
+        val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return compose.runOnIdle {
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
-            assertEquals("Artwork must end at the cover rather than wash behind the article", pageBackground, bitmap.getPixel(cover.left.value.toInt() + 4, cover.bottom.value.toInt() + 24))
-            bitmap.recycle()
-        }
-    }
-
-    private fun scrollArticleToStory() {
-        // Target the vertical article explicitly; a story also lives inside a horizontal pager.
-        compose.onNodeWithTag("briefingArticle").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 450f) }
-        compose.onNodeWithContentDescription("Play story: Energy markets").assertIsDisplayed().performClick()
-        assertEquals(listOf<Long?>(0L), playback)
-    }
-
-    private fun writeScreenshot(name: String) {
-        val directory = System.getenv("BOXLORE_UI_TEST_ARTIFACTS") ?: return
-        val bounds = compose.onNodeWithTag("briefingViewport").getUnclippedBoundsInRoot()
-        compose.runOnIdle {
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val crop = Bitmap.createBitmap(bitmap, bounds.left.value.toInt(), bounds.top.value.toInt(), (bounds.right.value - bounds.left.value).toInt(), (bounds.bottom.value - bounds.top.value).toInt())
-            File(directory, "boxlore-brief-$name.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            crop.recycle()
-            bitmap.recycle()
+            bitmap.getPixel(logo.left.value.toInt() + 4, logo.top.value.toInt() - 4).also { bitmap.recycle() }
         }
     }
 
@@ -297,19 +224,44 @@ class BriefingScreenTest {
     }
 
     @Test
-    fun `native playback story navigation and source controls remain independent`() {
-        render(BriefingUiState.Success(briefing, "global", duration = 180_000, chapters = listOf(Chapter(0.0, "Energy markets"), Chapter(60.0, "Digital policy"))))
-        compose.onNodeWithText("Listen to the Brief").performScrollTo().performClick()
+    fun `Listen, stories and sources each do their own thing`() {
+        render(sampleEdition())
+        compose.onNodeWithText("Listen to the Brief").performClick()
         assertEquals(listOf<Long?>(null), playback)
 
-        compose.onNodeWithContentDescription("Next story").performScrollTo().performClick()
-        compose.onNodeWithText("Story 2 of 2").assertIsDisplayed()
+        // Another story opens without playing; its own button plays it from its start.
+        compose.onNode(hasTestTag(BRIEFING_STORY_TAG) and hasText("Digital policy")).performScrollTo().performClick()
+        assertEquals(listOf<Long?>(null), playback)
+        compose.onNodeWithText("The second story’s reporting in full.").assertExists()
+        compose.onNodeWithText("The first story’s reporting in full.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Play story: Digital policy").performScrollTo().performClick()
         assertEquals(listOf(null, 60_000L), playback)
+
+        // It answers at once, before the player does, and pauses.
+        compose.onNodeWithContentDescription("Pause story: Digital policy").performClick()
+        assertEquals(1, pauses)
 
         compose.onNodeWithContentDescription("Sources").performScrollTo().performClick()
         compose.onAllNodesWithText("Original reporting").onLast().assertIsDisplayed()
         compose.onNodeWithText("example.invalid").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Previous and Next move by story, and a finished Brief starts over`() {
+        val state = mutableStateOf<BriefingUiState>(sampleEdition().copy(currentPosition = 70_000, isPlaying = true))
+        compose.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                Box(Modifier.width(380.dp)) { BriefingScreen(state.value, {}, {}, { _, position -> playback.add(position) }, {}, {}, {}) }
+            }
+        }
+        compose.onNodeWithContentDescription("Next story").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Previous story").performClick()
+        assertEquals(listOf<Long?>(0L), playback)
+        compose.runOnIdle { state.value = sampleEdition().copy(currentPosition = 180_000) }
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithText("Finished").assertIsDisplayed()
+        compose.onNodeWithText("Listen to the Brief").performClick()
+        assertEquals(listOf<Long?>(0L, 0L), playback)
     }
 
     @Test
@@ -319,14 +271,14 @@ class BriefingScreenTest {
                 briefing,
                 "global",
                 duration = 180_000,
-            chapters = listOf(Chapter(0.0, "Energy markets"))
+                chapters = listOf(Chapter(0.0, "Energy markets")),
             ),
-                large = true
+            large = true,
         )
         compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Listen to the Brief").performScrollTo().performClick()
         assertEquals(listOf<Long?>(null), playback)
-        compose.onNodeWithContentDescription("Play story: Energy markets").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pause story: Energy markets").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Brief preferences").assertIsDisplayed()
     }
 

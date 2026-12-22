@@ -21,10 +21,13 @@ Release preparation keeps these notes as release-notes/vX.Y.Z.md and empties thi
 Announcement title:
 
 ## Highlights
+- The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.
 
 ## New
 
 ## Improved
+- Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 
 ## Fixed
+- Moving the Brief page's progress bar no longer skips around in another episode that's playing.
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.

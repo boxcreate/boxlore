@@ -17,13 +17,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -38,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -94,7 +93,7 @@ class BriefingAdaptiveTest {
                             uiState = state.value,
                             onBackClick = { backs++ },
                             onRegionSelect = { regions += it },
-                            onPlayPauseClick = { _, _ -> },
+                            onPlayClick = { _, _ -> },
                             onSeekTo = {},
                             onEpisodeClick = {},
                             onFeedbackClick = {},
@@ -122,7 +121,7 @@ class BriefingAdaptiveTest {
         assertEquals(listOf("in"), regions)
     }
 
-    @Test fun `on a sideways phone Back and Preferences clear the cutout and side buttons while the cover reaches the window's edges`() {
+    @Test fun `on a sideways phone everything clears the cutout and side buttons`() {
         render()
         WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false)
         for (size in listOf(BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.COVER_LAND)) {
@@ -131,80 +130,65 @@ class BriefingAdaptiveTest {
             compose.waitForIdle()
             val frame = compose.onNodeWithTag("briefing_reading_frame").bounds()
             val back = compose.onNodeWithTag("briefingBack").bounds()
-            val preferences = compose.onNodeWithContentDescription("Brief preferences").bounds()
-            val cover = compose.onNodeWithTag("briefingPageCover").bounds()
             val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).bounds()
-            assertTrue("$size: Back starts at ${back.left - frame.left} in the frame", back.left - frame.left >= 32f)
-            assertTrue("$size: Preferences ends ${frame.right - preferences.right} from the frame's end", frame.right - preferences.right >= 48f)
-            // The page is the window here (the test window is the root's size): the cover is full-bleed.
-            assertEquals(size.widthDp, frame.width, 0.5f)
-            assertEquals(frame.left, cover.left, 0.5f)
-            assertEquals(frame.right, cover.right, 0.5f)
+            assertTrue("$size: Back starts at ${back.left - frame.left}", back.left - frame.left >= 32f)
             assertTrue("$size: the logo sits beside Back", logo.left >= back.right)
-            // The text below keeps a reading width.
-            assertTrue(compose.onNodeWithTag("briefingMeta").bounds().width <= 720f)
+            assertTrue("$size: the stories end ${frame.right - compose.onNodeWithTag(BRIEFING_STORY_LINE_TAG).bounds().right} from the end", frame.right - compose.onNodeWithTag(BRIEFING_STORY_LINE_TAG).bounds().right >= 48f)
         }
     }
 
-    @Test fun `Back sits at the start beside the logo, Preferences at the end, both 48dp and calling once`() {
+    @Test fun `Back sits at the start above the logo, Preferences at the end, both 48dp and calling once`() {
         render()
-        val back = compose.onNodeWithTag("briefingBack").bounds()
-        val preferences = compose.onNodeWithContentDescription("Brief preferences").bounds()
-        val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).bounds()
-        assertEquals(48f, back.width, 0.5f)
-        assertEquals(48f, preferences.width, 0.5f)
-        assertTrue(back.right <= logo.left)
-        assertTrue(back.right < preferences.left)
+        for (layout in LayoutDirection.entries) {
+            direction.value = layout
+            compose.waitForIdle()
+            val back = compose.onNodeWithTag("briefingBack").bounds()
+            val preferences = compose.onNodeWithContentDescription("Brief preferences").bounds()
+            val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).bounds()
+            assertEquals(48f, back.width, 0.5f)
+            assertEquals(48f, preferences.width, 0.5f)
+            assertTrue("$layout: Back stands clear of the logo", back.bottom <= logo.top)
+            assertEquals("$layout: Back is at the start", layout == LayoutDirection.Ltr, back.right < preferences.left)
+        }
         compose.onNodeWithTag("briefingBack").performClick()
         assertEquals(1, backs)
-
-        direction.value = LayoutDirection.Rtl
-        compose.waitForIdle()
-        val rtlBack = compose.onNodeWithTag("briefingBack").bounds()
-        val rtlPreferences = compose.onNodeWithContentDescription("Brief preferences").bounds()
-        val rtlLogo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).bounds()
-        assertTrue("Back moves to the right in right-to-left", rtlBack.left > rtlPreferences.right)
-        assertTrue("The logo clears Preferences on the left", rtlPreferences.right <= rtlLogo.left)
     }
 
-    @Test fun `the article keeps its place turning a phone sideways and back`() {
+    @Test fun `the page keeps its place turning a phone sideways and back`() {
         render()
         val article = compose.onNodeWithTag("briefingArticle")
-        article.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+        article.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 120f) }
         compose.waitForIdle()
-        val scrolled = article.scroll()
-        assertTrue(scrolled > 0f)
-        compose.walkWindows(window, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { size ->
-            assertEquals("$size: scroll changed", scrolled, compose.onNodeWithTag("briefingArticle").scroll(), 1f)
-            assertTrue(state.value is BriefingUiState.Success)
-        }
+        assertEquals(120f, article.scroll(), 1f)
+        window.value = BoxloreTestWindows.PHONE_LAND
+        compose.waitForIdle()
+        assertTrue(state.value is BriefingUiState.Success)
+        window.value = BoxloreTestWindows.PHONE
+        compose.waitForIdle()
+        assertEquals("Above the stories the page comes back where it was", 120f, compose.onNodeWithTag("briefingArticle").scroll(), 1f)
     }
 
-    @Test fun `in short panes the cover is shorter so the headline and Listen show on the first screen`() {
+    @Test fun `in short panes the head is smaller, so the headline and Listen show on the first screen`() {
         render()
-        compose.walkWindows(window, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE_LAND) { size ->
-            val cover = compose.onNodeWithTag("briefingPageCover").bounds()
-            if (size.heightDp < 480f) {
-                assertTrue("$size: cover is ${cover.height} tall", cover.height <= size.heightDp * 0.42f + 0.5f)
-                assertTrue("$size: Listen starts below the first screen", compose.onNodeWithText("Listen to the Brief").bounds().bottom <= size.heightDp)
-            } else {
-                assertEquals("$size: the cover keeps 1.6:1", cover.width / 1.6f, cover.height, 1f)
-            }
-        }
+        val upright = compose.onNodeWithTag("briefingPageCover").bounds().height
+        window.value = BoxloreTestWindows.PHONE_LAND
+        compose.waitForIdle()
+        assertTrue(compose.onNodeWithTag("briefingPageCover").bounds().height < upright)
+        assertTrue("Listen starts below the first screen", compose.onNodeWithText("Listen to the Brief").bounds().bottom <= window.value.heightDp)
         // A tabletop fold's lower half is short though the window isn't.
         window.value = BoxloreTestWindows.FOLD_TABLETOP
         pane.value = BoxloreLayoutBounds(0f, 336f, 932f, 650f)
         compose.waitForIdle()
-        assertTrue(compose.onNodeWithTag("briefingPageCover").bounds().height <= 314f * 0.42f + 0.5f)
+        assertTrue(compose.onNodeWithTag("briefingPageCover").bounds().height < upright)
     }
 
-    @Test fun `loading scrolls to its last placeholder on a sideways phone`() {
+    @Test fun `loading scrolls in both panes of a very short window`() {
         state.value = BriefingUiState.Loading("global")
-        window.value = BoxloreTestWindows.PHONE_LAND
+        window.value = BoxloreWindowLayout(700f, 260f)
         render()
-        val loading = compose.onNodeWithTag("briefingLoading")
-        val range = loading.fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-        assertTrue("Loading should scroll in a short window", (range?.maxValue?.invoke() ?: 0f) > 0f)
+        val panes = compose.onAllNodes(hasScrollAction() and hasAnyAncestor(hasTestTag("briefingLoading"))).fetchSemanticsNodes()
+        assertEquals(2, panes.size)
+        panes.forEach { pane -> assertTrue("Loading should scroll in a short window", pane.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f) }
     }
 
     @Test fun `Brief preferences is one choice list that stays open through fold and width changes`() {
@@ -236,42 +220,39 @@ class BriefingAdaptiveTest {
         assertTrue("The title stays above the list", title.bottom <= last.top)
     }
 
-    @Test fun `Listen spans the row with no sources, and a story's play button is a smaller end-aligned button`() {
-        state.value = edition().let { it.copy(briefing = it.briefing.copy(sources = emptyList())) }
+    @Test fun `Listen spans the row with no sources`() {
         render()
-        val listen = compose.onNodeWithTag("briefingListen").bounds()
-        val edition = compose.onNode(hasContentDescription("Choose Brief edition", substring = true)).bounds()
-        compose.onNodeWithContentDescription("Sources").assertDoesNotExist()
-        assertEquals("Listen reaches the end of the text column", edition.right, listen.right, 1f)
-
-        compose.onNodeWithTag("briefingArticle").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+        val row = compose.onNodeWithContentDescription("Sources").bounds()
+        assertTrue(compose.onNodeWithTag("briefingListen").bounds().right < row.left)
+        state.value = edition().let { it.copy(briefing = it.briefing.copy(sources = emptyList())) }
         compose.waitForIdle()
-        val play = compose.onAllNodes(hasTestTag(STORY_PLAY_BUTTON_TAG)).onFirst()
-        play.assertContentDescriptionEquals("Play story: Story title 1")
-        val button = play.bounds()
-        val card = compose.onAllNodes(hasTestTag(STORY_PLAY_BUTTON_TAG)).onFirst().fetchSemanticsNode().let { node ->
-            generateSequence(node.parent) { it.parent }.first { it.boundsInRoot.width > button.width + 60f }.boundsInRoot
-        }
-        assertTrue("The play button is ${button.height} tall", button.height >= 48f)
-        assertTrue("The play button is narrower than the card", button.width < card.width - 60f)
-        assertTrue("The play button sits at the card's end", card.right - button.right < 40f)
+        compose.onNodeWithContentDescription("Sources").assertDoesNotExist()
+        assertEquals("Listen reaches where Sources ended", row.right, compose.onNodeWithTag("briefingListen").bounds().right, 1f)
     }
 
-    @Test fun `the counter is the only story number, cards line up with the text, and text scrolls under a band`() {
+    @Test fun `text scrolls under a band, never under bare buttons`() {
         render()
         compose.onNodeWithTag(BRIEFING_TOP_BAND_TAG).assertDoesNotExist()
-        val textStart = compose.onNodeWithTag("briefingMeta").bounds().left
         scrollToEnd(compose.onNodeWithTag("briefingArticle"))
-        compose.onNodeWithText("Story 1 of 6").assertExists()
-        compose.onAllNodesWithText("Story 1").assertCountEquals(0)
-        compose.onAllNodes(hasContentDescription("Story 1 of 6", substring = true)).onFirst().assertExists()
-        // The first card starts level with the page's text.
-        val button = compose.onAllNodes(hasTestTag(STORY_PLAY_BUTTON_TAG)).onFirst().fetchSemanticsNode()
-        val card = generateSequence(button.parent) { it.parent }.first { it.boundsInRoot.width > button.boundsInRoot.width + 60f }.boundsInRoot
-        assertEquals(textStart, card.left, 1f)
-        // Past the cover, the floating buttons sit on a band of page colour.
         val band = compose.onNodeWithTag(BRIEFING_TOP_BAND_TAG).bounds()
         assertTrue(compose.onNodeWithTag("briefingBack").bounds().bottom <= band.bottom)
+        assertTrue(compose.onNodeWithContentDescription("Brief preferences").bounds().bottom <= band.bottom)
+    }
+
+    @Test fun `opening a story further down closes the open one and keeps its title clear of the buttons`() {
+        state.value = edition().let { it.copy(briefing = it.briefing.copy(script = (1..6).joinToString("\n\n") { n -> "Story $n. " + "A long report that fills many lines of the page. ".repeat(30) })) }
+        render()
+        val second = compose.onNode(hasTestTag(BRIEFING_STORY_TAG) and hasText("Story title 2"))
+        second.performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue("The title ends up at ${second.bounds().top}", second.bounds().top >= BRIEFING_TOP_BAND_HEIGHT.value)
+        second.assertIsDisplayed()
+        assertEquals(1, compose.onAllNodes(hasTestTag(STORY_PLAY_BUTTON_TAG)).fetchSemanticsNodes().size)
+        compose.onNodeWithTag(STORY_PLAY_BUTTON_TAG).assertContentDescriptionEquals("Play story: Story title 2")
+        // TalkBack hears where the story stands and that it can be closed.
+        val config = second.fetchSemanticsNode().config
+        assertEquals("Story 2 of 6", config[SemanticsProperties.StateDescription])
+        assertTrue(config.contains(SemanticsActions.Collapse))
     }
 
     @Test fun `TalkBack names the seek bar and says where playback is`() {
@@ -285,18 +266,20 @@ class BriefingAdaptiveTest {
         assertEquals("2:00 of 8:00", compose.onNodeWithTag("briefingSeekbar").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
-    @Test fun `the date line wraps instead of cutting the listen time on a small phone with very large text`() {
+    @Test fun `every edition's name fits beside the date on a small phone, also with large text`() {
         window.value = BoxloreTestWindows.PHONE_SMALL
-        fontScale.value = 2f
         render()
-        val meta = compose.onNodeWithTag("briefingMeta").fetchSemanticsNode()
-        val text = meta.config[SemanticsProperties.Text].joinToString { it.text }
-        assertTrue("The listen time is in \"$text\"", text.contains("min") || text.contains("m "))
-        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        meta.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        val lines = layout.single()
-        assertTrue("The date line should wrap here", lines.lineCount == 2)
-        assertTrue("The date line is cut", !lines.isLineEllipsized(1))
+        for (scale in listOf(1f, 1.5f)) {
+            fontScale.value = scale
+            for (region in listOf("global", "us", "gb", "in")) {
+                state.value = edition().copy(selectedRegion = region)
+                compose.waitForIdle()
+                val name = mapOf("global" to "Global", "us" to "US", "gb" to "UK", "in" to "India").getValue(region)
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onAllNodesWithText(name, useUnmergedTree = true).onFirst().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                assertTrue("$name is cut at $scale", !layouts.single().hasVisualOverflow && !layouts.single().isLineEllipsized(0))
+            }
+        }
     }
 
     private fun scrollToEnd(node: SemanticsNodeInteraction) {

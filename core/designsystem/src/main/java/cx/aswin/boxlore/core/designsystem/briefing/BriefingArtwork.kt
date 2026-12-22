@@ -5,8 +5,6 @@ import cx.aswin.boxlore.core.model.BriefingArtwork
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-const val BRIEFING_COVER_ASPECT_RATIO = 1.6f
-
 /** Named resource URIs remain valid when bundled resources are reordered in a later build. */
 fun briefingPlayerArtworkUri(applicationId: String, region: String): String =
     BriefingArtwork.forRegion(region).uri(applicationId)

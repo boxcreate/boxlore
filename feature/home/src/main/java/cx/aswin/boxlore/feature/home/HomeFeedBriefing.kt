@@ -9,14 +9,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.core.catalog.BriefingLinks
 import cx.aswin.boxlore.core.designsystem.briefing.briefingShowPodcast
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Episode
-import cx.aswin.boxlore.core.model.PlaybackEntryPoint
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.feature.home.components.DailyBriefingActions
 import cx.aswin.boxlore.feature.home.components.DailyBriefingCard
+import cx.aswin.boxlore.feature.home.components.DailyBriefingPlayback
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
@@ -37,68 +39,56 @@ internal fun LazyStaggeredGridScope.dailyBriefingItem(
 internal fun DailyBriefingFeedCard(feedState: PodcastFeedUiState, playback: PodcastFeedPlayback, callbacks: HomeFeedCallbacks, context: Context) {
     val briefing = feedState.briefing ?: return
     PinnedGridItemContent {
-        val briefingId = "briefing_${briefing.region}_${briefing.date}"
-        val playbackState = playback.episodePlaybackState.map[briefingId]
+        val briefingId = briefingEpisodeId(briefing.region, briefing.date)
+        val saved = playback.episodePlaybackState.map[briefingId]
+        val current = playback.player.currentPlayingEpisodeId == briefingId
         LaunchedEffect(briefing.region, briefing.date) {
             cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackDailyBriefingCardImpression(
                 region = briefing.region,
                 date = briefing.date,
-                playbackStatus = playbackState?.first?.name ?: "NOT_STARTED",
+                playbackStatus = saved?.first?.name ?: "NOT_STARTED",
             )
+        }
+        val place = LocalBriefPlace.current?.collectAsStateWithLifecycle()
+        val playFrom = { positionMs: Long? ->
+            val show = briefingShowPodcast(context, briefing.region)
+            val description = context.getString(R.string.home_briefing_episode_description, briefing.region.uppercase(Locale.ROOT))
+            callbacks.onPlayBriefing(dailyBriefingEpisode(briefing, briefingId, show, description), show, positionMs)
         }
         DailyBriefingCard(
             briefing = briefing,
             chapters = feedState.briefingChapters,
-            isPlaying = playback.player.isPlaying && playback.player.currentPlayingEpisodeId == briefingId,
-            playbackStatus = playbackState?.first,
-            playbackProgress = playbackState?.second,
-            isBuffering = playback.player.isPlayerLoading && playback.player.currentPlayingEpisodeId == briefingId,
-            onPlayPauseClick = {
-                playDailyBriefingFromFeed(
-                    briefing = briefing,
-                    briefingId = briefingId,
-                    playback = playback.player,
-                    callbacks = callbacks,
-                    context = context,
-                )
-            },
-            onClick = {
-                cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackDailyBriefingBannerTapped(
-                    region = briefing.region,
-                    date = briefing.date,
-                )
-                callbacks.onBriefingClick(briefing.region)
-            },
-            onDismiss = callbacks.onDismissBriefing,
-            onDismissForever = callbacks.onDismissBriefingForever,
-            onFeedbackClick = callbacks.onFeedbackClick,
+            playback = DailyBriefingPlayback(
+                isPlaying = playback.player.isPlaying && current,
+                isBuffering = playback.player.isPlayerLoading && current,
+                status = saved?.first,
+                progress = saved?.second,
+                place = { place?.value?.takeIf { it.episodeId == briefingId } },
+            ),
+            actions = DailyBriefingActions(
+                onPlay = { positionMs ->
+                    trackDailyBriefingPlayPause(briefing, isCurrentPlaying = false)
+                    playFrom(positionMs)
+                },
+                onPause = {
+                    trackDailyBriefingPlayPause(briefing, isCurrentPlaying = true)
+                    callbacks.onPauseBriefing()
+                },
+                onPlayFrom = playFrom,
+                onOpen = {
+                    cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackDailyBriefingBannerTapped(
+                        region = briefing.region,
+                        date = briefing.date,
+                    )
+                    callbacks.onBriefingClick(briefing.region)
+                },
+                onDismiss = callbacks.onDismissBriefing,
+                onDismissForever = callbacks.onDismissBriefingForever,
+                onFeedback = callbacks.onFeedbackClick,
+            ),
             modifier = Modifier.padding(bottom = if (LocalBoxloreWindowLayout.current.usesTabletLayout) 0.dp else 12.dp),
         )
     }
-}
-
-private fun playDailyBriefingFromFeed(
-    briefing: Briefing,
-    briefingId: String,
-    playback: HomePlaybackUi,
-    callbacks: HomeFeedCallbacks,
-    context: Context,
-) {
-    val isCurrentPlaying = playback.isPlaying && playback.currentPlayingEpisodeId == briefingId
-    trackDailyBriefingPlayPause(briefing, isCurrentPlaying)
-    val show = briefingShowPodcast(context, briefing.region)
-    callbacks.onPlayEpisode(
-        dailyBriefingEpisode(
-            briefing,
-            briefingId,
-            show,
-            description = context.getString(R.string.home_briefing_episode_description, briefing.region.uppercase(Locale.ROOT)),
-        ),
-        show,
-        // Glossary entry_point=briefing (via enum → sourceContext). Do not use GENERIC —
-        // that normalizes to unknown and breaks Brief playback attribution.
-        PlaybackEntryPoint.BRIEFING,
-    )
 }
 
 private fun trackDailyBriefingPlayPause(
