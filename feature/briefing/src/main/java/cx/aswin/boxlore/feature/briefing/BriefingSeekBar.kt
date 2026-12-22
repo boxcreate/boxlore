@@ -134,24 +134,29 @@ private fun DrawScope.drawPieces(timeline: BriefingTimeline, share: Float, piece
     val outer = CornerRadius(5.dp.toPx())
     val inner = CornerRadius(3.dp.toPx())
     val filled = share * size.width
-    val handle = HANDLE_WIDTH.toPx() / 2
-    val sliver = TRACK_HEIGHT.toPx() / 2
     var left = 0f
     for (story in 0 until pieces) {
         val right = if (story == pieces - 1) size.width else left + timeline.shareOf(story) * size.width
         val first = if (story == 0) outer else inner
         val last = if (story == pieces - 1) outer else inner
-        var from = if (story == 0) left else left + half
-        var to = (if (story == pieces - 1) right else right - half).coerceAtLeast(from)
-        // Beside the handle, an end too short to read as part of the bar is left out.
-        if (filled > from && filled - handle - from < sliver) from = minOf(filled, to)
-        if (filled < to && to - filled - handle < sliver) to = maxOf(filled, from)
+        val start = if (story == 0) left else left + half
+        val end = (if (story == pieces - 1) right else right - half).coerceAtLeast(start)
+        val (from, to) = besideHandle(start, end, filled)
         piece.rewind()
         piece.addRoundRect(RoundRect(Rect(from, 0f, to, size.height), topLeft = first, topRight = last, bottomRight = last, bottomLeft = first))
         drawPath(piece, rest)
         if (filled > from) clipPath(piece) { drawRect(heard, size = size.copy(width = filled)) }
         left = right
     }
+}
+
+/** What shows of a piece with the handle at [filled]: beside it, an end too short to read as part of the bar is left out. */
+private fun DrawScope.besideHandle(start: Float, end: Float, filled: Float): Pair<Float, Float> {
+    val handle = HANDLE_WIDTH.toPx() / 2
+    val sliver = TRACK_HEIGHT.toPx() / 2
+    val from = if (filled > start && filled - handle - start < sliver) minOf(filled, end) else start
+    val to = if (filled < end && end - filled - handle < sliver) maxOf(filled, from) else end
+    return from to to
 }
 
 internal const val BRIEFING_SEEKBAR_TAG = "briefingSeekbar"
