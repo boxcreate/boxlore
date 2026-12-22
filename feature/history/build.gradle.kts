@@ -38,6 +38,7 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    implementation(projects.core.catalog)
     implementation(projects.core.domain)
     implementation(projects.core.designsystem)
     implementation(projects.core.analytics)

@@ -130,7 +130,9 @@ object HistoryTimelineLogic {
 
     fun dateOf(epochMs: Long, zoneId: ZoneId): LocalDate = Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate()
 
-    fun isBrief(item: ListeningHistoryItem): Boolean = item.episodeId.startsWith(BRIEFING_ID_PREFIX) || item.podcastId.startsWith(BRIEFING_ID_PREFIX)
+    fun isBrief(item: ListeningHistoryItem): Boolean = isBrief(item.episodeId, item.podcastId)
+
+    fun isBrief(episodeId: String, podcastId: String): Boolean = episodeId.startsWith(BRIEFING_ID_PREFIX) || podcastId.startsWith(BRIEFING_ID_PREFIX)
 
     private fun months(
         episodes: List<TimelineEpisode>,

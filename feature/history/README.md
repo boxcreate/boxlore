@@ -28,9 +28,12 @@ Owns Listening history on the app's `library/history` route: an Insights tab (wh
 
 ## Monthly story
 
-- From the first of a month, the month before gets a story when it has timed listening. `StoryLogic.months` lists them, `StoryLogic.build` makes one, and `StoryLogic.cards` leaves out cards without their data (`StoryCard`).
+- A story tells what stands out in a month's listening, from what the phone already has. `StoryPatterns` looks for eight patterns (`StoryInsight`): a change from the month before, one show with over half the month, shows nearly always finished, the biggest binge, different shows at different times of day, a weekend or weekday listener, short against long episodes, and a show that went quiet. Each is found only when it is clear.
+- From the first of a month, the month before gets a story when it has at least two patterns; other months have none. `StoryLogic.months` lists them, `StoryLogic.build` makes one, and `StoryLogic.cards` orders its cards (`StoryCard`): an opening with teasers, the five strongest patterns, and the share card. The strongest pattern (`MonthStory.lead`) also makes the entry card's teaser and the share card; a show that went quiet never leads.
+- Patterns read episodes played for at least a minute, without boxlore's own briefs. The binge's clock times come from that day's single plays (`ListeningHistoryPort.playsOnDay`); without them its card shows only the episodes.
+- Headlines, teasers and share lines come from `StoryText`; show and episode names have any length, so `StoryFitText` shrinks text to its room before cutting it. Show names inside sentences are marked with `StoryNames.mark` when filled in, and take the card's name colour (`StoryCard.nameColor`).
 - Insights opens last month's story from an entry card that says New until opened; older months come from Earlier stories; Share your listening opens the latest at its share card.
-- Echo says one line a card (`StoryEchoLines`, `res/values/story_echo_lines.xml`). Special situations speak when they fit; otherwise a seed picked when the story opens chooses among the situations that fit. Facts the cards don't keep come in `StoryEchoFacts`.
+- Echo says one line a card (`StoryEchoLines`, `res/values/story_echo_lines.xml`). Special situations speak when they fit; otherwise a seed picked when the story opens chooses among the situations that fit. Genres and the finish rate come in `StoryEchoFacts`.
 - Lines fill facts through `StoryEchoLines.PLACEHOLDER`, which escapes both braces because Android's ICU regex rejects a bare `}`. A line naming a missing fact, or too long once filled, gives way to the next.
 - The story is a fixed frame scaled to fit the window, growing a little on wide windows, with a minimum scale below which it scrolls. On a spanned foldable it keeps to one side of the hinge (`boxloreFoldSafeViewport`). When there is room beside the frame, round previous, pause and next buttons sit there.
 - Cards advance on a timer; tapping moves back or forward and holding pauses. With TalkBack on, or while part of the card is off screen (the frame scrolls), cards wait to be moved on, and a card that waited keeps waiting once the window grows; with animations off, each card shows its final state.
@@ -54,13 +57,13 @@ src/main/java/cx/aswin/boxlore/feature/history/
   timeline/                                  # Timeline tab, rows, show cards, Jump to a day, fast scroller
   insights/                                  # Insights tab, logic, details, cards, wording
   story/                                     # monthly story: logic, cards, Echo lines and motion,
-                                             #   palette, window, entry card
+                                             #   patterns, palette, window, entry card
 src/main/res/values/story_echo_lines.xml
 ```
 
 ## Dependencies
 
-- → `:core:model`, `:core:domain`, `:core:designsystem`, `:core:analytics`.
+- → `:core:model`, `:core:catalog` (translated genre names), `:core:domain`, `:core:designsystem`, `:core:analytics`.
 - Libraries: Compose, Material 3, lifecycle, Material Color Utilities (story palette), Coil through `OptimizedImage`; tests add Robolectric for dates written in the listener's language.
 - Feature modules never depend on other features, and never call PostHog directly; analytics go through `:core:analytics`.
 
@@ -74,7 +77,7 @@ src/main/res/values/story_echo_lines.xml
 ## Persistence & identity
 
 - `seen_listening_story` (`:core:prefs`): the last story month opened, as `yyyy-MM`.
-- Echo sequence ids read by name from `assets/echo-character/manifest.json` (`:core:designsystem`): `story-hello`, `story-hop`, `story-entry`, `story-<outfit>` and `story-<outfit>-still` (`EchoOutfit`).
+- Echo sequence ids read by name from `assets/echo-character/manifest.json` (`:core:designsystem`): `story-hello`, `story-hop`, `story-<outfit>` and `story-<outfit>-still` (`EchoOutfit`).
 - Episodes played from the history use entry point `library_history`.
 - Analytics: the screen sends `library_destination_viewed`; tabs, Jump to a day, the clear confirmation, the story and each story card send `screen_viewed`; sharing sends `share_content`. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
@@ -87,7 +90,7 @@ Hermetic JVM tests live in `feature/history/src/test`, using fakes from [`:core:
 | ViewModel, tabs and stories shelf | `HistoryViewModelTest` |
 | Timeline | `HistoryTimelineLogicTest`, `TimelinePiecesTest`, `TimelineTimeFormatTest`, `TimelineScrollFollowTest` |
 | Insights | `InsightsLogicTest` |
-| Story content and entry card | `StoryLogicTest`, `StoryEntryLayoutTest` |
+| Story patterns, order and layout | `StoryPatternsTest`, `StoryLogicTest`, `StoryNamesTest`, `StoryMonthFitTest`, `StoryDayPartsCardTest`, `StorySharePictureTest` |
 | Echo lines, assets and handoff | `StoryEchoLinesTest`, `StoryEchoAssetsTest`, `StoryEchoHandoffTest` |
 | Screen in the app shell (`:app`) | `HistoryTabsStateTest`, `HistoryTimelineGroupingTest` |
 

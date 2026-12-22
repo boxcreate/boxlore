@@ -38,7 +38,7 @@ class StoryEchoHandoffTest {
         assertTrue(mid > 0.93f && mid < 1f)
 
         val spec = parseEchoCharacterManifest(File("../../core/designsystem/src/main/assets/echo-character/manifest.json").readText())
-        val acts = EchoOutfit.entries.map { it.asset } + StoryEchoStage.FRONT
+        val acts = EchoOutfit.entries.map { it.asset }
         acts.forEach { act ->
             val cast = StoryEchoCast(act, StoryEchoBox(134f, 540f, 120f), EchoAccents.Theme, EchoIdles.Genre)
             val scale = StoryEchoStage.handoffScale(spec, cast)

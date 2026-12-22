@@ -26,7 +26,7 @@ Catalog and feeds:
 
 Other ports:
 
-- `ListeningHistoryPort`: history timelines, listening by day and episode, played shows, period insights, and removing, restoring and clearing history.
+- `ListeningHistoryPort`: history timelines, listening by day and episode, one day's single plays, played shows, period insights, and removing, restoring and clearing history.
 - `EpisodeOfflineLookupPort`, `OfflineEpisodeSnapshot`: episode details from a download or history row when offline.
 - `HistoryRecommendationSource`: recent history for recommendations.
 - `RankingResetPort`: resets the ranking model.

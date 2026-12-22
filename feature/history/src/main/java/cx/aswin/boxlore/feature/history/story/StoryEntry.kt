@@ -27,11 +27,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,163 +54,91 @@ import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.history.R
 import cx.aswin.boxlore.feature.history.timeline.TimelineTime
 import cx.aswin.boxlore.feature.history.timeline.TimelineType
+import cx.aswin.boxlore.feature.history.timeline.clockTime
 import cx.aswin.boxlore.feature.history.timeline.currentLocale
 import cx.aswin.boxlore.feature.history.timeline.durationText
 import java.time.LocalDate
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
+import java.time.YearMonth
 
 /**
- * The Insights tab's story card (S0): 214dp, 28dp corners, in the story's primary. "Your September
- * story" with a New badge until it is opened and how many cards it has, the month's time and top show,
- * the top three covers fanned at the top right, a small Echo beside the play button.
+ * The Insights tab's story card, in the story's primary: "Your December story" with a New badge until it
+ * is opened, the month's strongest pattern as a teaser, the shows behind it and a small Echo dressed for them.
  */
 @Composable
 internal fun StoryEntryCard(month: StoryMonth, isNew: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val palette = rememberStoryPalette()
     val name = StoryText.monthName(month.month, currentLocale())
     val label = stringResource(R.string.history_story_watch, name)
-    val shape = RoundedCornerShape(28.dp)
-    BoxWithConstraints(
+    val teaser = month.lead.teaser(month.month) { clockTime(it) }
+    val shape = RoundedCornerShape(36.dp)
+    Box(
         modifier
             .fillMaxWidth()
-            // 214dp, taller only when large text needs it.
-            .heightIn(min = ENTRY_HEIGHT)
             .clip(shape)
             .background(palette.primary)
             .expressiveClickable(shape = shape, onClick = onOpen)
             .clearAndSetSemantics {
                 role = Role.Button
-                contentDescription = label
+                contentDescription = "$label. $teaser"
                 onClick(label) {
                     onOpen()
                     true
                 }
             },
     ) {
-        // A narrow card (a split screen, a small window) drops covers until the title has room.
-        val covers = StoryEntryLayout.coversShown(maxWidth.value, month.covers)
-        Box(Modifier.align(Alignment.TopEnd).offset(40.dp, (-50).dp).size(210.dp).graphicsLayer { rotationZ = -8f }.clip(StoryBlobShape.Entry).background(palette.podium))
-        EntryCovers.forEach { spot ->
-            val url = covers.getOrNull(spot.rank) ?: return@forEach
-            Box(Modifier.align(Alignment.TopEnd).offset(-spot.end.dp, spot.top.dp).size(spot.size.dp).graphicsLayer { rotationZ = spot.rotation }) {
-                StoryCover(url, StoryCoverSpot(0f, 0f, spot.size, spot.size * 0.26f, shadow = 6f))
-            }
-        }
-        // The title at the top and the total at the bottom; with large text the card grows rather than overlapping them.
-        Column(Modifier.fillMaxWidth().heightIn(min = ENTRY_HEIGHT), verticalArrangement = Arrangement.SpaceBetween) {
-            // The title stops short of the covers fanned at the top right, wrapping to a second line instead of running under them.
-            val titleEnd = StoryEntryLayout.titleEnd(covers)
-            Column(Modifier.padding(start = 20.dp, top = 18.dp, end = titleEnd.dp).widthIn(max = 200.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The words at the top and the shows at the bottom; long words or large text make the card taller.
+        Column(Modifier.fillMaxWidth().heightIn(min = ENTRY_HEIGHT).padding(start = 22.dp, top = 18.dp, end = 22.dp, bottom = 20.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.widthIn(max = TEASER_MAX), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (isNew) {
-                        Box(Modifier.height(22.dp).clip(RoundedCornerShape(11.dp)).background(palette.onPrimary).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.history_story_new), style = StoryType.of(11f, 14f, GoogleSansWeight.bold), color = palette.onContainer)
+                        Box(Modifier.clip(CircleShape).background(palette.onPrimary).padding(horizontal = 11.dp, vertical = 4.dp)) {
+                            Text(stringResource(R.string.history_story_new), style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold), color = Color.White, maxLines = 1)
                         }
                     }
-                    Text(pluralStringResource(R.plurals.history_story_entry_meta, month.cards, month.cards), style = StoryType.of(12f, 16f, GoogleSansWeight.semiBold), color = palette.onPrimary)
+                    Text(stringResource(R.string.history_story_entry_title, name), style = StoryType.of(15f, 20f, GoogleSansWeight.semiBold), color = palette.onPrimary, modifier = Modifier.testTag(STORY_MONTH_TAG))
                 }
-                Text(
-                    stringResource(R.string.history_story_entry_title, name),
-                    style = StoryType.of(22f, 28f, GoogleSansWeight.semiBold),
-                    color = palette.onPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(teaser, style = StoryType.headline().sized(28f), color = palette.onPrimary, modifier = Modifier.testTag(STORY_TEASER_TAG))
             }
-            Column(Modifier.padding(start = 20.dp, top = 12.dp, bottom = 18.dp, end = 150.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // One line: a long total or large text shrinks a step instead of being cut off.
-                Text(
-                    durationText(month.totalMs),
-                    style = StoryType.of(36f, 40f, GoogleSansWeight.semiBold, -0.4f),
-                    color = palette.onPrimary,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 36.sp),
-                    modifier = Modifier.testTag(STORY_ENTRY_TOTAL_TAG),
-                )
-                month.topShowName?.let { show ->
-                    Text(stringResource(R.string.history_story_entry_top, show), style = StoryType.of(14f, 19f), color = palette.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            Row(Modifier.padding(top = 20.dp).heightIn(min = 60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                month.lead.teaserShows.filter { it.imageUrl != null }.take(ENTRY_COVERS).forEach { StoryArt(it, 52f, 13f) }
             }
         }
-        EntryEcho(palette, Modifier.align(Alignment.BottomEnd).padding(end = 70.dp).offset(y = 6.dp))
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp).size(56.dp).clip(CircleShape).background(palette.onPrimary), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primary, modifier = Modifier.size(24.dp))
+        EntryEcho(month.outfit, palette, Modifier.align(Alignment.BottomEnd).padding(end = 88.dp).offset(y = 34.dp))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(60.dp).clip(CircleShape).background(palette.onPrimary), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
     }
 }
 
-/** The story card's usual height, and its total's test tag. */
-private val ENTRY_HEIGHT = 214.dp
-const val STORY_ENTRY_TOTAL_TAG = "story_entry_total"
+/** The story card's usual height, and how wide its words run on a wide card. */
+private val ENTRY_HEIGHT = 236.dp
+private val TEASER_MAX = 440.dp
+private const val ENTRY_COVERS = 2
 
-/** A small Echo at rest, 104dp tall: the hello pose's outline plus the boards' 3% margin. A still, so it draws once. */
+/** The test tags of a story's month and of the story card's teaser. */
+internal const val STORY_MONTH_TAG = "story_month"
+internal const val STORY_TEASER_TAG = "story_teaser"
+
+/** Echo at rest in the story's outfit, its feet below the card's edge. A still, so it draws once. */
 @Composable
-private fun EntryEcho(palette: StoryPalette, modifier: Modifier) {
+private fun EntryEcho(outfit: EchoOutfit, palette: StoryPalette, modifier: Modifier) {
     val spec = rememberEchoCharacterSpec()
-    val reach = spec?.reaches?.get(ENTRY_POSE) ?: return
+    val reach = spec?.reaches?.get(outfit.asset + "-rest") ?: spec?.reaches?.get(ENTRY_POSE) ?: return
     val square = StoryEchoStage.pose(reach, StoryEchoBox(0f, 0f, ENTRY_ECHO_HEIGHT))
     val width = (reach.right - reach.left) * square.side + ENTRY_ECHO_HEIGHT * 0.06f
     Box(modifier.size(width.dp, ENTRY_ECHO_HEIGHT.dp)) {
         EchoCharacter(
-            ENTRY_SEQUENCE,
+            StoryLogic.tileSequence(outfit),
             Modifier.offset(square.left.dp, square.top.dp).wrapContentSize(Alignment.TopStart, unbounded = true).size(square.side.dp),
             accents = palette.echoOwn,
         )
     }
 }
 
-private data class EntryCover(val rank: Int, val end: Float, val top: Float, val size: Float, val rotation: Float) {
-    /** How far the turned cover reaches in from the card's right edge, its shadow included. */
-    val reach: Float
-        get() {
-            val turn = Math.toRadians(rotation.toDouble())
-            val half = size / 2f * (abs(cos(turn)) + abs(sin(turn))).toFloat()
-            return end + size / 2f + half + COVER_SHADOW
-        }
-}
-
-/** Where the story card's title may run: up to the covers it shows, with a gap. */
-internal object StoryEntryLayout {
-    private const val TITLE_GAP = 10f
-
-    /** The title's end padding in dp, clear of the furthest in of the [covers] fanned at the top right (a missing one isn't drawn). */
-    fun titleEnd(covers: List<String?>): Float =
-        EntryCovers.filter { covers.getOrNull(it.rank) != null }.maxOfOrNull { it.reach + TITLE_GAP } ?: TITLE_START
-
-    const val TITLE_START = 20f
-
-    /** The narrowest the title may get beside the covers: a month's name at the card's 22sp, on its own line. */
-    const val MIN_TITLE_WIDTH = 130f
-
-    /**
-     * The covers a card [cardWidth] dp wide shows: all of [covers] while the title keeps
-     * [MIN_TITLE_WIDTH] beside them, else without the second (the furthest in), else none, so a narrow
-     * window never squeezes the month out of the title.
-     */
-    fun coversShown(cardWidth: Float, covers: List<String?>): List<String?> {
-        val withoutSecond = covers.mapIndexed { rank, url -> url.takeUnless { rank == 1 } }
-        return listOf(covers, withoutSecond, emptyList()).first { titleWidth(cardWidth, it) >= MIN_TITLE_WIDTH || it.isEmpty() }
-    }
-
-    /** The title's width on a card [cardWidth] dp wide with [covers] beside it. */
-    fun titleWidth(cardWidth: Float, covers: List<String?>): Float = cardWidth - TITLE_START - titleEnd(covers)
-}
-
-private const val COVER_SHADOW = 6f
-
-/** Two covers behind at an angle, the top show in front: right edges and tops in dp from the card's top right. */
-private val EntryCovers = listOf(
-    EntryCover(2, 22f, 26f, 62f, 12f),
-    EntryCover(1, 84f, 26f, 62f, -12f),
-    EntryCover(0, 50f, 16f, 70f, 0f),
-)
-
-private const val ENTRY_ECHO_HEIGHT = 104f
+private const val ENTRY_ECHO_HEIGHT = 118f
 
 /**
- * "Earlier stories" (A5): a tile a month, three across, 10dp apart: surfaceContainer, 22dp corners,
+ * "Earlier stories": a tile a month, three across, 10dp apart: surfaceContainer, 22dp corners,
  * 168dp tall, with a primaryContainer blob and Echo in the month's outfit above the month and its time.
  * Two rows show until [expanded]; a button under them shows the rest or folds them away again.
  * Each row is its own list item, so only rows on screen are composed.
@@ -263,7 +194,6 @@ internal object EarlierStories {
     fun shown(months: List<StoryMonth>, expanded: Boolean, perRow: Int = TILES_PER_ROW): List<StoryMonth> = if (expanded) months else months.take(perRow * ROWS_FOLDED)
 }
 
-private const val ENTRY_SEQUENCE = "story-hello-still"
 private const val ENTRY_POSE = "t1-rest"
 
 @Composable
@@ -293,25 +223,49 @@ private fun StoryTile(month: StoryMonth, today: LocalDate, modifier: Modifier, o
     ) {
         Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp).size(84.dp).clip(StoryBlobShape.Entry).background(colors.primaryContainer))
         // The boards' tile picture: Echo's outline plus a 3% margin, 100dp tall from 8dp down, centred.
-        val reach = spec?.reaches?.get(month.outfit.asset + "-rest") ?: spec?.reaches?.get("t1-rest")
+        val reach = spec?.reaches?.get(month.outfit.asset + "-rest") ?: spec?.reaches?.get(ENTRY_POSE)
         if (reach != null) {
             val square = StoryEchoStage.pose(reach, StoryEchoBox(0f, TILE_ECHO_TOP, TILE_ECHO_HEIGHT, centerX = 0f))
             CenteredEcho(sequence, square.side, square.top, square.left, palette.echoOwn)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                name,
-                style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold),
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 14.sp),
-            )
+            TileMonth(month.month, today, colors.onSurface)
             Text(durationText(month.totalMs), style = TimelineType.meta, color = colors.onSurfaceVariant, maxLines = 1)
         }
     }
 }
 
+/**
+ * A tile's month on one line, in full where any month of its year would fit and short ("Sep 2025") where
+ * one wouldn't, so the tiles of a row read alike. Large text gives way before a month is cut.
+ */
+@Composable
+private fun TileMonth(month: YearMonth, today: LocalDate, color: Color) {
+    val locale = currentLocale()
+    val style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        val shown = remember(month, today, locale, style, density, constraints.maxWidth) {
+            val smallest = style.copy(fontSize = TILE_MONTH_MIN.sp)
+            val allFit = (1..12).all { number ->
+                measurer.measure(TimelineTime.monthTitle(month.withMonth(number), today, locale), smallest, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth
+            }
+            if (allFit) TimelineTime.monthTitle(month, today, locale) else TimelineTime.shortMonthTitle(month, today, locale)
+        }
+        Text(
+            shown,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = (TILE_MONTH_MIN / density.fontScale.coerceAtLeast(1f)).sp, maxFontSize = 14.sp),
+            modifier = Modifier.testTag(STORY_MONTH_TAG),
+        )
+    }
+}
+
+private const val TILE_MONTH_MIN = 12f
 private const val TILE_ECHO_HEIGHT = 100f
 private const val TILE_ECHO_TOP = 8f
 

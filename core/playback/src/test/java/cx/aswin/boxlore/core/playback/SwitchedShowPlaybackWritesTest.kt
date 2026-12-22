@@ -140,6 +140,22 @@ class SwitchedShowPlaybackWritesTest {
         assertEquals(1_800_000L, day.consumedMs)
     }
 
+    @Test
+    fun aDaysPlaysComeInOrderUnderTheEpisodeAndShowTheyCountFor() = runTest {
+        linkFeedId()
+        val dao = database.listeningSessionDao()
+        dao.upsertSession(ListeningSessionEntity("later", FEED_ID, SHOW, startedAt = 700L, endedAt = 1_900L, consumedMs = 1_200L, completed = true, localDay = 1L, timeBucket = 0, source = "queue_auto_advance"))
+        dao.upsertSession(ListeningSessionEntity("first", "A", SHOW, startedAt = 1L, endedAt = 601L, consumedMs = 600L, completed = false, localDay = 1L, timeBucket = 0, source = "home_mixtape"))
+        dao.upsertSession(ListeningSessionEntity("other day", "A", SHOW, startedAt = 9_000L, endedAt = 9_600L, consumedMs = 600L, completed = false, localDay = 2L, timeBucket = 0))
+
+        val plays = EpisodeAliasFixtures.historyStore(context, database, this).playsOnDay(1L)
+
+        assertEquals(listOf(1L to 601L, 700L to 1_900L), plays.map { it.startedAt to it.endedAt })
+        assertEquals(listOf("A", "A"), plays.map { it.episodeId })
+        assertEquals(listOf(false, true), plays.map { it.startedByItself })
+        assertEquals(listOf(false, true), plays.map { it.completed })
+    }
+
     /** "A" owns the episode; "-1" is the feed show's ID, linked to it under the Podcast Index show. */
     private suspend fun linkFeedId() {
         database.episodeIdentityDao().insertAliasesIfAbsent(

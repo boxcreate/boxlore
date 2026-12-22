@@ -24,10 +24,8 @@ class StoryEchoAssetsTest {
     }
 
     @Test
-    fun theHopTheInsightsCardAndTheirOutlinesShip() {
+    fun theHopAndItsOutlineShip() {
         assertTrue(StoryEchoStage.HOP in spec.sequences)
         assertNotNull(StoryEchoStage.square(spec, StoryEchoStage.HOP, StoryEchoBox(0f, 0f, 200f)))
-        assertTrue("story-entry" in spec.sequences)
-        assertNotNull(spec.reaches["front-rest"])
     }
 }

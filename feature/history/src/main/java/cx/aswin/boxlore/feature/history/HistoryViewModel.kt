@@ -8,6 +8,7 @@ import cx.aswin.boxlore.core.model.ListeningPeriod
 import cx.aswin.boxlore.feature.history.insights.InsightsContent
 import cx.aswin.boxlore.feature.history.insights.InsightsLogic
 import cx.aswin.boxlore.feature.history.story.MonthStory
+import cx.aswin.boxlore.feature.history.story.StoryInput
 import cx.aswin.boxlore.feature.history.story.StoryLogic
 import cx.aswin.boxlore.feature.history.story.StoryMonth
 import cx.aswin.boxlore.feature.history.timeline.HistoryTimelineLogic
@@ -89,7 +90,7 @@ sealed interface InsightsUiState {
 
 /**
  * The monthly stories: last month's ([latest], on the Insights tab's card, New until it is opened)
- * and every month before it with timed listening ([earlier]).
+ * and every month before it that has one ([earlier]).
  */
 data class StoryShelf(val latest: StoryMonth? = null, val latestIsNew: Boolean = false, val earlier: List<StoryMonth> = emptyList())
 
@@ -161,7 +162,7 @@ class HistoryViewModel(
                 today,
             ) { history, listening, played, chosen, day ->
                 val content = InsightsLogic.build(InsightsLogic.Input(history, listening, played, chosen, day, zoneId()))
-                InsightsUiState.Ready(content, chosen, day) to StoryLogic.months(listening, played, day)
+                InsightsUiState.Ready(content, chosen, day) to StoryLogic.months(StoryInput(history, listening, played), day)
             }.combine(storySeen) { (ready, months), seen ->
                 val lastMonth = YearMonth.from(ready.today).minusMonths(1)
                 val latest = months.firstOrNull { it.month == lastMonth }
@@ -183,12 +184,12 @@ class HistoryViewModel(
                 flow {
                     val story = StoryLogic.build(
                         request.month,
-                        listeningHistoryPort.observeFullHistoryTimeline().first(),
-                        listeningHistoryPort.observeListeningByDay().first(),
-                        listeningHistoryPort.observePlayedShows().first(),
-                        today.value,
-                        zoneId(),
-                    )
+                        StoryInput(
+                            listeningHistoryPort.observeFullHistoryTimeline().first(),
+                            listeningHistoryPort.observeListeningByDay().first(),
+                            listeningHistoryPort.observePlayedShows().first(),
+                        ),
+                    )?.let { listeningHistoryPort.withBingeTimes(it, zoneId()) }
                     emit(if (story == null) StoryUiState.Closed else StoryUiState.Open(story, request.atShare))
                 }
             }
@@ -305,6 +306,12 @@ class HistoryViewModel(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
     }
+}
+
+/** [story] with its binge's clock times, from that day's single plays. */
+private suspend fun ListeningHistoryPort.withBingeTimes(story: MonthStory, zoneId: ZoneId): MonthStory {
+    val day = StoryLogic.bingeDay(story) ?: return story
+    return StoryLogic.withPlays(story, playsOnDay(day), zoneId)
 }
 
 /** Each tab works only while it is open; the other keeps its last state until it is opened again. */

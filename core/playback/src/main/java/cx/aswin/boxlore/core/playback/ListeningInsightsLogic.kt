@@ -91,6 +91,13 @@ object ListeningSessionRecordLogic {
         else -> AnalyticsGlossary.normalizeEntryPoint(entryPoint).takeIf { it != UNKNOWN_ENTRY_POINT }
     }
 
+    /**
+     * Whether a play stored with [source] was the queue moving on. The Smart Queue marks its episodes the
+     * same however they start, so a reader also checks that the play before ran to its end and that this one
+     * followed at once.
+     */
+    fun startedByItself(source: String?): Boolean = source == ListeningSessionValues.SOURCE_SMART_QUEUE || source == ENTRY_POINT_AUTO_ADVANCE
+
     /** An episode release date as stored (epoch ms) from a catalog or queue date in seconds or ms; null when unknown. */
     fun releaseDateMs(stored: Long?): Long? = when {
         stored == null || stored <= 0L -> null
@@ -121,6 +128,7 @@ object ListeningSessionRecordLogic {
 
     private const val CONTEXT_TYPE_AUTO_FILL = "AUTO_FILL"
     private const val UNKNOWN_ENTRY_POINT = "unknown"
+    private const val ENTRY_POINT_AUTO_ADVANCE = "queue_auto_advance"
 
     /** Below this a release date is in seconds (it would be 1973 in milliseconds, 5138 in seconds). */
     private const val SECONDS_BEFORE_MS_RANGE = 100_000_000_000L

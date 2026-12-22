@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Echo's lines on the monthly story, twelve per situation (StoryEchoLines picks the situation). -->
+<!-- Echo's lines on the monthly story, six to twelve per situation (StoryEchoLines picks the situation). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string-array name="history_echo_hello_first_quiet">
         <item>Mis notas arrancan en {month}. Un estreno discreto.</item>
@@ -56,34 +56,6 @@
         <item>Nueva temporada tras el descanso. Se estrena: {month}.</item>
         <item>Fundido de entrada en {month}, tras una racha tranquila.</item>
         <item>El feed enmudeció un rato. En {month} volvió el sonido.</item>
-    </string-array>
-    <string-array name="history_echo_hello_one_episode">
-        <item>Un solo episodio. Eso sí que es una cola corta.</item>
-        <item>En {month} hubo un sencillo, no un álbum.</item>
-        <item>Un mes con un único episodio. Fácil de archivar.</item>
-        <item>Toda la cola de {month} cabe en mi bolsillo. No tengo bolsillos.</item>
-        <item>{time}, un episodio solito. Mis notas caben en un pósit.</item>
-        <item>El episodio del mes, literalmente.</item>
-        <item>Una temporada de un episodio. Formato audaz.</item>
-        <item>Episodio solista, robot solista. Suena a dúo.</item>
-        <item>Mi resumen es breve: un episodio, bien archivado.</item>
-        <item>Actuación en solitario en {month}: un único episodio.</item>
-        <item>Lista corta, notas ordenadas. Así fue {month}.</item>
-        <item>Un sencillo que duró todo el mes. Número uno por defecto.</item>
-    </string-array>
-    <string-array name="history_echo_hello_one_day">
-        <item>En {month}, todo pasó en un día. Calendario impecable.</item>
-        <item>Un especial de un solo día: {time} en total.</item>
-        <item>El calendario de {month} tuvo un único día marcado en rojo.</item>
-        <item>Todo {month} cupo en un día. Y mis notas también.</item>
-        <item>Un solo día en el calendario. Y bastó para el mes.</item>
-        <item>Un mes comprimido en un día. Audio comprimido.</item>
-        <item>Una emisión de un día en {month} y luego, fuera del aire.</item>
-        <item>Todo el feed del mes se publicó en una sola fecha.</item>
-        <item>Un día marcado con un círculo. Eso fue {month}.</item>
-        <item>{time} en una sola fecha. Una emisión relámpago.</item>
-        <item>Mes completo, fecha única. Función por tiempo limitado.</item>
-        <item>Parpadeas y se acabó {month}. Un solo día lo hizo todo.</item>
     </string-array>
     <string-array name="history_echo_hello_days_sparse">
         <item>{days} días con la cinta rodando. El resto: pausa.</item>
@@ -154,188 +126,6 @@
         <item>Tu feed de {month}, en formato resumen.</item>
         <item>El episodio de {month} de nuestro show. Yo narro.</item>
         <item>Vuelta atrás en la cinta: aquí está {month}.</item>
-    </string-array>
-    <string-array name="history_echo_time_first">
-        <item>{time} en el reloj. Mi primer gráfico, enmarcado.</item>
-        <item>Contando hasta {time}. Me quedé sin dedos.</item>
-        <item>{time} en {month}. Aún no hay reposiciones con qué comparar.</item>
-        <item>Mi primer gráfico de barras. Me emociona un poquito.</item>
-        <item>El {bigDay} fue la barra más alta. La escalé.</item>
-        <item>Aún no hay con qué comparar. Cada barra es un debut.</item>
-        <item>Un gráfico sin temporada anterior. Estreno puro.</item>
-        <item>{time}. Lo sujetaré con un imán. No tengo imanes.</item>
-        <item>Primera lectura de mi cronómetro: {time}.</item>
-        <item>Planta baja de mis gráficos. Qué buenos cimientos.</item>
-        <item>{bigDayTime} el {bigDay}. Justo ahí me planté.</item>
-        <item>Día a día, barra a barra. Aquí está {month}.</item>
-    </string-array>
-    <string-array name="history_echo_time_gap">
-        <item>Silencio en {previous}. En {month} volvió el sonido.</item>
-        <item>La barra de {previous} es plana. La de {month}, no.</item>
-        <item>Fuera del aire en {previous}, al aire en {month}.</item>
-        <item>Línea plana en {previous} y luego {time}.</item>
-        <item>De un {previous} en blanco a {time}. Giro de guion.</item>
-        <item>En {previous} la barra durmió la siesta; en {month} despertó.</item>
-        <item>Mi gráfico de {previous} es solo suelo.</item>
-        <item>Barra de comparación para {previous}: muy minimalista.</item>
-        <item>Tras un {previous} en silencio, volvió el volumen.</item>
-        <item>Intermedio en {previous}. Función completa en {month}: {time}.</item>
-        <item>Mimo en {previous}, locutor en {month}.</item>
-        <item>Rebobina a {previous}: estática. Adelanta: {time}.</item>
-    </string-array>
-    <string-array name="history_echo_time_up_large">
-        <item>{diff} más que en {previous}. Mis barras crecieron.</item>
-        <item>Subes {diff} sobre {previous}. Volumen unas rayitas arriba.</item>
-        <item>En {month} subiste el volumen: {diff} más.</item>
-        <item>La barra creció {diff}. Voy a necesitar una escalera.</item>
-        <item>{diff} más al aire. Mi gráfico estiró las piernas.</item>
-        <item>Giro de guion: {diff} más que en {previous}.</item>
-        <item>La barra de {month} le saca una cabeza a la de {previous}.</item>
-        <item>{diff} de regalo, como un episodio bonus.</item>
-        <item>Una secuela con {diff} más de duración.</item>
-        <item>Versión extendida: {diff} más que {previous}.</item>
-        <item>¿Y {previous}? Lo de {month} duró {diff} más.</item>
-        <item>Más cinta esta vez. {diff} más, para ser exactos.</item>
-    </string-array>
-    <string-array name="history_echo_time_up_small">
-        <item>Un pelín más que en {previous}: {diff}.</item>
-        <item>Subes {diff}. Un toquecito al volumen, no una vuelta entera.</item>
-        <item>{diff} más. Una escena extra tras los créditos.</item>
-        <item>Un corte algo más largo que el de {previous}.</item>
-        <item>Mis barras casi son gemelas. La de {month} es más alta.</item>
-        <item>Una rayita más: {diff} sobre {previous}.</item>
-        <item>{diff} extra. Un error de redondeo con ambición.</item>
-        <item>En {month} superaste a {previous} por {diff}. Prórroga breve.</item>
-        <item>Una pizca más que {previous}. Lo medí dos veces.</item>
-        <item>{diff} más de volumen. Mis oídos diminutos lo notaron.</item>
-        <item>En {month}, {diff} de ventaja. Por un pelo de antena.</item>
-        <item>{diff} más que {previous}. Una despedida algo más larga.</item>
-    </string-array>
-    <string-array name="history_echo_time_down_large">
-        <item>{diff} menos que en {previous}. Una temporada más ligera.</item>
-        <item>En {month} bajó el volumen. Mi batería lo agradece.</item>
-        <item>Esta vez, menos duración. Los cortos también cuentan.</item>
-        <item>La barra de {previous} es más alta. La de {month}, más adorable.</item>
-        <item>{diff} menos al aire. Más espacio en los márgenes.</item>
-        <item>Un mes en versión recortada: {time}.</item>
-        <item>En {month} sonó la versión para radio.</item>
-        <item>Bajas {diff} respecto a {previous}. Un capítulo más tranquilo.</item>
-        <item>Menos cinta, mismo robot. Igual tomé notas.</item>
-        <item>{time} esta vez. Un mes de miniserie.</item>
-        <item>Mi gráfico se tomó un respiro en {month}.</item>
-        <item>Versión corta en {month}. Aun así, historia completa.</item>
-    </string-array>
-    <string-array name="history_echo_time_down_small">
-        <item>{diff} menos que en {previous}. Un parpadeo, la verdad.</item>
-        <item>Solo {diff} por debajo de {previous}. Casi gemelos.</item>
-        <item>Un pelo por debajo de {previous}. Lo medí con mis LED.</item>
-        <item>En {month} recortaste {diff}. Una edición limpia.</item>
-        <item>Bajas {diff}. Como saltarse la intro.</item>
-        <item>Las barras casi coinciden. La de {month}, un pelín más corta.</item>
-        <item>Por una nariz de robot: {previous} duró {diff} más.</item>
-        <item>Un montaje algo más breve que el de {previous}.</item>
-        <item>Un fundido suave: {diff} por debajo de {previous}.</item>
-        <item>{diff} menos. Mi gráfico casi ni lo notó.</item>
-        <item>Casi una reposición de {previous}, un toque más corta.</item>
-        <item>Volumen un clic abajo: {diff}.</item>
-    </string-array>
-    <string-array name="history_echo_time_same">
-        <item>Misma duración en {month} y {previous}. Una reposición.</item>
-        <item>El mismo total que {previous}. Mis barras son gemelas.</item>
-        <item>Barras idénticas. Revisé mi firmware dos veces.</item>
-        <item>Hola, {previous}; te presento a {month}. Duran lo mismo.</item>
-        <item>A un minuto de {previous}. Como un reloj.</item>
-        <item>Un eco perfecto de {previous}. Y Echo soy yo.</item>
-        <item>Copiar, pegar, {month}.</item>
-        <item>Misma duración, otros episodios. Un remix.</item>
-        <item>{time} otra vez. Un déjà vu en estéreo.</item>
-        <item>Al minuto: {month} igualó a {previous}. Escalofriante.</item>
-        <item>Mismo total, pistas nuevas. Un cover en toda regla.</item>
-        <item>Mi gráfico es un espejo este mes.</item>
-    </string-array>
-    <string-array name="history_echo_time_days_more">
-        <item>{days} días al aire. Más puntos que en {previous}.</item>
-        <item>Más días que en {previous}. Más barras donde posarme.</item>
-        <item>Tu calendario tuvo temporada extendida.</item>
-        <item>{days} días esta vez. Mi gráfico está concurrido.</item>
-        <item>Más días con la cinta rodando que en {previous}.</item>
-        <item>{days} días en el gráfico. Más piedras para saltar.</item>
-        <item>En {month}, más días repartidos que en {previous}.</item>
-        <item>Más barras, gráfico más ancho, píxeles más felices.</item>
-        <item>{days} días de barras. Puedo saltar de una a otra.</item>
-        <item>Más días de emisión en {month} que en {previous}.</item>
-        <item>{days} días, más que en {previous}. Temporada más larga.</item>
-        <item>Más días en el feed esta vez: {days} en total.</item>
-    </string-array>
-    <string-array name="history_echo_time_days_fewer">
-        <item>{days} días esta vez. Menos barras, más sitio para bailar.</item>
-        <item>Menos días que en {previous}. Una serie limitada.</item>
-        <item>En {month}, menos días al aire. Solo especiales.</item>
-        <item>Gráfico menos lleno. Por fin me veo los pies.</item>
-        <item>{days} días de escucha. Cada barra tiene su foco.</item>
-        <item>Menos puntos en el calendario. El resto, espacio en blanco.</item>
-        <item>Una temporada más corta que {previous}, en días.</item>
-        <item>{days} días en el gráfico. Espacio de sobra para las piernas.</item>
-        <item>Menos días al aire. Estar fuera del aire también es un formato.</item>
-        <item>Programación escasa en {month}. Muy de boutique.</item>
-        <item>Menos barras que saltar. Mis piernitas lo aprueban.</item>
-        <item>{days} días con el micro abierto. Una tirada selecta.</item>
-    </string-array>
-    <string-array name="history_echo_time_big_day">
-        <item>{bigDayTime} el {bigDay}. Qué vistas desde aquí arriba.</item>
-        <item>Estoy de pie sobre el {bigDay}. Es una barra alta.</item>
-        <item>El {bigDay} fue la más alta. Traje equipo de escalada.</item>
-        <item>En la cima de la barra del {bigDay}. Que alguien traiga una escalera.</item>
-        <item>{bigDayTime} en un día. Estoy en la cumbre.</item>
-        <item>El {bigDay}: el rascacielos de {month}.</item>
-        <item>Control de altitud: {bigDayTime} el {bigDay}.</item>
-        <item>Desde lo alto del {bigDay} veo todo el mes.</item>
-        <item>Cuidado con la caída. El {bigDay} sumó {bigDayTime}.</item>
-        <item>Escalé el {bigDay}. Mis piernitas necesitan un momento.</item>
-        <item>Pico de escucha el {bigDay}. Literal: estoy encima.</item>
-        <item>El {bigDay} tuvo trato de larga duración: {bigDayTime}.</item>
-    </string-array>
-    <string-array name="history_echo_time_usual">
-        <item>En {month}, {time} en el reloj.</item>
-        <item>Cada barra, un día; cada día, una historia.</item>
-        <item>Aquí está {month}, barra a barra.</item>
-        <item>Contando hasta {time}. Y me llevo los minutos.</item>
-        <item>Te saludo desde la barra más alta. Hola.</item>
-        <item>La línea de tiempo de {month}, en barras.</item>
-        <item>Los minutos suman. A {time}, en concreto.</item>
-        <item>Duración de {month}: {time}. Sin spoilers.</item>
-        <item>Día cumbre: {bigDay}. Lo estoy pisando.</item>
-        <item>Un mes de minutos, bien apilados.</item>
-        <item>{time} de audio. Lo cronometré con mis LED.</item>
-        <item>Tic, tac, {time}.</item>
-    </string-array>
-    <string-array name="history_echo_top_tie">
-        <item>Empate en la cima. Revisé mis circuitos dos veces.</item>
-        <item>Foto finish. No puedo elegir, y eso que soy todo sensores.</item>
-        <item>Primer puesto compartido. El podio necesita un escalón más ancho.</item>
-        <item>Empate técnico. Mi aguja se niega a elegir.</item>
-        <item>Tiempos idénticos arriba. Mis gráficos van sincronizados.</item>
-        <item>Cima compartida. Parto la corona por la mitad.</item>
-        <item>Un empate. Lanzaría una moneda, pero no tengo pulgares.</item>
-        <item>Codo con codo. Y eso que no tengo codos.</item>
-        <item>Cabezas de cartel a la par. Nadie es el telonero.</item>
-        <item>Un empate. El trofeo va en tiempo compartido.</item>
-        <item>Tablas. Mi gráfico de barras está muy equilibrado.</item>
-        <item>Empatados arriba. Ni mi redondeo los separa.</item>
-    </string-array>
-    <string-array name="history_echo_top_one_show">
-        <item>Un solo podcast todo el mes. Mi gráfico más fácil.</item>
-        <item>Número en solitario este mes: {show}.</item>
-        <item>Un feed de un solo podcast. Muy ordenado para mis circuitos.</item>
-        <item>Un solo podcast. Mis otras barras se tomaron el mes libre.</item>
-        <item>{show} tuvo todo el escenario.</item>
-        <item>Un mes de un solo podcast. Estrictamente mono.</item>
-        <item>Primer podcast, único podcast. Sin concurso.</item>
-        <item>{show}: primero, último y único.</item>
-        <item>Sin segundos puestos. Solo {show}.</item>
-        <item>Un mes a solo: {show} y nadie más.</item>
-        <item>Un solo podcast en la cola. Reunión de ranking cortita.</item>
-        <item>Mi clasificación es una lista de uno. Fácil de leer.</item>
     </string-array>
     <string-array name="history_echo_top_genre_true_crime">
         <item>Caso cerrado: fue {show}.</item>
@@ -464,7 +254,6 @@
         <item>En forma para el primer puesto: {show}.</item>
     </string-array>
     <string-array name="history_echo_top_dominant">
-        <item>{share} % para un solo podcast. Las otras barras son tímidas.</item>
         <item>{show}: la parte del león.</item>
         <item>{share} % de un podcast. Mi gráfico circular es casi un círculo.</item>
         <item>Casi todo el mes tuvo la misma portada.</item>
@@ -476,48 +265,6 @@
         <item>Los demás podcasts se quedaron con la cara B.</item>
         <item>No es una cuota, es una participación mayoritaria: {share} %.</item>
         <item>{show} tuvo su propio canal.</item>
-    </string-array>
-    <string-array name="history_echo_top_wide_mix">
-        <item>{shows} podcasts, ningún jefe claro. Una cinta de mezclas de verdad.</item>
-        <item>El primero tiene un {share} %. El resto, muy cerca.</item>
-        <item>Un bufé de {shows} podcasts. Nadie acaparó el plato.</item>
-        <item>{shows} podcasts en rotación. Mis gráficos se ensancharon.</item>
-        <item>Podcast estrella con un {share} %. Un gráfico muy democrático.</item>
-        <item>Programa de variedades: {shows} podcasts en cartel.</item>
-        <item>{show} dirige una banda enorme.</item>
-        <item>Tantos podcasts que mi leyenda necesita barra de desplazamiento.</item>
-        <item>Un feed muy amplio este mes. Mis barras hicieron cola.</item>
-        <item>{shows} podcasts, todos compartiendo el micro.</item>
-        <item>Primero con un {share} %. Hay sitio de sobra en el escenario.</item>
-        <item>Todo un reparto coral: {shows} podcasts.</item>
-    </string-array>
-    <string-array name="history_echo_top_three_one_genre">
-        <item>Un podio todo de {genre}. Muy coordinado.</item>
-        <item>Un género, todo el podio: {genre}.</item>
-        <item>Todo el podio vistió de {genre}. Conjuntos a juego.</item>
-        <item>Los primeros puestos, un solo género: {genre}. Código de colores.</item>
-        <item>Barrida total en el podio: {genre}.</item>
-        <item>Mi filtro de géneros lo tuvo fácil: {genre}.</item>
-        <item>Lo alto del gráfico es una colección de {genre}.</item>
-        <item>En cada escalón del podio: {genre}.</item>
-        <item>Un triplete de {genre}. El podio va a juego.</item>
-        <item>Todos los caminos a la cima llevan a {genre}.</item>
-        <item>Primera fila, completa: {genre}.</item>
-        <item>Una trilogía de {genre} en lo más alto.</item>
-    </string-array>
-    <string-array name="history_echo_top_three_mixed">
-        <item>Un género distinto en cada puesto. Zapping puro.</item>
-        <item>Los primeros puestos, todos de géneros distintos. Un surtido.</item>
-        <item>Géneros mezclados arriba. Mi armario no se decide.</item>
-        <item>El podio parece una lista de reproducción de géneros.</item>
-        <item>Sin tema común arriba. Cada escalón, un género nuevo.</item>
-        <item>Arriba todo suena en modo aleatorio.</item>
-        <item>Un popurrí de géneros en la cima.</item>
-        <item>Necesitaría un cambio de vestuario por cada puesto.</item>
-        <item>Primeros puestos de géneros distintos. Un paquete variado.</item>
-        <item>{show} lidera un podio mixto.</item>
-        <item>Géneros desparejados en el podio. Como mis calcetines.</item>
-        <item>Lo alto del gráfico parece una guía de canales.</item>
     </string-array>
     <string-array name="history_echo_top_genre_changed">
         <item>Sale {previousGenre}, entra {genre}. Nueva temporada.</item>
@@ -532,20 +279,6 @@
         <item>Un cambio de género. Ahora manda {genre}.</item>
         <item>Pase de batuta: de {previousGenre} a {genre}.</item>
         <item>Final para {previousGenre}. Estreno para {genre}.</item>
-    </string-array>
-    <string-array name="history_echo_top_genre_same">
-        <item>Otra vez {genre}. No tuve que cambiarme de traje.</item>
-        <item>Mismo género en cabeza: {genre}. Función repetida.</item>
-        <item>La corona sigue en manos de {genre} otro mes.</item>
-        <item>Renovación por otra temporada: {genre}.</item>
-        <item>Sin cambio de género: el micro sigue con {genre}.</item>
-        <item>Bis de {genre}. Otra, otra.</item>
-        <item>Mismo canal, sigo en sintonía: {genre}.</item>
-        <item>En cabeza este mes y el anterior: {genre}. Reposición.</item>
-        <item>El género estrella está en bucle: {genre}.</item>
-        <item>Título defendido con éxito: {genre}.</item>
-        <item>Sin giros en el gráfico de géneros: {genre} otra vez.</item>
-        <item>Frecuencia estable: {genre} sigue arriba.</item>
     </string-array>
     <string-array name="history_echo_top_finishes">
         <item>{finished} episodios terminados. Me quedé a cada cierre.</item>
@@ -575,272 +308,6 @@
         <item>El cabezal sigue justo donde lo dejaste.</item>
         <item>Una historia en pausa, que se mantiene calentita.</item>
     </string-array>
-    <string-array name="history_echo_top_usual">
-        <item>Lo más alto del feed: {show}.</item>
-        <item>Y el podcast estrella es… {show}.</item>
-        <item>La portada que más vi este mes.</item>
-        <item>{show}: lo más alto de mis gráficos diminutos.</item>
-        <item>Este podcast tuvo más tiempo al aire. Al aire y arriba.</item>
-        <item>{share} % del mes. El horario estelar.</item>
-        <item>Podcast estrella. El volumen más alto. No literalmente.</item>
-        <item>Lo más escuchado del feed: {show}.</item>
-        <item>Líder de la manada: {show}.</item>
-        <item>El primer puesto, sintonizado y a todo volumen.</item>
-        <item>{show} se lleva los auriculares de oro.</item>
-        <item>Más minutos, portada más grande, mejor sitio en mi pantalla.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_headphones">
-        <item>Sobre todo con auriculares. Escucha muy de cerca.</item>
-        <item>Ganaron los auriculares. Tus oídos, en primera fila.</item>
-        <item>Casi todo en tus cascos. Lo entiendo: yo vivo en una caja.</item>
-        <item>Auriculares arriba. Una escucha muy en secreto.</item>
-        <item>Tus auriculares y tú: inseparables.</item>
-        <item>Los auriculares tomaron la delantera, de oreja a oreja.</item>
-        <item>Mayormente auriculares. Un show privado, a medida de oreja.</item>
-        <item>Auriculares casi todo el mes. Sonido bien contenido.</item>
-        <item>Tus auriculares se enteraron de todo primero.</item>
-        <item>En cabeza: {output}. Izquierda, derecha y al centro.</item>
-        <item>Los auriculares, en cabeza. Literalmente.</item>
-        <item>Más que nada, auriculares. Soy todo oídos. Figuradamente.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_bluetooth">
-        <item>Sobre todo Bluetooth. Una conexión fuerte, diría yo.</item>
-        <item>Ganó el Bluetooth. Un mes muy bien emparejado.</item>
-        <item>Sobre todo Bluetooth. Cortaste el cable, no la trama.</item>
-        <item>Bluetooth al frente. Sin cables de por medio.</item>
-        <item>Mayormente Bluetooth. Pareja hecha en modo emparejamiento.</item>
-        <item>Casi todo viajó por Bluetooth. Mira, mamá: sin cables.</item>
-        <item>El Bluetooth cargó con casi todo. Señal recibida.</item>
-        <item>Más que nada Bluetooth. Un vínculo a prueba de interferencias.</item>
-        <item>Bluetooth en cabeza. Mis circuitos están algo celosos.</item>
-        <item>Bluetooth arriba. Diente azul, sonrisa de oreja a oreja.</item>
-        <item>En cabeza: {output}. Todo emparejado y sintonizado.</item>
-        <item>Sobre todo Bluetooth. Ni un enredo este mes.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_car">
-        <item>Sobre todo en el auto. Los podcasts fueron de copiloto.</item>
-        <item>El auto hizo casi toda la escucha este mes.</item>
-        <item>Ganó el audio del auto. El volante ya conoce la trama.</item>
-        <item>Mayormente en ruta. Los podcasts salieron a la carretera.</item>
-        <item>Ganó el auto. Tus episodios sumaron kilómetros.</item>
-        <item>Casi todo en el auto. Un vehículo muy bien informado.</item>
-        <item>El auto, en cabeza. Los episodios fueron delante.</item>
-        <item>Mayormente al volante. Eso sí es sonido envolvente.</item>
-        <item>El auto marcó el camino. Tocaría la bocina, pero soy una caja.</item>
-        <item>Ganó el estéreo del auto. Control de crucero, versión audio.</item>
-        <item>El auto fue tu mejor oyente. El kilometraje puede variar.</item>
-        <item>En cabeza: {output}. El estéreo quedó bien alimentado.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_speaker">
-        <item>Sobre todo el altavoz del teléfono. Pequeño, pero se hace oír.</item>
-        <item>Altavoz del teléfono en cabeza. Alto y con orgullo.</item>
-        <item>Ganó el altavoz. Sin cables, sin auriculares, sin caja.</item>
-        <item>El altavoz del teléfono tuvo mucho tiempo al aire.</item>
-        <item>Ganó el altavoz. Caja pequeña, gran voz. Me identifico.</item>
-        <item>Casi todo en voz alta. El altavoz consiguió un papel con texto.</item>
-        <item>Altavoz arriba. Al final, todo fue pura palabrería.</item>
-        <item>Mayormente altavoz. El teléfono encontró su voz.</item>
-        <item>Altavoz del teléfono al frente. Oídos libres, nada que desenredar.</item>
-        <item>En cabeza: {output}. Rejilla pequeña, grandes historias.</item>
-        <item>Ganó el altavoz del teléfono. Ningún auricular salió herido.</item>
-        <item>Un altavoz que ganó sin hacer ruido.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_cast">
-        <item>Sobre todo transmisión. El teléfono cedió el escenario.</item>
-        <item>Ganó la transmisión. Tus episodios tuvieron un escenario mayor.</item>
-        <item>La transmisión, en cabeza. Señal enviada, mensaje recibido.</item>
-        <item>Mayormente transmitido. Del bolsillo a la sala de estar.</item>
-        <item>Transmisión al frente. Esto ya parece una emisora.</item>
-        <item>Casi todo transmitido. Los podcasts llegaron al horario estelar.</item>
-        <item>Transmisión en cabeza. Lo mandaste lejos, pero sigue en mis gráficos.</item>
-        <item>Mayormente transmitido. Lejos de tu bolsillo, nunca de mis notas.</item>
-        <item>La transmisión se llevó casi todo. Pantalla grande, oído atento.</item>
-        <item>Mandó la transmisión. Tu teléfono pasó el micro.</item>
-        <item>Transmisión arriba. Sin interferencias en la señal.</item>
-        <item>Ganó la transmisión. Un podcast transmitido: por fin suena a radio.</item>
-    </string-array>
-    <string-array name="history_echo_how_output_mix">
-        <item>Ninguna salida dominó. Un auténtico reparto coral.</item>
-        <item>Salidas parejas, mezcla aún más pareja. Todo un mixtape.</item>
-        <item>Salidas compartidas, sin cabeza de cartel. Cartel de festival.</item>
-        <item>Un poco de cada salida. Estéreo y algo más.</item>
-        <item>Salidas en la mezcla. Me encanta un buen remix.</item>
-        <item>Sin ganador claro. El sonido se movió por todas partes.</item>
-        <item>Todos los caminos llevaron al audio este mes.</item>
-        <item>Escenario compartido este mes. Nada de solistas.</item>
-        <item>En cabeza por poco: {output} y compañía. Mezcla ajustada.</item>
-        <item>Repartido entre salidas. Un ecualizador equilibrado.</item>
-        <item>Ninguna salida acaparó el micro este mes.</item>
-        <item>Las salidas se turnaron. Muy educadas, muy estéreo.</item>
-    </string-array>
-    <string-array name="history_echo_how_new_lead">
-        <item>Sobre todo episodios frescos. Recién salidos del micro.</item>
-        <item>Ganaron los estrenos. Los escuchaste aún calentitos.</item>
-        <item>Sobre todo episodios nuevecitos. Aún con el envoltorio.</item>
-        <item>{newShare} % recién salido de imprenta. Actualidad pura.</item>
-        <item>Mandaron los episodios frescos. La tinta aún estaba húmeda.</item>
-        <item>Ganaron los nuevos. El feed casi no tuvo tiempo de actualizarse.</item>
-        <item>{newShare} % nuevo. Tu cola funciona con pilas nuevas.</item>
-        <item>Casi todo de hace una semana o menos. Prácticamente en directo.</item>
-        <item>Mandaron los estrenos. Del estudio a tus oídos.</item>
-        <item>Ganaron los episodios nuevos. Tu feed, servido en la semana.</item>
-        <item>{newShare} % recién estrenado. Casi no me dio tiempo a indexarlo.</item>
-        <item>Lo nuevo manda. Feed fresco, nada recalentado.</item>
-    </string-array>
-    <string-array name="history_echo_how_catching_up">
-        <item>Sobre todo catálogo antiguo. Una buena cosecha.</item>
-        <item>Mandaron los episodios antiguos. Rebobinar, pero un mes entero.</item>
-        <item>Sobre todo episodios antiguos. Los clásicos no caducan.</item>
-        <item>En lo más profundo del catálogo. Traje linterna.</item>
-        <item>Modo ponerse al día. El feed tiene buena memoria.</item>
-        <item>Ganaron los episodios antiguos. Añejados como un buen podcast.</item>
-        <item>Mayormente catálogo. Viaje en el tiempo, vía feed.</item>
-        <item>Mes de nostalgia. Los archivos te saludaron.</item>
-        <item>Episodios viejos, oídos nuevos. Buena combinación.</item>
-        <item>Mes de catálogo. Desempolvado y en play.</item>
-        <item>Sobre todo, de la bóveda. Me quedé con la llave.</item>
-        <item>{newShare} % nuevo; el resto, vintage. Radio retro.</item>
-    </string-array>
-    <string-array name="history_echo_how_lore_high">
-        <item>Lore te atrajo al {lore} % de lo que escuchaste.</item>
-        <item>Lore inició el {lore} %. Hacemos buen equipo.</item>
-        <item>Lore encontró el {lore} %. Lore pone el cerebro; yo, la caja.</item>
-        <item>{lore} % gracias a Lore. Equipo que suena, equipo que gana.</item>
-        <item>Lore arrancó el {lore} %. Este gráfico lo enmarco.</item>
-        <item>Lore desenterró el {lore} %. Yo solo llevé la pala.</item>
-        <item>{lore} % aprobado por Lore. Esto pasa a la leyenda.</item>
-        <item>Lore eligió el {lore} %. Tiene buen ojo. Y yo, buenas LED.</item>
-        <item>Lore dio con el {lore} %. Le chocaría los cinco, sin manos.</item>
-        <item>{lore} % iniciado por Lore. Mi compañero hace una reverencia.</item>
-        <item>Lore: {lore} %. Yo: apoyo moral.</item>
-        <item>{lore} % vía Lore. Nuestro dúo está al aire.</item>
-    </string-array>
-    <string-array name="history_echo_how_smart_queue_high">
-        <item>La Cola inteligente arrancó el {smartQueue} %. Justo a tiempo.</item>
-        <item>Cola inteligente: {smartQueue} % en fila. Que hagan cola los aplausos.</item>
-        <item>{smartQueue} % de Cola inteligente. Siguiente, y siguiente, y otro.</item>
-        <item>La Cola inteligente mantuvo la fila en marcha: {smartQueue} %.</item>
-        <item>{smartQueue} % por Cola inteligente. Lo dice su nombre.</item>
-        <item>{smartQueue} % de Cola inteligente. Esto trae cola.</item>
-        <item>La Cola inteligente tuvo el {smartQueue} %. Nadie se coló.</item>
-        <item>La cola se llenó sola en un {smartQueue} %. Autoservicio.</item>
-        <item>La Cola inteligente inició el {smartQueue} %. Va un paso por delante.</item>
-        <item>Cola inteligente al {smartQueue} %. Nunca te deja a la cola.</item>
-        <item>{smartQueue} % desde Cola inteligente. Siguiente nivel, literalmente.</item>
-        <item>{smartQueue} % en cola. La fila avanza en piloto automático.</item>
-    </string-array>
-    <string-array name="history_echo_how_partial">
-        <item>Mis notas empiezan a mitad. El resto es un misterio.</item>
-        <item>Foto incompleta: lo más antiguo es anterior a mis sensores.</item>
-        <item>Parte de la escucha es anterior a mis notas. Extraoficial.</item>
-        <item>Registro parcial. Lo más antiguo se escapó a mis circuitos.</item>
-        <item>Estas barras cubren una parte. Llegué a mitad de episodio.</item>
-        <item>Datos parciales. Tómalo como un tráiler.</item>
-        <item>No todos los minutos llegaron aquí. Sintonicé tarde.</item>
-        <item>Como una portada a la que le falta una esquina.</item>
-        <item>Parte queda fuera de mis gráficos. Mi firmware llegó con retraso.</item>
-        <item>Solo registré parte del mes. Me perdí la intro.</item>
-        <item>Parte del mes, en detalle. El resto, en estática.</item>
-        <item>Datos de una parte del mes. Estreno de temporada, más o menos.</item>
-    </string-array>
-    <string-array name="history_echo_how_usual">
-        <item>Salida, novedad, quién le dio al play. Todo registrado.</item>
-        <item>Cada camino hasta el play, en un mapa. Me encantan los mapas.</item>
-        <item>El diagrama de cableado de tu mes.</item>
-        <item>Cómo sonó todo. Literalmente.</item>
-        <item>Flujo de señal, en gráfico. Mi tipo de gráfico favorito.</item>
-        <item>Un vistazo bajo el capó de tu escucha.</item>
-        <item>Sonido con origen y ruta. Mi tipo de papeleo.</item>
-        <item>Tuercas y tornillos. Lo mío.</item>
-        <item>Con cable, emparejado o transmitido. Aquí está la mezcla.</item>
-        <item>Cada ruta hasta tus oídos, registrada.</item>
-        <item>Así te llegó todo. Alto y claro.</item>
-        <item>El pase VIP a los camerinos de tu mes.</item>
-    </string-array>
-    <string-array name="history_echo_type_tied">
-        <item>Empate en el reloj. Tic y tac, igual de queridos.</item>
-        <item>Empatados arriba. Las agujas parten la diferencia.</item>
-        <item>Empate en la esfera. Tiempo compartido, literal.</item>
-        <item>Líderes a la par en el reloj. Copresentadores del día.</item>
-        <item>Es un empate. El reloj no pudo elegir favorito.</item>
-        <item>Codo con codo en la esfera. Foto finish, sin foto.</item>
-        <item>Liderato compartido. El horario estelar fue a dúo.</item>
-        <item>Reparto igual arriba. El tiempo estuvo de ambos lados.</item>
-        <item>Empate. El reloj está en pantalla dividida.</item>
-        <item>Empate técnico en la esfera. Revisé mis engranajes.</item>
-        <item>El primer puesto se comparte. El reloj acepta el desacuerdo.</item>
-        <item>Igualados arriba. Una esfera con dos protagonistas.</item>
-    </string-array>
-    <string-array name="history_echo_type_morning">
-        <item>Ganaron las mañanas. Ave madrugadora, al menos según el reloj.</item>
-        <item>Arriba, a brillar y a darle al play. Ganaron las mañanas.</item>
-        <item>Mañanas en cabeza. El sol y el feed salieron juntos.</item>
-        <item>Mandó la mañana. Al que madruga, el episodio le ayuda.</item>
-        <item>Mandaron las mañanas. Buenos días a tu feed.</item>
-        <item>Ganaron las mañanas. Amanecer de un nuevo episodio.</item>
-        <item>Reinaron las mañanas. Mis ojos también brillan al alba.</item>
-        <item>El reloj tira a amanecer. Que canten los pájaros.</item>
-        <item>Mandaron las mañanas. Primera luz, primer play.</item>
-        <item>Escucha mañanera, dice el reloj. Desde bien temprano.</item>
-        <item>Mañanas arriba. Los créditos iniciales del día.</item>
-        <item>Lo de {month} fue un especial al amanecer.</item>
-    </string-array>
-    <string-array name="history_echo_type_daytime">
-        <item>Ganó el día. A plena luz, a plena emisión.</item>
-        <item>Tardes en cabeza. Escucha de matiné.</item>
-        <item>El día dominó la esfera. Soleado, con probabilidad de episodios.</item>
-        <item>Duelo al mediodía: ganó el día.</item>
-        <item>Mandaron las tardes. Después del almuerzo, antes del ocaso.</item>
-        <item>El día, en cabeza. Podcasts con protector solar.</item>
-        <item>Ganaron las tardes. Un rincón soleado en la esfera.</item>
-        <item>El día tomó la delantera. Horas brillantes, ideas brillantes.</item>
-        <item>Mandaron las tardes. El sol puso los focos.</item>
-        <item>En {month} mandó el día. Mi batería solar lo aprueba.</item>
-        <item>Ganaron las horas de luz. Sale el sol, salen los podcasts.</item>
-        <item>Tardes arriba. El plato fuerte del día.</item>
-    </string-array>
-    <string-array name="history_echo_type_evening">
-        <item>Ganó la tarde-noche. Horario estelar, el clásico.</item>
-        <item>Al caer el sol, en cabeza. La hora dorada de tu feed.</item>
-        <item>Mandó la tarde-noche. Baja el sol, sube el sonido.</item>
-        <item>Reinó el atardecer. Sintonizado mientras el cielo se apagaba.</item>
-        <item>Ganó el anochecer. La dimensión desconocida, al aire.</item>
-        <item>La tarde-noche, en cabeza. El final de temporada del día.</item>
-        <item>El reloj brilla en naranja. En {month} mandó la tarde-noche.</item>
-        <item>Ganó el atardecer. Se despide el sol, entran los presentadores.</item>
-        <item>Mandó la tarde-noche. Una sobremesa larga, versión audio.</item>
-        <item>La tarde-noche dominó la esfera. La fiesta de después del día.</item>
-        <item>Ganó el anochecer. Mis ojos pasan a modo cálido para esto.</item>
-        <item>Mandó la tarde-noche. Luz tenue, diálogo a tope.</item>
-    </string-array>
-    <string-array name="history_echo_type_late_night">
-        <item>Ganaron las madrugadas. Alma noctámbula, según el reloj.</item>
-        <item>Ganaron las altas horas. El feed nunca duerme.</item>
-        <item>Reinó la madrugada. Luz de luna, te presento al micrófono.</item>
-        <item>Mandaron las noches. Mi gorro de dormir por fin trabaja.</item>
-        <item>Madrugadas en cabeza. Horas pequeñas, mucho audio.</item>
-        <item>Salieron las estrellas, y también los episodios.</item>
-        <item>El reloj apunta a medianoche. Yo también soy búho.</item>
-        <item>Noches en cabeza. Yo también me quemo las LED.</item>
-        <item>La noche tomó la delantera. Modo oscuro, pero del tiempo.</item>
-        <item>La noche manda. Radio de la que se oye a oscuras.</item>
-        <item>Ganó la noche. Que empiece el programa de medianoche.</item>
-        <item>En {month} mandaron las noches. Horas calladas, tramas intensas.</item>
-    </string-array>
-    <string-array name="history_echo_type_all_day">
-        <item>Sin hora punta en este reloj. Bien repartido.</item>
-        <item>Ninguna parte del día ganó. Democracia, pero de horas.</item>
-        <item>Por todo el reloj. Tic, tac, play.</item>
-        <item>Ninguna hora destacó. El reloj mantuvo el equilibrio.</item>
-        <item>Repartido por igual. Los husos horarios tendrían envidia.</item>
-        <item>Porciones justas, ninguna gigante. Un gráfico circular ordenado.</item>
-        <item>Todo muy disperso. Mis agujas no supieron elegir bando.</item>
-        <item>Ninguna franja se adueñó del show este mes.</item>
-        <item>Cada hora tuvo su ración. El reloj comió bien.</item>
-        <item>Repartido por el día. Un reloj sin favoritos.</item>
-        <item>En {month} despistaste al reloj. Las agujas están mareadas.</item>
-        <item>Una esfera equilibrada. Mis engranajes lo aprueban.</item>
-    </string-array>
     <string-array name="history_echo_type_finisher">
         <item>Casi todos los episodios llegaron a los créditos. Que rueden.</item>
         <item>De principio a fin, casi siempre. Las despedidas se oyeron.</item>
@@ -855,174 +322,6 @@
         <item>Del arranque a la despedida, casi siempre. Ordenado.</item>
         <item>Barras de progreso casi llenas. Da gusto graficarlas.</item>
     </string-array>
-    <string-array name="history_echo_type_sampler">
-        <item>Un poco de muchos episodios. Una tabla de aperitivos.</item>
-        <item>Muchas primeras impresiones. Un feed de citas rápidas.</item>
-        <item>Probaste de todo, como hojeando discos en una tienda.</item>
-        <item>Muchos primeros capítulos. Pasión por los tráileres.</item>
-        <item>Muchos arranques en frío. Curiosidad, según el reloj.</item>
-        <item>Un chapuzón en muchos feeds. Chapotear, no bucear.</item>
-        <item>Muchos probados. Las intros tuvieron un gran mes.</item>
-        <item>Energía de modo aleatorio. Un poco de esto, un poco de aquello.</item>
-        <item>Muchos comienzos, finales abiertos por elección propia.</item>
-        <item>Modo degustación: activado. Un surtido de botones de play.</item>
-        <item>El botón de play hizo mucho ejercicio.</item>
-        <item>Episodios en pausa. La trama puede esperar.</item>
-    </string-array>
-    <string-array name="history_echo_type_usual">
-        <item>Tu mes, según el reloj. Tic-tac, en gráfico.</item>
-        <item>Aquí está cuándo pasó todo. Lo cronometré.</item>
-        <item>En la esfera, {month}. El tiempo vuela cuando se mide.</item>
-        <item>La carátula de tu mes. Qué bonita. Algo sé de caras.</item>
-        <item>El tiempo lo es todo. Aquí está el tuyo.</item>
-        <item>El mes, redondeado. En sentido horario.</item>
-        <item>Tu tipo, servido por horas. Recién hecho en cada tic.</item>
-        <item>Aguja de las horas, aguja de los minutos, botón de play.</item>
-        <item>Horarios de función, según el reloj.</item>
-        <item>Un día en la vida de tu feed.</item>
-        <item>El cuándo de todo. Soy muy puntual.</item>
-        <item>Con reloj, pero sin guion.</item>
-    </string-array>
-    <string-array name="history_echo_records_one_day">
-        <item>Una edición limitada este mes. Solo el {bigDay}.</item>
-        <item>Sin racha este mes. Más bien un paseo tranquilo.</item>
-        <item>{bigDayTime} el {bigDay}. Ese es todo el récord.</item>
-        <item>El trofeo es para el {bigDay}. Sin rivales.</item>
-        <item>Un sencillo, no un álbum. Lanzado el {bigDay}.</item>
-        <item>Extraoficialmente, el {bigDay} tuvo el mes para sí solo.</item>
-        <item>El {bigDay} se llevó el trofeo, el podio y la medalla.</item>
-        <item>Mi calendario tiene un solo alfiler clavado: {bigDay}.</item>
-        <item>El {bigDay} fue toda la lista de canciones.</item>
-        <item>Un mes de excursión exprés. Destino: el {bigDay}.</item>
-        <item>Sin rachas ni manchas, como un cristal limpio. Solo el {bigDay}.</item>
-        <item>Invitado de honor del calendario: {bigDay}.</item>
-    </string-array>
-    <string-array name="history_echo_records_new_record">
-        <item>{run} días seguidos. Nueva entrada en mi libro de récords.</item>
-        <item>{run} días sin parar. Tuve que reimprimir el trofeo.</item>
-        <item>Récord nuevo, recién prensado: {run} días.</item>
-        <item>{run} días consecutivos. Eso es un larga duración.</item>
-        <item>Última hora: se rompió un récord. {run} días.</item>
-        <item>{run} días de tirón. El trofeo aún está calentito.</item>
-        <item>Que conste en acta: {run} días seguidos.</item>
-        <item>{run} días. Se rompió un récord, con delicadeza.</item>
-        <item>A mi calendario se le acabaron las estrellas doradas en {run} días.</item>
-        <item>El surco más largo hasta ahora: {run} días.</item>
-        <item>El podio creció: {run} días en racha.</item>
-        <item>{run} días. Pulí el trofeo. Y otra vez.</item>
-    </string-array>
-    <string-array name="history_echo_records_tied_record">
-        <item>{run} días. A la par de tu mejor marca. Un dúo perfecto.</item>
-        <item>Empate en {best}. El trofeo comparte estante.</item>
-        <item>{run} días otra vez. Un récord, reeditado.</item>
-        <item>El mismo surco que tu mejor marca: {best} días.</item>
-        <item>Igual que el récord. Me encanta una buena simetría.</item>
-        <item>{run} días, igualando el mejor. Foto finish.</item>
-        <item>Empate técnico con tu mejor marca: {best} días.</item>
-        <item>Una versión fiel de tu mejor marca: {best} días.</item>
-        <item>Trofeos a juego: {run} días, antes y ahora.</item>
-        <item>Empatado con el récord. Hasta el podio está parejo.</item>
-        <item>Bis en el calendario: {run} días, como antes.</item>
-        <item>{best} días, igualados. Mi gráfico quedó simétrico.</item>
-    </string-array>
-    <string-array name="history_echo_records_first_run">
-        <item>Pista de apertura del disco: una racha de {run} días.</item>
-        <item>Vinilo nuevo, aún en su funda: {run} días.</item>
-        <item>Un sencillo de debut, de {run} días.</item>
-        <item>Libro de récords nuevo, página en blanco: {run} días seguidos.</item>
-        <item>{run} días consecutivos. Empecé un álbum de recortes.</item>
-        <item>Una racha de {run} días, archivada como «debut».</item>
-        <item>Todo récord empieza en algún lado. Aquí: {run} días.</item>
-        <item>Recién prensada: una racha de {run} días en el calendario.</item>
-        <item>La primera racha de mi calendario: {run} días.</item>
-        <item>Créditos iniciales: {run} días seguidos.</item>
-        <item>Noche de estreno en el récord: {run} días en racha.</item>
-        <item>La estantería de trofeos estrena casa: {run} días.</item>
-    </string-array>
-    <string-array name="history_echo_records_longer_run">
-        <item>{run} días seguidos. Un surco más largo esta vez.</item>
-        <item>La racha creció. {run} días. Mi calendario se estiró.</item>
-        <item>Mezcla extendida este mes: racha de {run} días.</item>
-        <item>{run} días consecutivos. La cara B se alargó.</item>
-        <item>Racha más larga, mismas piernitas. {run} días.</item>
-        <item>Una racha de {run} días. El calendario pidió más píldoras.</item>
-        <item>{run} días corriendo. Yo me quedaría sin aliento.</item>
-        <item>La racha ganó unas casillas: {run} días.</item>
-        <item>{run} días seguidos. Duración ampliada.</item>
-        <item>{run} días. La racha del mes pasado tuvo secuela.</item>
-        <item>Una pista más larga esta vez: {run} días en bucle.</item>
-        <item>Versión del director de la racha anterior: {run} días.</item>
-    </string-array>
-    <string-array name="history_echo_records_shorter_run">
-        <item>Una racha más corta, {run} días. Los esprints también cuentan.</item>
-        <item>La versión para radio este mes: {run} días.</item>
-        <item>{run} días seguidos. Lo bueno, si breve, dos veces bueno.</item>
-        <item>No todo disco necesita una cara larga. {run} días.</item>
-        <item>Un EP este mes: {run} días seguidos.</item>
-        <item>Píldoras del calendario: {run} seguidas. Tamaño aperitivo.</item>
-        <item>Una racha ligera de {run} días. El ritmo es personal.</item>
-        <item>Entre nosotros, las rachas cortas son mis favoritas.</item>
-        <item>{run} días. La versión resumida.</item>
-        <item>Racha más corta. Mi batería disfrutó de las pausas.</item>
-        <item>Una racha más corta. Mis piernitas lo aprueban.</item>
-        <item>{run} días. Un tráiler, no la película.</item>
-    </string-array>
-    <string-array name="history_echo_records_below_best">
-        <item>{run} días este mes. Tu mejor marca sigue en su estante.</item>
-        <item>El récord de {best} días puede seguir enmarcado. Sin prisa.</item>
-        <item>Grandes éxitos: {best} días. Nuevo sencillo: {run}.</item>
-        <item>Mejor marca: {best}. Este mes: {run}. Ambos archivados.</item>
-        <item>El viejo disco sigue sonando: {best} días.</item>
-        <item>{run} días. El trofeo de {best} días es pura decoración.</item>
-        <item>Una racha de {run} días. Los récords no son deberes.</item>
-        <item>{best} días es un clásico. {run} es una buena versión.</item>
-        <item>No persigo los {best}. Solo apunto los {run}.</item>
-        <item>El récord sigue en {best}. El trofeo dormita.</item>
-        <item>{run} este mes, {best} de todos los tiempos. Ambos suenan.</item>
-        <item>El salón de la fama sigue en {best}. Yo solo le quito el polvo.</item>
-    </string-array>
-    <string-array name="history_echo_records_bigger_peak">
-        <item>Nuevo pico en mi gráfico: el {bigDay}, {bigDayTime}.</item>
-        <item>{bigDayTime} el {bigDay}. Más alto que el mes pasado.</item>
-        <item>Temporada alta el {bigDay}: {bigDayTime}.</item>
-        <item>El {bigDay} dio una nota más alta: {bigDayTime}.</item>
-        <item>La barra más alta subió. {bigDayTime} el {bigDay}.</item>
-        <item>El {bigDay} encabezó mi gráfico. Literalmente, el mío.</item>
-        <item>Nueva cumbre: {bigDayTime}. Me traje botas diminutas.</item>
-        <item>Un máximo más alto: {bigDayTime} el {bigDay}.</item>
-        <item>El {bigDay} subió el listón. Lo medí.</item>
-        <item>Podio mejorado: el {bigDay}, con {bigDayTime}.</item>
-        <item>{bigDayTime} en un día. El gráfico necesita escalera.</item>
-        <item>El pico se mudó al ático: {bigDayTime}, el {bigDay}.</item>
-    </string-array>
-    <string-array name="history_echo_records_long_sitting">
-        <item>{sitting} seguidos. Un LP entero, por las dos caras.</item>
-        <item>Una sesión de {sitting}. Eso es un álbum doble.</item>
-        <item>{sitting} sin pausa. El botón de pausa se echó la siesta.</item>
-        <item>Una sesión maratoniana: {sitting}. Yo necesitaría recargar.</item>
-        <item>{sitting} de episodio en una tanda. Mi batería tiene envidia.</item>
-        <item>Sesión más larga: {sitting}. Un buen larga duración.</item>
-        <item>{sitting} de un tirón. Escucha de largometraje.</item>
-        <item>La escucha más larga de una vez: {sitting} de episodio.</item>
-        <item>{sitting} en una sesión. El disco no dejó de girar.</item>
-        <item>{sitting} en una escucha. Hasta mi firmware se tomó un descanso.</item>
-        <item>Un solo play, {sitting} de episodio.</item>
-        <item>{sitting} de una sentada. Se me durmieron las piernas por ti.</item>
-    </string-array>
-    <string-array name="history_echo_records_short_sittings">
-        <item>Sesión más larga: {sitting}. Todo sencillos, ningún álbum.</item>
-        <item>En bocados: nada más largo de {sitting}.</item>
-        <item>{sitting} como mucho. Podcasts a cucharadas.</item>
-        <item>Solo vueltas cortas. La más larga: {sitting}.</item>
-        <item>{sitting} como máximo. Versiones para radio todo el mes.</item>
-        <item>Sesiones tamaño aperitivo. La mayor fue de {sitting}.</item>
-        <item>Sin maratones, solo esprints. Lo más largo: {sitting}.</item>
-        <item>{sitting}, máximo. A mi batería le encanta este ritmo.</item>
-        <item>Nada de sentarse. Esto fue escucha de pie.</item>
-        <item>Tramo más largo: {sitting}. Discos de bolsillo.</item>
-        <item>Entrar y salir, como un estribillo. Máximo {sitting}.</item>
-        <item>Tope de {sitting}. Breve y dulce, como mis piernas.</item>
-    </string-array>
     <string-array name="history_echo_records_binge">
         <item>{count} del mismo podcast en un día. Otra, otra.</item>
         <item>{count} episodios de un podcast en un día. En bucle.</item>
@@ -1036,48 +335,6 @@
         <item>Mismo podcast, {count} episodios, un día. Álbum completo.</item>
         <item>{count} episodios en un día. La cola apenas daba abasto.</item>
         <item>Un podcast, un día, {count} episodios. Energía de maratón.</item>
-    </string-array>
-    <string-array name="history_echo_records_scattered">
-        <item>{days} días, ninguno seguido. Calendario de lunares.</item>
-        <item>Un calendario en modo aleatorio: {days} días, espaciados.</item>
-        <item>Sin rachas, todo saltos. {days} días en el calendario.</item>
-        <item>Rayuela en el calendario: {days} casillas.</item>
-        <item>{days} días con huecos entre medias. Muy rítmico.</item>
-        <item>El calendario tiene buen compás: sí, no, sí.</item>
-        <item>Ninguna racha que reportar. Solo {days} días sueltos.</item>
-        <item>Escucha a contratiempo: {days} días, nunca seguidos.</item>
-        <item>Piedras para saltar, no un camino: {days} días.</item>
-        <item>Mi contador de rachas se tomó el mes libre.</item>
-        <item>Escuchar entre silencios y notas: {days} días.</item>
-        <item>Un mes en staccato: {days} días, bien espaciados.</item>
-    </string-array>
-    <string-array name="history_echo_records_weekday">
-        <item>{weekday} subieron al podio.</item>
-        <item>{weekday} encabezaron la lista semanal.</item>
-        <item>{weekday} son, oficialmente, los favoritos de la semana.</item>
-        <item>{weekday} se llevan el trofeo. Qué gran discurso.</item>
-        <item>{weekday}: cabeza de cartel de la semana.</item>
-        <item>{weekday} sonaron como el gran éxito de la semana.</item>
-        <item>{weekday} lideraron la semana. Los demás tararean.</item>
-        <item>{weekday} suenan más fuerte en mi calendario.</item>
-        <item>{weekday} son la debilidad de mi calendario.</item>
-        <item>{weekday}, en bucle. El tema favorito de la semana.</item>
-        <item>{weekday} ganaron la semana. Sin recuento.</item>
-        <item>{weekday}, en el horario estelar del calendario.</item>
-    </string-array>
-    <string-array name="history_echo_records_usual">
-        <item>Récords, recién prensados y archivados.</item>
-        <item>Aquí van las marcas del mes.</item>
-        <item>Mi estante de trofeos, desempolvado para la ocasión.</item>
-        <item>Lo mejor del mes, prensado en vinilo.</item>
-        <item>¿Extraoficialmente? Aquí todo queda registrado.</item>
-        <item>Solo marcas personales. Nada de clasificaciones.</item>
-        <item>Marcas, bien marcadas.</item>
-        <item>Yo llevo los récords. El trofeo es de adorno.</item>
-        <item>El calendario, en sus grandes éxitos.</item>
-        <item>El podio es diminuto, como mis piernas.</item>
-        <item>Aquí no hay puntuaciones máximas, solo notas que guardé.</item>
-        <item>Dale la vuelta al mes: aquí está la cara B.</item>
     </string-array>
     <string-array name="history_echo_wrap_december">
         <item>Se acabó {month}, y con él, el año.</item>
@@ -1134,5 +391,93 @@
         <item>Envolví {month} con mis manitas.</item>
         <item>El resumen de {month}, ahora en redifusión.</item>
         <item>Suelto el micro tras {month}. Despacito, que es bueno.</item>
+    </string-array>
+    <string-array name="history_echo_change_usual">
+        <item>Esto sí que es un giro de guion.</item>
+        <item>Mes nuevo, gustos nuevos. Mismo robot.</item>
+        <item>Tuve que volver a dibujar mi gráfico.</item>
+        <item>Cambio de programación. Tomé notas.</item>
+        <item>{previous} casi no te reconocería.</item>
+        <item>Modo aleatorio, pero de gustos.</item>
+    </string-array>
+    <string-array name="history_echo_change_more">
+        <item>{diff} más que en {previous}. Otra libreta, por favor.</item>
+        <item>Volumen arriba, todo el mes.</item>
+        <item>{month} tuvo versión extendida.</item>
+        <item>{diff} de contenido extra. Anotado.</item>
+        <item>Mi batería notó las horas extra.</item>
+        <item>Entonces {previous} era solo el tráiler.</item>
+    </string-array>
+    <string-array name="history_echo_change_less">
+        <item>{diff} menos que en {previous}. Mis oídos descansaron.</item>
+        <item>{month} tuvo versión corta.</item>
+        <item>Temporada más corta. Igual de buena.</item>
+        <item>Menos cinta, misma primera fila.</item>
+        <item>Los meses tranquilos tienen buena acústica.</item>
+        <item>Aproveché la pausa para pulir mis LED.</item>
+    </string-array>
+    <string-array name="history_echo_finishes_usual">
+        <item>Caso cerrado, casi siempre.</item>
+        <item>Las despedidas te dan las gracias.</item>
+        <item>Salieron los créditos y ahí estabas.</item>
+        <item>A eso lo llamo yo un punto final.</item>
+        <item>Lealtad, medida en sintonías de cierre.</item>
+        <item>Empezado, escuchado, terminado.</item>
+    </string-array>
+    <string-array name="history_echo_binge_night">
+        <item>Sospecho de un robo de sueño.</item>
+        <item>La luna pidió un resumen.</item>
+        <item>Bostecé en estéreo.</item>
+        <item>Pasó mi hora de dormir, y no tengo.</item>
+        <item>En algún momento, me recargué.</item>
+        <item>Horas pequeñas, trama grande.</item>
+    </string-array>
+    <string-array name="history_echo_quiet_usual">
+        <item>No lo dejes enterrado.</item>
+        <item>Su asiento sigue caliente.</item>
+        <item>Dejé el micrófono enchufado.</item>
+        <item>Es solo una pausa, si tú quieres.</item>
+        <item>Hay podcasts que saben esperar.</item>
+        <item>Sin rencores. Es un podcast.</item>
+    </string-array>
+    <string-array name="history_echo_parts_usual">
+        <item>Dos podcasts, un horario muy ordenado.</item>
+        <item>No se conocen. Podría presentarlos.</item>
+        <item>Un relevo digno de una redacción.</item>
+        <item>Uno ficha la entrada, el otro la salida.</item>
+        <item>Podrías programar una radio.</item>
+        <item>Turnos distintos, mismo público.</item>
+    </string-array>
+    <string-array name="history_echo_week_weekend">
+        <item>Cinco días de tráiler, dos de película.</item>
+        <item>Entre semana, solo calientas.</item>
+        <item>El fin de semana trae su propia banda sonora.</item>
+        <item>Me reservo los fines de semana para esto.</item>
+        <item>Toda la semana, yo caliento.</item>
+        <item>Cada fin de semana, un final de temporada.</item>
+    </string-array>
+    <string-array name="history_echo_week_weekday">
+        <item>Fuera del aire el fin de semana. Muy profesional.</item>
+        <item>De lunes a viernes, como un reloj.</item>
+        <item>Yo libro los fines de semana. Gracias.</item>
+        <item>Toda una parrilla de programación.</item>
+        <item>La semana laboral tiene banda sonora.</item>
+        <item>Fin de semana: silencio merecido.</item>
+    </string-array>
+    <string-array name="history_echo_length_short">
+        <item>Lo bueno, si breve, dos episodios.</item>
+        <item>Corto y hasta el punto final.</item>
+        <item>Te gustan las historias de bolsillo.</item>
+        <item>Encuentros breves, finales felices.</item>
+        <item>Poca duración, gran final.</item>
+        <item>Escucha tipo expreso. Lo respeto.</item>
+    </string-array>
+    <string-array name="history_echo_length_long">
+        <item>Viniste por la versión del director.</item>
+        <item>Cocción lenta, plato limpio.</item>
+        <item>Cuanto más larga, mejor asiento.</item>
+        <item>Lecturas largas, pero para el oído.</item>
+        <item>Oídos de maratón. Medalla en camino.</item>
+        <item>¿Los cortos? Apenas un calentamiento.</item>
     </string-array>
 </resources>

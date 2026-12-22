@@ -7,6 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+@Suppress("TooManyFunctions") // Reads for insights, stories and backups, and the rollup and sync writes, share the table.
 interface ListeningSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: ListeningSessionEntity)
@@ -64,6 +65,9 @@ interface ListeningSessionDao {
         """,
     )
     suspend fun getSessionsEligibleForRollup(cutoffEndedAtExclusive: Long, todayLocalDay: Long,): List<ListeningSessionEntity>
+
+    @Query("SELECT * FROM listening_sessions WHERE localDay = :localDay ORDER BY startedAt ASC, sessionId ASC")
+    suspend fun getSessionsOnDay(localDay: Long): List<ListeningSessionEntity>
 
     @Query("SELECT * FROM listening_sessions WHERE episodeId = :episodeId")
     suspend fun getSessionsForEpisode(episodeId: String): List<ListeningSessionEntity>
