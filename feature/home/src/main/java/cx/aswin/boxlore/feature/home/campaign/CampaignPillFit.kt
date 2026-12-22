@@ -38,9 +38,15 @@ data class PillContent(
     val hasThumbnail: Boolean,
 )
 
+/** How several pills share the slot: next to each other, one above the other, or one at a time in a row that swipes. */
+enum class PillRowLook { SIDE_BY_SIDE, STACKED, SWIPED }
+
+/** The row's [look], with each pill [width] dp wide. */
+data class PillRowFit(val look: PillRowLook, val width: Float)
+
 /**
  * The pill's fit maths, a pure function of the slot width so a resize, fold or rotation only measures
- * again. The pill is [HEIGHT] tall with fully round ends; the × is a 32dp circle centred [CLOSE_CENTRE]
+ * again. The pill is [HEIGHT] tall with fully round ends; the × is centred [CLOSE_CENTRE]
  * from the end, and content keeps to [CONTENT_START] from the start up to [CLOSE_LANE] from the end.
  */
 object CampaignPillFit {
@@ -54,6 +60,13 @@ object CampaignPillFit {
 
     /** Art scaled below this to fit its words shows the compact pill instead (or none). */
     const val MIN_ART_SCALE = 0.8f
+
+    /** The narrowest a pill gets beside another: a small phone's slot. */
+    const val SIDE_BY_SIDE_WIDTH = 328f
+    const val ROW_SPACING = 8f
+
+    /** How much narrower than the slot a swiping pill is, so the next one shows. */
+    const val ROW_PEEK = 36f
 
     private const val TEXT_START = 24f
 
@@ -75,6 +88,24 @@ object CampaignPillFit {
             content.layout == CampaignPillLayout.COMPACT -> compact(slotWidth, close)
             content.layout == CampaignPillLayout.ART_TEXT && content.hasTitle -> artText(slotWidth, content, close)
             else -> art(slotWidth, content, close)
+        }
+    }
+
+    /** Whether a slot this wide has any look for [content]. */
+    fun fits(slotWidth: Float, content: PillContent): Boolean = layout(slotWidth, content).look != PillLook.NONE
+
+    /**
+     * How [contents] share a slot: side by side where each keeps [SIDE_BY_SIDE_WIDTH], else stacked on a
+     * [tablet] and swiped on a phone. Sharing never costs a pill the look it has alone: where the peek
+     * would, each swiping pill takes the whole slot and the next one shows only past the gap.
+     */
+    fun row(slotWidth: Float, contents: List<PillContent>, tablet: Boolean): PillRowFit {
+        fun keepsLooks(width: Float) = contents.all { layout(width, it).look == layout(slotWidth, it).look }
+        val beside = (slotWidth - ROW_SPACING * (contents.size - 1)) / contents.size
+        return when {
+            beside >= SIDE_BY_SIDE_WIDTH && keepsLooks(beside) -> PillRowFit(PillRowLook.SIDE_BY_SIDE, beside)
+            tablet -> PillRowFit(PillRowLook.STACKED, slotWidth)
+            else -> PillRowFit(PillRowLook.SWIPED, (slotWidth - ROW_PEEK).takeIf(::keepsLooks) ?: slotWidth)
         }
     }
 

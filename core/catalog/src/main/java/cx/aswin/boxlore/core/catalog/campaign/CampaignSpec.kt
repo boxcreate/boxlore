@@ -202,7 +202,7 @@ enum class CampaignHeroOutcome(val wire: String) {
 }
 
 /**
- * An animation that plays over the hero artwork [loops] times (1 to 3), then rests on the artwork:
+ * An animation that plays over the hero artwork [loops] times ([CampaignLoops]), then rests on the artwork:
  * exactly one of a [lottie] or an [animatedWebp]. When the payload gives both, the parser keeps only
  * the WebP. Older builds need `lottie` in the payload (or a `minVersionCode` that skips them).
  */

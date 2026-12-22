@@ -20,6 +20,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroPromoArt
 import cx.aswin.boxlore.feature.home.HeroPromoUi
@@ -101,6 +102,23 @@ class PromoWebpPlaybackTest {
         }
     }
 
+    @Test fun `an endless slide plays again whenever it is back, and Marquee waits one loop for it`() {
+        settled.value = true
+        val drawable = FakeAnimatedDrawable()
+        val promo = promo(drawable, endless = true)
+        render(mutableStateOf(promo))
+        change {}
+        assertEquals("one loop, not forever", 1_000L, promoPlayMillis(promo))
+        for (away in listOf(onScreen, composed)) {
+            assertTrue(drawable.isRunning)
+            change { away.value = false }
+            assertFalse("away: stopped", drawable.isRunning)
+            assertFalse("which is not its end", promo.plays.played)
+            change { away.value = true }
+            assertTrue("back: it plays", drawable.isRunning && exists(PromoTags.ANIMATION))
+        }
+    }
+
     @Test fun `with animations off it never starts and the still is drawn`() {
         val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
@@ -140,12 +158,13 @@ class PromoWebpPlaybackTest {
 
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    /** A slide whose art plays [drawable] as a one-second animated WebP, twice. */
-    private fun promo(drawable: FakeAnimatedDrawable) = HeroPromo(
+    /** A slide whose art plays [drawable] as a one-second animated WebP, twice or [endless]ly. */
+    private fun promo(drawable: FakeAnimatedDrawable, endless: Boolean = false) = HeroPromo(
         HeroPromoUi(
-            "webp", HeroPromoArt(Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).asImageBitmap(), null, webp = CampaignWebpMotion(drawable, loopMs = 1_000)),
-            0.5f, 0.5f, null, "Year one", "boxlore's year one", null, "Watch", CampaignHeroPosition.FIRST, loops = 2,
+            "webp", HeroPromoArt(Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).asImageBitmap(), null, webp = CampaignWebpMotion(drawable, loopMs = 1_000, endless = endless)),
+            0.5f, 0.5f, null, "Year one", "boxlore's year one", null, "Watch", CampaignHeroPosition.FIRST, loops = if (endless) CampaignLoops.FOREVER else 2,
         ),
         onOpen = {},
+        plays = HeroPromoPlays(endless),
     )
 }

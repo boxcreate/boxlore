@@ -21,7 +21,7 @@ import cx.aswin.boxlore.analytics.PostHogWiring
 import cx.aswin.boxlore.campaign.CampaignStartup
 import cx.aswin.boxlore.core.catalog.EngagementPromptCoordinator
 import cx.aswin.boxlore.core.catalog.SharedAppDependenciesHolder
-import cx.aswin.boxlore.core.catalog.campaign.CampaignFlagRead
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
 import cx.aswin.boxlore.core.downloads.DownloadsDependenciesHolder
 import cx.aswin.boxlore.core.network.FirebaseAuthAuthenticator
 import cx.aswin.boxlore.core.network.NetworkModule
@@ -49,7 +49,7 @@ class BoxLoreApplication :
     /** Feeds the stored campaign its flag reads, presentation boundaries and startup-gated work. */
     internal val campaignStartup: CampaignStartup by lazy {
         CampaignStartup(
-            repository = { container.campaigns },
+            spots = { container.campaigns },
             scope = applicationScope,
             versionCode = BuildConfig.VERSION_CODE,
             awaitStartupReady = { startupWorkGate.awaitReady() },
@@ -521,14 +521,17 @@ class BoxLoreApplication :
     }
 
     /**
-     * Hands the `campaign` flag to [campaignStartup] each time flags load. Both reads send no
+     * Hands each spot's campaign flag to [campaignStartup] each time flags load. The reads send no
      * exposure event; a null flag means unknown (not loaded, or a failed load after a reset), not off.
      */
     private fun readCampaignFlag() {
-        campaignStartup.onFlagsLoaded(
-            flag = PostHog.getFeatureFlag(CampaignFlagRead.FLAG, null, false),
-            payload = PostHog.getFeatureFlagPayload(CampaignFlagRead.FLAG, null),
-        )
+        CampaignSpot.entries.forEach { spot ->
+            campaignStartup.onFlagsLoaded(
+                spot,
+                flag = PostHog.getFeatureFlag(spot.flag, null, false),
+                payload = PostHog.getFeatureFlagPayload(spot.flag, null),
+            )
+        }
     }
 
     @Suppress("TooGenericExceptionCaught")

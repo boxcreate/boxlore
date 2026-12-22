@@ -9,7 +9,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPageSignal
-import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,12 +19,12 @@ import kotlinx.coroutines.withContext
 /**
  * The app's campaign pages: builds a [CampaignPageSession] for a route (the preloaded one when it
  * matches), sends `page_failed` once per open, and hands the page's `ended` and `missing` signals to
- * [CampaignRepository.onPageSignal], which applies them at the next presentation boundary, never
+ * [CampaignSpots.onPageSignal], which applies them at the next presentation boundary, never
  * while the page or an entry is on screen. Built on first use, on the main thread.
  */
 internal class CampaignPages(
     private val appContext: Context,
-    private val campaigns: CampaignRepository,
+    private val campaigns: CampaignSpots,
     private val factory: CampaignPageFactory = CampaignWebViewPage,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -60,7 +60,7 @@ internal class CampaignPages(
                 override fun onStop(owner: LifecycleOwner) = preloader.onAppBackground()
             },
         )
-        scope.launch { campaigns.activeCampaign.collect(preloader::onActiveCampaign) }
+        scope.launch { campaigns.lineup.collect { preloader.onActiveCampaigns(campaigns.active()) } }
     }
 
     /** The session a campaign route opens with: the preloaded page for [campaign], or a new one. */

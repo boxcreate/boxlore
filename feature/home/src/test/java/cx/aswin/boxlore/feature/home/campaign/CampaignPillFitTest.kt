@@ -59,6 +59,21 @@ class CampaignPillFitTest {
         assertEquals("no title: drawn as art", PillLook.ART, CampaignPillFit.layout(380f, art(CampaignPillLayout.ART_TEXT)).look)
     }
 
+    @Test fun `several pills share the slot without costing any of them the look it has alone`() {
+        fun row(width: Float, tablet: Boolean = false, vararg contents: PillContent = arrayOf(art(), art())) = CampaignPillFit.row(width, contents.toList(), tablet)
+        assertEquals("a 412dp phone: the next one peeks", PillRowFit(PillRowLook.SWIPED, 344f), row(380f))
+        // A 360dp phone: 292dp would leave no room for the words, so no peek.
+        assertEquals(PillRowFit(PillRowLook.SWIPED, 328f), row(328f))
+        assertEquals("a tablet's column beside the player", PillRowFit(PillRowLook.SIDE_BY_SIDE, 335f), row(678f, tablet = true))
+        assertEquals(PillRowFit(PillRowLook.STACKED, 552f), row(552f, tablet = true))
+        assertEquals("8:1 art only fits the full column", PillRowFit(PillRowLook.STACKED, 678f), row(678f, tablet = true, art(aspect = 8.0), art()))
+        for (width in listOf(288f, 328f, 380f, 552f, 678f, 840f)) {
+            val contents = listOf(art(), art(aspect = 8.0, thumbnail = true, title = true))
+            val fit = CampaignPillFit.row(width, contents, tablet = width > 500f)
+            contents.forEach { assertEquals("$width", CampaignPillFit.layout(width, it).look, CampaignPillFit.layout(fit.width, it).look) }
+        }
+    }
+
     @Test fun `COMPACT puts a 56dp thumbnail 8dp in and the words up to the × lane`() {
         val geometry = CampaignPillFit.layout(380f, PillContent(CampaignPillLayout.COMPACT, 1.0, 0.0, 1.0, hasTitle = true, hasThumbnail = true))
         assertEquals(PillLook.COMPACT, geometry.look)

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -68,25 +71,28 @@ object PillTags {
     const val ANIMATION = "home_campaign_pill_animation"
     const val THUMBNAIL = "home_campaign_pill_thumbnail"
     const val TITLE = "home_campaign_pill_title"
+    const val ROW = "home_campaign_pill_row"
 }
 
 /**
- * Home's pill slot: [pill] [top] below what is above it (negative to draw into that element's own
- * empty room under it), growing in when it appears at a boundary and shrinking away after its ×. A
- * pill already there when the slot is first drawn (coming back to Home, a resize, a fold) just shows,
- * with no entrance.
+ * Home's pill slot: [pills] ([HomePillRow]) [top] below what is above them (negative to draw into that
+ * element's own empty room under it), growing in when they appear at a boundary and shrinking away after
+ * the last ×. Pills already there when the slot is first drawn (coming back to Home, a resize, a fold)
+ * just show, with no entrance, and the row keeps its place through a resize or fold.
  */
 @Composable
-internal fun HomePillSlot(pill: HomePill?, modifier: Modifier = Modifier, top: Dp = PillGap) {
-    var last by remember { mutableStateOf(pill) }
-    if (pill != null) last = pill
+internal fun HomePillSlot(pills: List<HomePill>, modifier: Modifier = Modifier, top: Dp = PillGap) {
+    var last by remember { mutableStateOf(pills) }
+    if (pills.isNotEmpty()) last = pills
+    var pages by remember { mutableIntStateOf(last.size) }
+    val row = rememberPagerState { pages }
     AnimatedVisibility(
-        visible = pill != null,
+        visible = pills.isNotEmpty(),
         modifier = modifier.then(if (top < 0.dp) Modifier.pullUp(-top) else Modifier),
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(ExpressiveMotion.FormalSpring),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(ExpressiveMotion.FormalSpring),
     ) {
-        last?.let { CampaignPill(it, Modifier.padding(top = top.coerceAtLeast(0.dp))) }
+        if (last.isNotEmpty()) Box(Modifier.padding(top = top.coerceAtLeast(0.dp))) { HomePillRow(last, row, onPages = { pages = it }) }
     }
 }
 
@@ -101,28 +107,25 @@ private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints
  * The Home pill: a 72dp bar with fully round ends that opens the campaign's page, in the payload's
  * layout fitted to the slot ([CampaignPillFit]), with its × at the end. ART and ART_TEXT sit on the
  * campaign's edge colour, with a 1dp outline where that colour is close to the page's; COMPACT uses
- * the theme's surfaces. Its animation plays once per campaign version in this run, while it is on
- * screen with Home resumed and motion is allowed, then rests on its still. A window where the art
- * can't fit and there is no compact fallback shows no pill.
+ * the theme's surfaces. Its animation plays once per campaign version in this run (an endless one, as
+ * long as it is there), while it is on screen, [inFront] of its row, with Home resumed and motion
+ * allowed, then rests on its still. A window where the art can't fit and there is no compact fallback
+ * shows no pill.
  */
 @Composable
-internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
+internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier, inFront: () -> Boolean = { true }) {
     val model = pill.pill
-    val content = remember(model, pill.art) {
-        PillContent(model.layout, model.aspectRatio, model.safeStart, model.safeEnd, hasTitle = !model.title.isNullOrBlank(), hasThumbnail = pill.art.thumbnail != null)
-    }
+    val content = remember(model, pill.art) { pill.content() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val geometry = remember(maxWidth, content) { CampaignPillFit.layout(maxWidth.value, content) }
         if (geometry.look == PillLook.NONE) return@BoxWithConstraints
         var onScreen by remember { mutableStateOf(false) }
-        ReportPillShown(pill) { onScreen }
-        val cue = remember(pill) { PromoMotionCue(pill.plays, onScreen = { onScreen }, settled = { true }) }
+        val front by rememberUpdatedState(inFront)
+        ReportPillShown(pill) { onScreen && front() }
+        val cue = remember(pill) { PromoMotionCue(pill.plays, onScreen = { onScreen && front() }, settled = { true }) }
         val dark = LocalEffectiveDarkTheme.current
         val compact = geometry.look == PillLook.COMPACT
-        val edge = PillContrast.edgeColor(model.edgeColor, model.edgeColorDark, dark, hasDarkArt = pill.art.art?.dark != null)?.takeUnless { compact }
-        val background = edge?.let { Color(it or OPAQUE) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
-        val page = MaterialTheme.colorScheme.background.toArgb() and RGB
-        val stroke = edge != null && PillContrast.needsEdgeStroke(edge, page)
+        val colors = pillColors(pill, compact, dark)
         val open = stringResource(R.string.home_campaign_open)
         Box(
             Modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(min = PillHeight) else Modifier.height(PillHeight))
@@ -131,8 +134,8 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
         ) {
             // COMPACT's words set its height, so large text grows the pill; ART and ART_TEXT stay 72dp.
             Box(
-                Modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier.matchParentSize()).clip(PillShape).background(background)
-                    .then(if (stroke) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, PillShape) else Modifier)
+                Modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier.matchParentSize()).clip(PillShape).background(colors.background)
+                    .then(if (colors.outlined) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, PillShape) else Modifier)
                     .clearAndSetSemantics {
                         role = Role.Button
                         contentDescription = model.label
@@ -147,7 +150,7 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
                 key(geometry) {
                     when (geometry.look) {
                         PillLook.ART -> PillArt(pill, geometry, cue, dark)
-                        PillLook.ART_TEXT -> PillArtText(pill, geometry, cue, dark, edge ?: 0)
+                        PillLook.ART_TEXT -> PillArtText(pill, geometry, cue, dark, colors.edge ?: 0)
                         else -> PillCompact(pill, cue, dark)
                     }
                 }
@@ -155,13 +158,35 @@ internal fun CampaignPill(pill: HomePill, modifier: Modifier = Modifier) {
             // The art's pixels never mirror, so ART and ART_TEXT keep the × on the art's right in right-to-left
             // too, clear of the words drawn in it; COMPACT mirrors as a whole.
             val closePlace = if (compact) Modifier.align(Alignment.CenterEnd).padding(end = CloseEndPadding) else Modifier.align(AbsoluteAlignment.CenterRight).absolutePadding(right = CloseEndPadding)
-            CampaignCloseButton(
+            CampaignPillCloseButton(
                 label = stringResource(R.string.home_campaign_close_hide, model.label),
+                tint = colors.close,
                 onClick = pill.onClose,
                 modifier = closePlace.testTag(CampaignCloseTags.PILL),
             )
         }
     }
+}
+
+/** What [CampaignPillFit] needs to know about this pill. */
+internal fun HomePill.content() =
+    PillContent(pill.layout, pill.aspectRatio, pill.safeStart, pill.safeEnd, hasTitle = !pill.title.isNullOrBlank(), hasThumbnail = art.thumbnail != null)
+
+/** What a pill is drawn on: its art's [edge] colour (null for COMPACT, which uses the theme's), and the × that reads on it. */
+private class PillColors(val edge: Int?, val background: Color, val close: Color, val outlined: Boolean)
+
+@Composable
+private fun pillColors(pill: HomePill, compact: Boolean, dark: Boolean): PillColors {
+    val scheme = MaterialTheme.colorScheme
+    val model = pill.pill
+    val edge = PillContrast.edgeColor(model.edgeColor, model.edgeColorDark, dark, hasDarkArt = pill.art.art?.dark != null)?.takeUnless { compact }
+        ?: return PillColors(null, scheme.surfaceContainerHigh, scheme.onSurface, outlined = false)
+    return PillColors(
+        edge,
+        background = Color(edge or OPAQUE),
+        close = Color(PillContrast.textColor(edge, model.textColor) or OPAQUE),
+        outlined = PillContrast.needsEdgeStroke(edge, scheme.background.toArgb() and RGB),
+    )
 }
 
 /** ART: the art fitted around its words' safe area, on the edge colour. */
@@ -277,5 +302,5 @@ private val ThumbnailInset = 8.dp
 private val ThumbnailSize = 56.dp
 private val ThumbnailGap = 12.dp
 
-/** The × target's end sits this far in, so its 32dp circle is centred 36dp from the pill's end. */
+/** The × target's end sits this far in, so its mark is centred 36dp from the pill's end. */
 private val CloseEndPadding = (CampaignPillFit.CLOSE_CENTRE - CloseTarget.value / 2).dp

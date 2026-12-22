@@ -28,9 +28,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -39,11 +43,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.airbnb.lottie.LottieCompositionFactory
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLineup
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPillLayout
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresentation
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
+import cx.aswin.boxlore.core.catalog.campaign.ShownCampaign
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -97,7 +103,10 @@ class HomeCampaignPillTest {
     private var opened = 0
     private var shown = 0
     private var closed = 0
+    private val shownKeys = mutableListOf<String>()
+    private val slotWidth = mutableStateOf(Dp.Unspecified)
     private val covered = mutableStateOf(false)
+    private val row = mutableStateOf(emptyList<HomePill>())
     private val fontScale = mutableStateOf(1f)
     private val direction = mutableStateOf(LayoutDirection.Ltr)
     private val lifecycleOwner = object : LifecycleOwner {
@@ -239,6 +248,72 @@ class HomeCampaignPillTest {
         assertFalse("its frames are let go", webp.available)
     }
 
+    @Test fun `an endless pill keeps playing after a window change, a cover and a pause, and never rests while it is on screen`() {
+        val plays = HeroPromoPlays(endless = true)
+        val drawable = FakeAnimatedDrawable(500, 100)
+        val webp = CampaignWebpMotion(drawable, loopMs = 1_000, endless = true)
+        renderPill(mutableStateOf(pill(plays = plays, webp = webp)))
+        composeRule.mainClock.autoAdvance = false
+        fun apply(change: () -> Unit) {
+            change()
+            repeat(2) {
+                Snapshot.sendApplyNotifications()
+                frames(5)
+            }
+        }
+        apply {}
+        for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PIXEL_FOLD, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)) {
+            apply { window.value = layout }
+            assertTrue("${layout.widthDp}dp: it plays", drawable.isRunning && exists(PillTags.ANIMATION))
+        }
+        apply { covered.value = true }
+        assertFalse("under the expanded player it stops", drawable.isRunning)
+        apply { covered.value = false }
+        assertTrue("and plays again", drawable.isRunning)
+        assertFalse(plays.played)
+        assertTrue("its frames are kept", webp.available)
+    }
+
+    @Test fun `several pills share one swiping row on phones, sit side by side or stacked on tablets, and keep their place through a fold`() {
+        fun named(name: String) = pill().let { HomePill(name, it.pill, it.art, HeroPromoPlays(), onOpen = { opened++ }, onShown = { shownKeys += name }, onClose = { closed++ }) }
+        row.value = listOf(named("first"), named("second"))
+        renderPill(mutableStateOf(null))
+        fun tops() = composeRule.onAllNodesWithTag(PillTags.PILL).fetchSemanticsNodes().map { it.positionInRoot.y }
+        settle()
+        assertEquals("one row, the next one peeking", 2, tops().size)
+        assertEquals("no taller than one pill", 1, tops().distinct().size)
+        assertEquals("a peek is not a showing", listOf("first"), shownKeys)
+        composeRule.onNodeWithTag(PillTags.ROW).performTouchInput { swipeLeft() }
+        settle()
+        assertEquals(listOf("first", "second"), shownKeys)
+
+        window.value = BoxloreTestWindows.TABLET
+        settle()
+        assertFalse("a tablet has room for both", exists(PillTags.ROW))
+        assertEquals(1, tops().distinct().size)
+        slotWidth.value = 420.dp
+        settle()
+        assertFalse(exists(PillTags.ROW))
+        assertEquals("a tablet's narrow column stacks them", 2, tops().distinct().size)
+        slotWidth.value = Dp.Unspecified
+        window.value = BoxloreTestWindows.PHONE
+        settle()
+        val resting = composeRule.onAllNodesWithTag(PillTags.PILL).fetchSemanticsNodes().maxBy { it.boundsInRoot.width }
+        assertTrue("folded again, the row is still on the second pill", resting.positionInRoot.x > 0f && composeRule.onAllNodesWithTag(PillTags.PILL).fetchSemanticsNodes().any { it.positionInRoot.x < 0f })
+
+        // A 360dp phone: beside a full peek this art would be too small to draw, so each takes the whole slot.
+        slotWidth.value = 328.dp
+        settle()
+        assertTrue(exists(PillTags.ROW))
+        assertTrue("sharing the row never hides a pill", tops().isNotEmpty() && exists(PillTags.ART))
+        slotWidth.value = Dp.Unspecified
+
+        row.value = row.value.drop(1)
+        settle()
+        assertFalse("one left fills the slot", exists(PillTags.ROW))
+        assertEquals(1, tops().size)
+    }
+
     @Test fun `with animations off the pill only ever shows its still`() {
         Settings.Global.putFloat(ApplicationProvider.getApplicationContext<Context>().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         try {
@@ -297,25 +372,24 @@ class HomeCampaignPillTest {
 
     @Test fun `a × applies at once with Undo, and the snackbar says where it went`() {
         val campaigns = FakeHomeCampaigns()
-        campaigns.presence.value = CampaignPresence(KEY, CampaignHeroOutcome.FIRST, pill = true, heroOnClose = CampaignHeroOutcome.END)
         val snackbar = SnackbarHostState()
         val campaign = campaign()
+        campaigns.lineup.value = CampaignLineup(7, strips = listOf(ShownCampaign(campaign, CampaignPresence(KEY, CampaignHeroOutcome.FIRST, pill = true), 7)))
         var actions: HomeCampaignActions? = null
         composeRule.setContent {
             BoxLoreTheme(dynamicColor = false) {
                 Column {
-                    actions = rememberHomeCampaignActions(campaign, campaigns, 7, { _, _ -> }, {}, snackbar)
+                    actions = rememberHomeCampaignActions(campaigns, { _, _ -> }, { _, _ -> }, snackbar)(ShownCampaign(campaign, CampaignPresence(KEY, CampaignHeroOutcome.FIRST, pill = true), 7))
                     SnackbarHost(snackbar)
                 }
             }
         }
         composeRule.runOnIdle { actions!!.onClose(CampaignSurface.HERO) }
         waitForText("Moved to the end")
-        assertEquals(CampaignHeroOutcome.END, campaigns.presence.value?.hero)
         // The pill's × while the hero's snackbar shows: its own snackbar waits behind it.
         composeRule.runOnIdle { actions!!.onClose(CampaignSurface.PILL) }
         // The × runs off the main thread, so idle Compose alone doesn't mean it has applied.
-        composeRule.waitUntil(TIMEOUT_MS) { campaigns.presence.value?.pill == false }
+        composeRule.waitUntil(TIMEOUT_MS) { campaigns.lineup.value.strips.isEmpty() }
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitUntil(TIMEOUT_MS) { campaigns.undos.isNotEmpty() }
         assertEquals("the first snackbar's Undo reverses its own ×", listOf(CampaignSurface.HERO), campaigns.undos)
@@ -423,7 +497,7 @@ class HomeCampaignPillTest {
                 LocalLayoutDirection provides direction.value,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
-                    Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) { HomePillSlot(pill.value) }
+                    Box(Modifier.size(slotWidth.value.takeOrElse { layout.widthDp.dp }, layout.heightDp.dp)) { HomePillSlot(row.value.ifEmpty { listOfNotNull(pill.value) }) }
                 }
             }
         }
@@ -438,7 +512,7 @@ class HomeCampaignPillTest {
                 LocalBoxloreWindowLayout provides layout,
                 LocalHomeSectionsUiState provides sections,
                 LocalHeroCardStyle provides HeroCardStyle.COVER,
-                LocalHomePill provides remember { pill },
+                LocalHomePills provides remember { listOf(pill) },
             ) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.size(layout.widthDp.dp, layout.heightDp.dp)) {

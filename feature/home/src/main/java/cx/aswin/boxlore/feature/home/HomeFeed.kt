@@ -34,7 +34,7 @@ import cx.aswin.boxlore.core.designsystem.theme.ShimmerScope
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.model.ServerCardPlace
-import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePills
 import cx.aswin.boxlore.feature.home.components.HeroCarousel
 import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.HomeFeedSpacing
@@ -139,8 +139,8 @@ internal fun PodcastFeed(
     val revealStage = rememberHomeRevealStage(viewportReady = !loadingState.isLoading)
     // The campaign slide, while a campaign with a hero entry is showing; it alone is enough for a hero.
     val promo = LocalHeroPromo.current
-    // The campaign pill, under Your shows (or on its own where Your shows would be).
-    val pill = LocalHomePill.current
+    // The campaign pills, under Your shows (or on their own where Your shows would be).
+    val pills = LocalHomePills.current
     val derivedState = rememberPodcastFeedDerivedState(
         content,
         feedState,
@@ -204,7 +204,7 @@ internal fun PodcastFeed(
             if (marqueeTopInset != null) serverCardsItem(ServerCardPlace.HOME_TOP, topCards)
             if (tablet && feedState.briefing != null) {
                 val showLibrary = shouldShowYourShows(content, feedState, loadingState)
-                if (!showLibrary) campaignPillItem(pill, derivedState)
+                if (!showLibrary) campaignPillItem(pills, derivedState)
                 // Keyed like the section it leads with on phones, so the grid keeps its place across the tablet size.
                 item(span = StaggeredGridItemSpan.FullLine, key = if (showLibrary) "your_shows" else "briefing", contentType = "tablet_leading_sections") {
                     TabletHomeLeadingSections(
@@ -215,7 +215,7 @@ internal fun PodcastFeed(
                 }
                 serverCardsItem(ServerCardPlace.HOME_AFTER_SHOWS, afterShowsCards)
             } else {
-                yourShowsItem(content, feedState, loadingState, playback, callbacks, derivedState, pill)
+                yourShowsItem(content, feedState, loadingState, playback, callbacks, derivedState, pills)
                 serverCardsItem(ServerCardPlace.HOME_AFTER_SHOWS, afterShowsCards)
                 dailyBriefingItem(feedState, playback, callbacks, context)
             }

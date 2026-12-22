@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
  * start it holds its first frame. A pause after it started stops it on its frame, and the next start
  * plays it again from its first frame (an animated drawable can't resume mid-loop). When its last loop
  * ends, or it leaves composition after starting, the [onEnd] it started with runs and the drawable is
- * released, so the still is drawn; one that never started stays for the next time it is drawn.
+ * released, so the still is drawn; one that never started, or an endless one, stays for the next time
+ * it is drawn.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -53,6 +54,7 @@ internal fun CampaignWebpAnimation(
     val currentStarted by rememberUpdatedState(onStarted)
     DisposableEffect(play) {
         fun finish() {
+            if (webp.endless) return
             play.end()
             webp.release()
         }

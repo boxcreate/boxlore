@@ -13,7 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
 
 /**
  * The authoring rules a campaign animation keeps to, read from its Lottie JSON when the campaign arms:
- * a loop of 5 s or less at 60 fps or less, a canvas within the size limit, and only what every phone
+ * a loop of 20 s or less at 60 fps or less, a canvas within the size limit, and only what every phone
  * draws the same way, so no expressions, effects or layer styles, text, 3D layers or cameras, and no
  * merge paths or precomps. Pictures are allowed only where a check says so (the hero's and the pill
  * art's), and only embedded in the file ([embeddedPictures]). A file that breaks a rule draws its
@@ -25,7 +25,7 @@ object CampaignLottieRules {
 
     /** A pill animation's canvas, at most this long on either side. */
     const val MAX_PILL_CANVAS_PX = 2048
-    const val MAX_LOOP_MS = 5_000.0
+    const val MAX_LOOP_MS = 20_000.0
     const val MAX_FRAME_RATE = 60.0
 
     /** The longest side a picture in an animation may declare. */

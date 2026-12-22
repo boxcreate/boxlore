@@ -28,6 +28,7 @@ Announcement title:
 ## Improved
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.
+- The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.

@@ -17,6 +17,8 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignProbe
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
@@ -83,7 +85,7 @@ class CampaignStartupTest {
                 "art":{"still":{"url":"https://boxlore.in/c/ipl-2027/pill.webp","sha256":"$artSha","bytes":${art.size}},"aspectRatio":5.0}},""",
             )
 
-    private fun TestScope.startup(): Pair<CampaignStartup, CampaignRepository> {
+    private fun TestScope.startup(): Triple<CampaignStartup, CampaignRepository, CampaignSpots> {
         val files = CampaignAssetStore(File(dir, "assets"))
         val repository =
             CampaignRepository(
@@ -110,7 +112,8 @@ class CampaignStartupTest {
                 },
             )
         val dispatcher = StandardTestDispatcher(testScheduler)
-        return CampaignStartup({ repository }, backgroundScope, 40, { gate.await() }, dispatcher) to repository
+        val spots = CampaignSpots(mapOf(CampaignSpot.ALL to repository))
+        return Triple(CampaignStartup({ spots }, backgroundScope, 40, { gate.await() }, dispatcher), repository, spots)
     }
 
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -122,11 +125,11 @@ class CampaignStartupTest {
 
     @Test
     fun aFlagReadArmsTheCampaignOnlyAfterTheStartupGateAndShowsItFromTheNextBoundary() = runTest {
-        val (startup, repository) = startup()
+        val (startup, repository, spots) = startup()
         startup.start(LifecycleRegistry.createUnsafe(owner))
         startup.onActivityCreated(restoredState = false)
 
-        startup.onFlagsLoaded(flag = "ipl_2027_in", payload = payload)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = "ipl_2027_in", payload = payload)
         runCurrent()
         assertEquals(CampaignStatus.PENDING, repository.snapshot().records.single().status)
 
@@ -143,9 +146,9 @@ class CampaignStartupTest {
     @Test
     fun homeGetsTheActiveCampaignsHeroSlideAndCountsItShownOnce() = runTest {
         gate.complete(Unit)
-        val (startup, repository) = startup()
+        val (startup, repository, spots) = startup()
         startup.start(LifecycleRegistry.createUnsafe(owner))
-        startup.onFlagsLoaded(flag = true, payload = payload)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload)
         runCurrent()
         startup.onActivityCreated(restoredState = false)
         runCurrent()
@@ -157,22 +160,22 @@ class CampaignStartupTest {
         assertEquals("a payload without a position puts the slide first", CampaignHeroPosition.FIRST, slide?.position)
 
         val shown = mutableListOf<String>()
-        suspend fun reportHero() = reportCampaignShown(repository, CampaignEntry.HERO) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
+        suspend fun reportHero() = reportCampaignShown(spots, requireNotNull(spots.lineup.value.hero), CampaignEntry.HERO) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
         // The placement is the one Home showed it in, even when its × moves the hero before the IO work runs.
         val captured = mutableListOf<String?>()
-        markCampaignShown(repository, CampaignEntry.HERO, backgroundScope, StandardTestDispatcher(testScheduler)) { _, _, _, _, placement -> captured += placement }
+        markCampaignShown(spots, requireNotNull(spots.lineup.value.hero), CampaignEntry.HERO, backgroundScope, StandardTestDispatcher(testScheduler)) { _, _, _, _, placement -> captured += placement }
         val at = repository.boundaries.value.number
-        assertEquals(CampaignHeroOutcome.HIDE, repository.close(CampaignSurface.HERO, requireNotNull(repository.activeCampaign.value).key, at)?.outcome)
+        assertEquals(CampaignHeroOutcome.HIDE, spots.close(CampaignSurface.HERO, requireNotNull(repository.activeCampaign.value).key, at)?.outcome)
         assertTrue("the work hasn't run yet", captured.isEmpty())
         runCurrent()
         assertEquals("where Home showed it, not where the × moved it", listOf<String?>("first"), captured)
-        assertNotNull(repository.undoClose(CampaignSurface.HERO))
+        assertNotNull(spots.undoClose(CampaignSurface.HERO, requireNotNull(repository.activeCampaign.value).key))
         repeat(2) { reportHero() }
         assertEquals("marked once, by the report above", emptyList<String>(), shown)
 
         // The page opened, so the next boundary moves the hero to the end; a new rev keeps it there.
         repository.markOpened(requireNotNull(repository.activeCampaign.value).key)
-        startup.onFlagsLoaded(flag = true, payload = payload.replace("\"rev\":1", "\"rev\":2"))
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload.replace("\"rev\":1", "\"rev\":2"))
         runCurrent()
         startup.onActivityCreated(restoredState = false)
         runCurrent()
@@ -183,12 +186,12 @@ class CampaignStartupTest {
     @Test
     fun thePillsShownSaysWhetherTheSpecListsItOrTheHeroTurnedIntoIt() = runTest {
         gate.complete(Unit)
-        val (startup, repository) = startup()
+        val (startup, repository, spots) = startup()
         startup.start(LifecycleRegistry.createUnsafe(owner))
         val shown = mutableListOf<String>()
-        suspend fun reportPill() = reportCampaignShown(repository, CampaignEntry.PILL) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
+        suspend fun reportPill() = reportCampaignShown(spots, spots.lineup.value.strips.single(), CampaignEntry.PILL) { id, rev, entry, surface, placement -> shown += "$id|$rev|$entry|$surface|$placement" }
         suspend fun boundaryWith(payload: String) {
-            startup.onFlagsLoaded(flag = true, payload = payload)
+            startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload)
             runCurrent()
             startup.onActivityCreated(restoredState = false)
             runCurrent()
@@ -209,15 +212,15 @@ class CampaignStartupTest {
     @Test
     fun homesSessionCountAndCloseReachTheRepositoryAndAnalyticsOnce() = runTest {
         gate.complete(Unit)
-        val (startup, repository) = startup()
+        val (startup, repository, spots) = startup()
         startup.start(LifecycleRegistry.createUnsafe(owner))
-        startup.onFlagsLoaded(flag = true, payload = payload)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload)
         runCurrent()
         startup.onActivityCreated(restoredState = false)
         runCurrent()
         val events = mutableListOf<String>()
         val home = AppHomeCampaigns(
-            { repository },
+            { spots },
             onHidden = { id, rev, surface, outcome -> events += "hidden|$id|$rev|$surface|$outcome" },
             onCapped = { id, rev -> events += "capped|$id|$rev" },
             onUnhidden = { id, rev, surface -> events += "unhidden|$id|$rev|$surface" },
@@ -226,20 +229,20 @@ class CampaignStartupTest {
         val at = repository.boundaries.value.number
 
         repeat(2) { home.noteHeroSeen(shown.key, at) }
-        assertEquals("the hero stays until the next boundary", CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        assertEquals("the hero stays until the next boundary", CampaignHeroOutcome.FIRST, home.lineup.value.hero?.presence?.hero)
         assertEquals(CampaignHeroOutcome.HIDE, home.close(CampaignSurface.HERO, shown.key, at))
-        assertEquals("the × applies at once", CampaignHeroOutcome.HIDE, home.presence.value?.hero)
-        assertFalse("the pill had no ×", home.undoClose(CampaignSurface.PILL))
-        assertTrue(home.undoClose(CampaignSurface.HERO))
-        assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        assertEquals("the × applies at once", CampaignHeroOutcome.HIDE, home.lineup.value.hero?.presence?.hero)
+        assertFalse("the pill had no ×", home.undoClose(CampaignSurface.PILL, shown.key))
+        assertTrue(home.undoClose(CampaignSurface.HERO, shown.key))
+        assertEquals(CampaignHeroOutcome.FIRST, home.lineup.value.hero?.presence?.hero)
         assertNull("no pill to close", home.close(CampaignSurface.PILL, shown.key, at))
-        assertFalse("one Undo per ×", home.undoClose(CampaignSurface.HERO))
+        assertFalse("one Undo per ×", home.undoClose(CampaignSurface.HERO, shown.key))
         assertEquals(listOf("capped|ipl-2027|1", "hidden|ipl-2027|1|hero|hide", "unhidden|ipl-2027|1|hero"), events)
 
         // A boundary brings another campaign while a count, a × and a page open from the first one wait
         // for the repository: none of them acts on the new campaign, and the open marks the first.
         val held = CompletableDeferred<Unit>().also { download = it }
-        startup.onFlagsLoaded(flag = true, payload = payload.replace("ipl-2027", "wpl-2027").replace(artSha, sha(otherArt)))
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload.replace("ipl-2027", "wpl-2027").replace(artSha, sha(otherArt)))
         runCurrent()
         startup.onActivityCreated(restoredState = false)
         runCurrent()
@@ -248,11 +251,11 @@ class CampaignStartupTest {
         openCampaign(
             shown,
             CampaignEntry.LOGO,
-            presence = { repository.presence.value },
+            presence = { spots.presenceOf(shown.key) },
             hasWebView = { true },
             openBrowser = { false },
             navigate = {},
-            markOpened = { key -> backgroundScope.launch { repository.markOpened(key) } },
+            markOpened = { key -> backgroundScope.launch { spots.markOpened(key) } },
         )
         runCurrent()
         held.complete(Unit)
@@ -260,7 +263,7 @@ class CampaignStartupTest {
         val next = requireNotNull(repository.activeCampaign.value)
         assertEquals("wpl-2027", next.key.id)
         assertEquals("nothing counted or closed for the new campaign", 3, events.size)
-        assertEquals(CampaignHeroOutcome.FIRST, home.presence.value?.hero)
+        assertEquals(CampaignHeroOutcome.FIRST, home.lineup.value.hero?.presence?.hero)
         val listeners = repository.snapshot().listeners
         assertTrue("the open marks the campaign whose page opened", listeners.getValue("ipl-2027").opened)
         assertFalse(listeners["wpl-2027"]?.opened == true)
@@ -323,10 +326,10 @@ class CampaignStartupTest {
     @Test
     fun aLongTimeAwayIsABoundaryAndAnUnknownReadChangesNothing() = runTest {
         gate.complete(Unit)
-        val (startup, repository) = startup()
+        val (startup, repository, spots) = startup()
         startup.start(LifecycleRegistry.createUnsafe(owner))
-        startup.onFlagsLoaded(flag = true, payload = payload)
-        startup.onFlagsLoaded(flag = null, payload = null)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = true, payload = payload)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = null, payload = null)
         runCurrent()
 
         startup.onStop(owner)
@@ -336,7 +339,7 @@ class CampaignStartupTest {
         runCurrent()
         assertNotNull(repository.activeCampaign.value)
 
-        startup.onFlagsLoaded(flag = false, payload = payload)
+        startup.onFlagsLoaded(CampaignSpot.ALL, flag = false, payload = payload)
         startup.onStop(owner)
         runCurrent()
         now += TimeUnit.MINUTES.toMillis(30)

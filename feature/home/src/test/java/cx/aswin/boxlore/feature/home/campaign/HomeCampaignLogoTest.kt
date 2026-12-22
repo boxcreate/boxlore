@@ -35,6 +35,7 @@ import com.airbnb.lottie.LottieCompositionFactory
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -351,6 +352,31 @@ class HomeCampaignLogoTest {
         composeRule.waitForIdle()
         assertTrue("motion off: the still", exists(CAMPAIGN_LOGO_STILL_TAG))
         assertEquals("and nothing starts", 0, drawables.last().starts)
+    }
+
+    /** An endless logo starts over each time Home is back in front, and only a new boundary's art replaces it. */
+    @Test
+    fun `an endless logo plays whenever Home is in front and never rests on its still`() {
+        val drawable = FakeAnimatedDrawable()
+        source.present(campaign(loops = CampaignLoops.FOREVER))
+        val presenter = HomeCampaignLogoPresenter(
+            scope = scope,
+            firstSnapshot = { yield() },
+            decoder = { _ -> CampaignLogoArt(still, null, null, null, webp = CampaignWebpMotion(drawable, loopMs = 1_000, endless = true)) },
+            decodeDispatcher = Dispatchers.Unconfined,
+            onFirstShown = {},
+        ).also { it.start(source) }
+        renderHome(presenter)
+        for (layout in listOf(BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE)) {
+            covered.value = true
+            composeRule.waitForIdle()
+            assertFalse("covered: it stops", drawable.isRunning)
+            window.value = layout
+            covered.value = false
+            composeRule.waitForIdle()
+            assertTrue("${layout.widthDp}dp: it plays", drawable.isRunning && exists(CAMPAIGN_LOGO_ANIMATION_TAG))
+        }
+        assertFalse(presenter.logo.value!!.played)
     }
 
     /**
