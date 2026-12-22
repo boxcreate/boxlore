@@ -27,3 +27,4 @@ Announcement title:
 ## Improved
 
 ## Fixed
+- When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
