@@ -6,17 +6,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +18,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.catalog.sync.CloudSyncUiStatus
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.component.PageMove
+import cx.aswin.boxlore.core.designsystem.component.SlidingPages
 import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.model.text.resolve
 import cx.aswin.boxlore.core.prefs.DiscoverySection
@@ -291,7 +281,9 @@ fun SettingsScreen(
         }
     }
 
-    BackHandler(enabled = destination != ProfileSettingsDestination.Hub) {
+    // Onboarding's Back also finishes onboarding, so Settings handles all of it there. Otherwise a page that
+    // leaves Settings leaves Back to the app, which previews it like any other page.
+    BackHandler(enabled = config.isOnboarding && destination != ProfileSettingsDestination.Hub) {
         returnToHub()
     }
 
@@ -340,12 +332,9 @@ fun SettingsScreen(
     )
 
     AdaptiveSettingsLayout(destination, config, actions.onNavigate) { displayedDestination ->
-        // The split already shows the category list; root Back exits instead of showing it again. Nested pages still return to their parent.
-        BackHandler(enabled = LocalSettingsSplitPane.current && previousDestination == null && destination.parent == null && destination != ProfileSettingsDestination.Hub) {
-            config.onBack()
-        }
-        SettingsAnimatedPages(
+        SettingsPages(
             destination = displayedDestination,
+            backTo = settingsBackPreview(config.isOnboarding, previousDestination, initialPage, destination, split = LocalSettingsSplitPane.current),
             config = config,
             repositories = repositories,
             contentBundle = contentBundle,
@@ -401,18 +390,21 @@ internal data class SettingsPagesActions(
 )
 
 @Composable
-private fun SettingsAnimatedPages(
+private fun SettingsPages(
     destination: ProfileSettingsDestination,
+    backTo: ProfileSettingsDestination?,
     config: SettingsScreenConfig,
     repositories: SettingsRepositories,
     contentBundle: SettingsPagesContentBundle,
     uiData: SettingsPagesUiData,
     actions: SettingsPagesActions,
 ) {
-    AnimatedContent(
-        targetState = destination,
-        transitionSpec = { settingsDestinationTransitionSpec() },
-        label = "settings_destination",
+    SlidingPages(
+        page = destination,
+        backTo = backTo,
+        onBack = actions.onReturnToHub,
+        move = { from, to -> if (settingsDestinationMovesForward(from, to)) PageMove.OPEN else PageMove.BACK },
+        key = { it.name },
     ) { currentDestination ->
         val syncStatus by (
             repositories.syncStatusFlow?.collectAsStateWithLifecycle()
@@ -664,26 +656,6 @@ private fun SettingsDialogs(
             onConfirm = onConfirmResetDialog,
         )
     }
-}
-
-private fun AnimatedContentTransitionScope<ProfileSettingsDestination>.settingsDestinationTransitionSpec(): ContentTransform {
-    val enterFromRight = settingsDestinationMovesForward(initialState, targetState)
-    val motionSpec =
-        spring<IntOffset>(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow,
-        )
-    val enter =
-        slideInHorizontally(
-            animationSpec = motionSpec,
-            initialOffsetX = { width -> if (enterFromRight) width / 3 else -width / 3 },
-        ) + fadeIn()
-    val exit =
-        slideOutHorizontally(
-            animationSpec = motionSpec,
-            targetOffsetX = { width -> if (enterFromRight) -width / 4 else width / 4 },
-        ) + fadeOut()
-    return (enter togetherWith exit).using(SizeTransform(clip = false))
 }
 
 /** Builds the no-arg "open picker" triggers [LibrarySettingsPage] shows, with analytics tracking. */

@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import android.app.Application
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -11,8 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -139,6 +142,45 @@ class PlayerSheetScaffoldTest {
     }
 
     @Test
+    fun `a back swipe moves the player while an opening or let-go spring is still settling`() {
+        // Reported: the player barely answered a back swipe, and sometimes not at all.
+        render()
+        compose.onNodeWithText(episode.title).performClick()
+        compose.waitForIdle()
+        val open = collapseButtonTop()
+        back()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(episode.title).performClick()
+        compose.mainClock.advanceTimeBy(NEARLY_OPEN_MS)
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        listOf("just after opening", "just after a swipe was let go").forEach { moment ->
+            swipeBackTo(0.5f)
+            val pulled = collapseButtonTop()
+            assertTrue("$moment the player follows the finger: $open -> $pulled", pulled - open > 40f)
+            compose.mainClock.advanceTimeBy(NEARLY_OPEN_MS)
+            assertEquals("$moment the player stays under a still finger", pulled, collapseButtonTop(), 2f)
+            compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+            compose.mainClock.advanceTimeBy(NEARLY_OPEN_MS)
+        }
+        swipeBackTo(0.5f)
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertFalse("letting go past the edge closes it", fullPlayerShown() || store.expanded)
+    }
+
+    private fun swipeBackTo(progress: Float) {
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread { dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread { dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun collapseButtonTop(): Float =
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.player_collapse)).getUnclippedBoundsInRoot().top.value
+
+    @Test
     fun `the host closing the full player collapses the sheet, as a link opening a page does`() {
         render()
         compose.onNodeWithText(episode.title).performClick()
@@ -260,5 +302,8 @@ class PlayerSheetScaffoldTest {
         val PORTRAIT = 914.dp
         val LANDSCAPE = 411.dp
         const val EXPANSION_UNDER_WAY_MS = 64L
+
+        /** Long enough for the sheet to look settled, while its spring still runs for about another half second. */
+        const val NEARLY_OPEN_MS = 480L
     }
 }

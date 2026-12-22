@@ -32,8 +32,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
@@ -60,9 +58,11 @@ import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
 import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.feature.player.v2.RetainedPlayerPresentation
 import cx.aswin.boxlore.navigation.LinkOrigin
+import cx.aswin.boxlore.navigation.PageNavHost
 import cx.aswin.boxlore.navigation.TabletContextRoot
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
 import cx.aswin.boxlore.navigation.openAppLink
+import cx.aswin.boxlore.navigation.page
 import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
 import cx.aswin.boxlore.navigation.tabletLinkTargets
 import cx.aswin.boxlore.ui.announcement.InAppAnnouncementDialog
@@ -710,8 +710,8 @@ class TabletAppShellTest {
                                 paneBounds = cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds.current
                                 primaryTopInset = cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset().value
                                 Box(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { Text("Status probe") }
-                                NavHost(primary, "home") {
-                                    composable("home") { entry ->
+                                PageNavHost(primary, "home") {
+                                    page("home") { entry ->
                                         var count by rememberSaveable { mutableIntStateOf(0) }
                                         homeEntry = entry
                                         homeCovered = LocalHomeCovered.current
@@ -733,21 +733,21 @@ class TabletAppShellTest {
                                             }
                                         }
                                     }
-                                    composable("settings?page={page}", arguments = listOf(navArgument("page") { defaultValue = "hub" })) { Text("Primary settings") }
-                                    composable("feedback") { Text("Primary feedback") }
-                                    composable("explore") { Text("Primary explore") }
-                                    composable("library") { Text("Primary library") }
-                                    composable(
+                                    page("settings?page={page}", arguments = listOf(navArgument("page") { defaultValue = "hub" })) { Text("Primary settings") }
+                                    page("feedback") { Text("Primary feedback") }
+                                    page("explore") { Text("Primary explore") }
+                                    page("library") { Text("Primary library") }
+                                    page(
                                         "library/subscriptions?tab={tab}",
                                         deepLinks = listOf(navDeepLink { uriPattern = "boxlore://library/subscriptions?tab={tab}" }),
                                     ) { Text("Primary subscriptions") }
-                                    composable("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Primary episode") }
+                                    page("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Primary episode") }
                                 }
                             },
                             details = {
-                                NavHost(navigation.detail, TabletContextRoot) {
-                                    composable(TabletContextRoot) {}
-                                    composable("podcast/{id}") { entry ->
+                                PageNavHost(navigation.detail, TabletContextRoot) {
+                                    page(TabletContextRoot) {}
+                                    page("podcast/{id}") { entry ->
                                         var count by rememberSaveable { mutableIntStateOf(0) }
                                         detailChromeReserved = LocalBoxloreBottomChromeReserved.current
                                         detailBottomPadding = cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding(false, 48.dp).value
@@ -762,7 +762,7 @@ class TabletAppShellTest {
                                             Box(Modifier.fillMaxSize().imePadding().testTag("ime_probe"))
                                         }
                                     }
-                                    composable("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Episode detail") }
+                                    page("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}" })) { Text("Episode detail") }
                                 }
                             },
                             player = { context -> Text(if (context) "Pane playback" else "Docked playback") },

@@ -68,6 +68,7 @@ import cx.aswin.boxlore.core.designsystem.component.LocalNavigationStyle
 import cx.aswin.boxlore.core.designsystem.component.adaptivePlayerOverlayOffset
 import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding
 import cx.aswin.boxlore.core.designsystem.component.navigationStyleUsesExternalSystemNavigationInset
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.designsystem.components.BoxloreAlertDialog
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSearchField
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
@@ -288,12 +289,14 @@ fun SubscriptionsScreen(
             newEpisodesBadgeCount(successState?.subscribedPodcasts.orEmpty(), successState?.dismissedEpisodeIds.orEmpty(), pendingPlayedEpisodeIds)
         }
         val hasSubscribedPodcasts = successState != null && successState.subscribedPodcasts.isNotEmpty()
-        val isFolderOpen = folders.any { it.id == folderPages.openFolderId }
+        val openFolder = folders.find { it.id == folderPages.openFolderId }
+        val isFolderOpen = openFolder != null
+        val folderOverlay = rememberPageOverlay(openFolder)
 
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 // The open folder covers the tabs, so screen readers skip what's under it.
-                modifier = Modifier
+                modifier = folderOverlay.beneath()
                     .nestedScroll(if (shortPane) shortHeaderBehavior.nestedScrollConnection else scrollBehavior.nestedScrollConnection)
                     .then(if (isFolderOpen) Modifier.clearAndSetSemantics {} else Modifier),
                 topBar = {
@@ -666,7 +669,7 @@ fun SubscriptionsScreen(
                     override fun applyLookToGenreFolders(look: AutoOrganizeLook) = viewModel.applyAutoOrganizeLookToGenreFolders(look)
                 }
             }
-            OpenFolderPage(folderPages, folderPagesData, folderPagesActions, bottomPadding = bottomChromeHeight)
+            OpenFolderPage(folderOverlay, folderPages, folderPagesData, folderPagesActions, bottomPadding = bottomChromeHeight)
             FolderEditorPage(folderPages, folderPagesData, folderPagesActions)
             AddToFoldersHost(folderPages, folderPagesData, folderPagesActions)
 

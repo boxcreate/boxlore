@@ -18,7 +18,6 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
@@ -30,6 +29,7 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.navigation.CAMPAIGN_ROUTE_PREFIX
 import cx.aswin.boxlore.navigation.NavGraphWiring
 import cx.aswin.boxlore.navigation.externalPushActionIntent
+import cx.aswin.boxlore.navigation.page
 import cx.aswin.boxlore.navigation.snapshotNavBackStack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -198,7 +198,7 @@ internal val campaignRouteArguments =
     )
 
 internal fun NavGraphBuilder.addCampaignDestination(w: NavGraphWiring) {
-    composable(route = CampaignRoute.PATTERN, arguments = campaignRouteArguments) { backStackEntry -> CampaignRouteContent(w, backStackEntry) }
+    page(route = CampaignRoute.PATTERN, arguments = campaignRouteArguments) { backStackEntry -> CampaignRouteContent(w, backStackEntry) }
 }
 
 @Composable

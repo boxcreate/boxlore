@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import cx.aswin.boxlore.core.designsystem.components.BoxLoreLoader
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors
@@ -198,16 +196,12 @@ class ArtworkNavigationHostThemeTest {
             MaterialTheme(colorScheme = base) {
                 CompositionLocalProvider(LocalArtworkNavigationColors provides palettes, LocalArtworkColorsEnabled provides true) {
                     ArtworkNavigationHostTheme(navController) { background ->
-                        NavHost(
+                        PageNavHost(
                             navController = navController,
                             startDestination = startDestination,
                             modifier = background,
-                            enterTransition = { navEnterTransition(initialState.destination.route, targetState.destination.route) },
-                            exitTransition = { navExitTransition(initialState.destination.route, targetState.destination.route) },
-                            popEnterTransition = { navPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-                            popExitTransition = { navPopExitTransition(initialState.destination.route, targetState.destination.route) },
                         ) {
-                            composable("episode/parent") { entry ->
+                            page("episode/parent") { entry ->
                                 sourceRendered = true
                                 if (returning.value && firstReturningPrimary == null) firstReturningPrimary = LocalArtworkLoaderColors.current?.primary
                                 val colors = if (returning.value && !parentReady.value) palettes.initialColorsFor(entry.id) ?: base else parent
@@ -216,19 +210,19 @@ class ArtworkNavigationHostThemeTest {
                                     if (returning.value && !parentReady.value) BoxLoreLoader.Expressive() else Box(Modifier.fillMaxSize().background(colors.background))
                                 }
                             }
-                            composable("podcast/child") { entry ->
+                            page("podcast/child") { entry ->
                                 if (firstChildPrimary == null) firstChildPrimary = LocalArtworkLoaderColors.current?.primary
                                 savedTheme = LocalArtworkNavigationBaseColors.current
                                 val colors = if (childReady.value) child else palettes.initialColorsFor(entry.id) ?: base
                                 SideEffect { palettes.update(entry.id, colors) }
                                 MaterialTheme(colorScheme = colors) { BoxLoreLoader.Expressive() }
                             }
-                            composable("settings") {
+                            page("settings") {
                                 settingsColors = MaterialTheme.colorScheme
                                 if (firstSettingsPrimary == null) firstSettingsPrimary = LocalArtworkLoaderColors.current?.primary
                                 BoxLoreLoader.Expressive()
                             }
-                            composable("home") {
+                            page("home") {
                                 if (firstHomeColors == null) firstHomeColors = MaterialTheme.colorScheme
                                 if (firstHomeLoaderPrimary == null) firstHomeLoaderPrimary = LocalArtworkLoaderColors.current?.primary
                                 BoxLoreLoader.Expressive()

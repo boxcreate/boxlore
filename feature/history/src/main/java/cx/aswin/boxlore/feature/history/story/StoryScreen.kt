@@ -80,6 +80,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.components.SlideUpDialogWindow
 import cx.aswin.boxlore.core.designsystem.echo.rememberEchoCharacterSpec
 import cx.aswin.boxlore.core.designsystem.layout.boxloreFoldSafeViewport
 import cx.aswin.boxlore.core.designsystem.layout.boxloreVisibleWindowSize
@@ -122,6 +123,7 @@ private val SIDE_BUTTONS_ROOM = 72.dp
 fun StoryDialog(story: MonthStory, startAtShare: Boolean, onClose: () -> Unit, onPlay: (ListeningHistoryItem) -> Unit, onShare: (Bitmap) -> Unit) {
     TrackScreenView("listening_story", story.month)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        SlideUpDialogWindow()
         StoryPlayer(story, if (startAtShare) StoryCard.SHARE else StoryCard.OPENING, onClose, onPlay, onShare)
     }
 }

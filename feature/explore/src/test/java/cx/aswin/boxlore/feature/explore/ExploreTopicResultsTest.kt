@@ -176,7 +176,8 @@ class ExploreTopicResultsTest {
         composeRule.onNodeWithText("Topic show 0").assertIsDisplayed()
         composeRule.mainClock.autoAdvance = false
         startBackGesture(BackEventCompat.EDGE_RIGHT, 0.6f)
-        assertTrue(composeRule.onNodeWithTag("explore_topic_layer").getUnclippedBoundsInRoot().left.value < -150f)
+        // Back leaves the way the topic came, whichever edge the swipe starts from.
+        assertTrue(composeRule.onNodeWithTag("explore_topic_layer").getUnclippedBoundsInRoot().left.value > 150f)
         composeRule.runOnUiThread { backDispatcher.onBackPressed() }
         composeRule.mainClock.advanceTimeBy(500)
         applyFrame()

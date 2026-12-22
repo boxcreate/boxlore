@@ -187,6 +187,23 @@ class SettingsBackNavigationTest {
     }
 
     @Test
+    fun settingsPreviewsThePageBackOpensAndLeavesTheRestToTheApp() {
+        fun preview(page: ProfileSettingsDestination, split: Boolean = false, previous: ProfileSettingsDestination? = null, opened: String? = null, onboarding: Boolean = false) =
+            settingsBackPreview(onboarding, previous, opened, page, split)
+        assertEquals("a page returns to the hub", ProfileSettingsDestination.Hub, preview(ProfileSettingsDestination.Playback))
+        assertEquals("a nested page returns to its parent", ProfileSettingsDestination.Appearance, preview(ProfileSettingsDestination.AppearanceText, split = true))
+        assertEquals(
+            "a one-off target wins in the split",
+            ProfileSettingsDestination.SyncAndBackups,
+            preview(ProfileSettingsDestination.Account, split = true, previous = ProfileSettingsDestination.SyncAndBackups),
+        )
+        assertEquals("the hub leaves Settings", null, preview(ProfileSettingsDestination.Hub))
+        assertEquals("a category beside its list leaves Settings", null, preview(ProfileSettingsDestination.Playback, split = true))
+        assertEquals("a page opened directly leaves Settings", null, preview(ProfileSettingsDestination.Playback, opened = "playback"))
+        assertEquals("onboarding handles its own Back", null, preview(ProfileSettingsDestination.Playback, onboarding = true))
+    }
+
+    @Test
     fun recommendationsSlidesForwardWhenOpenedAndBackWhenLeft() {
         assertEquals(true, settingsDestinationMovesForward(ProfileSettingsDestination.Library, ProfileSettingsDestination.Recommendations))
         assertEquals(true, settingsDestinationMovesForward(ProfileSettingsDestination.AppearanceHome, ProfileSettingsDestination.Recommendations))

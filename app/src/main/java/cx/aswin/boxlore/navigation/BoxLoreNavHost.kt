@@ -9,8 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import cx.aswin.boxlore.BoxLoreApplication
 import cx.aswin.boxlore.campaign.addCampaignDestination
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors
@@ -101,16 +99,8 @@ fun BoxLoreNavHost(
         val palettes = remember { ArtworkNavigationColors() }
         CompositionLocalProvider(LocalArtworkNavigationColors provides palettes) {
             ArtworkNavigationHostTheme(navController) { background ->
-                NavHost(
-                    navController,
-                    startDestination = TabletContextRoot,
-                    modifier = background,
-                    enterTransition = { navEnterTransition(initialState.destination.route, targetState.destination.route) },
-                    exitTransition = { navExitTransition(initialState.destination.route, targetState.destination.route) },
-                    popEnterTransition = { navPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-                    popExitTransition = { navPopExitTransition(initialState.destination.route, targetState.destination.route) },
-                ) {
-                    composable(TabletContextRoot) {}
+                PageNavHost(navController, startDestination = TabletContextRoot, modifier = background) {
+                    page(TabletContextRoot) {}
                     addPodcastDestination(wiring)
                     addEpisodeFullPathDestination(wiring)
                     addEpisodeDeepLinkDestination(wiring)
@@ -121,23 +111,7 @@ fun BoxLoreNavHost(
     }
 
     ArtworkNavigationHostTheme(navController) { navigationBackground ->
-    NavHost(
-        navController = navController,
-        startDestination = computedStartDestination,
-        modifier = navigationBackground,
-        enterTransition = {
-            navEnterTransition(initialState.destination.route, targetState.destination.route)
-        },
-        exitTransition = {
-            navExitTransition(initialState.destination.route, targetState.destination.route)
-        },
-        popEnterTransition = {
-            navPopEnterTransition(initialState.destination.route, targetState.destination.route)
-        },
-        popExitTransition = {
-            navPopExitTransition(initialState.destination.route, targetState.destination.route)
-        },
-    ) {
+    PageNavHost(navController, startDestination = computedStartDestination, modifier = navigationBackground) {
         addOnboardingDestination(wiring)
         addHomeDestination(wiring)
         addLearnDestinations(wiring)

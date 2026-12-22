@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.campaign.markCampaignShown
 import cx.aswin.boxlore.campaign.openCampaignPage
@@ -25,7 +24,7 @@ internal fun androidx.navigation.NavGraphBuilder.addOnboardingDestination(w: Nav
     // -----------------------------------------------------------------------
     // Onboarding
     // -----------------------------------------------------------------------
-    composable("onboarding") {
+    page("onboarding") {
         cx.aswin.boxlore.feature.onboarding.OnboardingScreen(
             viewModel = onboardingViewModel,
             onComplete = {
@@ -69,7 +68,7 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
     // -----------------------------------------------------------------------
     // Home
     // -----------------------------------------------------------------------
-    composable("home") {
+    page("home") {
         // Notifications are asked for only where the listener shows intent: a show's bell and the import card.
         HomeRoute(
             podcastRepository = podcastRepository,
@@ -147,7 +146,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
     // -----------------------------------------------------------------------
     // Learn
     // -----------------------------------------------------------------------
-    composable("learn") {
+    page("learn") {
         val learnHistoryStore =
             remember {
                 cx.aswin.boxlore.feature.explore
@@ -207,7 +206,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
         )
     }
 
-    composable("learn/history") {
+    page("learn/history") {
         val learnHistoryStore =
             remember {
                 cx.aswin.boxlore.feature.explore
@@ -253,7 +252,7 @@ internal fun androidx.navigation.NavGraphBuilder.addBriefingDestination(w: NavGr
     // -----------------------------------------------------------------------
     // Briefing
     // -----------------------------------------------------------------------
-    composable(
+    page(
         route = "briefing?region={region}",
         arguments =
         listOf(
@@ -303,7 +302,7 @@ internal fun androidx.navigation.NavGraphBuilder.addExploreDestination(w: NavGra
     // -----------------------------------------------------------------------
     // Explore
     // -----------------------------------------------------------------------
-    composable(
+    page(
         route = ExploreTabRoutePattern,
         arguments =
         listOf(
