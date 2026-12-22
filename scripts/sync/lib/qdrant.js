@@ -128,6 +128,8 @@ async function ensureEpisodesCollection(dim, collection = 'episodes') {
     await ensureCollection(collection, dim);
     await ensurePayloadIndex(collection, 'podcast_id', 'integer');
     await ensurePayloadIndex(collection, 'language', 'keyword');
+    // Home's rows filter recent episodes by it; without it a news or sports row takes seconds.
+    await ensurePayloadIndex(collection, 'published_date', 'integer');
 }
 
 /** Podcasts collection plus indexes required by because-you-like / onboarding filters. */
