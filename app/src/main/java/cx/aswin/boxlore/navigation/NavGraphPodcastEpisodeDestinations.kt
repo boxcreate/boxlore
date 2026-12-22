@@ -407,6 +407,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
                     queueManager.playEpisode(current.episode, podcast)
                 }
             },
+            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }
