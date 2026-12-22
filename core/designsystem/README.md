@@ -54,7 +54,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `BoxloreTopBar`, `boxloreLargeTitlePresentation`: page header, slim in short panes.
 - `ConnectedOptionSelector`, `RegionSegmentedSelector`, `ContentRegionPickerSheet`: option buttons (long names shrink, wrap, stack); region picker card or `compact` chip.
 - `BoxloreFilterChip`, `BoxloreMoreChip`, `BoxloreFilterChipDefaults`: the one filter chip, with a sheet container; `PillFilterChip` is it for genre pills.
-- `BoxloreDropdownMenu`, `rememberBoxloreMenuState`: grouped, fold-safe menus with selectable rows and destructive groups, saved across recreation.
+- `BoxloreDropdownMenu`, `BoxloreMenuRows`, `rememberBoxloreMenuState`: grouped, fold-safe menus with plain or block rows, saved across recreation.
 - `BoxloreTextField`, `BoxloreSearchField`: the text field and search box; hints stay one line.
 - `ContentLanguagesSheet`: English can be switched off only when `ContentRegions.canSwitchEnglishOff` allows it.
 - `BoxloreDialog`, `BoxloreModalBottomSheet`, `BoxloreAlertDialog`, `EngagementBottomSheetScaffold`: phone dialogs and sheets; bounded, fold-safe dialogs on tablets; `BoxloreDialogConfirmButton` (error-coloured when destructive), `BoxloreDialogDismissButton` and `BoxloreDialogIcon` give dialogs one look.
@@ -95,7 +95,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 
 ### The boxlore brief
 
-- `BriefingCover`, `BriefingEditorialTheme`, `BriefingRegionMenu`: the brief's cover, editorial colours and region menu.
+- `BriefingHead`, `BriefingRegionMenu`, `BriefingEditorialTheme`, `BriefingSheetTheme`, `BriefingPlayControls`, `BriefingStoryBadge`, `BriefingProgress`, `rememberBriefingPlayIntent`: shared by Home and the Brief page.
 - `briefingCoverResource`, `briefingPlayerResource`: weekday covers per region and the fixed player square, through `:core:model`'s `BriefingArtwork`.
 - `briefingShowPodcast`: the brief's show identity; player, notifications, history and Android Auto match the masthead.
 
@@ -124,7 +124,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 ```text
 src/main/java/cx/aswin/boxlore/core/designsystem/
   analytics/    TrackScreenView
-  briefing/     brief cover, artwork, editorial theme, region menu, show identity
+  briefing/     shared brief UI, artwork, show identity
   component/    navigation bar and rail, indicator motion, player overlay offset, predictive back
   components/   OptimizedImage and artwork loading, cards, dialogs and sheets, selectors, sleep prompt
   echo/         EchoCharacter, manifest model, clip decoding, motion, accent tint
@@ -182,7 +182,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 | Press feedback, top bar, cards, tabs | `ExpressivePressFeedbackTest`, `TopBarUtilityActionsTest`, `HomeDiscoveryCardTest`, `DiscoveryTabSwitcherTest` in `:feature:home` |
 | Shared controls, skeletons, card text, server cards | `BoxloreDropdownMenuTest`, `SharedControlsLongTextTest`, `ServerCardSlotTest` |
 | Sleep prompt, playing on a watch, languages | `SleepPromptMotionTest`, `SleepTimerPopupTest`, `PlaceMenuTest`, `RemoveDownloadCopyTest`, `ContentLanguagesSheetCopyTest` |
-| Echo, brief | `EchoCharacterModelTest`, `EchoMotionModelTest`, `BriefingArtworkTest`; `BriefingShowTest` in `:feature:briefing` |
+| Echo, brief | `EchoCharacterModelTest`, `EchoMotionModelTest`, `Briefing*Test`; `BriefingShowTest` in `:feature:briefing` |
 | Share, links, page views, text | `EpisodeShareLinkTest`, `ShareCardModelTest`, `ShareCardDetailsTest`, `ShareSheetBodyTest`, `SafeLinksTest`, `TrackScreenViewTest`, `UiTextComposeTest`; `ScreenViewCoverageTest` in `:core:testing` |
 | Genres and lists | `GenreIconsTest`, `GenreSuggestionsTest`, `LazyListKeyPolicyTest`, `ProgressiveSearchScrollLogicTest` |
 

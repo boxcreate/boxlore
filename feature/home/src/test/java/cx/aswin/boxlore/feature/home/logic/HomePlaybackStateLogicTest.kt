@@ -85,7 +85,7 @@ class HomePlaybackStateLogicTest {
     }
 
     @Test
-    fun `brief card hides only when completed or dismissed`() {
+    fun `brief card hides only when dismissed`() {
         val briefing =
             Briefing(
                 date = "2026-07-18",
@@ -98,7 +98,6 @@ class HomePlaybackStateLogicTest {
         assertTrue(
             HomePlaybackStateLogic.shouldShowBriefing(
                 rawBriefing = briefing,
-                completedEpisodeIds = emptySet(),
                 briefingDismissedDate = "",
                 briefingDismissedForever = false,
             ),
@@ -106,15 +105,6 @@ class HomePlaybackStateLogicTest {
         assertFalse(
             HomePlaybackStateLogic.shouldShowBriefing(
                 rawBriefing = briefing,
-                completedEpisodeIds = setOf("briefing_us_2026-07-18"),
-                briefingDismissedDate = "",
-                briefingDismissedForever = false,
-            ),
-        )
-        assertFalse(
-            HomePlaybackStateLogic.shouldShowBriefing(
-                rawBriefing = briefing,
-                completedEpisodeIds = emptySet(),
                 briefingDismissedDate = "2026-07-18",
                 briefingDismissedForever = false,
             ),
@@ -122,7 +112,6 @@ class HomePlaybackStateLogicTest {
         assertFalse(
             HomePlaybackStateLogic.shouldShowBriefing(
                 rawBriefing = briefing,
-                completedEpisodeIds = emptySet(),
                 briefingDismissedDate = "",
                 briefingDismissedForever = true,
             ),

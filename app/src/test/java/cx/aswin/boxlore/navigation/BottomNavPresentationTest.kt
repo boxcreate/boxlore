@@ -56,6 +56,8 @@ class BottomNavPresentationTest {
         // A campaign page takes the whole window: no bar, rail or player chrome over it.
         assertFalse(shouldShowBottomNav(onboardingCompleted = true, currentRoute = "campaign/year-one?entry=logo", isFromOnboarding = false))
         assertTrue(isFullWindowRoute("campaign/year-one?entry=hero"))
+        // The welcome screen: a loaded episode's mini player would cover its buttons.
+        assertTrue(isFullWindowRoute("onboarding"))
         assertFalse(isFullWindowRoute("home"))
         assertFalse(isFullWindowRoute(null))
     }

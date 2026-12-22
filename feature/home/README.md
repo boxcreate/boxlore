@@ -68,9 +68,10 @@ Shared rules:
 
 ## Brief
 
-- The Brief card stays until the listener finishes that day's edition or hides it (for today or always, the Brief section's switch).
+- The Brief card stays until the listener hides it (for today or always), even once heard.
 - The edition loads apart from discovery (`HomeViewModelBriefing.kt`), never changing the app region; a failed same-edition refresh keeps the card.
-- Brief play uses `briefingShowPodcast` from `:core:designsystem` (the same identity as the Brief screen) and `PlaybackEntryPoint.BRIEFING`. Missing chapter or transcript links come from `:core:catalog` `BriefingLinks`.
+- Only the card reads `LocalBriefPlace`, so playback never rebuilds Home.
+- Brief play uses `briefingShowPodcast` from `:core:designsystem` and `PlaybackEntryPoint.BRIEFING`. Missing chapter or transcript links come from `:core:catalog` `BriefingLinks`.
 
 ## NPS survey and review prompt
 

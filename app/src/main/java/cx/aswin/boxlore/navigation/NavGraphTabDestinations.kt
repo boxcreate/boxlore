@@ -268,27 +268,29 @@ internal fun androidx.navigation.NavGraphBuilder.addBriefingDestination(w: NavGr
         ),
     ) { backStackEntry ->
         val region = backStackEntry.arguments?.getString("region")
-        BriefingRoute(
-            userPreferences = w.userPrefs,
-            podcastRepository = podcastRepository,
-            playbackRepository = playbackRepository,
-            queueManager = queueManager,
-            initialRegion = region,
-            onBackClick = { navController.popBackStack() },
-            onFeedbackClick = { w.actions.onShowFeedbackSheet() },
-            bottomContentPadding = miniPlayerPadding,
-            onEpisodeClick = { episode ->
-                fun encode(s: String?) = encodeNavArg(s)
-                val route =
-                    "episode/${episode.id}/${encode(episode.title)}/" +
-                        "${encode(episode.description.take(500))}/" +
-                        "${encode(episode.imageUrl)}/" +
-                        "${encode(episode.audioUrl)}/" +
-                        "${episode.duration}/${encode(episode.podcastId ?: "briefing")}/" +
-                        "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=briefing"
-                w.navigate(route)
-            },
-        )
+        cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry(backStackEntry.id) {
+            BriefingRoute(
+                userPreferences = w.userPrefs,
+                podcastRepository = podcastRepository,
+                playbackRepository = playbackRepository,
+                queueManager = queueManager,
+                initialRegion = region,
+                onBackClick = { navController.popBackStack() },
+                onFeedbackClick = { w.actions.onShowFeedbackSheet() },
+                bottomContentPadding = miniPlayerPadding,
+                onEpisodeClick = { episode ->
+                    fun encode(s: String?) = encodeNavArg(s)
+                    val route =
+                        "episode/${episode.id}/${encode(episode.title)}/" +
+                            "${encode(episode.description.take(500))}/" +
+                            "${encode(episode.imageUrl)}/" +
+                            "${encode(episode.audioUrl)}/" +
+                            "${episode.duration}/${encode(episode.podcastId ?: "briefing")}/" +
+                            "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=briefing"
+                    w.navigate(route)
+                },
+            )
+        }
     }
 }
 

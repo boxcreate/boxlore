@@ -566,7 +566,7 @@ fun BoxLoreAppRoot(
 
     val artworkNavigation = remember { cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors() }
     val windowLayout = LocalBoxloreWindowLayout.current
-    // A full-window route (a campaign page) keeps the mini player and player pane off it, like account and support.
+    // A full-window route (setup or a campaign page) keeps the mini player and player pane off it, like account and support.
     val playerChromeAllowed = shouldShowPlayerChrome(isAccountActive, isFromOnboardingRoute, isSupportActive, isModeSwitching) && !isFullWindowRoute(currentRoute)
     val playerShown = playerHostShown(windowLayout, showBottomNav, playerChromeAllowed, tabletNavigation.hasDetail)
     playerShownNow.value = playerShown // Kept current in composition, as rememberUpdatedState does.
@@ -766,7 +766,7 @@ fun BoxLoreAppRoot(
                     episodeId = currentEpisode?.id,
                     route = currentRoute,
                 )
-                val navigationColors = if (artworkColorsEnabled && artworkNavigation.appThemePreviewEntryId == null && cx.aswin.boxlore.navigation.isArtworkDetailRoute(currentRoute)) {
+                val navigationColors = if (artworkNavigation.appThemePreviewEntryId == null && cx.aswin.boxlore.navigation.tintsNavigationBar(currentRoute, artworkColorsEnabled)) {
                     artworkNavigation.colorsFor(navBackStackEntry?.id)
                 } else {
                     null

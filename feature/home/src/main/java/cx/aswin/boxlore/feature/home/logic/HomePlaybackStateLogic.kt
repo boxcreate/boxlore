@@ -71,19 +71,12 @@ internal object HomePlaybackStateLogic {
         )
 
     /**
-     * The Home brief card stays up until the listener finishes the edition or hides it. It also
-     * stays when the same brief appears in a resume hero card or grid.
+     * The Home brief card stays up until the listener hides it: also once they finish the edition,
+     * and when the same brief appears in a resume hero card or grid.
      */
     fun shouldShowBriefing(
         rawBriefing: Briefing?,
-        completedEpisodeIds: Set<String>,
         briefingDismissedDate: String,
         briefingDismissedForever: Boolean,
-    ): Boolean {
-        if (rawBriefing == null) return false
-        val briefingEpisodeId = "briefing_${rawBriefing.region}_${rawBriefing.date}"
-        val isCompleted = completedEpisodeIds.contains(briefingEpisodeId)
-        val isDismissed = rawBriefing.date == briefingDismissedDate
-        return !isCompleted && !isDismissed && !briefingDismissedForever
-    }
+    ): Boolean = rawBriefing != null && rawBriefing.date != briefingDismissedDate && !briefingDismissedForever
 }

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Owns the Brief page: loading a regional edition, the cover and headline, story paging with related episodes and sources, the edition and default-edition preferences, and Brief playback actions. Catalog retrieval, chapter fetching, queue and playback services, preference storage, the Brief's bundled artwork and the Brief strings shared with Home, and route registration belong to core modules and `:app`. Text used only on this page lives in this module's `res/values`.
+Owns the Brief page: loading a regional edition, the cover and headline, the stories on their line with related episodes and sources, the edition and default-edition preferences, and Brief playback actions. Catalog retrieval, chapter fetching, queue and playback services, preference storage, the Brief's bundled artwork and the Brief strings shared with Home, and route registration belong to core modules and `:app`. Text used only on this page lives in this module's `res/values`.
 
 ## Public API
 
 - `BriefingRoute`: the destination `:app` registers on `briefing?region={region}`. It builds `BriefingViewModel` through a `viewModel` factory from injected `PodcastRepository`, `PlaybackRepository`, `QueueManager` and `UserPreferencesRepository`.
-- `BriefingScreen`: the stateless page, driven by `BriefingUiState` and callbacks for edition, play/pause, seek, episode, feedback and default edition.
-- `BriefingViewModel`: exposes `uiState`, `selectedRegion` and `defaultEdition`, with `selectRegion`, `setDefaultEdition`, `togglePlayPause` and `seekTo`.
+- `BriefingScreen`: the stateless page, driven by `BriefingUiState` and callbacks for edition, play, pause, seek, episode, feedback and default edition.
+- `BriefingViewModel`: exposes `uiState`, `selectedRegion` and `defaultEdition`, with `selectRegion`, `setDefaultEdition`, `play`, `pause` and `seekTo`.
 - `BriefingUiState`: the sealed page state (`Loading` carries the edition being loaded).
 - Everything else (`BriefingLoader`, `BriefingIdentity`, `BriefingPlaybackLogic`, story and loading composables) is `internal`.
 
@@ -22,9 +22,11 @@ Owns the Brief page: loading a regional edition, the cover and headline, story p
 
 ## Stories and playback
 
-- `BriefingLayoutMode` picks the layout from the pane: phones and short panes page through stories with `BriefingStoriesPager`, portrait tablets and narrower landscape windows list every story in the page's column, and windows wide enough for a readable story list put the edition at the start with every story listed beside it, split at the hinge on a foldable held like a book (`BriefingWideLayout.kt`). The current story carries across layouts, and listed stories follow playback unless the listener just scrolled.
-- `BriefingStoriesPager` gives every story card the height of the tallest, capped, so long stories scroll inside their text. In short windows `storyCardScrollsAsOne` makes the whole card scroll instead, keeping the heading and actions reachable.
-- `resolveBriefingPlaybackAction` (`BriefingPlaybackLogic.kt`) decides whether a tap pauses, resumes, starts or seeks; choosing another story seeks instead of pausing.
+- The page uses the edition's colours in both app themes (`BriefingEditorialTheme`), as do its menus and sheets (`BriefingSheetTheme`). The logo, cover, date, buttons and story shapes are the shared pieces in `:core:designsystem` `briefing/`, so the page continues Home's Brief card.
+- `BriefingLayoutMode` picks the layout from the pane: one column, or, where a readable story list fits, the edition at the start with its stories scrolling beside it, split at the hinge on a foldable held like a book (`BriefingWideLayout.kt`).
+- `BriefingStoriesState` keeps one story open above both layouts, so it survives turning, folding and resizing. It follows playback until the listener opens or closes another story; Listen, Previous, Next and Play story go back to following. Playback brings its story into view only when the listener is among the stories and hasn't just scrolled.
+- Buttons and stories answer a tap before the player does (`rememberBriefingPlayIntent` in `:core:designsystem`) and return to the player's real state if it never answers.
+- `resolveBriefingPlaybackAction` and `resolveBriefingSeekAction` (`BriefingPlaybackLogic.kt`) decide whether a tap starts, resumes or seeks. Another episode that is playing is never moved or paused; the Brief starts in its place instead.
 - Playback hands the shared `briefingShowPodcast` show from `:core:designsystem` to `QueueManager.playEpisode`, so the player and Android Auto show the Brief under one title.
 - Brief playback tags its play source bundle with `entry_point=briefing`, so `playback_*` events attribute Brief listening without changing `daily_briefing_action`.
 - Layout across phone, tablet, foldable and resized windows follows the [adaptive UI and state contract](../../ARCHITECTURE.md#adaptive-ui-and-state).
@@ -33,16 +35,18 @@ Owns the Brief page: loading a regional edition, the cover and headline, story p
 
 ```text
 src/main/java/cx/aswin/boxlore/feature/briefing/
-  BriefingScreen.kt              # BriefingRoute, BriefingScreen, preferences and sources sheets
+  BriefingScreen.kt              # BriefingRoute, BriefingScreen, page frame and top buttons
+  BriefingEdition.kt             # a loaded edition: head, buttons, stories, footer
+  BriefingSheets.kt              # preferences and sources sheets
   BriefingViewModel.kt
   BriefingLoader.kt              # edition resolution, cancellable loads
-  BriefingLoading.kt             # loading layout
+  BriefingLoading.kt             # loading and error layouts
   BriefingUiState.kt
   BriefingIdentity.kt            # episode ID and cover mapping
   BriefingPlaybackLogic.kt
-  BriefingStoriesPager.kt, BriefingStoryCard.kt, BriefingStoryText.kt, BriefingStoryComponents.kt
-  BriefingWideLayout.kt          # layout choice, story lists for portrait tablets and two panes
-  BriefingRelatedEpisodes.kt
+  BriefingSeekBar.kt             # one piece per story
+  BriefingStories.kt, BriefingStoriesState.kt, BriefingStoryText.kt, BriefingRelatedEpisodes.kt
+  BriefingWideLayout.kt          # one column or two panes
 ```
 
 ## Dependencies
@@ -73,7 +77,8 @@ Hermetic JVM tests live in `feature/briefing/src/test`, using suspend fakes and 
 | :--- | :--- |
 | Loading, editions, cancellation | `BriefingViewModelLoadingTest` |
 | Page, sheets, status bar, RTL and large text | `BriefingScreenTest` |
-| Story cards and text | `BriefingStoryCardLayoutTest`, `BriefingStoryTextTest` |
+| Layouts, window changes, the open story | `BriefingAdaptiveTest`, `BriefingWideLayoutTest`, `BriefingStoriesStateTest` |
+| Story text | `BriefingStoryTextTest` |
 | Playback decisions | `BriefingPlaybackLogicTest` |
 | Identity and the shared Brief show | `BriefingIdentityTest`, `BriefingShowTest` |
 

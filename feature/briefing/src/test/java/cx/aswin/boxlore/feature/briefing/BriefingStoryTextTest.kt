@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.feature.briefing
 
-import cx.aswin.boxlore.core.model.text.UiText
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -82,12 +81,5 @@ class BriefingStoryTextTest {
     fun `blank script yields no paragraphs`() {
         assertTrue(briefingStoryParagraphs("").isEmpty())
         assertTrue(briefingStoryParagraphs("\n\n   \n\n").isEmpty())
-    }
-
-    @Test
-    fun `formats known briefing durations without a fixed fallback`() {
-        assertEquals(UiText.plural(R.plurals.briefing_screen_listen_minutes, 4, 4), formatBriefingListenDuration(229_000L))
-        assertEquals(UiText.plural(R.plurals.briefing_screen_listen_minutes, 1, 1), formatBriefingListenDuration(1L))
-        assertEquals(null, formatBriefingListenDuration(0L))
     }
 }

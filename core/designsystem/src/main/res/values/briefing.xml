@@ -3,9 +3,17 @@
     <string name="briefing_show_author">boxlore</string>
     <string name="briefing_show_all_stories">Show all %1$d stories</string>
     <string name="briefing_show_fewer_stories">Show fewer stories</string>
-    <string name="briefing_all_stories_inline">All %1$d</string>
-    <string name="briefing_less_inline">Less</string>
-    <string name="briefing_story_label">Story %1$d</string>
+    <string name="briefing_previous_story">Previous story</string>
+    <string name="briefing_next_story">Next story</string>
+    <!-- TalkBack: where a story stands in the Brief, e.g. "Story 2 of 6". -->
+    <string name="briefing_story_position">Story %1$d of %2$d</string>
+    <!-- TalkBack: the state of the story the listener is on. -->
+    <string name="briefing_story_playing">Playing</string>
+    <!-- Time left in the Brief; the argument is a length in whole minutes such as "6 min", and the number of minutes picks the form. -->
+    <plurals name="briefing_time_left">
+        <item quantity="one">%1$s left</item>
+        <item quantity="other">%1$s left</item>
+    </plurals>
     <string name="briefing_play_story">Play story</string>
     <string name="briefing_pause_story">Pause story</string>
     <string name="briefing_play_story_named">Play story: %1$s</string>
@@ -23,8 +31,6 @@
     <string name="briefing_sources">Sources</string>
     <string name="briefing_open_sources">Open sources</string>
     <string name="briefing_try_again">Try again</string>
-    <string name="briefing_pause">Pause the Brief</string>
-    <string name="briefing_resume">Resume the Brief</string>
     <string name="briefing_listen">Listen to the Brief</string>
     <string name="briefing_finished">Finished</string>
     <string name="briefing_default_region">Default Brief region</string>
@@ -37,8 +43,6 @@
     <string name="briefing_load_error">Couldn’t load this edition. Check your connection and try again.</string>
     <string name="briefing_hide">Hide the Brief</string>
     <string name="briefing_cancel_hide">Cancel hiding the Brief</string>
-    <string name="briefing_listen_minutes">~%1$dm listen</string>
-    <string name="briefing_remaining_minutes">~%1$dm left</string>
     <string name="briefing_hide_today_title">Hide today’s Brief?</string>
     <string name="briefing_hide_today_description">It will return with the next daily edition.</string>
     <string name="briefing_hide_today">Hide today</string>

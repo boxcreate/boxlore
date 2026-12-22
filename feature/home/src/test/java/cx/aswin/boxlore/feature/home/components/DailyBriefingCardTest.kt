@@ -7,11 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,12 +22,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
-import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
-import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.Briefing
 import cx.aswin.boxlore.core.model.Chapter
-import cx.aswin.boxlore.core.testing.BoxloreTestWindows
+import cx.aswin.boxlore.core.model.EpisodeStatus
+import cx.aswin.boxlore.feature.home.BriefPlace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,72 +37,134 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w500dp-h2400dp-mdpi")
+@Config(sdk = [33], qualifiers = "w800dp-h2400dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DailyBriefingCardTest {
     @get:Rule val compose = createComposeRule()
     private val dark = mutableStateOf(false)
     private val large = mutableStateOf(false)
     private val fontScale = mutableStateOf<Float?>(null)
-    private val window = mutableStateOf<BoxloreWindowLayout?>(null)
-    private var play = 0
+    private val cardWidth = mutableStateOf(364.dp)
+    private val stories = mutableStateOf(chapters)
+    private val playback = mutableStateOf(DailyBriefingPlayback())
+    private val place = mutableStateOf<BriefPlace?>(null)
+    private val played = mutableListOf<Long?>()
+    private var paused = 0
     private var open = 0
     private var hide = 0
     private var hideAll = 0
-        private val briefing = Briefing("2026-10-11", "global", "Energy, technology and the week ahead", "", "https://example.invalid/audio", "")
-    private val chapters = listOf(Chapter(0.0, "Energy prices and the week ahead"), Chapter(60.0, "New rules for digital markets"), Chapter(120.0, "The third story"), Chapter(180.0, "The fourth story"))
 
-    private fun render(stories: List<Chapter> = chapters) {
+    private fun render() {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale.value ?: if (large.value) 2f else 1f),
                 LocalLayoutDirection provides if (large.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                LocalBoxloreWindowLayout provides (window.value ?: LocalBoxloreWindowLayout.current),
             ) {
                 BoxLoreTheme(darkTheme = dark.value) {
-                    Box(Modifier.width(320.dp)) {
-                        DailyBriefingCard(briefing, stories, false, { play++ }, { open++ }, { hide++ }, onDismissForever = { hideAll++ })
+                    Box(Modifier.width(cardWidth.value)) {
+                        DailyBriefingCard(
+                            briefing,
+                            stories.value,
+                            playback.value,
+                            DailyBriefingActions(onPlay = { played += it }, onPause = { paused++ }, onPlayFrom = { played += it }, onOpen = { open++ }, onDismiss = { hide++ }, onDismissForever = { hideAll++ }),
+                        )
                     }
                 }
             }
         }
     }
 
-    @Test fun `single story edition uses a singular localized metadata count`() {
-        render(chapters.take(1))
-        compose.onNodeWithText("Oct 11 · 1 story · ~1m listen", useUnmergedTree = true).assertIsDisplayed()
+    /** The player on the Brief at [positionMs]. */
+    private fun playAt(positionMs: Long, playing: Boolean = true, status: EpisodeStatus = EpisodeStatus.IN_PROGRESS) {
+        place.value = BriefPlace("brief", positionMs, 480_000)
+        playback.value = DailyBriefingPlayback(isPlaying = playing, isCurrent = true, status = status, place = { place.value })
+        compose.waitForIdle()
     }
 
-    @Test fun `play open and inline story expansion keep independent actions`() {
+    @Test fun `Listen, Open and the story list each do one thing`() {
         render()
         compose.onNodeWithText("Listen").performClick()
-        assertEquals(1, play)
+        assertEquals(listOf<Long?>(null), played)
         assertEquals(0, open)
-        compose.onNodeWithText("Open the Brief").performClick()
+        playAt(1_000, playing = false)
+        compose.onNodeWithContentDescription("Open the Brief").performClick()
         assertEquals(1, open)
-        compose.onNodeWithText("The third story").assertIsDisplayed()
-        compose.onNodeWithText("The fourth story").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Show all 4 stories").performClick()
-        compose.onNodeWithText("The fourth story").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Show fewer stories").performClick()
-        compose.onNodeWithText("The fourth story").assertDoesNotExist()
-        compose.onNodeWithText("The third story").assertIsDisplayed()
-        compose.onNodeWithText("Global", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(chapters.map { it.title }.take(3), shownStories())
+        compose.onNodeWithText("Show all 6 stories").performClick()
+        assertEquals(chapters.map { it.title }, shownStories())
+        compose.onNodeWithText("Show fewer stories").performClick()
+        assertEquals(chapters.map { it.title }.take(3), shownStories())
         assertEquals(1, open)
     }
 
-    @Test fun `editorial card stays usable in dark RTL enlarged text and hiding is explicit`() {
+    @Test fun `a story plays from its start, and Previous and Next move by story`() {
+        render()
+        compose.onNodeWithText(chapters[1].title).performClick()
+        assertEquals(listOf<Long?>(75_000L), played)
+        playAt(160_000)
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithContentDescription("Next story").performClick()
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithContentDescription("Previous story").performClick()
+        assertEquals(listOf<Long?>(75_000L, 225_000L, 75_000L), played)
+        compose.onNodeWithText("Pause").performClick()
+        assertEquals(1, paused)
+        assertEquals("None of it opens the Brief", 0, open)
+    }
+
+    @Test fun `the three stories shown follow playback, with the length left`() {
+        render()
+        compose.onNodeWithText("7 min", substring = true).assertExists()
+        playAt(230_000)
+        assertEquals(chapters.map { it.title }.subList(2, 5), shownStories())
+        compose.onNode(hasText(chapters[3].title) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playing")).assertExists()
+        compose.onNodeWithText("5 min left", substring = true).assertExists()
+        place.value = BriefPlace("brief", 470_000, 480_000)
+        compose.waitForIdle()
+        assertEquals(chapters.map { it.title }.takeLast(3), shownStories())
+        compose.onNodeWithContentDescription("Next story").assertIsNotEnabled()
+    }
+
+    @Test fun `a finished Brief starts over`() {
+        playback.value = DailyBriefingPlayback(status = EpisodeStatus.COMPLETED, progress = 1f)
+        render()
+        assertEquals(chapters.map { it.title }.take(3), shownStories())
+        compose.onNodeWithText("Listen").performClick()
+        assertEquals(listOf<Long?>(0L), played)
+    }
+
+    @Test fun `the player's place says whether a Brief heard before is over`() {
+        render()
+        playAt(200_000, status = EpisodeStatus.COMPLETED)
+        // Paused while it is played again: saved as finished until its new place is saved.
+        playAt(200_000, playing = false, status = EpisodeStatus.COMPLETED)
+        compose.onNodeWithText("Resume").performClick()
+        assertEquals(listOf<Long?>(null), played)
+        playAt(480_000, playing = false)
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithText("Listen").performClick()
+        assertEquals("Played to its end", listOf(null, 0L), played)
+    }
+
+    @Test fun `few or no stories leave out what they can't fill`() {
+        stories.value = chapters.take(1)
+        render()
+        compose.onNodeWithText("1 story").assertIsDisplayed()
+        stories.value = emptyList()
+        compose.waitForIdle()
+        compose.onNodeWithTag(HOME_BRIEF_STORIES_TAG, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Listen").assertIsDisplayed()
+    }
+
+    @Test fun `the card stays usable in dark RTL enlarged text and hiding is explicit`() {
         dark.value = true
         large.value = true
+        cardWidth.value = 320.dp
         render()
         compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Listen").assertIsDisplayed().performClick()
-        assertEquals(1, play)
-        compose.onNodeWithText("Open the Brief").assertIsDisplayed()
-        val number = compose.onNodeWithText("01", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val headline = compose.onNodeWithText(chapters.first().title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(number.center.y, headline.center.y, 1f)
+        assertEquals(1, played.size)
         compose.onNodeWithContentDescription("Hide the Brief").performClick()
         compose.onNodeWithText("Hide today’s Brief?").assertIsDisplayed()
         assertEquals(0, hide)
@@ -133,21 +195,33 @@ class DailyBriefingCardTest {
         }
     }
 
-    @Test fun `the story list toggle reads as a button`() {
+    @Test fun `the cover stands beside the text once the card is wide, and the open list stays open`() {
         render()
-        compose.onNodeWithContentDescription("Show all 4 stories").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        compose.onNodeWithText("Show all 6 stories").performClick()
+        for ((width, beside) in listOf(320.dp to false, 559.dp to false, 560.dp to true, 720.dp to true, 364.dp to false)) {
+            cardWidth.value = width
+            compose.waitForIdle()
+            val cover = compose.onNodeWithTag("home_brief_cover", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val headline = compose.onNodeWithText(briefing.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals("$width: the cover beside the headline", beside, headline.left >= cover.right)
+            assertEquals("$width: the cover above the headline", !beside, headline.top >= cover.bottom)
+            assertEquals("$width: the full list", 6, shownStories().size)
+        }
     }
 
-    @Test fun `on a sideways phone the cover is cropped to half the window, and keeps its ratio upright`() {
-        window.value = BoxloreTestWindows.PHONE
+    @Test fun `a story the player hasn't started yet stays asked for when the card changes layout or is asked to hide`() {
         render()
-        val upright = compose.onNodeWithTag("home_brief_cover", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals("Upright cover ratio", 1.6f, upright.width / upright.height, 0.02f)
-        window.value = BoxloreTestWindows.PHONE_LAND
-        compose.waitForIdle()
-        assertEquals(206f, briefCoverCap(BoxloreTestWindows.PHONE_LAND)!!.value, 0.5f)
-        assertEquals(null, briefCoverCap(BoxloreTestWindows.PHONE))
-        assertEquals(null, briefCoverCap(BoxloreTestWindows.TABLET))
+        compose.onNodeWithText(chapters[1].title).performClick()
+        val asked = hasText(chapters[1].title) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playing")
+        for (width in listOf(720.dp, 364.dp)) {
+            cardWidth.value = width
+            compose.waitForIdle()
+            compose.onNode(asked).assertExists()
+            compose.onNodeWithText("Pause").assertExists()
+        }
+        compose.onNodeWithContentDescription("Hide the Brief").performClick()
+        compose.onNodeWithContentDescription("Cancel hiding the Brief").performClick()
+        compose.onNode(asked).assertExists()
     }
 
     private fun assertPairFillsCard(step: String) {
@@ -159,5 +233,18 @@ class DailyBriefingCardTest {
         assertEquals("$step: equal heights", first.height, second.height, 0.5f)
         assertTrue("$step: buttons at least 48dp", first.height >= 48f - 0.5f)
         assertEquals("$step: the pair spans the card", pair.boundsInRoot.width, second.right - first.left, 1f)
+    }
+
+    /** The stories on the card that can be reached, top to bottom. */
+    private fun shownStories(): List<String> {
+        compose.waitForIdle()
+        return compose.onAllNodes(hasText("Story title", substring = true) and hasClickAction()).fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.top }
+            .map { node -> node.config[SemanticsProperties.Text].first().text }
+    }
+
+    private companion object {
+        val briefing = Briefing("2026-10-11", "global", "Energy, technology and the week ahead", "", "https://example.invalid/audio", "")
+        val chapters = (0 until 6).map { Chapter(it * 75.0, "Story title ${it + 1}") }
     }
 }
