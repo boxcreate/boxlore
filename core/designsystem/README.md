@@ -76,7 +76,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `NavigationAccentColors`: selected tabs use `primary` and `onPrimary`; Lore keeps its aurora in the indicator.
 - `NavigationChromeMetrics`, `appBottomChromeContentPadding`, `floatingChromeSideOffsets`: chrome geometry; floating chrome avoids side insets.
 - `LocalAdaptivePlayerCompactProgress`, `Modifier.adaptivePlayerOverlayOffset`: the app-owned player and bar morph progress.
-- `PageSlide`, `SlidingPages`, `PageOverlay`: the one slide between pages, under a back swipe's finger.
+- `PageSlide`, `SlidingPages`, `PageOverlay`: the shared page slide, which follows a back swipe.
 
 ### Artwork and image loading
 
