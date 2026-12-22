@@ -209,7 +209,7 @@ Android Auto agree.
   the switch is off, no answer has come yet, the stored answer expired and the request failed or
   the phone is offline, the server says to use it, or fewer than two rows can be drawn. Failures
   back off (5 minutes, then 30, longer for a 429's `Retry-After`), and so does a 401 about the
-  session itself (expired, revoked, or a renewal that failed for now); other 4xx answers are stored
+  session (expired, revoked, not yet verified, or a renewal that failed for now); other 4xx answers are stored
   as refusals for a day, until the key changes or the app is updated. An answer or 304 whose UTC
   offset differs from the phone's is asked for once more as `Etc/GMT∓H`, then the built-in section
   shows.

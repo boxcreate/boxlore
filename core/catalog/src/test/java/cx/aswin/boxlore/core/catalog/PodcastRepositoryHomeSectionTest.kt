@@ -294,17 +294,16 @@ class PodcastRepositoryHomeSectionTest {
     }
 
     @Test
-    fun aSessionProblemBacksOffLikeAFailureAndOtherRefusalsHoldForADay() = runTest {
+    fun aSessionProblemBacksOffLikeAFailureAndTheNextRequestCanWork() = runTest {
         val repository = repository()
-        for (code in listOf("session_expired", "session_invalid", "session_revoked", "attestation_required", "session_required")) {
+        for (code in listOf("session_expired", "session_invalid", "session_revoked", "attestation_required", "session_required", "verification_required")) {
             File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
             answers += { MockResponse().setResponseCode(401).setBody("""{"error":"$code"}""") }
             assertEquals(code, HomeSectionAnswer.Unavailable(HomeSectionAnswer.ERROR, serverNow + 5 * MINUTE), repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow))
         }
-        // A limited session the route won't take until this phone is checked: refused for a day.
-        File(context.noBackupFilesDir, HomeSectionStore.FILE_NAME).delete()
-        answers += { MockResponse().setResponseCode(401).setBody("""{"error":"verification_required"}""") }
-        assertEquals(HomeSectionAnswer.Refused("http_401", serverNow + 24 * HOUR), repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow))
+        // The last was a limited session: once the phone's check passes, the server's section is minutes away, not a day.
+        answers += { section(validUntil = "2027-01-12T17:30:00Z") }
+        assertTrue(repository.homeSection(kolkata, allowNetwork = true, nowMs = serverNow + 6 * MINUTE) is HomeSectionAnswer.Section)
     }
 
     @Test

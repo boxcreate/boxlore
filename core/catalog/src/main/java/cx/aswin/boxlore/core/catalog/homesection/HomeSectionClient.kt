@@ -32,11 +32,10 @@ internal sealed interface HomeSectionWire {
  *   from the phone's own offset is dropped. A whole-hour offset asks once more as `Etc/GMT∓H`
  *   (still only a time zone); otherwise the phone stays built-in ([HomeSectionAnswer.CLOCK_MISMATCH])
  *   until the key changes or a day passes.
- * - **Failures** (network, timeout, 5xx, 429, a body that won't parse, a 401 about the session
- *   itself) back off: no request for 5 minutes after the first, 30 after later ones, or longer for
- *   a 429's `Retry-After`. Success or another key resets it.
- * - **Refusals** (any other 4xx, such as a limited session's `verification_required`) hold for
- *   [REFUSAL_MS], until the key changes or the app version does.
+ * - **Failures** (network, timeout, 5xx, 429, a body that won't parse, a 401 about the session,
+ *   `verification_required` included) back off: no request for 5 minutes after the first, 30 after
+ *   later ones, or longer for a 429's `Retry-After`. Success or another key resets it.
+ * - **Refusals** (any other 4xx) hold for [REFUSAL_MS], until the key changes or the app version does.
  */
 internal class HomeSectionClient(
     private val store: HomeSectionStore,
@@ -213,14 +212,15 @@ internal class HomeSectionClient(
         private fun parseInstant(value: String?): Long? = value?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
         /**
-         * A 401 about the session itself (expired, invalid, revoked, wanting proof or missing; the
-         * interceptor's one renewal failed for now): the next request may well work, so it backs off
-         * like a failure instead of being refused for a day. Consumes the error body.
+         * A 401 about the session (expired, invalid, revoked, missing, or not checked well enough for
+         * this route): the app renews or upgrades it by itself, often within a minute, so the next
+         * request may well work. Backs off like a failure instead of being refused for a day.
+         * Consumes the error body.
          */
         private fun isSessionProblem(response: Response<*>): Boolean {
             if (response.code() != HTTP_UNAUTHORIZED) return false
             val code = ApiErrorCodes.of(response)
-            return code in ApiErrorCodes.SESSION_REJECTIONS || code == ApiErrorCodes.SESSION_REQUIRED
+            return code in ApiErrorCodes.SESSION_REJECTIONS || code in ApiErrorCodes.AWAITS_SESSION
         }
 
         private fun retryAfterMs(response: Response<*>, dateMs: Long): Long? {
