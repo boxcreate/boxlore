@@ -70,7 +70,7 @@ fun SlideUpDialogWindow(enabled: Boolean = true) {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     val own = remember(window) { window.attributes.windowAnimations }
     // While composing, which is before the window first shows.
-    remember(window, enabled) { window.setWindowAnimations(if (enabled) R.style.BoxloreSlideUpWindow else own) }
+    remember(window, enabled) { window.apply { setWindowAnimations(if (enabled) R.style.BoxloreSlideUpWindow else own) } }
 }
 
 /**
