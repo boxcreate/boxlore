@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -54,9 +53,10 @@ class StoryMonthFitTest {
     }
 
     @Test
-    fun `an earlier month's tile shows the whole month, with last year's year`() {
-        show { LazyColumn { earlierStories(List(3) { storyMonth(month) }, LocalDate.of(2027, 1, 5), expanded = false, tilesPerRow = 3, onExpand = {}, onOpen = {}) } }
+    fun `an earlier month's tile shows the whole month, with last year's year, and its whole teaser`() {
+        show { EarlierStoriesSection(List(2) { storyMonth(month) }, LocalDate.of(2027, 1, 5), expanded = false, tilesPerRow = 2, onExpand = {}, onOpen = {}) }
         assertNoneCut(months = listOf(5, 9, 12))
+        assertNoneCut(months = listOf(12), tag = STORY_TEASER_TAG)
     }
 
     private fun storyMonth(month: YearMonth) = StoryMonth(month, totalMs = 45_240_000L, EchoOutfit.TROPHY, lead)

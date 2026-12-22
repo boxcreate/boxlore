@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.settings.feedback
 
 import android.app.Application
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -260,6 +261,8 @@ class FeedbackConversationsAdaptiveTest {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides size, LocalBoxlorePaneWidth provides size.widthDp, LocalEchoMotion provides false) {
                 Box(Modifier.width(size.widthDp.dp).height(size.heightDp.dp)) {
                     BoxLoreTheme(dynamicColor = false) {
+                        // The app under the page: Back that Feedback leaves alone goes here.
+                        BackHandler { backs += Unit }
                         FeedbackScreen(repository, prefs, onBack = { backs += Unit }, bottomContentPadding = 96.dp, openThreadId = openThreadId, topic = topic)
                     }
                 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -32,6 +33,7 @@ import cx.aswin.boxlore.core.testing.TestFixtures
 import cx.aswin.boxlore.feature.library.FolderSaveParams
 import cx.aswin.boxlore.feature.library.SubscriptionSort
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -130,7 +132,7 @@ class FolderPagesAdaptiveTest {
                     autoOrganizeLook = autoLook,
                     reorderMode = reorderMode,
                 )
-                OpenFolderPage(state, data, actions, bottomPadding = 0.dp)
+                OpenFolderPage(rememberPageOverlay(data.folders.find { it.id == state.openFolderId }), state, data, actions, bottomPadding = 0.dp)
                 FolderEditorPage(state, data, actions)
                 AddToFoldersHost(state, data, actions)
             }
@@ -188,6 +190,16 @@ class FolderPagesAdaptiveTest {
         val width = pickerCoverWidth(BoxloreTestWindows.PHONE_LAND)
         // Three covers would be 281dp each.
         assertTrue("$width", width <= (915f - 32f - 40f) / 5f + 1f)
+    }
+
+    @Test
+    fun `only the open folder reorders its shows, and none does once it closes`() {
+        val reordering = ReorderMode.FolderShows("f")
+        assertTrue(reordering.isFor("f"))
+        assertFalse(reordering.isFor("later"))
+        // A closing folder stays on screen as it slides away, with none open any more.
+        assertFalse(ReorderMode.Inactive.isFor(null))
+        assertFalse(reordering.isFor(null))
     }
 
     @Test

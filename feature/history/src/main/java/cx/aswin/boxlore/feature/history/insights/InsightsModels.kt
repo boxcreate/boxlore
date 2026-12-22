@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.history.insights
 
-import java.time.DayOfWeek
+import cx.aswin.boxlore.feature.history.story.StoryInsight
+import cx.aswin.boxlore.feature.history.story.StoryShow
+import cx.aswin.boxlore.feature.history.timeline.TimelineEpisode
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -12,86 +14,99 @@ enum class DayPart {
     NIGHT,
 }
 
-/** A listening type's time word: the part of the day most listening falls in, or all day. */
-enum class TypeTime {
+/** The kind of listener the page's headline names: by the part of the day most listening falls in. */
+enum class ClockKind {
+    /** Most of the night's listening is after midnight. */
+    MIDNIGHT,
     MORNING,
-    DAYTIME,
+    AFTERNOON,
     EVENING,
-    LATE_NIGHT,
+    NIGHT,
     ALL_DAY,
 }
 
-/** A listening type's habit: finishing most episodes, sampling, or in between. */
-enum class TypeHabit {
-    FINISHER,
-    LISTENER,
-    SAMPLER,
-}
-
-/** "Evening finisher": [time] and [habit], with the facts behind them. */
-data class ListeningType(val time: TypeTime, val habit: TypeHabit, val topPart: DayPart?, val topPartShare: Float, val finishRate: Float?,)
-
-/** Time listened in the period: total, a day's average, against the period before (null for All), and the best run. */
-data class TimeListened(val totalMs: Long, val perDayMs: Long, val previousMs: Long?, val bestRunDays: Int,)
-
-/** One of the top shows by time: its share of the period's listening and episodes finished in it. */
-data class TopShow(val podcastId: String, val name: String, val imageUrl: String?, val listenedMs: Long, val share: Float, val finishedCount: Int,)
-
-/** A part of the day's share of listening. */
-data class PartShare(val part: DayPart, val share: Float)
-
-/** Listening per weekday (Monday first) and the biggest. */
-data class Weekdays(val listenedMs: List<Long>, val biggest: DayOfWeek, val biggestMs: Long,)
-
-/** A day of the month mosaic: the cover of the show listened to most that day, or none. */
-data class MosaicDay(val date: LocalDate, val imageUrl: String?, val listened: Boolean,)
-
-/** The current month's mosaic: Monday-first cells (null before the 1st), days listened and days so far. */
-data class Mosaic(val month: YearMonth, val cells: List<MosaicDay?>, val listenedDays: Int, val daysSoFar: Int,)
-
-/** The period's records; any may be missing. */
-data class Records(
-    val biggestDay: Pair<LocalDate, Long>?,
-    val longestRun: Triple<Int, LocalDate, LocalDate>?,
-    val longestSitting: Pair<Long, String>?,
-    val mostInOneDay: MostInOneDay?,
-)
-
-/** The most episodes of one show listened to in a day. */
-data class MostInOneDay(val episodes: Int, val showName: String, val date: LocalDate,)
-
-/** A genre's share of the period's listening, by the genres of the shows played. */
-data class GenreShare(val genre: String?, val share: Float)
-
-/** Where listening was heard (a session's output). */
-enum class ListeningOutput {
-    HEADPHONES,
-    BLUETOOTH,
-    CAR,
-    SPEAKER,
-    CAST,
-}
-
-/** An output's share of the listening heard on a known output. */
-data class OutputShare(val output: ListeningOutput, val share: Float)
+/**
+ * When in the day the period's listening falls.
+ *
+ * @property curve listening through the day as shares of its busiest hour, midnight first
+ * @property kindMs the listening known to fall in [kind], never an estimate
+ * @property peakHour the busiest hour; null when only the parts of the day are known
+ * @property top the show most played around then
+ */
+data class ListeningClock(val curve: List<Float>, val kind: ClockKind, val kindMs: Long, val peakHour: Int?, val centerHour: Int, val top: StoryShow?)
 
 /**
- * Of the listening with known details: the shares Lore and the Smart Queue started, and of the listening
- * whose release date is known, the share of episodes out a week or less ([newShare]; null until enough of
- * it has a known date, [InsightsDetails.newShare]).
+ * Time listened in the period and on an average day of it.
+ *
+ * @property previousMs the period before's, when all of it was timed; else null
  */
-data class ListeningSources(val newShare: Float?, val loreShare: Float, val smartQueueShare: Float,)
+data class TimeListened(val totalMs: Long, val perDayMs: Long, val previousMs: Long?)
+
+/** A day in the streak's chain. */
+data class StreakDay(val date: LocalDate, val listened: Boolean)
+
+/** How the streak stands. */
+enum class StreakState {
+    /** Nothing played today or yesterday. */
+    BROKEN,
+
+    /** Running up to yesterday: a play today keeps it. */
+    WAITING,
+
+    /** Shorter than the best one before it. */
+    BEHIND,
+
+    /** As long as the best one before it. */
+    LEVEL,
+
+    /** The longest yet. */
+    LONGEST,
+}
+
+/**
+ * Days in a row with listening, over everything timed.
+ *
+ * @property best the longest run apart from this one
+ * @property week the last seven days, today last
+ */
+data class Streak(val days: Int, val best: Int, val state: StreakState, val week: List<StreakDay>)
+
+/** What happened to a genre against the period before. */
+enum class GenreMove {
+    /** Hardly played before. */
+    NEW,
+    GREW,
+    SHRANK,
+
+    /** No clear change, or nothing to compare with: the genre played most. */
+    LEADS,
+}
+
+/** A genre's listening in the period, in the period before ([previousMs], null when it can't be compared), and its shows. */
+data class GenreTime(val genre: String, val ms: Long, val previousMs: Long?, val shows: List<StoryShow>)
+
+/** The genre the page tells about, and the two biggest others. */
+data class GenreStory(val move: GenreMove, val main: GenreTime, val others: List<GenreTime>, val totalMs: Long)
+
+/** The month's biggest day: the show most of it went to, or how many shows shared it. */
+data class BigDay(val date: LocalDate, val ms: Long, val mostly: String?, val shows: Int)
+
+/** The current month: Monday-first cells (null before the 1st), listening per day, and its biggest day. */
+data class MonthDays(val month: YearMonth, val cells: List<LocalDate?>, val listened: Map<LocalDate, Long>, val big: BigDay?)
 
 /** Finished all time and the next milestone. */
 data class FinishedMilestone(val finished: Int, val next: Int)
 
-/** Episodes in progress and how many weren't played in over a month. */
-data class InProgress(val count: Int, val stale: Int)
+/** The most episodes played in a day of the period (0 when never more than one), and the finished milestone. */
+data class Records(val mostInOneDay: Int, val milestone: FinishedMilestone)
+
+/** The episodes left unfinished most recently, and how many there are in all. */
+data class LeftHanging(val latest: List<TimelineEpisode>, val count: Int)
 
 /** A show played most, by episodes (the little-data state). */
-data class ShowByEpisodes(val podcastId: String, val name: String, val imageUrl: String?, val episodes: Int, val finished: Int, val isBrief: Boolean,)
+data class ShowByEpisodes(val podcastId: String, val name: String, val imageUrl: String?, val episodes: Int, val finished: Int, val isBrief: Boolean)
 
-/** The little-data state (board A6): what history alone can say while timing fills in. */
+/** The little-data state: what history alone can say while timing fills in. */
 data class EarlyInsights(
     val finished: Int,
     val inProgress: Int,
@@ -104,27 +119,19 @@ data class EarlyInsights(
     val historyBeforeTiming: Boolean,
 )
 
-/** Everything the Insights tab shows for a period ([InsightsLogic.build]). */
+/** Everything the Insights tab shows for a period ([InsightsLogic.build]); what the listening can't tell is null or empty, and its card isn't made. */
 data class InsightsContent(
     val early: EarlyInsights,
     val hasEnoughTiming: Boolean,
+    val clock: ListeningClock?,
     val time: TimeListened,
-    val type: ListeningType?,
-    val topShows: List<TopShow>,
-    val parts: List<PartShare>,
-    val weekdays: Weekdays?,
-    val mosaic: Mosaic,
+    val streak: Streak,
+    val genres: GenreStory?,
+    val topShows: List<StoryShow>,
+    val month: MonthDays,
     val records: Records,
-    val genres: List<GenreShare>,
-    /** Where the period's listening was heard; empty until enough of it has known details ([InsightsDetails]). */
-    val outputs: List<OutputShare>,
-    /**
-     * New episodes or catching up, and Lore and the Smart Queue; null until enough listening has known
-     * details. The card shows once enough of it also has a known release date ([ListeningSources.newShare]).
-     */
-    val sources: ListeningSources?,
-    val milestone: FinishedMilestone,
-    val inProgress: InProgress,
+    val finishes: StoryInsight.Finishes?,
+    val leftHanging: LeftHanging,
 ) {
     /** Nothing played yet: no timing, nothing finished or in progress, no shows. Insights then shows History's empty page. */
     val isEmptyHistory: Boolean

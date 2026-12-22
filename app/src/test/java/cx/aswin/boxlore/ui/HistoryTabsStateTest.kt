@@ -2,8 +2,6 @@ package cx.aswin.boxlore.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.center
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -40,9 +39,12 @@ import cx.aswin.boxlore.feature.history.HISTORY_EMPTY_TAG
 import cx.aswin.boxlore.feature.history.HISTORY_INSIGHTS_LOADING_TAG
 import cx.aswin.boxlore.feature.history.HISTORY_TOP_BAR_TAG
 import cx.aswin.boxlore.feature.history.HistoryTab
+import cx.aswin.boxlore.feature.history.insights.INSIGHTS_HERO_TAG
 import cx.aswin.boxlore.feature.history.insights.INSIGHTS_LIST_TAG
-import cx.aswin.boxlore.feature.history.insights.INSIGHTS_PAIR_TAG
-import cx.aswin.boxlore.feature.history.insights.MOSAIC_GRID_TAG
+import cx.aswin.boxlore.feature.history.insights.LEFT_EPISODE_TAG
+import cx.aswin.boxlore.feature.history.insights.MONTH_GRID_TAG
+import cx.aswin.boxlore.feature.history.timeline.DAY_RAIL_TAG
+import cx.aswin.boxlore.feature.history.timeline.TIMELINE_LIST_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -150,36 +152,56 @@ class HistoryTabsStateTest {
         assertEquals(1, history.explores.size)
     }
 
-    @Test fun `the big title starts slim in short windows and opens again once the window is tall`() {
+    @Test fun `the header fills the top of upright phones and is a card under the bar elsewhere`() {
+        history.window.value = BoxloreTestWindows.PHONE
         history.render(tab = HistoryTab.INSIGHTS)
-        fun listTop() = compose.onNodeWithTag(INSIGHTS_LIST_TAG).bounds().top
-        val tall = listTop()
         compose.walkWindows(
             history.window,
-            BoxloreTestWindows.PHONE_LAND,
             BoxloreTestWindows.PHONE,
-            BoxloreTestWindows.W900_H479,
-            BoxloreTestWindows.W900_H480,
+            BoxloreTestWindows.PHONE_LAND,
+            BoxloreTestWindows.COVER_443,
             BoxloreTestWindows.SPLIT_HALF,
+            BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W600_H900,
+            BoxloreTestWindows.TABLET,
             BoxloreTestWindows.PHONE,
         ) { window ->
+            compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToIndex(0)
             compose.waitForIdle()
-            if (window.heightDp < 480f) {
-                assertTrue("$window: the title should start slim (list at ${listTop()})", listTop() < tall - 40f)
+            val hero = compose.onNodeWithTag(INSIGHTS_HERO_TAG).bounds()
+            val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds()
+            assertEquals("$window: the bar keeps its height", 64f, bar.height, 0.5f)
+            if (window.widthDp < 600f && window.heightDp >= 480f) {
+                assertEquals("$window: the header starts at the window's top", 0f, hero.top, 0.5f)
+                assertEquals("$window: the header runs edge to edge", window.widthDp, hero.width, 0.5f)
             } else {
-                assertEquals("$window: the title should be open again", tall, listTop(), 1f)
+                assertTrue("$window: the header (${hero.top}) starts under the bar (${bar.bottom})", hero.top >= bar.bottom)
+                assertTrue("$window: the header stands in from the edge", hero.left >= 16f)
             }
+            // Its title is said once: by the header, or by the bar.
+            compose.onAllNodes(hasText("Listening history") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(1)
         }
         // A tabletop fold's lower half is short too, though the whole window isn't.
         history.window.value = BoxloreTestWindows.FOLD_TABLETOP
         history.pane.value = BoxloreLayoutBounds(0f, 336f, 932f, 650f)
         compose.waitForIdle()
-        assertTrue(listTop() < tall - 40f)
-        history.pane.value = null
-        history.window.value = BoxloreTestWindows.FOLD_FLAT
-        compose.waitForIdle()
-        assertEquals(tall, listTop(), 1f)
+        assertTrue(compose.onNodeWithTag(INSIGHTS_HERO_TAG).bounds().top >= compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().bottom)
         assertEquals(HistoryTab.INSIGHTS, history.viewModel.selectedTab.value)
+    }
+
+    @Test fun `the bar says the title once the header's own has gone under it`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(tab = HistoryTab.INSIGHTS)
+        val inBar = hasText("Listening history") and hasAnyAncestor(hasTestTag(HISTORY_TOP_BAR_TAG))
+        compose.onNode(inBar).assertDoesNotExist()
+
+        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("month")
+        frames()
+        compose.onNode(inBar).assertExists()
+
+        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToIndex(0)
+        frames()
+        compose.onNode(inBar).assertDoesNotExist()
     }
 
     @Test fun `in short windows the empty page shows Explore above the switcher without scrolling`() {
@@ -195,23 +217,20 @@ class HistoryTabsStateTest {
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Test
-    fun `opened straight into a short window the title starts slim on Insights, loading and loaded`() {
+    @Test fun `the header, bar and switcher are in place while the tab loads`() {
         val board = BoardHistory(empty = false, loading = true)
-        history.window.value = BoxloreTestWindows.PHONE_LAND
+        history.window.value = BoxloreTestWindows.PHONE
         history.render(board, tab = HistoryTab.INSIGHTS, waitForTab = false)
         frames()
-        val collapsed = TopAppBarDefaults.LargeAppBarCollapsedHeight.value
-        assertEquals("Loading: the title should start slim", collapsed, compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().height, 1f)
-        // Loading shows the tab's skeleton, with the switcher where it stays once the tab loads.
+        // Loading shows the tab's skeleton under the header, with the switcher where it stays once the tab loads.
         compose.onNodeWithTag(HISTORY_INSIGHTS_LOADING_TAG).assertExists()
-        val loadingSwitcher = history.switcher().top
+        val switcher = history.switcher().top
+        val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds()
         board.finishLoading()
         history.select(HistoryTab.INSIGHTS)
         frames()
-        assertEquals("Loaded: the title should stay slim", collapsed, compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().height, 1f)
-        assertEquals(loadingSwitcher, history.switcher().top, 0.5f)
+        assertEquals(bar, compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds())
+        assertEquals(switcher, history.switcher().top, 0.5f)
     }
 
     @Test fun `on a sideways phone row menus and the switcher clear the cutout and side buttons`() {
@@ -230,28 +249,15 @@ class HistoryTabsStateTest {
         assertEquals((32f + width - 48f) / 2f, switcher.center.x, 1f)
     }
 
-    @Test fun `on large tablets Insights pairs its cards, its title follows the grid, and the listener keeps their card`() {
-        // On the cover the list is long enough to bring When you listen to the top.
+    @Test fun `large tablets show Insights in two columns and the listener keeps their card`() {
         history.window.value = BoxloreTestWindows.COVER_443
         history.render(tab = HistoryTab.INSIGHTS)
-        compose.onAllNodesWithTag(INSIGHTS_PAIR_TAG).assertCountEquals(0)
-        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("when")
+        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("month")
         compose.walkWindows(history.window, BoxloreTestWindows.DESKTOP, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.DESKTOP, BoxloreTestWindows.FOLD_FLAT, BoxloreTestWindows.COVER_443) { window ->
             compose.waitForIdle()
-            val pairs = compose.onAllNodesWithTag(INSIGHTS_PAIR_TAG).fetchSemanticsNodes().size
-            if (window == BoxloreTestWindows.DESKTOP) {
-                assertTrue("$window should pair cards", pairs > 0)
-                // The title and its buttons line up with the grid of cards, not a narrower reading column.
-                val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds()
-                val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG).bounds()
-                assertEquals(list.left, bar.left, 1f)
-                assertEquals(list.right, bar.right, 1f)
-            } else {
-                assertEquals("$window keeps one column", 0, pairs)
-            }
-            assertCardAtTop("When you listen", window.toString())
+            assertMonthInView(window)
         }
-        // The window changes while Timeline is open: back on Insights, the same card is at the top.
+        // The window changes while Timeline is open: back on Insights, the same card is there.
         history.window.value = BoxloreTestWindows.DESKTOP
         compose.waitForIdle()
         history.select(HistoryTab.TIMELINE)
@@ -259,42 +265,67 @@ class HistoryTabsStateTest {
         compose.waitForIdle()
         history.select(HistoryTab.INSIGHTS)
         frames()
-        assertCardAtTop("When you listen", "back from Timeline")
+        assertMonthInView(BoxloreTestWindows.COVER_443)
         assertEquals(HistoryTab.INSIGHTS, history.viewModel.selectedTab.value)
     }
 
-    @Test fun `Records stays at the top across the column change and back`() {
+    @Test fun `the totals stand beside the header on large tablets and under it elsewhere`() {
         history.window.value = BoxloreTestWindows.DESKTOP
         history.render(tab = HistoryTab.INSIGHTS)
-        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("records")
-        compose.walkWindows(history.window, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.COVER_443, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.DESKTOP) { window ->
+        compose.walkWindows(history.window, BoxloreTestWindows.DESKTOP, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.DESKTOP, BoxloreTestWindows.PHONE) { window ->
+            compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToIndex(0)
             compose.waitForIdle()
-            assertCardAtTop("Records", window.toString())
+            val hero = compose.onNodeWithTag(INSIGHTS_HERO_TAG).bounds()
+            compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("totals")
+            val totals = compose.onNode(hasText("You listened for", substring = true)).fetchSemanticsNode().boundsInRoot
+            if (window == BoxloreTestWindows.DESKTOP) assertTrue("$window: $totals beside $hero", totals.left > hero.right) else assertTrue("$window: $totals under $hero", totals.left < hero.right)
         }
-        // Each pair of record tiles ends at the same height, whichever has the longer text.
-        fun tile(label: String) = hasText(label) and hasAnyAncestor(hasTestTag(INSIGHTS_LIST_TAG))
-        val pairs = listOf("Biggest day" to "Longest run", "Longest sitting" to "Most in one day")
-            .filter { (first, second) -> listOf(first, second).all { compose.onAllNodes(tile(it)).fetchSemanticsNodes().isNotEmpty() } }
-        assertTrue("The board has a pair of record tiles", pairs.isNotEmpty())
-        pairs.forEach { (first, second) ->
-            assertEquals("$first and $second", compose.onNode(tile(first)).bounds().height, compose.onNode(tile(second)).bounds().height, 0.5f)
+    }
+
+    @Test fun `with little listening timed, the header stays at its top as the window changes`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(port = BoardHistory(empty = false, timedDays = 2), tab = HistoryTab.INSIGHTS)
+        compose.walkWindows(history.window, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { window ->
+            compose.waitForIdle()
+            val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG).fetchSemanticsNode()
+            assertEquals("$window", 0f, list.config[SemanticsProperties.VerticalScrollAxisRange].value(), 0.5f)
+        }
+    }
+
+    @Test fun `dragging the scroller brings a day to the bar's edge, not under it`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(port = BoardHistory(empty = false, olderDays = 25), tab = HistoryTab.TIMELINE)
+        compose.walkWindows(history.window, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE) { window ->
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag(TIMELINE_LIST_TAG).performTouchInput { swipe(center, center - Offset(0f, 300f), durationMillis = 200) }
+            compose.mainClock.advanceTimeBy(500)
+            val thumb = compose.onNode(hasContentDescription("Scroll through your history"))
+            thumb.performTouchInput { down(center) }
+            // Each step brings another entry to the top: a month's name at some, a day at others.
+            val days = (1..8).flatMap {
+                thumb.performTouchInput { moveBy(Offset(0f, 20f)) }
+                compose.mainClock.advanceTimeBy(50)
+                compose.onAllNodesWithTag(DAY_RAIL_TAG).fetchSemanticsNodes().map { day -> day.positionInRoot.y }
+            }
+            val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().bottom
+            thumb.performTouchInput { up() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertTrue("$window: a day starts at the bar's edge ($bar): $days", days.any { it - bar in -1f..1f })
         }
     }
 
     @Test fun `a card scrolled partway keeps its place inside it across the column change and back`() {
-        // Short enough that the list scrolls well past the type card; 1100dp wide pairs the cards in two columns.
         val oneColumn = cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout(800f, 640f)
         val twoColumns = cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout(1_100f, 640f)
         history.window.value = oneColumn
         history.render(tab = HistoryTab.INSIGHTS)
         val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG)
-        // The type card has a row of its own in one column and shares the time card's row in two.
-        list.performScrollToKey("type")
+        list.performScrollToKey("totals")
         // A slow drag, so the list stops where the finger does: partway into the card.
-        list.performTouchInput { swipe(center, center - Offset(0f, 200f), durationMillis = 2_000) }
+        list.performTouchInput { swipe(center, center - Offset(0f, 120f), durationMillis = 2_000) }
         compose.waitForIdle()
-        // Where the type card's title sits against the list's top, its card scrolled partway in.
-        fun titleAt() = compose.onNode(hasText("Your listening type") and hasAnyAncestor(hasTestTag(INSIGHTS_LIST_TAG)), useUnmergedTree = true).bounds().top - list.bounds().top
+        fun titleAt() = compose.onNode(hasText("You listened for", substring = true)).fetchSemanticsNode().positionInRoot.y
         val start = titleAt()
         compose.walkWindows(history.window, twoColumns, oneColumn) { window ->
             compose.waitForIdle()
@@ -302,22 +333,37 @@ class HistoryTabsStateTest {
         }
     }
 
-    /** [heading]'s card is the one at the top of the Insights list. */
-    private fun assertCardAtTop(heading: String, where: String) {
-        val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG).bounds()
-        val card = compose.onNode(hasText(heading) and hasAnyAncestor(hasTestTag(INSIGHTS_LIST_TAG)), useUnmergedTree = true).bounds()
-        assertTrue("$where: $heading starts at ${card.top - list.top}dp into the list", card.top - list.top in 0f..80f)
+    /** The month's headline is just under the bar; in two columns it may start lower, beside the end of another card. */
+    private fun assertMonthInView(window: cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout) {
+        val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().bottom
+        val month = compose.onNode(hasText("The 28th was your big day")).bounds()
+        assertTrue("$window: the month starts at ${month.top}, the bar ends at $bar", month.top - bar in 0f..(if (window == BoxloreTestWindows.DESKTOP) 240f else 80f))
     }
 
-    @Test fun `the month's days stop at 56dp on big screens and keep their size on phones`() {
+    @Test fun `the month's days stop growing on big screens and fill phones`() {
+        history.window.value = BoxloreTestWindows.PHONE
         history.render(tab = HistoryTab.INSIGHTS)
-        compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("mosaic")
-        val phone = compose.onNodeWithTag(MOSAIC_GRID_TAG).bounds().width
-        compose.walkWindows(history.window, BoxloreTestWindows.FOLD_FLAT, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) { window ->
-            compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("mosaic")
-            val grid = compose.onNodeWithTag(MOSAIC_GRID_TAG).bounds().width
-            if (window == BoxloreTestWindows.PHONE) assertEquals(phone, grid, 0.5f) else assertTrue("$window grid is $grid wide", grid <= 7 * 56f + 6 * 6f + 0.5f)
+        compose.walkWindows(history.window, BoxloreTestWindows.PHONE, BoxloreTestWindows.FOLD_FLAT, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE) { window ->
+            compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("month")
+            val grid = compose.onNodeWithTag(MONTH_GRID_TAG).bounds().width
+            if (window == BoxloreTestWindows.PHONE) assertTrue("$window grid is $grid wide", grid > window.widthDp - 80f) else assertTrue("$window grid is $grid wide", grid <= 480.5f)
         }
+    }
+
+    @Test fun `days, bars and what was left hanging open their pages`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(tab = HistoryTab.INSIGHTS)
+        val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG)
+        list.performScrollToKey("left_hanging")
+        compose.onAllNodesWithTag(LEFT_EPISODE_TAG).onFirst().performClick()
+        assertEquals(1, history.opens.size)
+        compose.onAllNodes(hasContentDescription("Resume", substring = true)).onFirst().performClick()
+        assertEquals(1, history.plays.size)
+
+        list.performScrollToKey("month")
+        compose.onNode(hasContentDescription("Oct 28", substring = true)).performClick()
+        compose.waitForIdle()
+        assertEquals(HistoryTab.TIMELINE, history.viewModel.selectedTab.value)
     }
 
     /** The snackbar's card: Material pads it 12dp inside the tagged node. */

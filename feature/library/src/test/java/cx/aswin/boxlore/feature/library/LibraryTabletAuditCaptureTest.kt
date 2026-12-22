@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.designsystem.theme.SurfaceStyles
 import cx.aswin.boxlore.core.model.FolderDisplaySize
@@ -214,7 +215,7 @@ class LibraryTabletAuditCaptureTest(private val sceneName: String, configuration
                     isPlayerActive = scene == "playlist-detail-snackbar",
                 )
             }
-            "folder-page" -> OpenFolderPage(FolderPagesState(openFolderId = "tech"), folderData, noFolderActions, bottomPadding = 96.dp)
+            "folder-page" -> OpenFolderPage(rememberPageOverlay(folderData.folders.first { it.id == "tech" }), FolderPagesState(openFolderId = "tech"), folderData, noFolderActions, bottomPadding = 96.dp)
             "new-folder-pick" -> FolderEditorPage(
                 remember { FolderPagesState().apply { openNewFolder() }.also { it.newFolderDraft = NewFolderDraft(pickedIds = listOf("show-1", "show-2")) } },
                 folderData,

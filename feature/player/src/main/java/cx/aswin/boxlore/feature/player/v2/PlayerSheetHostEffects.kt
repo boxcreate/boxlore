@@ -1,7 +1,9 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.runtime.Composable
@@ -74,7 +76,7 @@ internal fun PlayerSheetHostCollapse(sheetState: AnchoredDraggableState<PlayerSh
 }
 
 /**
- * Back collapses the open sheet, following the gesture. Its handler registers again each time the full
+ * Back collapses the open sheet, following the gesture from its first movement. Its handler registers again each time the full
  * player starts to show, in the same frame and just before the full player's own handlers (transcript,
  * video). A page underneath that registered its Back while the sheet was closed, such as Settings or
  * Echo, would otherwise outrank it and close hidden under the player.
@@ -92,8 +94,10 @@ internal fun PlayerSheetPredictiveBack(
         PredictiveBackHandler(enabled = enabled) { progress ->
             try {
                 progress.collect { backEvent ->
-                    val target = collapsedTargetY * 0.2f * backEvent.progress
-                    sheetState.dispatchRawDelta(target - sheetState.requireOffset())
+                    val target = collapsedTargetY * BACK_PREVIEW_FRACTION * BackPreviewEasing.transform(backEvent.progress)
+                    // Its own drag, so it stops a spring still settling the sheet (the player just opened, or a
+                    // swipe was just let go). That spring would write its position over the preview every frame.
+                    sheetState.anchoredDrag(MutatePriority.UserInput) { dragTo(target) }
                 }
                 sheetState.animateTo(PlayerSheetValue.Collapsed)
             } catch (exception: CancellationException) {
@@ -105,6 +109,12 @@ internal fun PlayerSheetPredictiveBack(
         }
     }
 }
+
+/** How far down a full back swipe pulls the open player before it is let go. */
+private const val BACK_PREVIEW_FRACTION = 0.2f
+
+/** Material's back-preview curve: most of the movement comes early, so the player answers the finger at once. */
+private val BackPreviewEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
 /**
  * Counts the times the full player started to show. It is read while composing, so the new Back handler

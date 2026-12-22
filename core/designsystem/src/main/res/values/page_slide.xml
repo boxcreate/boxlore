@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PageSlide.DURATION_MILLIS. -->
+    <integer name="boxlore_page_slide_millis">420</integer>
+
+    <!-- A full-screen dialog's window: up as it opens, down as it closes. -->
+    <style name="BoxloreSlideUpWindow">
+        <item name="android:windowEnterAnimation">@anim/boxlore_slide_up</item>
+        <item name="android:windowExitAnimation">@anim/boxlore_slide_down</item>
+    </style>
+</resources>

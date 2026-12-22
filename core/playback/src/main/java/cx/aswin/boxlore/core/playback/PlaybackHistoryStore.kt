@@ -230,6 +230,9 @@ internal class PlaybackHistoryStore(internal val player: PlaybackHistoryPlayerDe
         }
     }
 
+    override suspend fun listeningByHour(fromDay: Long, toDay: Long): List<Long> =
+        ListeningSessionRecordLogic.byHour(data.listeningSessionDao.getPlayTimes(fromDay, toDay), ZoneId.systemDefault())
+
     private val playedShowDao: PlayedShowDao by lazy { data.playedShowDao ?: BoxLoreDatabase.getDatabase(player.context).playedShowDao() }
 
     /** Every show played; a switched Podcast Index show joins its RSS show (its name, art and genre win, the earliest and latest plays of both). */

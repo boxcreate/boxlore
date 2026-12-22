@@ -11,6 +11,7 @@ import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
 import cx.aswin.boxlore.feature.history.story.StoryFixtures
 import cx.aswin.boxlore.feature.history.story.StoryInsight
+import cx.aswin.boxlore.feature.history.timeline.TimelineEntry
 import cx.aswin.boxlore.feature.history.timeline.TimelineFilter
 import cx.aswin.boxlore.feature.history.timeline.TimelineGrouping
 import java.io.IOException
@@ -135,8 +136,37 @@ class HistoryViewModelTest {
 
         val insights = vm.insightsState.first { it is InsightsUiState.Ready } as InsightsUiState.Ready
 
-        assertEquals(1, insights.content.inProgress.count)
+        assertEquals(1, insights.content.leftHanging.count)
         assertEquals(LocalDate.of(2026, 10, 30), insights.today)
+    }
+
+    @Test
+    fun theHoursAreReadForTheChosenPeriod() = runTest(dispatcher) {
+        val port = FakeHistory(history)
+        val vm = HistoryViewModel(port, zoneId = { ZoneOffset.UTC }, now = { LocalDate.of(2026, 10, 30) }).also { created += it }
+        vm.insightsState.first { it is InsightsUiState.Ready }
+
+        vm.setPeriod(ListeningPeriod.DAYS_7)
+        vm.insightsState.first { it is InsightsUiState.Ready && it.period == ListeningPeriod.DAYS_7 }
+
+        assertEquals(LocalDate.of(2026, 10, 24).toEpochDay() to LocalDate.of(2026, 10, 30).toEpochDay(), port.hoursAsked.last())
+    }
+
+    @Test
+    fun anOpenedRunStaysOpenForTheNextScreen() = runTest(dispatcher) {
+        history.value = (1..4).map { item("e$it", completed = true).copy(lastPlayedAt = 1_793_000_000_000L + it) }
+        val vm = viewModel()
+        vm.selectTab(HistoryTab.TIMELINE)
+        val folded = vm.timelineState.first { it is TimelineUiState.Ready } as TimelineUiState.Ready
+        val run = folded.entries.filterIsInstance<TimelineEntry.Run>().single()
+        assertTrue(folded.entries.none { it is TimelineEntry.Episode })
+
+        vm.toggleRun(run.key)
+
+        val open = vm.timelineState.first { it is TimelineUiState.Ready && it.openRuns.isNotEmpty() } as TimelineUiState.Ready
+        assertEquals(4, open.entries.count { it is TimelineEntry.Episode })
+        vm.toggleRun(run.key)
+        assertTrue((vm.timelineState.first { it is TimelineUiState.Ready && it.openRuns.isEmpty() } as TimelineUiState.Ready).entries.none { it is TimelineEntry.Episode })
     }
 
     @Test
@@ -215,6 +245,13 @@ class HistoryViewModelTest {
         override fun observeListeningByDay(): Flow<List<ListeningDayEpisode>> = flowOf(listening)
 
         override suspend fun playsOnDay(localDay: Long): List<ListeningPlay> = plays.takeIf { localDay == StoryFixtures.night.toEpochDay() }.orEmpty()
+
+        override suspend fun listeningByHour(fromDay: Long, toDay: Long): List<Long> {
+            hoursAsked += fromDay to toDay
+            return List(24) { 0L }
+        }
+
+        val hoursAsked = mutableListOf<Pair<Long, Long>>()
 
         override fun observePlayedShows(): Flow<List<ListeningPlayedShow>> = flowOf(emptyList())
 

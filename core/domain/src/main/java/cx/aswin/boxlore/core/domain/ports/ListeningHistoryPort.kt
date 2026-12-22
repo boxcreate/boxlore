@@ -32,6 +32,12 @@ interface ListeningHistoryPort {
      */
     suspend fun playsOnDay(localDay: Long): List<ListeningPlay>
 
+    /**
+     * Listening in each hour of the day (24, midnight first) over the local days [fromDay] to [toDay]
+     * (epoch days). As with [playsOnDay], listening known only as a daily total isn't in it.
+     */
+    suspend fun listeningByHour(fromDay: Long, toDay: Long): List<Long>
+
     /** Every show the listener played, with its genre when known ([ListeningPlayedShow]). */
     fun observePlayedShows(): Flow<List<ListeningPlayedShow>>
 

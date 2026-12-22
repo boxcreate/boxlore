@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -18,10 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.component.PageMove
+import cx.aswin.boxlore.core.designsystem.component.PageSlide
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.prefs.AppLanguage
 
@@ -269,14 +272,33 @@ fun OnboardingScreen(
     }
 }
 
+/** The steps taken to get here, so returning to one of them reads as going back. */
+internal class OnboardingTrail(private val steps: MutableList<OnboardingStep> = mutableListOf()) {
+    fun moveTo(step: OnboardingStep): PageMove {
+        val visited = steps.indexOf(step)
+        if (visited < 0) {
+            steps += step
+            return PageMove.NEXT
+        }
+        steps.subList(visited + 1, steps.size).clear()
+        return PageMove.PREVIOUS
+    }
+
+    companion object {
+        val Saver = listSaver<OnboardingTrail, String>(save = { trail -> trail.steps.map { it.name } }, restore = { names -> OnboardingTrail(names.mapTo(mutableListOf(), OnboardingStep::valueOf)) })
+    }
+}
+
 /**
- * One step at a time: the next step slides in from the end while the last one leaves. From the
+ * One step at a time: the next step slides in from the right, and going back it leaves the same way. From the
  * language question to Welcome nothing slides: the two share their panel, so Welcome takes over from
  * the question's in place ([OpeningHandoff]) underneath, while the question's choices fade away on
  * top. A screen on its way out is hidden from accessibility services.
  */
 @Composable
 internal fun OnboardingStepTransition(step: OnboardingStep, modifier: Modifier = Modifier, content: @Composable (OnboardingStep) -> Unit) {
+    val trail = rememberSaveable(saver = OnboardingTrail.Saver) { OnboardingTrail() }
+    val move = remember(step) { trail.moveTo(step) }
     AnimatedContent(
         targetState = step,
         modifier = modifier,
@@ -284,8 +306,8 @@ internal fun OnboardingStepTransition(step: OnboardingStep, modifier: Modifier =
             if (initialState == OnboardingStep.APP_LANGUAGE && targetState == OnboardingStep.WELCOME) {
                 (EnterTransition.None togetherWith fadeOut(tween(LanguageChoicesFadeMillis))).apply { targetContentZIndex = -1f }
             } else {
-                (slideInHorizontally { it } + fadeIn()) togetherWith
-                    (slideOutHorizontally { -it } + fadeOut())
+                slideInHorizontally(PageSlide.spec()) { (it * PageSlide.enterFrom(move)).toInt() } togetherWith
+                    slideOutHorizontally(PageSlide.spec()) { (it * PageSlide.exitTo(move)).toInt() }
             }
         },
         label = "onboarding_step",

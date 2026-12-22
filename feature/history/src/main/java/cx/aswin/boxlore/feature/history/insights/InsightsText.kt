@@ -1,89 +1,115 @@
 package cx.aswin.boxlore.feature.history.insights
 
+import android.icu.text.DateFormat as IcuDateFormat
+import android.icu.util.TimeZone as IcuTimeZone
+import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import cx.aswin.boxlore.core.model.ListeningPeriod
 import cx.aswin.boxlore.feature.history.R
-import cx.aswin.boxlore.feature.history.timeline.durationText
-import java.time.DayOfWeek
+import cx.aswin.boxlore.feature.history.story.StoryNames
+import cx.aswin.boxlore.feature.history.story.StoryShow
+import cx.aswin.boxlore.feature.history.story.StoryText
+import cx.aswin.boxlore.feature.history.timeline.currentLocale
+import java.text.NumberFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Rounding a share or rate to words: "almost half", "3 in 4". */
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 60 * MINUTE_MS
+private const val CLOSE_MS = 10 * MINUTE_MS
+
+/** Rounding a share or an amount to words. */
 object InsightsWording {
-    /** Shares from this are "Most"; from [HALF_FROM] "Almost half"; below, a percentage. */
-    const val MOST_FROM = 0.5f
-    const val HALF_FROM = 0.42f
-
-    /** "Almost every episode" from this finish rate. */
-    const val ALMOST_ALL_FROM = 0.9f
-
-    /** Below this finish rate, "a few"; 1 in 5 would overstate it (and a 0 rate says none yet). */
-    const val FEW_BELOW = 0.1f
-
-    private val FRACTIONS = listOf(1 to 5, 1 to 4, 1 to 3, 1 to 2, 2 to 3, 3 to 4, 4 to 5)
-
-    /** The plain fraction nearest [rate], e.g. 0.74 → 3 in 4. */
-    fun nearestFraction(rate: Float): Pair<Int, Int> = FRACTIONS.minBy { (a, b) -> abs(a.toFloat() / b - rate) }
+    private const val HALF_HOURS_FROM_MS = 90 * MINUTE_MS
 
     fun percent(share: Float): Int = (share * 100).roundToInt()
 
-    /** A part of the day leads from this share; from [MOST_FROM], it's most of the listening. */
-    const val PART_LEADS_FROM = 0.35f
-
-    /** The part of the day that leads and whether it has most of the listening; null when none leads. */
-    fun partLead(parts: List<PartShare>): Pair<DayPart, Boolean>? = parts.firstOrNull()?.takeIf { it.share >= PART_LEADS_FROM }?.let { it.part to (it.share >= MOST_FROM) }
-}
-
-@Composable
-internal fun typeName(type: ListeningType): String = stringResource(TYPE_NAMES.getValue(type.time to type.habit))
-
-private val TYPE_NAMES =
-    mapOf(
-        (TypeTime.MORNING to TypeHabit.FINISHER) to R.string.history_type_morning_finisher,
-        (TypeTime.MORNING to TypeHabit.LISTENER) to R.string.history_type_morning_listener,
-        (TypeTime.MORNING to TypeHabit.SAMPLER) to R.string.history_type_morning_sampler,
-        (TypeTime.DAYTIME to TypeHabit.FINISHER) to R.string.history_type_daytime_finisher,
-        (TypeTime.DAYTIME to TypeHabit.LISTENER) to R.string.history_type_daytime_listener,
-        (TypeTime.DAYTIME to TypeHabit.SAMPLER) to R.string.history_type_daytime_sampler,
-        (TypeTime.EVENING to TypeHabit.FINISHER) to R.string.history_type_evening_finisher,
-        (TypeTime.EVENING to TypeHabit.LISTENER) to R.string.history_type_evening_listener,
-        (TypeTime.EVENING to TypeHabit.SAMPLER) to R.string.history_type_evening_sampler,
-        (TypeTime.LATE_NIGHT to TypeHabit.FINISHER) to R.string.history_type_late_night_finisher,
-        (TypeTime.LATE_NIGHT to TypeHabit.LISTENER) to R.string.history_type_late_night_listener,
-        (TypeTime.LATE_NIGHT to TypeHabit.SAMPLER) to R.string.history_type_late_night_sampler,
-        (TypeTime.ALL_DAY to TypeHabit.FINISHER) to R.string.history_type_all_day_finisher,
-        (TypeTime.ALL_DAY to TypeHabit.LISTENER) to R.string.history_type_all_day_listener,
-        (TypeTime.ALL_DAY to TypeHabit.SAMPLER) to R.string.history_type_all_day_sampler,
-    )
-
-/** "Almost half your listening happens in the evening." */
-@Composable
-internal fun partFact(part: DayPart, share: Float): String {
-    val (most, half, percent) =
-        when (part) {
-            DayPart.MORNING -> Triple(R.string.history_part_most_morning, R.string.history_part_half_morning, R.string.history_part_share_morning)
-            DayPart.AFTERNOON -> Triple(R.string.history_part_most_afternoon, R.string.history_part_half_afternoon, R.string.history_part_share_afternoon)
-            DayPart.EVENING -> Triple(R.string.history_part_most_evening, R.string.history_part_half_evening, R.string.history_part_share_evening)
-            DayPart.NIGHT -> Triple(R.string.history_part_most_night, R.string.history_part_half_night, R.string.history_part_share_night)
+    /** [ms] in half hours from an hour and a half ("2½", "2,5"), in [locale]'s way of writing halves; null for less. */
+    fun halfHours(ms: Long, locale: Locale): String? {
+        if (ms < HALF_HOURS_FROM_MS) return null
+        val halves = (ms.toDouble() * 2 / HOUR_MS).roundToInt()
+        return when {
+            halves % 2 == 0 -> (halves / 2).toString()
+            locale.language in HALF_SIGN -> "${halves / 2}½"
+            else -> NumberFormat.getInstance(locale).format(halves / 2.0)
         }
-    return when {
-        share >= InsightsWording.MOST_FROM -> stringResource(most)
-        share >= InsightsWording.HALF_FROM -> stringResource(half)
-        else -> stringResource(percent, InsightsWording.percent(share))
+    }
+
+    private val HALF_SIGN = setOf("en", "de")
+
+    /** A day of the month as a sentence names it: "4th" in English, "1er" for the first in French, else the number. */
+    fun dayOfMonth(day: Int, locale: Locale): String = when {
+        locale.language == "en" -> "$day${englishEnding(day)}"
+        locale.language == "fr" && day == 1 -> "1er"
+        else -> day.toString()
+    }
+
+    private fun englishEnding(day: Int): String = when {
+        day in 11..13 -> "th"
+        day % 10 == 1 -> "st"
+        day % 10 == 2 -> "nd"
+        day % 10 == 3 -> "rd"
+        else -> "th"
+    }
+
+    /** "2 am", or "02:00" on a 24-hour clock. */
+    fun hour(hour: Int, is24Hour: Boolean, locale: Locale): String {
+        val format = IcuDateFormat.getInstanceForSkeleton(if (is24Hour) "Hm" else "ha", locale)
+        format.timeZone = IcuTimeZone.getTimeZone("UTC")
+        return format.format(Date(hour * HOUR_MS)).lowercase(locale)
     }
 }
 
-/** "You finish about 3 in 4 episodes you start." */
+/** "You’re a midnight listener", its one word to colour marked. */
 @Composable
-internal fun finishFact(rate: Float): String {
-    if (rate >= InsightsWording.ALMOST_ALL_FROM) return stringResource(R.string.history_finish_almost_all)
-    if (rate <= 0f) return stringResource(R.string.history_finish_none)
-    if (rate < InsightsWording.FEW_BELOW) return stringResource(R.string.history_finish_few)
-    val (finished, of) = InsightsWording.nearestFraction(rate)
-    return pluralStringResource(R.plurals.history_finish_rate, of, finished, of)
+internal fun ListeningClock.headline(): AnnotatedString = StoryNames.readBrackets(
+    stringResource(
+        when (kind) {
+            ClockKind.MIDNIGHT -> R.string.history_ins_clock_midnight
+            ClockKind.MORNING -> R.string.history_ins_clock_morning
+            ClockKind.AFTERNOON -> R.string.history_ins_clock_afternoon
+            ClockKind.EVENING -> R.string.history_ins_clock_evening
+            ClockKind.NIGHT -> R.string.history_ins_clock_night
+            ClockKind.ALL_DAY -> R.string.history_ins_clock_all_day
+        },
+    ),
+)
+
+/** "66 of your 78 hours came after midnight". */
+@Composable
+internal fun ListeningClock.fact(totalMs: Long): String {
+    @StringRes val line = when (kind) {
+        ClockKind.MIDNIGHT -> R.string.history_ins_clock_midnight_fact
+        ClockKind.MORNING -> R.string.history_ins_clock_morning_fact
+        ClockKind.AFTERNOON -> R.string.history_ins_clock_afternoon_fact
+        ClockKind.EVENING -> R.string.history_ins_clock_evening_fact
+        ClockKind.NIGHT -> R.string.history_ins_clock_night_fact
+        ClockKind.ALL_DAY -> return stringResource(R.string.history_ins_clock_all_day_fact)
+    }
+    val (ms, total) = StoryText.ofTotal(kindMs, totalMs)
+    return stringResource(line, ms, total)
 }
+
+/** The busiest hour ("2 am"), or the part of the day when only that is known. */
+@Composable
+internal fun ListeningClock.peakText(): String = peakHour?.let { hourText(it) } ?: partName(
+    when (centerHour) {
+        in 5..10 -> DayPart.MORNING
+        in 11..16 -> DayPart.AFTERNOON
+        in 17..21 -> DayPart.EVENING
+        else -> DayPart.NIGHT
+    },
+)
+
+@Composable
+internal fun hourText(hour: Int): String = InsightsWording.hour(hour, DateFormat.is24HourFormat(LocalContext.current), currentLocale())
 
 @Composable
 internal fun partName(part: DayPart): String = stringResource(
@@ -95,67 +121,95 @@ internal fun partName(part: DayPart): String = stringResource(
     },
 )
 
-/** "Mostly evenings" with half the listening or more, "Evenings lead" with less, or "All through the day" when no part leads. */
+/** "About 2½ hours a day", or in minutes for less. */
 @Composable
-internal fun mostlyText(parts: List<PartShare>): String {
-    val (part, most) = InsightsWording.partLead(parts) ?: return stringResource(R.string.history_ins_all_through_day)
-    return stringResource(
-        when (part) {
-            DayPart.MORNING -> if (most) R.string.history_ins_mostly_morning else R.string.history_ins_lead_morning
-            DayPart.AFTERNOON -> if (most) R.string.history_ins_mostly_afternoon else R.string.history_ins_lead_afternoon
-            DayPart.EVENING -> if (most) R.string.history_ins_mostly_evening else R.string.history_ins_lead_evening
-            DayPart.NIGHT -> if (most) R.string.history_ins_mostly_night else R.string.history_ins_lead_night
+internal fun perDayText(perDayMs: Long): String {
+    InsightsWording.halfHours(perDayMs, currentLocale())?.let { return stringResource(R.string.history_ins_per_day_hours, it) }
+    val minutes = (perDayMs / MINUTE_MS).toInt()
+    return if (minutes <= 0) stringResource(R.string.history_ins_per_day_under_minute) else pluralStringResource(R.plurals.history_ins_per_day_minutes, minutes, minutes)
+}
+
+/** "9 hours more than the 30 days before"; null when there is nothing fair to compare with or hardly any difference. */
+@Composable
+internal fun comparisonText(time: TimeListened, period: ListeningPeriod): String? {
+    val previous = time.previousMs?.takeIf { it > 0L && abs(time.totalMs - it) >= MINUTE_MS } ?: return null
+    val more = time.totalMs > previous
+    val line = when (period) {
+        ListeningPeriod.DAYS_7 -> if (more) R.string.history_ins_more_than_7 else R.string.history_ins_less_than_7
+        ListeningPeriod.DAYS_30 -> if (more) R.string.history_ins_more_than_30 else R.string.history_ins_less_than_30
+        ListeningPeriod.DAYS_180 -> if (more) R.string.history_ins_more_than_180 else R.string.history_ins_less_than_180
+        ListeningPeriod.ALL -> return null
+    }
+    return stringResource(line, StoryText.roughlyApart(time.totalMs, previous))
+}
+
+/** The line under the streak: what it takes to keep or beat it. */
+@Composable
+internal fun Streak.line(): String = when (state) {
+    StreakState.BROKEN, StreakState.BEHIND -> pluralStringResource(R.plurals.history_ins_best_run, best, best)
+    StreakState.WAITING -> stringResource(R.string.history_ins_streak_waiting)
+    StreakState.LEVEL -> stringResource(R.string.history_ins_streak_level)
+    StreakState.LONGEST -> stringResource(R.string.history_ins_streak_longest)
+}
+
+/** "Fiction came out of nowhere", the genre marked to be coloured. */
+@Composable
+internal fun GenreStory.headline(): AnnotatedString {
+    val line = when (move) {
+        GenreMove.NEW -> R.string.history_ins_genre_new
+        GenreMove.GREW -> R.string.history_ins_genre_grew
+        GenreMove.SHRANK -> R.string.history_ins_genre_shrank
+        GenreMove.LEADS -> R.string.history_ins_genre_leads
+    }
+    val name = StoryText.genre(main.genre)
+    return StoryNames.read(stringResource(line, StoryNames.mark(if (move == GenreMove.LEADS) StoryText.genreInside(name, currentLocale()) else name)))
+}
+
+/** "the 30 days before", the period a genre is held against. */
+@Composable
+internal fun beforeText(period: ListeningPeriod): String = stringResource(
+    when (period) {
+        ListeningPeriod.DAYS_7 -> R.string.history_ins_before_7
+        ListeningPeriod.DAYS_30 -> R.string.history_ins_before_30
+        else -> R.string.history_ins_before_180
+    },
+)
+
+/** "up from 8 h", "about the same" or "new"; its share of the listening when there is nothing to compare with. */
+@Composable
+internal fun GenreTime.changeText(totalMs: Long): String {
+    val previous = previousMs ?: return stringResource(R.string.history_ins_share, InsightsWording.percent(ms.toFloat() / totalMs))
+    val same = maxOf(previous / SAME_WITHIN, HOUR_MS / 2)
+    return when {
+        previous < MINUTE_MS -> stringResource(R.string.history_ins_genre_is_new)
+        abs(ms - previous) <= same || StoryText.hoursShort(ms) == StoryText.hoursShort(previous) -> stringResource(R.string.history_ins_genre_same)
+        ms > previous -> stringResource(R.string.history_ins_genre_up, StoryText.hoursShort(previous))
+        else -> stringResource(R.string.history_ins_genre_down, StoryText.hoursShort(previous))
+    }
+}
+
+private const val SAME_WITHIN = 8
+
+/** "The Vergecast leads by 5 hours", the show's name marked to be coloured. */
+@Composable
+internal fun topShowsHeadline(shows: List<StoryShow>): AnnotatedString {
+    val first = StoryNames.mark(shows.first().name)
+    val second = shows.getOrNull(1) ?: return StoryNames.read(stringResource(R.string.history_ins_shows_only, first))
+    val apart = StoryText.hoursApart(shows.first().ms, second.ms)
+    return StoryNames.read(
+        when {
+            apart >= 1 -> pluralStringResource(R.plurals.history_ins_shows_lead, apart, first, apart)
+            shows.first().ms - second.ms >= CLOSE_MS -> stringResource(R.string.history_ins_shows_ahead, first)
+            else -> stringResource(R.string.history_ins_shows_close)
         },
     )
 }
 
-/** "2 h 05 min more than the 30 days before", or null for All and when nothing changed. */
 @Composable
-internal fun comparisonText(time: TimeListened, period: ListeningPeriod): String? {
-    val previous = time.previousMs ?: return null
-    val delta = time.totalMs - previous
-    if (abs(delta) < 60_000L) return null
-    val amount = durationText(abs(delta))
-    val id =
-        when (period) {
-            ListeningPeriod.DAYS_7 -> if (delta > 0) R.string.history_ins_more_than_7 else R.string.history_ins_less_than_7
-            ListeningPeriod.DAYS_30 -> if (delta > 0) R.string.history_ins_more_than_30 else R.string.history_ins_less_than_30
-            ListeningPeriod.DAYS_180 -> if (delta > 0) R.string.history_ins_more_than_180 else R.string.history_ins_less_than_180
-            ListeningPeriod.ALL -> return null
-        }
-    return stringResource(id, amount)
-}
-
-/** "About 29 minutes a day". */
-@Composable
-internal fun perDayText(perDayMs: Long): String {
-    val minutes = (perDayMs / 60_000L).toInt()
-    return if (minutes <= 0) stringResource(R.string.history_ins_per_day_under_minute) else pluralStringResource(R.plurals.history_ins_per_day_minutes, minutes, minutes)
-}
-
-/** "Wednesdays": the weekday's plural, one string per day so each language can say it its own way. */
-@Composable
-internal fun weekdayPlural(day: DayOfWeek): String = stringResource(
-    when (day) {
-        DayOfWeek.MONDAY -> R.string.history_weekday_plural_monday
-        DayOfWeek.TUESDAY -> R.string.history_weekday_plural_tuesday
-        DayOfWeek.WEDNESDAY -> R.string.history_weekday_plural_wednesday
-        DayOfWeek.THURSDAY -> R.string.history_weekday_plural_thursday
-        DayOfWeek.FRIDAY -> R.string.history_weekday_plural_friday
-        DayOfWeek.SATURDAY -> R.string.history_weekday_plural_saturday
-        DayOfWeek.SUNDAY -> R.string.history_weekday_plural_sunday
+internal fun leftHangingHeadline(shown: Int): String = stringResource(
+    when (shown) {
+        1 -> R.string.history_ins_left_one
+        2 -> R.string.history_ins_left_two
+        else -> R.string.history_ins_left_three
     },
 )
-
-/** "4 h 23 min on Wednesdays this month". */
-@Composable
-internal fun bigDayMeta(weekdays: Weekdays, period: ListeningPeriod): String {
-    val id =
-        when (period) {
-            ListeningPeriod.DAYS_7 -> R.string.history_ins_big_day_7
-            ListeningPeriod.DAYS_30 -> R.string.history_ins_big_day_30
-            ListeningPeriod.DAYS_180 -> R.string.history_ins_big_day_180
-            ListeningPeriod.ALL -> R.string.history_ins_big_day_all
-        }
-    return stringResource(id, durationText(weekdays.biggestMs), weekdayPlural(weekdays.biggest))
-}

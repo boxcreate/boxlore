@@ -1,10 +1,11 @@
 package cx.aswin.boxlore.feature.settings.feedback
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -16,6 +17,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cx.aswin.boxlore.core.designsystem.component.PageMove
+import cx.aswin.boxlore.core.designsystem.component.PageOverlay
+import cx.aswin.boxlore.core.designsystem.component.SlidingPages
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.prefs.BoxcastPrefs
 import cx.aswin.boxlore.core.support.SupportRepository
 import cx.aswin.boxlore.core.support.SupportThread
@@ -24,34 +29,39 @@ import cx.aswin.boxlore.core.support.SupportThread
 
 internal val FEEDBACK_LIST_PANE_WIDTH = 400.dp
 
-/** One pane at a time on phones; side by side, the list keeps a conversation open: the picked one, else the newest, else a new message. */
 /**
- * One pane at a time on phones; side by side, the list keeps a conversation open: the picked one,
- * else the newest, else a new message. The list and the detail keep their places in one row in
- * every window, so crossing the split gate never rebuilds them: the conversation's scroll, the
- * reply box's text, cursor and focus all stay (the list's scroll is kept by the host).
+ * On phones a conversation or the form slides over the list, and back off it with [backToList]. Side by side,
+ * the list keeps a conversation open: the picked one, else the newest, else a new message. The list and the
+ * detail keep their places in every window, so crossing the split gate never rebuilds them: the
+ * conversation's scroll, the reply box's text, cursor and focus all stay (the list's scroll is kept by the host).
  */
 @Composable
 internal fun FeedbackPanesLayout(
     split: Boolean,
     pane: FeedbackPane,
     threads: List<SupportThread>?,
+    backToList: (() -> Unit)?,
     list: @Composable (Modifier, String?) -> Unit,
     detail: @Composable (FeedbackPane, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shown = if (split && pane == FeedbackPane.List) threads?.firstOrNull()?.let { FeedbackPane.Thread(it.id) } ?: FeedbackPane.Compose else pane
-    val showList = split || pane == FeedbackPane.List
-    val showDetail = split || pane != FeedbackPane.List
-    Row(modifier.fillMaxSize()) {
-        if (showList) {
-            Box(if (split) Modifier.width(FEEDBACK_LIST_PANE_WIDTH).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()) {
+    val overlay = rememberPageOverlay(shown.takeIf { it != FeedbackPane.List })
+    Box(modifier.fillMaxSize()) {
+        if (split || !overlay.covers) {
+            Box(if (split) Modifier.width(FEEDBACK_LIST_PANE_WIDTH).fillMaxHeight() else Modifier.fillMaxSize().then(overlay.beneath())) {
                 list(Modifier.fillMaxSize(), if (split) (shown as? FeedbackPane.Thread)?.id else null)
             }
         }
-        if (split) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        if (showDetail) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { detail(shown, !split) }
+        if (split) VerticalDivider(Modifier.padding(start = FEEDBACK_LIST_PANE_WIDTH), color = MaterialTheme.colorScheme.outlineVariant)
+        PageOverlay(
+            overlay,
+            onBack = backToList,
+            modifier = if (split) Modifier.padding(start = FEEDBACK_LIST_PANE_WIDTH + DividerDefaults.Thickness) else Modifier,
+            besideScreen = split,
+        ) { page ->
+            // "New" in a conversation opens the form over it; side by side, a pick just shows.
+            SlidingPages(page, backTo = null, onBack = {}, move = { _, _ -> if (split) PageMove.IN_PLACE else PageMove.OPEN }) { detail(it, !split) }
         }
     }
 }

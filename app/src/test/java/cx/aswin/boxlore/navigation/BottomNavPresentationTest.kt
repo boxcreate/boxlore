@@ -35,11 +35,8 @@ class BottomNavPresentationTest {
     }
 
     @Test
-    fun stackSlideOrderMatchesTheCurrentNavigationPresentation() {
-        assertEquals(0, getRouteIndex("home"))
-        assertEquals(1, getRouteIndex("explore"))
-        assertEquals(2, getRouteIndex("library"))
-        assertEquals(3, getRouteIndex("learn"))
+    fun tabsSlideInTheOrderOfTheBar() {
+        assertEquals(listOf("home", "explore", "library", "learn"), BottomTabs)
     }
 
     @Test

@@ -191,15 +191,13 @@ class StoryLogicTest {
     fun earlierStoriesFoldToTwoRowsUntilOpened() {
         val months = (1..11).map { StoryMonth(YearMonth.of(2026, 1).plusMonths(it.toLong()), it * StoryFixtures.MINUTE, EchoOutfit.HELLO, StoryInsight.OneShow(0.8f, StoryShow("a", "A", null, 1L), emptyList(), 2, 2L)) }
         assertTrue(EarlierStories.folds(months))
-        assertEquals(months.take(6), EarlierStories.shown(months, expanded = false))
+        assertEquals(months.take(4), EarlierStories.shown(months, expanded = false))
         assertEquals(months, EarlierStories.shown(months, expanded = true))
         // Two rows or fewer: everything shows and there's no button.
-        assertFalse(EarlierStories.folds(months.take(6)))
-        assertEquals(months.take(6), EarlierStories.shown(months.take(6), expanded = false))
-        // Large tablets fit more tiles a row, never fewer than three or more than five.
-        assertEquals(3, EarlierStories.tilesPerRow(560f))
-        assertEquals(5, EarlierStories.tilesPerRow(1_008f))
-        assertEquals(months.take(10), EarlierStories.shown(months, expanded = false, perRow = 5))
+        assertFalse(EarlierStories.folds(months.take(4)))
+        assertEquals(months.take(4), EarlierStories.shown(months.take(4), expanded = false))
+        // Wide columns fit more tiles a row, never fewer than two or more than four.
+        assertEquals(listOf(2, 2, 3, 4, 4), listOf(288f, 555f, 556f, 744f, 1_400f).map(EarlierStories::tilesPerRow))
     }
 
     private fun clip(id: String, reach: EchoReach) = EchoMotionClip(id, "clips/$id.mp4", 24, 1, 4, EchoFace.Idle, "rest", listOf(EchoScreenTrack(0.5f, 0.4f, 0.2f, 0.2f, 0f)), reach = reach)

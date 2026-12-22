@@ -30,6 +30,16 @@ class StoryNamesTest {
     }
 
     @Test
+    fun `brackets in a sentence from the resources mark the words to colour`() {
+        val sentence = StoryNames.readBrackets("You’re a [midnight] listener")
+
+        assertEquals("You’re a midnight listener", sentence.text)
+        val span = StoryNames.colored(sentence, mint).spanStyles.single()
+        assertEquals("midnight", sentence.text.substring(span.start, span.end))
+        assertTrue(StoryNames.colored(StoryNames.readBrackets("You listen all day"), mint).spanStyles.isEmpty())
+    }
+
+    @Test
     fun `marking a name doesn't make echo's line too long`() {
         val name = "x".repeat(66)
         assertEquals(StoryNames.mark(name) + " ok.", StoryEchoLines.choose(listOf("{show} ok."), listOf("Usual."), 0, mapOf("show" to StoryNames.mark(name))))
