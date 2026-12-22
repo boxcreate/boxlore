@@ -1,7 +1,6 @@
 package cx.aswin.boxlore.navigation
 
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.core.playback.completedEpisodeIds
 import cx.aswin.boxlore.core.playback.dismissedEpisodeIds
@@ -46,7 +45,7 @@ internal fun androidx.navigation.NavGraphBuilder.addPlaylistDestinations(w: NavG
             ) as T
         }
 
-    composable(NavRoutes.LIBRARY_PLAYLISTS) {
+    page(NavRoutes.LIBRARY_PLAYLISTS) {
         val viewModel = androidx.lifecycle.viewmodel.compose.viewModel<cx.aswin.boxlore.feature.library.playlists.PlaylistsViewModel>(factory = viewModelFactory(null))
         cx.aswin.boxlore.feature.library.playlists.PlaylistsScreen(
             viewModel = viewModel,
@@ -56,7 +55,7 @@ internal fun androidx.navigation.NavGraphBuilder.addPlaylistDestinations(w: NavG
         )
     }
 
-    composable(
+    page(
         route = NavRoutes.LIBRARY_PLAYLIST,
         arguments = listOf(navArgument("playlistId") { type = NavType.StringType }),
     ) { backStackEntry ->

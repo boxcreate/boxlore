@@ -3,16 +3,12 @@ package cx.aswin.boxlore.navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun androidx.navigation.NavGraphBuilder.addPodcastDestination(w: NavGraphWiring) {
@@ -29,7 +25,7 @@ internal fun androidx.navigation.NavGraphBuilder.addPodcastDestination(w: NavGra
     // -----------------------------------------------------------------------
     // Podcast info (+ deep links)
     // -----------------------------------------------------------------------
-    composable(
+    page(
         route = "podcast/{podcastId}?entryPoint={entryPoint}&genre={genre}&depth={depth}&query={query}",
         arguments = listOf(
             navArgument("podcastId") { type = NavType.StringType },
@@ -59,7 +55,7 @@ internal fun androidx.navigation.NavGraphBuilder.addPodcastDestination(w: NavGra
             navDeepLink { uriPattern = "boxcast://podcast/{podcastId}" },
         ) + WebAppLinks.podcastShareDeepLinks(),
     ) { backStackEntry ->
-        val podcastId = backStackEntry.arguments?.getString("podcastId") ?: return@composable
+        val podcastId = backStackEntry.arguments?.getString("podcastId") ?: return@page
         val briefingRegion = briefingRegionFromPodcastId(podcastId)
         if (briefingRegion != null) {
             LaunchedEffect(podcastId) {
@@ -69,7 +65,7 @@ internal fun androidx.navigation.NavGraphBuilder.addPodcastDestination(w: NavGra
                     }
                 }
             }
-            return@composable
+            return@page
         }
 
         val entryPoint = backStackEntry.arguments?.getString("entryPoint")
@@ -107,16 +103,12 @@ internal fun androidx.navigation.NavGraphBuilder.addPodcastDestination(w: NavGra
             ),
         )
 
-        val isPlayerVisible by remember(playbackRepository) {
-            playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
-        }.collectAsState(initial = false)
-
         cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry(backStackEntry.id) {
         cx.aswin.boxlore.feature.info.PodcastInfoScreen(
             podcastId = podcastId,
             viewModel = viewModel,
             onBack = { navController.popBackStack() },
-            bottomContentPadding = miniPlayerBottomPadding(isPlayerVisible),
+            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
             onPodcastClick = { pId ->
                 w.navigate("podcast/${android.net.Uri.encode(pId)}?entryPoint=podroll")
             },
@@ -157,7 +149,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
     // -----------------------------------------------------------------------
     // Episode info — full path route
     // -----------------------------------------------------------------------
-    composable(
+    page(
         route = "episode/{episodeId}/{episodeTitle}/{episodeDescription}/{episodeImageUrl}/{episodeAudioUrl}/{episodeDuration}/{podcastId}/{podcastTitle}?entryPoint={entryPoint}&vibeId={vibeId}&carouselPosition={carouselPosition}",
         arguments = listOf(
             navArgument("episodeId") { type = NavType.StringType },
@@ -188,7 +180,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
             },
         ),
     ) { backStackEntry ->
-        val args = backStackEntry.arguments ?: return@composable
+        val args = backStackEntry.arguments ?: return@page
         val episodeId = args.getString("episodeId") ?: ""
         val briefingRegion = briefingRegionFromEpisodeId(episodeId)
         if (briefingRegion != null) {
@@ -199,7 +191,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
                     ) { inclusive = true }
                 }
             }
-            return@composable
+            return@page
         }
 
         val episodeInfoDeps = cx.aswin.boxlore.feature.info.InfoSharedDeps(
@@ -270,6 +262,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
             entryPointContext = playContext,
             showMarkPlayedTip = !hasSeenMarkPlayedTip,
             onMarkPlayedTipDismissed = { scope.launch { userPrefs.markMarkPlayedTipSeen() } },
+            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }
@@ -288,7 +281,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
     // -----------------------------------------------------------------------
     // Episode info — simplified deep-link route
     // -----------------------------------------------------------------------
-    composable(
+    page(
         route = "episode/{episodeId}?entryPoint={entryPoint}&t={t}&start={start}&end={end}&autoplay={autoplay}&podcastId={podcastId}&podcastTitle={podcastTitle}",
         arguments = listOf(
             navArgument("episodeId") { type = NavType.StringType },
@@ -330,7 +323,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
         ),
         deepLinks = episodeDeepLinks(),
     ) { backStackEntry ->
-        val args = backStackEntry.arguments ?: return@composable
+        val args = backStackEntry.arguments ?: return@page
         val episodeId = args.getString("episodeId") ?: ""
         val t = args.getString("t")?.toLongOrNull()
         val start = args.getString("start")?.toLongOrNull()
@@ -377,10 +370,6 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
             )
         }
 
-        val isPlayerVisible by remember(playbackRepository) {
-            playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
-        }.collectAsState(initial = false)
-
         val successState = state as? cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success
 
         cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry(backStackEntry.id) {
@@ -419,7 +408,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
                     queueManager.playEpisode(current.episode, podcast)
                 }
             },
-            bottomContentPadding = miniPlayerBottomPadding(isPlayerVisible),
+            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }

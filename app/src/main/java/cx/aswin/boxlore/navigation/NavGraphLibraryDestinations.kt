@@ -5,7 +5,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.BuildConfig
@@ -24,7 +23,7 @@ internal fun androidx.navigation.NavGraphBuilder.addDebugDestination(w: NavGraph
     // -----------------------------------------------------------------------
     // Debug
     // -----------------------------------------------------------------------
-    composable("debug") {
+    page("debug") {
         cx.aswin.boxlore.feature.home.DebugScreen(
             playbackRepository = playbackRepository,
             subscriptionRepository = subscriptionRepository,
@@ -61,7 +60,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
     // -----------------------------------------------------------------------
     // Library
     // -----------------------------------------------------------------------
-    composable("library") {
+    page("library") {
         val viewModel =
             androidx.lifecycle.viewmodel.compose.viewModel<cx.aswin.boxlore.feature.library.LibraryViewModel>(
                 factory =
@@ -96,7 +95,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
         )
     }
 
-    composable("library/history") {
+    page("library/history") {
         val historyScope = androidx.compose.runtime.rememberCoroutineScope()
         val viewModel =
             androidx.lifecycle.viewmodel.compose.viewModel<cx.aswin.boxlore.feature.history.HistoryViewModel>(
@@ -169,7 +168,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
         )
     }
 
-    composable("library/liked") {
+    page("library/liked") {
         val viewModel =
             androidx.lifecycle.viewmodel.compose.viewModel<cx.aswin.boxlore.feature.library.LibraryViewModel>(
                 factory =
@@ -210,7 +209,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
         )
     }
 
-    composable(
+    page(
         "library/subscriptions?tab={tab}",
         arguments =
         listOf(
@@ -290,7 +289,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
         )
     }
 
-    composable(NavRoutes.LIBRARY_DOWNLOADS) {
+    page(NavRoutes.LIBRARY_DOWNLOADS) {
         val viewModel =
             androidx.lifecycle.viewmodel.compose.viewModel<cx.aswin.boxlore.feature.library.LibraryViewModel>(
                 factory =
@@ -350,7 +349,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
         )
     }
 
-    composable(
+    page(
         route = "library/downloads/show?podcastId={podcastId}&podcastTitle={podcastTitle}",
         arguments =
         listOf(

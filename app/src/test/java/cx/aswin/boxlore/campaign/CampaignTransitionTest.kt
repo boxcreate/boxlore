@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.R
@@ -37,12 +35,8 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
-import cx.aswin.boxlore.navigation.getRouteIndex
-import cx.aswin.boxlore.navigation.isTabToTab
-import cx.aswin.boxlore.navigation.navEnterTransition
-import cx.aswin.boxlore.navigation.navExitTransition
-import cx.aswin.boxlore.navigation.navPopEnterTransition
-import cx.aswin.boxlore.navigation.navPopExitTransition
+import cx.aswin.boxlore.navigation.PageNavHost
+import cx.aswin.boxlore.navigation.page
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -62,9 +56,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The campaign route slides like a detail screen both ways (Home to the page and the page to a
- * show, episode or briefing forward; popping back reverse; never a tab-to-tab slide), and in a
- * real NavHost the page survives opening a show on top, resizes and folds while it is open, and
+ * In the app's NavHost, the campaign page survives opening a show on top, resizes and folds while it is open, and
  * Back: the same page view returns, loaded once, and Back closes it once. A route restored before
  * the first presentation boundary waits behind the placeholder, through resizes, for that boundary.
  */
@@ -90,21 +82,6 @@ class CampaignTransitionTest {
         restoreAnalytics()
         ScreenViews.resetForTest()
         scope.cancel()
-    }
-
-    @Test
-    fun `campaign sits above the tabs and below the screens it opens, and is never a tab`() {
-        val campaign = CampaignRoute.PATTERN
-        assertTrue(getRouteIndex(campaign) > getRouteIndex("home"))
-        listOf("podcast/{podcastId}", "episode/{episodeId}?entryPoint={entryPoint}", "briefing?region={region}").forEach { detail ->
-            assertTrue(detail, getRouteIndex(detail) > getRouteIndex(campaign))
-            assertFalse(isTabToTab(campaign, detail))
-            assertFalse(isTabToTab(detail, campaign))
-        }
-        listOf("home", "explore?category={category}", "library", "learn").forEach { tab ->
-            assertFalse(tab, isTabToTab(tab, campaign))
-            assertFalse(tab, isTabToTab(campaign, tab))
-        }
     }
 
     @Test
@@ -269,16 +246,12 @@ class CampaignTransitionTest {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides layout) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
                         nav = rememberNavController()
-                        NavHost(
+                        PageNavHost(
                             navController = nav,
                             startDestination = "home",
-                            enterTransition = { navEnterTransition(initialState.destination.route, targetState.destination.route) },
-                            exitTransition = { navExitTransition(initialState.destination.route, targetState.destination.route) },
-                            popEnterTransition = { navPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-                            popExitTransition = { navPopExitTransition(initialState.destination.route, targetState.destination.route) },
                         ) {
-                            composable("home") { Text("home") }
-                            composable(CampaignRoute.PATTERN, arguments = campaignRouteArguments) { entry ->
+                            page("home") { Text("home") }
+                            page(CampaignRoute.PATTERN, arguments = campaignRouteArguments) { entry ->
                                 val model = viewModel {
                                     CampaignPageViewModel(entry.arguments?.getString("campaignId").orEmpty(), presented) { campaign ->
                                         CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
@@ -292,7 +265,7 @@ class CampaignTransitionTest {
                                     CampaignPageHost(session, host, isOnline = { true }, onClose = { close() })
                                 }
                             }
-                            composable(
+                            page(
                                 PODCAST,
                                 arguments = listOf(
                                     navArgument("entryPoint") {

@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import cx.aswin.boxlore.core.designsystem.component.PageOverlay
+import cx.aswin.boxlore.core.designsystem.component.PageOverlayState
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialog
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.model.Podcast
@@ -58,12 +60,20 @@ internal interface FolderPagesActions {
 }
 
 /**
- * The open folder, drawn over the Shows tab as part of Subscriptions so Back from a show returns
+ * The open folder, sliding over the Shows tab as part of Subscriptions so Back from a show returns
  * to it and the mini player stays reachable.
  */
 @Composable
-internal fun OpenFolderPage(state: FolderPagesState, data: FolderPagesData, actions: FolderPagesActions, bottomPadding: Dp) {
-    val folder = data.folders.find { it.id == state.openFolderId } ?: return
+internal fun OpenFolderPage(overlay: PageOverlayState<SubscriptionFolder>, state: FolderPagesState, data: FolderPagesData, actions: FolderPagesActions, bottomPadding: Dp) {
+    val reordering = (data.reorderMode as? ReorderMode.FolderShows)?.folderId == state.openFolderId
+    // Back while reordering only stops that, so the folder stays put.
+    PageOverlay(overlay, onBack = state::closeFolder.takeUnless { reordering }) { folder ->
+        OpenFolderContent(folder, reordering, state, data, actions, bottomPadding)
+    }
+}
+
+@Composable
+private fun OpenFolderContent(folder: SubscriptionFolder, reordering: Boolean, state: FolderPagesState, data: FolderPagesData, actions: FolderPagesActions, bottomPadding: Dp) {
     val shows = remember(folder, data.podcasts, data.intraFolderSort, data.sort, data.smartOrderIds) {
         resolveSortedFolderShows(
             folder = folder,
@@ -73,15 +83,14 @@ internal fun OpenFolderPage(state: FolderPagesState, data: FolderPagesData, acti
             smartOrderIds = data.smartOrderIds,
         )
     }
-    val reordering = (data.reorderMode as? ReorderMode.FolderShows)?.folderId == folder.id
-    val onBack = { if (reordering) actions.setReorderMode(ReorderMode.Inactive) else state.closeFolder() }
-    BackHandler(onBack = onBack)
+    val stopReordering = { actions.setReorderMode(ReorderMode.Inactive) }
+    BackHandler(enabled = reordering, onBack = stopReordering)
     SubscriptionFolderPage(
         folder = folder,
         podcasts = shows,
         config = FolderPageConfig(isReorderMode = reordering, orderLabel = stringResource(data.intraFolderSort.label), bottomPadding = bottomPadding),
         actions = FolderPageActions(
-            onBack = onBack,
+            onBack = if (reordering) stopReordering else state::closeFolder,
             onPodcastClick = actions::openShow,
             onPodcastLongClick = { podcast -> actions.showMenu(ContextMenuTarget.FolderPodcast(folder, podcast)) },
             onEditFolder = { state.openEdit(folder) },
@@ -89,7 +98,7 @@ internal fun OpenFolderPage(state: FolderPagesState, data: FolderPagesData, acti
             onMoreOptions = { actions.showMenu(ContextMenuTarget.Folder(folder)) },
             onOrderClick = actions::openSort,
             onSaveReorder = { orderedIds -> actions.saveFolderOrder(folder.id, orderedIds) },
-            onCancelReorder = { actions.setReorderMode(ReorderMode.Inactive) },
+            onCancelReorder = stopReordering,
         ),
     )
 }

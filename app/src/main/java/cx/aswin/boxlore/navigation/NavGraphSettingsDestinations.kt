@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.navigation
 
-import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
-import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.R
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
@@ -58,13 +56,11 @@ private fun androidx.navigation.NavGraphBuilder.addMainSettingsRoute(w: NavGraph
     val settingsState = w.settingsState
     val appInstanceId = w.session.appInstanceId
 
-    composable(
+    page(
         route = "settings?page={page}&fromOnboarding={fromOnboarding}&fromImport={fromImport}",
         arguments = settingsRouteArguments(),
-        enterTransition = {
-            if (targetState.arguments?.getBoolean("fromImport") == true && targetState.arguments?.getString("page") == "account") EnterTransition.None else null
-        },
-        popEnterTransition = { null },
+        // The import dialog it opens from already filled the screen.
+        opensInPlace = { it.arguments?.getBoolean("fromImport") == true && it.arguments?.getString("page") == "account" },
     ) { backStackEntry ->
         val settingsPage = backStackEntry.arguments?.getString("page")
         val fromOnboardingArg = backStackEntry.arguments?.getBoolean("fromOnboarding") ?: false
@@ -457,25 +453,25 @@ private fun androidx.navigation.NavGraphBuilder.addDownloadSettingsRoutes(w: Nav
     val userPrefs = w.userPrefs
     val navController = w.navController
 
-    composable(NavRoutes.LIBRARY_DOWNLOADS_SETTINGS) {
+    page(NavRoutes.LIBRARY_DOWNLOADS_SETTINGS) {
         SmartDownloadsSettingsScreen(
             userPrefs = userPrefs,
             onBack = { navController.popBackStack() },
         )
     }
-    composable("smart_downloads_settings") {
+    page("smart_downloads_settings") {
         SmartDownloadsSettingsScreen(
             userPrefs = userPrefs,
             onBack = { navController.popBackStack() },
         )
     }
-    composable("library/auto_downloads/settings") {
+    page("library/auto_downloads/settings") {
         AutoDownloadSettingsScreen(
             userPrefs = userPrefs,
             onBack = { navController.popBackStack() },
         )
     }
-    composable("auto_download_settings") {
+    page("auto_download_settings") {
         AutoDownloadSettingsScreen(
             userPrefs = userPrefs,
             onBack = { navController.popBackStack() },
@@ -489,7 +485,7 @@ private fun androidx.navigation.NavGraphBuilder.addFeedbackRoute(w: NavGraphWiri
 
     // `feedback?thread=<id>` opens one conversation (a reply notification's tap); `category`, `prompt` and
     // `source` open a new message on a topic. Plain `feedback` still works.
-    composable(
+    page(
         route = FEEDBACK_ROUTE,
         arguments = FEEDBACK_ROUTE_ARGUMENTS.map { name ->
             navArgument(name) {

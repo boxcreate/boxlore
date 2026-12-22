@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
@@ -130,7 +131,7 @@ class FolderPagesAdaptiveTest {
                     autoOrganizeLook = autoLook,
                     reorderMode = reorderMode,
                 )
-                OpenFolderPage(state, data, actions, bottomPadding = 0.dp)
+                OpenFolderPage(rememberPageOverlay(data.folders.find { it.id == state.openFolderId }), state, data, actions, bottomPadding = 0.dp)
                 FolderEditorPage(state, data, actions)
                 AddToFoldersHost(state, data, actions)
             }

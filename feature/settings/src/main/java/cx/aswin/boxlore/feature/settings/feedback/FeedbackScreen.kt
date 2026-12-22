@@ -2,7 +2,6 @@ package cx.aswin.boxlore.feature.settings.feedback
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,7 +119,6 @@ fun FeedbackScreen(
     // A reply push brings the list's statuses up to date while Feedback is open.
     LaunchedEffect(supportRepository) { supportRepository.pushedReplies.collect { refresh() } }
     val goBack: () -> Unit = { feedbackBack(pane, supportRepository.hasConversations, split)?.let { pane = it } ?: onBack() }
-    BackHandler(onBack = goBack)
     val openCompose: () -> Unit = {
         composeSession += 1
         pane = FeedbackPane.Compose
@@ -147,6 +145,8 @@ fun FeedbackScreen(
         split = split,
         pane = pane,
         threads = threads,
+        // Back to the list slides here; Back that leaves Feedback is the app's, like any other page.
+        backToList = goBack.takeIf { feedbackBack(pane, supportRepository.hasConversations, split) != null },
         list = { listModifier, selectedId -> FeedbackListScreen(threads, loadFailed, selectedId, bottomContentPadding, listActions, listModifier, listState) },
         detail = { detail, showBack ->
             // Only the first form is the link's: a later "New" starts blank.

@@ -28,6 +28,7 @@ Announcement title:
 ## Improved
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.
+- Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.

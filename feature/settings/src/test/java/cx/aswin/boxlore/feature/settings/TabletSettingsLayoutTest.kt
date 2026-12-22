@@ -4,6 +4,9 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.ranking.RankingFeedbackRepository
+import cx.aswin.boxlore.core.rss.RssPodcastRepository
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
@@ -52,6 +57,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -77,6 +83,54 @@ class TabletSettingsLayoutTest {
         fixture.compose.runOnIdle { selected.value = ProfileSettingsDestination.Downloads }
         settle()
         assertFalse(backVisible)
+    }
+
+    // Reported: a page inside Settings sat still for the whole back swipe, then jumped to the hub.
+    @Test fun `a back swipe previews a Settings page, and letting go early keeps it, on phones and narrow tablets`() {
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        var exits = 0
+        lateinit var dispatcher: OnBackPressedDispatcher
+        fixture.prepare()
+        fixture.compose.mainClock.autoAdvance = true
+        fixture.compose.setContent {
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                BoxLoreTheme(dynamicColor = false) {
+                    Box(Modifier.requiredSize(window.value.widthDp.dp, window.value.heightDp.dp)) {
+                        SettingsScreen(
+                            SettingsScreenConfig(onBack = { exits++ }, onResetAnalytics = {}),
+                            SettingsRepositories(mock(RssPodcastRepository::class.java), mock(RankingFeedbackRepository::class.java)),
+                        )
+                    }
+                }
+            }
+        }
+        fun left(text: String) = fixture.compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.left
+        fun swipe(progress: Float) {
+            fixture.compose.runOnUiThread { dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT)) }
+            fixture.compose.waitForIdle()
+            fixture.compose.runOnUiThread { dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)) }
+            fixture.compose.waitForIdle()
+        }
+        fixture.compose.onNodeWithText("Playback").performClick()
+        fixture.compose.waitForIdle()
+        listOf(BoxloreTestWindows.PHONE, BoxloreWindowLayout(673f, 841f), BoxloreTestWindows.PHONE).forEach { size ->
+            fixture.compose.runOnIdle { window.value = size }
+            fixture.compose.waitForIdle()
+            val rest = left("Skip beginning")
+            swipe(0.8f)
+            assertTrue("the page follows the finger at $size", left("Skip beginning") - rest > 20f)
+            fixture.compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+            fixture.compose.waitForIdle()
+            assertEquals("letting go early puts it back at $size", rest, left("Skip beginning"), 1f)
+        }
+        swipe(0.8f)
+        fixture.compose.runOnUiThread { dispatcher.onBackPressed() }
+        fixture.compose.waitForIdle()
+        fixture.compose.onNodeWithText("Skip beginning").assertDoesNotExist()
+        fixture.compose.onNodeWithText("Playback").assertIsDisplayed()
+        assertEquals("Back stays inside Settings", 0, exits)
+        assertFalse("the hub leaves Back to the app", dispatcher.hasEnabledCallbacks())
     }
 
     @Test fun `split categories follow each page's parent`() {

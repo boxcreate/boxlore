@@ -59,6 +59,23 @@ internal fun resolveSettingsBackAction(
     }
 }
 
+/**
+ * The Settings page system Back from [currentDestination] opens, which Settings then shows under a swipe. Null
+ * from the hub, from a page opened directly, and from a category in the [split] layout, whose list already
+ * shows: Back leaves Settings there.
+ */
+internal fun settingsBackPreview(
+    isOnboarding: Boolean,
+    previousDestination: ProfileSettingsDestination?,
+    initialPage: String?,
+    currentDestination: ProfileSettingsDestination,
+    split: Boolean,
+): ProfileSettingsDestination? {
+    if (currentDestination == ProfileSettingsDestination.Hub) return null
+    if (split && previousDestination == null && currentDestination.parent == null) return null
+    return (resolveSettingsBackAction(isOnboarding, previousDestination, initialPage, currentDestination) as? SettingsBackAction.NavigateTo)?.destination
+}
+
 /** Nested settings return toward their parent, matching the toolbar and system Back action. */
 internal fun settingsDestinationMovesForward(from: ProfileSettingsDestination, to: ProfileSettingsDestination): Boolean = when {
     to == ProfileSettingsDestination.Hub -> false

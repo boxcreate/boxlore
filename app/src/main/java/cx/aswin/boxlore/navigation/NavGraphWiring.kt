@@ -1,12 +1,9 @@
 package cx.aswin.boxlore.navigation
 
 import android.annotation.SuppressLint
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import cx.aswin.boxlore.BoxLoreApplication
@@ -14,10 +11,8 @@ import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPaddin
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportState
-
-// PixelPlayer-inspired transition specs (same values as MainActivity)
-private const val TRANSITION_DURATION = 350
-private val TRANSITION_EASING = FastOutSlowInEasing
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------------
 // Navigation route constants
@@ -242,106 +237,10 @@ internal class NavGraphWiring(
     val playlistRepository get() = container.playlistRepository
 }
 
-// ---------------------------------------------------------------------------
-// Route-index + transition helpers
-// ---------------------------------------------------------------------------
-
-internal fun getRouteIndex(route: String?): Int {
-    if (route == null) return 0
-    if (route == "home") return 0
-    if (route.startsWith("explore")) return 1
-    if (route == "library" || route.startsWith(NavRoutes.LIBRARY_SUBSCRIPTIONS)) return 2
-    if (route.startsWith("learn")) return 3
-    // Above every tab and below the screens a campaign page opens, so both directions slide as details.
-    if (route.startsWith(CAMPAIGN_ROUTE_PREFIX)) return 9
-    if (route.startsWith("podcast/")) return 10
-    if (route.startsWith("episode/")) return 11
-    if (route.startsWith("briefing")) return 11
-    if (route.startsWith("library/")) return 12
-    return 0
-}
-
-internal fun isTabToTab(fromRoute: String?, toRoute: String?): Boolean {
-    if (fromRoute.isCampaignRoute() || toRoute.isCampaignRoute()) return false
-    val fromIndex = getRouteIndex(fromRoute)
-    val toIndex = getRouteIndex(toRoute)
-    return fromIndex < 10 && toIndex < 10
-}
-
 /** The campaign page route (`campaign/…`): a full-screen detail, never a tab. */
 internal const val CAMPAIGN_ROUTE_PREFIX = "campaign/"
 
 private fun String?.isCampaignRoute(): Boolean = this?.startsWith(CAMPAIGN_ROUTE_PREFIX) == true
-
-internal fun navEnterTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.EnterTransition {
-    val fromIndex = getRouteIndex(fromRoute)
-    val toIndex = getRouteIndex(toRoute)
-    return if (toIndex > fromIndex) {
-        slideInHorizontally(
-            animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-            initialOffsetX = { it },
-        )
-    } else {
-        slideInHorizontally(
-            animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-            initialOffsetX = { -it },
-        )
-    }
-}
-
-internal fun navExitTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.ExitTransition {
-    val fromIndex = getRouteIndex(fromRoute)
-    val toIndex = getRouteIndex(toRoute)
-    return if (isTabToTab(fromRoute, toRoute)) {
-        if (toIndex > fromIndex) {
-            slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it }
-        } else {
-            slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it }
-        }
-    } else if (toIndex > fromIndex) {
-        slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it / 3 } +
-            fadeOut(tween(TRANSITION_DURATION, easing = TRANSITION_EASING))
-    } else {
-        slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it / 3 } +
-            fadeOut(tween(TRANSITION_DURATION, easing = TRANSITION_EASING))
-    }
-}
-
-internal fun navPopEnterTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.EnterTransition {
-    val fromIndex = getRouteIndex(fromRoute)
-    val toIndex = getRouteIndex(toRoute)
-    return if (isTabToTab(fromRoute, toRoute)) {
-        if (toIndex > fromIndex) {
-            slideInHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it }
-        } else {
-            slideInHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it }
-        }
-    } else if (toIndex > fromIndex) {
-        slideInHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it } +
-            fadeIn(tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
-    } else {
-        slideInHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it / 3 } +
-            fadeIn(tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
-    }
-}
-
-internal fun navPopExitTransition(fromRoute: String?, toRoute: String?,): androidx.compose.animation.ExitTransition {
-    val fromIndex = getRouteIndex(fromRoute)
-    val toIndex = getRouteIndex(toRoute)
-    return if (isTabToTab(fromRoute, toRoute)) {
-        if (toIndex > fromIndex) {
-            slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it }
-        } else {
-            slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it }
-        }
-    } else if (toIndex > fromIndex) {
-        slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { -it } +
-            fadeOut(tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
-    } else {
-        slideOutHorizontally(tween(TRANSITION_DURATION, easing = TRANSITION_EASING)) { it } +
-            fadeOut(tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Navigation argument / route helpers (keeps destination methods under Sonar S3776)
@@ -411,6 +310,15 @@ internal fun entryPointBundle(entryPoint: String?, vibeId: String = "", carousel
 
 @androidx.compose.runtime.Composable
 internal fun miniPlayerBottomPadding(isPlayerVisible: Boolean): androidx.compose.ui.unit.Dp = appBottomChromeContentPadding(isMiniPlayerVisible = isPlayerVisible)
+
+/** [miniPlayerBottomPadding] for a page outside the tabs, which asks [playbackRepository] itself whether an episode is loaded. */
+@androidx.compose.runtime.Composable
+internal fun miniPlayerBottomPadding(playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository): androidx.compose.ui.unit.Dp {
+    val isPlayerVisible by remember(playbackRepository) {
+        playbackRepository.playerState.map { it.currentEpisode != null }.distinctUntilChanged()
+    }.collectAsState(initial = false)
+    return miniPlayerBottomPadding(isPlayerVisible)
+}
 
 internal fun launchInAppReview(context: android.content.Context) {
     val activity = context as? androidx.activity.ComponentActivity ?: return

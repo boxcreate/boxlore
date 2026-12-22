@@ -76,7 +76,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `NavigationAccentColors`: selected tabs use `primary` and `onPrimary`; Lore keeps its aurora in the indicator.
 - `NavigationChromeMetrics`, `appBottomChromeContentPadding`, `floatingChromeSideOffsets`: chrome geometry; floating chrome avoids side insets.
 - `LocalAdaptivePlayerCompactProgress`, `Modifier.adaptivePlayerOverlayOffset`: the app-owned player and bar morph progress.
-- `PredictiveBackWrapper`: NavHost peek during system Back, at rest after commit or cancel.
+- `PageSlide`, `SlidingPages`, `PageOverlay`: the one slide between pages, under a back swipe's finger.
 
 ### Artwork and image loading
 
@@ -125,7 +125,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 src/main/java/cx/aswin/boxlore/core/designsystem/
   analytics/    TrackScreenView
   briefing/     shared brief UI, artwork, show identity
-  component/    navigation bar and rail, indicator motion, player overlay offset, predictive back
+  component/    navigation bar and rail, indicator motion, page slides, player overlay offset
   components/   OptimizedImage and artwork loading, cards, dialogs and sheets, selectors, sleep prompt
   echo/         EchoCharacter, manifest model, clip decoding, motion, accent tint
   icon/         genre icons and suggestions
@@ -178,7 +178,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 | Typography | `GoogleSansFlexTypefaceTest`, `TypographyFlexFamilyTest` |
 | Artwork loading, shimmer | `ArtworkLoadPolicyTest`, `ArtworkPrefetchTest`, `ImageRequestSizingTest`, `ShimmerClockTest`, `ShimmerColorLogicTest` |
 | Layout and tablet input | `BoxloreWindowLayoutTest`, `BoxloreCardSpecTest`, `EqualHeightPosterGridTest`, `OverflowPackingTest`, `TabletSecondaryClickGestureTest`; `TabletModalTest`, `TabletInputTest` in `:app` |
-| Navigation chrome | `FloatingNavigationChromeTest`, `NavigationIndicatorMotionTest`, `NavigationAccentColorsTest`, `NavigationChromePlacementTest`, `AdaptivePlayerOverlayOffsetTest`, `PredictiveBackPeekTest` |
+| Navigation chrome | `FloatingNavigationChromeTest`, `NavigationIndicatorMotionTest`, `NavigationAccentColorsTest`, `NavigationChromePlacementTest`, `AdaptivePlayerOverlayOffsetTest`, `SlidingPagesTest` |
 | Press feedback, top bar, cards, tabs | `ExpressivePressFeedbackTest`, `TopBarUtilityActionsTest`, `HomeDiscoveryCardTest`, `DiscoveryTabSwitcherTest` in `:feature:home` |
 | Shared controls, skeletons, card text, server cards | `BoxloreDropdownMenuTest`, `SharedControlsLongTextTest`, `ServerCardSlotTest` |
 | Sleep prompt, playing on a watch, languages | `SleepPromptMotionTest`, `SleepTimerPopupTest`, `PlaceMenuTest`, `RemoveDownloadCopyTest`, `ContentLanguagesSheetCopyTest` |

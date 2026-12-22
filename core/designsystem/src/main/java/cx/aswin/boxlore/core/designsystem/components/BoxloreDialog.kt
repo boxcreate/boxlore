@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreFoldSafeViewport
 import cx.aswin.boxlore.core.designsystem.theme.ExpressiveMotion
@@ -52,7 +53,20 @@ fun BoxloreDialog(
     panelTag: String = "boxlore_dialog_panel",
     content: @Composable () -> Unit,
 ) {
-    BoxloreDialogHost(onDismissRequest, properties, LocalBoxloreWindowLayout.current.usesTabletLayout, maxWidth, scrimColor, panelTag, content)
+    // Full screen on phones, so it opens and closes as one; tablets show a panel, which appears in place.
+    val fillsPhone = !properties.usePlatformDefaultWidth && !properties.decorFitsSystemWindows
+    BoxloreDialogHost(onDismissRequest, properties, LocalBoxloreWindowLayout.current.usesTabletLayout, maxWidth, scrimColor, panelTag) {
+        if (fillsPhone && !LocalBoxloreWindowLayout.current.usesTabletLayout) SlideUpDialogWindow()
+        content()
+    }
+}
+
+/** Makes the full-screen dialog around this slide up over the app as it opens, and back down as it closes. */
+@Composable
+fun SlideUpDialogWindow() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    // While composing, which is before the window first shows.
+    remember(window) { window?.setWindowAnimations(R.style.BoxloreSlideUpWindow) }
 }
 
 /**

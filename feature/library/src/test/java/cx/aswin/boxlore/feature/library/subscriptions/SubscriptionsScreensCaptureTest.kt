@@ -16,6 +16,7 @@ import coil.request.SuccessResult
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import cx.aswin.boxlore.core.designsystem.component.rememberPageOverlay
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.FolderDisplaySize
 import cx.aswin.boxlore.core.model.Podcast
@@ -202,12 +203,12 @@ class SubscriptionsScreensCaptureTest(private val dark: Boolean) {
 
     @Test
     fun folderGenre() = render("02-folder-genre") {
-        OpenFolderPage(FolderPagesState(openFolderId = "tc"), data(), noActions, bottomPadding = 0.dp)
+        OpenFolderPage(rememberPageOverlay(data().folders.first { it.id == "tc" }), FolderPagesState(openFolderId = "tc"), data(), noActions, bottomPadding = 0.dp)
     }
 
     @Test
     fun folderManual() = render("03-folder-manual") {
-        OpenFolderPage(FolderPagesState(openFolderId = "commute"), data(), noActions, bottomPadding = 0.dp)
+        OpenFolderPage(rememberPageOverlay(data().folders.first { it.id == "commute" }), FolderPagesState(openFolderId = "commute"), data(), noActions, bottomPadding = 0.dp)
     }
 
     private fun newFolder(scene: String, draft: NewFolderDraft, autoOn: Boolean = false) = render(scene) {
