@@ -23,18 +23,12 @@ import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
-import cx.aswin.boxlore.core.model.ListeningDayEpisode
-import cx.aswin.boxlore.core.model.ListeningPlayedShow
 import cx.aswin.boxlore.feature.history.story.STORY_FRAME_TAG
 import cx.aswin.boxlore.feature.history.story.STORY_SIDE_NEXT_TAG
 import cx.aswin.boxlore.feature.history.story.STORY_SIDE_PAUSE_TAG
 import cx.aswin.boxlore.feature.history.story.STORY_SIDE_PREVIOUS_TAG
 import cx.aswin.boxlore.feature.history.story.StoryCard
-import cx.aswin.boxlore.feature.history.story.StoryLogic
 import cx.aswin.boxlore.feature.history.story.StoryPlayer
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,14 +52,11 @@ class StoryPlayerResizeTest {
     private val window = mutableStateOf(SHORT)
 
     @Test fun `the story keeps its scroll position when a short window grows tall and shrinks again`() {
-        val listening = (1..10).map { day -> ListeningDayEpisode(LocalDate.of(2026, 10, day).toEpochDay(), "dd-$day", "dd", 40 * 60_000L, 1, 0L, eveningMs = 40 * 60_000L) }
-        val played = listOf(ListeningPlayedShow("dd", "Darknet Diaries", null, "True Crime", 0L, 0L))
-        val story = requireNotNull(StoryLogic.build(YearMonth.of(2026, 10), emptyList(), listening, played, LocalDate.of(2026, 11, 2), ZoneOffset.UTC))
         compose.setContent {
             CompositionLocalProvider(LocalEchoMotion provides false) {
                 BoxLoreTheme(darkTheme = true, dynamicColor = false) {
                     // The share card is the last: it never moves on by itself while the test runs.
-                    Box(Modifier.requiredSize(window.value)) { StoryPlayer(story, StoryCard.SHARE, {}, {}, {}) }
+                    Box(Modifier.requiredSize(window.value)) { StoryPlayer(StoryBoard.story, StoryCard.SHARE, {}, {}, {}) }
                 }
             }
         }
@@ -85,9 +76,8 @@ class StoryPlayerResizeTest {
     }
 
     @Test fun `a card that waited while cut off keeps waiting once it fits, and the next card moves on by itself`() {
-        val story = story()
         window.value = COVER_SHORT
-        render(story, StoryCard.HELLO)
+        render(StoryCard.OPENING)
         compose.mainClock.autoAdvance = false
         waitPastCard()
         compose.onNodeWithContentDescription("Card 1 of", substring = true).assertExists()
@@ -114,9 +104,8 @@ class StoryPlayerResizeTest {
     }
 
     @Test fun `on tablets the frame grows only a little and previous, pause and next sit beside it`() {
-        val story = story()
         window.value = DpSize(800.dp, 1_280.dp)
-        render(story, StoryCard.HELLO)
+        render(StoryCard.OPENING)
         compose.mainClock.autoAdvance = false
         frames(3)
         assertTrue(compose.onNodeWithTag(STORY_FRAME_TAG).fetchSemanticsNode().boundsInRoot.width <= 400f * 1.15f + 0.5f)
@@ -150,18 +139,7 @@ class StoryPlayerResizeTest {
         compose.onNodeWithContentDescription("Card 2 of", substring = true).assertExists()
     }
 
-    private fun story() = requireNotNull(
-        StoryLogic.build(
-            YearMonth.of(2026, 10),
-            emptyList(),
-            (1..10).map { day -> ListeningDayEpisode(LocalDate.of(2026, 10, day).toEpochDay(), "dd-$day", "dd", 40 * 60_000L, 1, 0L, eveningMs = 40 * 60_000L) },
-            listOf(ListeningPlayedShow("dd", "Darknet Diaries", null, "True Crime", 0L, 0L)),
-            LocalDate.of(2026, 11, 2),
-            ZoneOffset.UTC,
-        ),
-    )
-
-    private fun render(story: cx.aswin.boxlore.feature.history.story.MonthStory, card: StoryCard) {
+    private fun render(card: StoryCard) {
         // A paused clock from the start: a running one would play every card through before the test looks.
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -170,13 +148,13 @@ class StoryPlayerResizeTest {
                 LocalBoxloreWindowLayout provides BoxloreWindowLayout(window.value.width.value, window.value.height.value),
             ) {
                 BoxLoreTheme(darkTheme = true, dynamicColor = false) {
-                    Box(Modifier.requiredSize(window.value)) { StoryPlayer(story, card, {}, {}, {}) }
+                    Box(Modifier.requiredSize(window.value)) { StoryPlayer(StoryBoard.story, card, {}, {}, {}) }
                 }
             }
         }
     }
 
-    /** Runs the paused clock past a card's 8 seconds, a frame at a time. */
+    /** Runs the paused clock past a card's 10 seconds, a frame at a time. */
     private fun waitPastCard() = frames(CARD_MS.toInt() / 100 + 10, stepMs = 100)
 
     private fun frames(count: Int, stepMs: Long = 16) {
@@ -200,7 +178,7 @@ class StoryPlayerResizeTest {
         val COVER_SHORT = DpSize(443.dp, 580.dp)
 
         /** How long a card shows before moving on by itself. */
-        const val CARD_MS = 8_000L
+        const val CARD_MS = 10_000L
 
         /** A regular phone: the whole frame fits. */
         val PHONE_TALL = DpSize(400.dp, 890.dp)

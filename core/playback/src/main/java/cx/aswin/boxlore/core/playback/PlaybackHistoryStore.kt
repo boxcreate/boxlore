@@ -21,6 +21,7 @@ import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningHistoryRemoval
 import cx.aswin.boxlore.core.model.ListeningInsightSummary
 import cx.aswin.boxlore.core.model.ListeningPeriod
+import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
 import java.time.Instant
 import java.time.LocalDate
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -211,6 +213,22 @@ internal class PlaybackHistoryStore(internal val player: PlaybackHistoryPlayerDe
         for (row in rollups) add(ListeningDayLogic.ofRollup(row, replacedBy[row.podcastId] ?: row.podcastId))
         days.values.sortedWith(compareByDescending<ListeningDayEpisode> { it.localDay }.thenBy { it.episodeId })
     }.throttleLatest(HISTORY_SETTLE_MS)
+
+    override suspend fun playsOnDay(localDay: Long): List<ListeningPlay> {
+        val replacedBy = listenerStore.showReplacementsFlow().first()
+        val countedAs = listenerStore.countedIdsFlow().first()
+        return data.listeningSessionDao.getSessionsOnDay(localDay).map { session ->
+            ListeningPlay(
+                episodeId = countedAs[session.episodeId] ?: session.episodeId,
+                podcastId = replacedBy[session.podcastId] ?: session.podcastId,
+                startedAt = session.startedAt,
+                endedAt = session.endedAt,
+                consumedMs = session.consumedMs,
+                completed = session.completed,
+                startedByItself = ListeningSessionRecordLogic.startedByItself(session.source),
+            )
+        }
+    }
 
     private val playedShowDao: PlayedShowDao by lazy { data.playedShowDao ?: BoxLoreDatabase.getDatabase(player.context).playedShowDao() }
 

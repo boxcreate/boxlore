@@ -53,6 +53,12 @@ object TimelineTime {
             monthYearTitle(month, locale)
         }
 
+    /** "Oct", or "Oct 2025" outside the current year: a [monthTitle] for a tight spot. */
+    fun shortMonthTitle(month: YearMonth, today: LocalDate, locale: Locale): String {
+        val name = month.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale)
+        return if (month.year == today.year) name else "$name ${month.year}"
+    }
+
     /** "October 2026", the Jump to a day sheet's month. */
     fun monthYearTitle(month: YearMonth, locale: Locale): String =
         LocaleFormats.date(utcMillis(month.atDay(1)), LocaleFormats.DateStyle.MONTH_YEAR, locale, UTC)

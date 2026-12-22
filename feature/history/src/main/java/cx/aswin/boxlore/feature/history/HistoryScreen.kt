@@ -79,13 +79,13 @@ import cx.aswin.boxlore.feature.history.story.StoryDialog
 import cx.aswin.boxlore.feature.history.story.StoryEntryCard
 import cx.aswin.boxlore.feature.history.story.StoryText
 import cx.aswin.boxlore.feature.history.story.earlierStories
+import cx.aswin.boxlore.feature.history.story.shareLine
 import cx.aswin.boxlore.feature.history.timeline.JumpToDaySheet
 import cx.aswin.boxlore.feature.history.timeline.JumpToDayState
 import cx.aswin.boxlore.feature.history.timeline.TimelineEpisodeActions
 import cx.aswin.boxlore.feature.history.timeline.TimelineTab
 import cx.aswin.boxlore.feature.history.timeline.TimelineTabCallbacks
 import cx.aswin.boxlore.feature.history.timeline.currentLocale
-import cx.aswin.boxlore.feature.history.timeline.durationText
 
 /**
  * Listening history: an Insights tab, which it opens on, and a Timeline tab (search, Jump back in,
@@ -219,7 +219,7 @@ fun HistoryScreen(
 private fun HistoryStory(open: StoryUiState.Open, viewModel: HistoryViewModel, onPlayEpisode: (ListeningHistoryItem) -> Unit) {
     val context = LocalContext.current
     val month = StoryText.monthName(open.story.month, currentLocale())
-    val text = stringResource(R.string.history_story_share_text, month, durationText(open.story.totalMs))
+    val text = stringResource(R.string.history_story_share_text, stringResource(R.string.history_story_share_my, month), open.story.lead.shareLine().text)
     val title = stringResource(R.string.history_story_share, month)
     StoryDialog(
         story = open.story,

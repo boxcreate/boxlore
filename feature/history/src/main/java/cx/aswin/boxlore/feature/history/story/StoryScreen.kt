@@ -80,7 +80,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
-import cx.aswin.boxlore.core.designsystem.echo.EchoCharacterSpec
 import cx.aswin.boxlore.core.designsystem.echo.rememberEchoCharacterSpec
 import cx.aswin.boxlore.core.designsystem.layout.boxloreFoldSafeViewport
 import cx.aswin.boxlore.core.designsystem.layout.boxloreVisibleWindowSize
@@ -123,12 +122,12 @@ private val SIDE_BUTTONS_ROOM = 72.dp
 fun StoryDialog(story: MonthStory, startAtShare: Boolean, onClose: () -> Unit, onPlay: (ListeningHistoryItem) -> Unit, onShare: (Bitmap) -> Unit) {
     TrackScreenView("listening_story", story.month)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        StoryPlayer(story, if (startAtShare) StoryCard.SHARE else StoryCard.HELLO, onClose, onPlay, onShare)
+        StoryPlayer(story, if (startAtShare) StoryCard.SHARE else StoryCard.OPENING, onClose, onPlay, onShare)
     }
 }
 
 /**
- * The monthly story player (A7–A12 with A14's motion), from [startCard]: a card every 8 seconds, tap the right of the
+ * The monthly story player, from [startCard]: a card every 10 seconds, tap the right of the
  * frame for the next and the left for the previous, hold to pause; Echo hops from card to card. The
  * whole 400 × 890 frame scales to fit any window (phones, tablets, folded or not, split screen) with
  * the card's colour filling around it, and the card on show survives resizing and rotation. With
@@ -167,7 +166,7 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
         }
     }
     StoryAutoAdvance(plays, canGoOn = index < cards.lastIndex, frameScrolls, clock, waitedPlay) { go(index + 1) }
-    val (background, content) = card.colors(story, palette)
+    val (background, content) = card.colors(palette)
     val bg by animateColorAsState(background, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyBackground")
     val fg by animateColorAsState(content, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyContent")
     // In its dialog the story covers the system bars too, in the card's colour, with icons that read on it.
@@ -176,7 +175,7 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val share: () -> Unit = {
-        scope.launch { onShare(cropShareCard(frame.toImageBitmap().asAndroidBitmap(), density.density)) }
+        scope.launch { onShare(storySharePicture(frame.toImageBitmap().asAndroidBitmap(), density.density)) }
     }
     // Outside the short-window check, so the frame keeps its scroll when the window grows tall and shrinks again.
     val frameScroll = rememberScrollState()
@@ -212,10 +211,12 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
                             drawLayer(frame)
                         },
                 ) {
-                    StoryCardContent(card, story, palette, clock, spec, StoryActions(onPlay, share) { go(0) }, storyEchoLine(card, story, lineSeed))
+                    StoryCardContent(card, story, palette, clock, StoryActions(onPlay, share) { go(0) })
                     if (spec != null) {
+                        val echo = card.echo(story, palette)
                         val next = cards.getOrNull(index + 1)?.echo(story, palette)?.sequence
-                        StoryEcho(spec, card.echo(story, palette), StoryEchoMoment(hopFrom, plays, held), clock, listOfNotNull(StoryEchoStage.HOP, next), Modifier.zIndex(StoryLayers.ECHO))
+                        StoryEcho(spec, echo, StoryEchoMoment(hopFrom, plays, held), clock, listOfNotNull(StoryEchoStage.HOP, next), Modifier.zIndex(StoryLayers.ECHO))
+                        StoryEchoStage.bounds(spec, echo)?.let { StoryEchoLine(storyEchoLine(card, story, lineSeed), it, echo.box.onRight, card.bubble(palette), card.echoDelay(), clock) }
                     }
                     StoryTapAreas(onPrevious = { go(index - 1) }, onNext = { go(index + 1) }, onHold = { pressHeld = it })
                     StoryChrome(cards.size, index, fg, clock, onClose)
@@ -241,7 +242,7 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
 }
 
 /**
- * Moves on to the next card once this play's card has shown for its 8 seconds, unless it waits for a
+ * Moves on to the next card once this play's card has shown for its 10 seconds, unless it waits for a
  * tap: with TalkBack on, or when part of the card is off screen now or was earlier in this play
  * ([waitedPlay] holds that play, so a card the listener is still reading never skips ahead once it fits).
  */
@@ -302,57 +303,58 @@ private class StoryActions(val onPlay: (ListeningHistoryItem) -> Unit, val onSha
 
 /** A card's own content, by kind. */
 @Composable
-private fun BoxScope.StoryCardContent(
-    card: StoryCard,
-    story: MonthStory,
-    palette: StoryPalette,
-    clock: StoryClock,
-    spec: EchoCharacterSpec?,
-    actions: StoryActions,
-    line: String,
-) {
-    when (card) {
-        StoryCard.HELLO -> StoryHelloCard(story, palette, clock, java.time.LocalDate.now().year, line)
-        StoryCard.TIME -> StoryTimeCard(story, palette, clock, spec, card.echo(story, palette), line)
-        StoryCard.TOP_SHOW -> StoryTopShowCard(story, palette, clock, actions.onPlay, line)
-        StoryCard.HOW -> StoryHowCard(story, palette, clock, line)
-        StoryCard.TYPE -> StoryTypeCard(story, palette, clock, line)
-        StoryCard.RECORDS -> StoryRecordsCard(story, palette, clock, line)
-        StoryCard.SHARE -> StoryShareCard(story, palette, clock, actions.onShare, actions.onWatchAgain, line)
+private fun BoxScope.StoryCardContent(card: StoryCard, story: MonthStory, palette: StoryPalette, clock: StoryClock, actions: StoryActions) {
+    when (val insight = story.insights.firstOrNull { it.card == card }) {
+        null -> if (card == StoryCard.SHARE) StoryShareCard(story, palette, clock, actions.onShare, actions.onWatchAgain) else StoryOpeningCard(story, palette, clock)
+        is StoryInsight.Changed -> StoryChangedCard(story, insight, palette, clock)
+        is StoryInsight.OneShow -> StoryOneShowCard(story, insight, palette, clock)
+        is StoryInsight.Finishes -> StoryFinishesCard(story, insight, palette, clock)
+        is StoryInsight.Binge -> StoryBingeCard(story, insight, palette, clock)
+        is StoryInsight.DayParts -> StoryDayPartsCard(story, insight, palette, clock)
+        is StoryInsight.Week -> StoryWeekCard(story, insight, palette, clock)
+        is StoryInsight.Length -> StoryLengthCard(story, insight, palette, clock)
+        is StoryInsight.WentQuiet -> StoryWentQuietCard(story, insight, palette, clock, actions.onPlay)
     }
 }
 
 /** The card's colours: background and content. */
-internal fun StoryCard.colors(story: MonthStory, palette: StoryPalette): Pair<Color, Color> = when (this) {
-    StoryCard.HELLO, StoryCard.SHARE -> palette.container to palette.onContainer
-    StoryCard.TIME -> palette.vivid to Color.White
-    StoryCard.TOP_SHOW -> palette.green to palette.onGreen
-    StoryCard.HOW -> palette.onContainer to palette.deep
-    StoryCard.TYPE -> if (story.type?.time?.isNight() != false) palette.deep to palette.onContainer else palette.onContainer to palette.deep
-    StoryCard.RECORDS -> palette.primary to palette.onPrimary
+internal fun StoryCard.colors(palette: StoryPalette): Pair<Color, Color> = when (this) {
+    StoryCard.OPENING -> palette.container to palette.onContainer
+    StoryCard.CHANGED, StoryCard.LENGTH, StoryCard.DAY_PARTS -> palette.dusk to palette.onContainer
+    StoryCard.ONE_SHOW -> palette.vivid to Color.White
+    StoryCard.FINISHES -> palette.green to palette.onGreen
+    StoryCard.BINGE -> palette.ink to palette.onContainer
+    StoryCard.WEEK -> palette.slate to palette.onSlate
+    StoryCard.WENT_QUIET -> palette.pale to palette.deep
+    StoryCard.SHARE -> palette.primary to palette.onPrimary
 }
 
-/** Echo on the card. */
-internal fun StoryCard.echo(story: MonthStory, palette: StoryPalette): StoryEchoCast = when (this) {
-    StoryCard.HELLO -> StoryEchoStage.hello(palette)
-    StoryCard.TIME -> StoryEchoStage.time(palette, StoryTimeChart.biggestCenter(story.perDay.size, story.biggestDay.first.dayOfMonth - 1))
-    StoryCard.TOP_SHOW -> StoryEchoStage.topShow(palette, story.showOutfit)
-    StoryCard.HOW -> StoryEchoStage.how(palette)
-    StoryCard.TYPE -> StoryEchoStage.type(palette, StoryLogic.timeOutfit(story.type?.time))
-    StoryCard.RECORDS -> StoryEchoStage.records(palette)
-    StoryCard.SHARE -> StoryEchoStage.share(palette)
+/** The bubble Echo's line sits in. */
+internal fun StoryCard.bubble(palette: StoryPalette): StoryBubbleColors = when (this) {
+    StoryCard.FINISHES -> StoryBubbleColors(palette.onGreen, palette.greenInk, palette.vivid)
+    StoryCard.WEEK -> StoryBubbleColors(palette.onSlate, palette.slateInk, palette.vivid)
+    StoryCard.WENT_QUIET, StoryCard.SHARE -> StoryBubbleColors(palette.onPrimary, palette.onContainer, palette.onGreen)
+    else -> StoryBubbleColors(palette.onContainer, palette.deep, palette.vivid)
+}
+
+/** When Echo speaks: after the card's own point. */
+private fun StoryCard.echoDelay(): Int = when (this) {
+    StoryCard.CHANGED, StoryCard.FINISHES -> 5_000
+    StoryCard.OPENING, StoryCard.BINGE, StoryCard.WENT_QUIET -> 4_500
+    StoryCard.SHARE -> 3_000
+    else -> 3_800
 }
 
 /**
  * Tap the left 30% for the previous card and the rest for the next; hold anywhere to pause. They
- * start below the progress bar and stop above the cards' lower 220dp, where the buttons are.
+ * start below the progress bar and stop above Echo; the cards' buttons lie over them.
  */
 @Composable
 private fun BoxScope.StoryTapAreas(onPrevious: () -> Unit, onNext: () -> Unit, onHold: (Boolean) -> Unit) {
     val previous = stringResource(R.string.history_story_previous)
     val next = stringResource(R.string.history_story_next)
-    StoryTapArea(previous, Modifier.at(0f, 84f).size(120.dp, 586.dp), onPrevious, onHold)
-    StoryTapArea(next, Modifier.at(120f, 84f).size(280.dp, 586.dp), onNext, onHold)
+    StoryTapArea(previous, Modifier.at(0f, 84f).size(120.dp, 640.dp), onPrevious, onHold)
+    StoryTapArea(next, Modifier.at(120f, 84f).size(280.dp, 640.dp), onNext, onHold)
 }
 
 @Composable
@@ -385,7 +387,7 @@ private fun BoxScope.StoryTapArea(label: String, modifier: Modifier, onTap: () -
     )
 }
 
-/** The progress bar (a segment a card, the current one filling over its 8 seconds) and Close. */
+/** The progress bar (a segment a card, the current one filling over its 10 seconds) and Close. */
 @Composable
 private fun BoxScope.StoryChrome(cards: Int, index: Int, color: Color, clock: StoryClock, onClose: () -> Unit) {
     val progress = stringResource(R.string.history_story_card_of, index + 1, cards)
@@ -422,15 +424,6 @@ private fun BoxScope.StoryChrome(cards: Int, index: Int, color: Color, clock: St
     ) {
         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.history_story_close), tint = color, modifier = Modifier.size(24.dp))
     }
-}
-
-/** The share card, cut from the frame as drawn (Echo included), at the screen's resolution. */
-private fun cropShareCard(frame: Bitmap, density: Float): Bitmap {
-    val x = (StoryShareSpot.X * density).toInt().coerceIn(0, frame.width - 1)
-    val y = (StoryShareSpot.Y * density).toInt().coerceIn(0, frame.height - 1)
-    val width = (StoryShareSpot.WIDTH * density).toInt().coerceAtMost(frame.width - x)
-    val height = (StoryShareSpot.HEIGHT * density).toInt().coerceAtMost(frame.height - y)
-    return Bitmap.createBitmap(frame, x, y, width, height)
 }
 
 /** Whether TalkBack (touch exploration) is on, so cards wait to be moved on; follows it being turned on or off while the story plays. */

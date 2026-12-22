@@ -94,6 +94,21 @@ data class ListeningDayEpisode(
     val newOfReleaseKnownMs: Long get() = if (releaseKnownMs > 0L) minOf(newReleaseMs, releaseKnownMs) else 0L
 }
 
+/**
+ * One play of an episode on one phone, from play to pause, with its clock times (epoch ms).
+ *
+ * @property startedByItself the queue moved on to it, rather than the listener picking it
+ */
+data class ListeningPlay(
+    val episodeId: String,
+    val podcastId: String,
+    val startedAt: Long,
+    val endedAt: Long,
+    val consumedMs: Long,
+    val completed: Boolean,
+    val startedByItself: Boolean,
+)
+
 /** A show the listener played (Room v40 `played_shows`), with its genre when known. */
 data class ListeningPlayedShow(
     val podcastId: String,

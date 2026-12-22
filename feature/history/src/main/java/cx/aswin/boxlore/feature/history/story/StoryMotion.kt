@@ -2,8 +2,6 @@ package cx.aswin.boxlore.feature.history.story
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,11 +14,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -85,28 +81,18 @@ private const val NANOS_PER_MILLI = 1_000_000.0
 internal object StoryMotion {
     val Standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val Pop = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
-    val Drop = CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f)
     val Hop = CubicBezierEasing(0.34f, 1.25f, 0.64f, 1f)
 
-    /** Entrance delays d1–d6. */
-    const val D1 = 80
-    const val D2 = 160
-    const val D3 = 260
-    const val D4 = 400
-    const val D5 = 600
-    const val D6 = 1100
-
+    /** The headline follows the eyebrow. */
+    const val HEADLINE_MS = 150
     const val RISE_MS = 550
     const val POP_MS = 500
-    const val BLOB_MS = 700
     const val GROW_MS = 550
-    const val DROP_MS = 700
-    const val SPARK_DELAY_MS = 950
-    const val SPARK_MS = 700
-    const val COUNT_UP_MS = 1100
+    const val SLIDE_MS = 800
+    const val WIPE_MS = 1_500
 
     /** How long each card shows before the next. */
-    const val CARD_MS = 8_000L
+    const val CARD_MS = 10_000L
 
     /**
      * Echo's hop clip runs 40 frames at 24 fps (1667ms): he crouches, is in the air from about frame 9
@@ -123,16 +109,8 @@ internal object StoryMotion {
     /** How long the act's Echo takes to grow from the landed hop's size to its own. */
     const val HANDOFF_GROW_MS = 320L
 
-    /** Echo's line pops in once he has landed and started his act, after the card's stats. */
+    /** Echo's line pops in after a card's reveal, and never before he has landed. */
     const val ECHO_LINE_MS = 2_000
-
-    /** Bars grow from 250ms, 22ms apart; record pills pop from 1.1s, 90ms apart. */
-    fun barDelay(index: Int) = 250 + index * 22
-
-    fun pillDelay(index: Int) = 1_100 + index * 90
-
-    /** Everything on a card has arrived by now (the last pills, sparks and bubbles). */
-    const val SETTLED_MS = 4_000L
 }
 
 /** Rises 28dp into place as it fades in. */
@@ -152,16 +130,6 @@ internal fun Modifier.storyPop(clock: StoryClock, delay: Int = 0, origin: Transf
     transformOrigin = origin
 }
 
-/** Grows in from 60% while turning 25°. */
-internal fun Modifier.storyBlob(clock: StoryClock, delay: Int = 0): Modifier = graphicsLayer {
-    val p = clock.at(delay, StoryMotion.BLOB_MS, StoryMotion.Standard)
-    alpha = p.coerceIn(0f, 1f)
-    val scale = 0.6f + 0.4f * p
-    scaleX = scale
-    scaleY = scale
-    rotationZ = -25f * (1f - p)
-}
-
 /** Grows up from its bottom edge. */
 internal fun Modifier.storyGrow(clock: StoryClock, delay: Int): Modifier = graphicsLayer {
     scaleY = clock.at(delay, StoryMotion.GROW_MS, StoryMotion.Standard).coerceAtLeast(0f)
@@ -174,37 +142,21 @@ internal fun Modifier.storyGrowX(clock: StoryClock, delay: Int): Modifier = grap
     transformOrigin = TransformOrigin(0f, 0.5f)
 }
 
-/** Drops in from 60dp above, swinging from -18° to its resting -6°. */
-internal fun Modifier.storyDrop(clock: StoryClock, delay: Int): Modifier = graphicsLayer {
-    val p = clock.at(delay, StoryMotion.DROP_MS, StoryMotion.Drop)
+/** Slides in from [from] dp to the side (negative: from the left) as it fades in. */
+internal fun Modifier.storySlide(clock: StoryClock, delay: Int, from: Float): Modifier = graphicsLayer {
+    val p = clock.at(delay, StoryMotion.SLIDE_MS, StoryMotion.Standard)
     alpha = p.coerceIn(0f, 1f)
-    translationY = -60.dp.toPx() * (1f - p)
-    rotationZ = -18f + 12f * p
+    translationX = (1f - p) * from.dp.toPx()
 }
 
-/** The four sparks that fly out of a spot (each card has one), 7dp squares in [color]; none with motion off. */
-@Composable
-internal fun StorySpark(x: Float, y: Float, color: Color, offsets: List<Offset>, clock: StoryClock) {
-    if (clock.motionOff) return
-    Canvas(Modifier.offset(x.dp, y.dp).size(1.dp)) {
-        val t = clock.linear(StoryMotion.SPARK_DELAY_MS, StoryMotion.SPARK_MS)
-        if (t <= 0f || t >= 1f) return@Canvas
-        val alpha = if (t < 0.3f) StoryMotion.Standard.transform(t / 0.3f) else 1f - StoryMotion.Standard.transform((t - 0.3f) / 0.7f)
-        val e = StoryMotion.Standard.transform(t)
-        val side = 7.dp.toPx()
-        offsets.forEach { offset ->
-            val at = Offset(offset.x.dp.toPx() * e, offset.y.dp.toPx() * e)
-            scale(0.3f + 0.7f * e, pivot = at + Offset(side / 2, side / 2)) {
-                drawRoundRect(color.copy(alpha = alpha.coerceIn(0f, 1f)), at, Size(side, side), CornerRadius(2.dp.toPx()))
-            }
-        }
-    }
+/** Uncovers from the left edge to the right one. */
+internal fun Modifier.storyWipe(clock: StoryClock, delay: Int): Modifier = drawWithContent {
+    val p = clock.at(delay, StoryMotion.WIPE_MS, StoryMotion.Standard)
+    clipRect(right = size.width * p) { this@drawWithContent.drawContent() }
 }
 
-/** The boards' spark spreads. */
-internal object StorySparks {
-    val Hello = listOf(Offset(-40f, -30f), Offset(34f, -38f), Offset(48f, 4f), Offset(-46f, 10f))
-    val Time = listOf(Offset(-40f, -30f), Offset(30f, -40f), Offset(44f, 6f), Offset(-48f, 12f))
-    val Wide = listOf(Offset(-40f, -30f), Offset(34f, -38f), Offset(46f, 6f), Offset(-48f, 12f))
-    val Type = listOf(Offset(-40f, -30f), Offset(34f, -38f), Offset(46f, 6f), Offset(-40f, 12f))
+/** Grows down from its top edge over [duration], at an even pace. */
+internal fun Modifier.storyGrowDown(clock: StoryClock, delay: Int, duration: Int): Modifier = graphicsLayer {
+    scaleY = if (clock.motionOff) 1f else clock.linear(delay, duration)
+    transformOrigin = TransformOrigin(0.5f, 0f)
 }

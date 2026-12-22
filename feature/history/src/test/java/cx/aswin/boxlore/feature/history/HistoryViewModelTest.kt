@@ -7,7 +7,10 @@ import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningHistoryRemoval
 import cx.aswin.boxlore.core.model.ListeningInsightSummary
 import cx.aswin.boxlore.core.model.ListeningPeriod
+import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
+import cx.aswin.boxlore.feature.history.story.StoryFixtures
+import cx.aswin.boxlore.feature.history.story.StoryInsight
 import cx.aswin.boxlore.feature.history.timeline.TimelineFilter
 import cx.aswin.boxlore.feature.history.timeline.TimelineGrouping
 import java.io.IOException
@@ -29,6 +32,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -138,58 +142,51 @@ class HistoryViewModelTest {
     @Test
     fun lastMonthsStoryIsNewUntilItIsOpened() = runTest(dispatcher) {
         val seen = MutableStateFlow<String?>(null)
-        val listening = listOf(day(2026, 9, 12, "show", 30), day(2026, 8, 3, "show", 20))
-        val vm = HistoryViewModel(FakeHistory(history, listening), zoneId = { ZoneOffset.UTC }, now = { LocalDate.of(2026, 10, 30) }, storySeen = seen, markStorySeen = { seen.value = it }).also { created += it }
+        val vm = storyViewModel(seen = seen) { seen.value = it }
 
         val shelf = (vm.insightsState.first { it is InsightsUiState.Ready } as InsightsUiState.Ready).stories
-        assertEquals(YearMonth.of(2026, 9), shelf.latest!!.month)
+        assertEquals(YearMonth.of(2026, 12), shelf.latest!!.month)
         assertTrue(shelf.latestIsNew)
-        assertEquals(listOf(YearMonth.of(2026, 8)), shelf.earlier.map { it.month })
+        // November has nothing clear to tell, so it has no story.
+        assertEquals(emptyList<YearMonth>(), shelf.earlier.map { it.month })
 
-        vm.openStory(YearMonth.of(2026, 9))
+        vm.openStory(YearMonth.of(2026, 12))
 
         val open = vm.storyState.first { it is StoryUiState.Open } as StoryUiState.Open
-        assertEquals(YearMonth.of(2026, 9), open.story.month)
-        assertEquals(30 * 60_000L, open.story.totalMs)
-        assertEquals("2026-09", seen.value)
+        assertEquals(YearMonth.of(2026, 12), open.story.month)
+        assertFalse(open.atShare)
+        // The binge has its clock times, from that day's single plays.
+        assertTrue(open.story.insight<StoryInsight.Binge>()!!.times!!.oneTap)
+        assertEquals("2026-12", seen.value)
         val after = vm.insightsState.first { it is InsightsUiState.Ready && !it.stories.latestIsNew } as InsightsUiState.Ready
-        assertEquals(YearMonth.of(2026, 9), after.stories.latest!!.month)
+        assertEquals(YearMonth.of(2026, 12), after.stories.latest!!.month)
 
         vm.closeStory()
         assertEquals(StoryUiState.Closed, vm.storyState.first { it == StoryUiState.Closed })
     }
 
     @Test
-    fun aFailedSeenWriteLeavesTheStoryOpen() = runTest(dispatcher) {
-        val listening = listOf(day(2026, 9, 12, "show", 30))
-        val vm = HistoryViewModel(FakeHistory(history, listening), zoneId = { ZoneOffset.UTC }, now = { LocalDate.of(2026, 10, 30) }, markStorySeen = { throw IOException("disk full") }).also { created += it }
+    fun aFailedSeenWriteLeavesTheStoryOpenAtItsShareCard() = runTest(dispatcher) {
+        val vm = storyViewModel { throw IOException("disk full") }
 
-        vm.openStory(YearMonth.of(2026, 9))
+        vm.openStory(YearMonth.of(2026, 12), atShare = true)
 
-        val open = vm.storyState.first { it is StoryUiState.Open } as StoryUiState.Open
-        assertEquals(YearMonth.of(2026, 9), open.story.month)
+        assertTrue((vm.storyState.first { it is StoryUiState.Open } as StoryUiState.Open).atShare)
     }
 
-    @Test
-    fun shareYourListeningOpensTheStoryAtItsShareCard() = runTest(dispatcher) {
-        val vm = HistoryViewModel(FakeHistory(history, listOf(day(2026, 8, 3, "show", 20))), zoneId = { ZoneOffset.UTC }, now = { LocalDate.of(2026, 10, 30) }).also { created += it }
-
-        vm.openStory(YearMonth.of(2026, 8), atShare = true)
-
-        val open = vm.storyState.first { it is StoryUiState.Open } as StoryUiState.Open
-        assertTrue(open.atShare)
-    }
+    private fun storyViewModel(seen: Flow<String?> = flowOf(null), markSeen: suspend (String) -> Unit) = HistoryViewModel(
+        FakeHistory(
+            flowOf(StoryFixtures.history),
+            StoryFixtures.listening,
+            StoryFixtures.nightPlays(StoryFixtures.night.atTime(1, 41).toInstant(ZoneOffset.UTC).toEpochMilli()),
+        ),
+        zoneId = { ZoneOffset.UTC },
+        now = { StoryFixtures.today },
+        storySeen = seen,
+        markStorySeen = markSeen,
+    ).also { created += it }
 
     private fun viewModel() = HistoryViewModel(FakeHistory(history), zoneId = { ZoneOffset.UTC }, now = { LocalDate.of(2026, 10, 30) }).also { created += it }
-
-    private fun day(year: Int, month: Int, dayOfMonth: Int, podcastId: String, minutes: Long) = ListeningDayEpisode(
-        localDay = LocalDate.of(year, month, dayOfMonth).toEpochDay(),
-        episodeId = "$podcastId-$month-$dayOfMonth",
-        podcastId = podcastId,
-        consumedMs = minutes * 60_000L,
-        sessionCount = 1,
-        lastListenedAt = 0L,
-    )
 
     private fun item(id: String, completed: Boolean) = ListeningHistoryItem(
         episodeId = id,
@@ -206,12 +203,18 @@ class HistoryViewModelTest {
         lastPlayedAt = 1_793_000_000_000L,
     )
 
-    private class FakeHistory(private val history: Flow<List<ListeningHistoryItem>>, private val listening: List<ListeningDayEpisode> = emptyList()) : ListeningHistoryPort {
+    private class FakeHistory(
+        private val history: Flow<List<ListeningHistoryItem>>,
+        private val listening: List<ListeningDayEpisode> = emptyList(),
+        private val plays: List<ListeningPlay> = emptyList(),
+    ) : ListeningHistoryPort {
         override fun observeHistoryTimeline(): Flow<List<ListeningHistoryItem>> = history
 
         override fun observeFullHistoryTimeline(): Flow<List<ListeningHistoryItem>> = history
 
         override fun observeListeningByDay(): Flow<List<ListeningDayEpisode>> = flowOf(listening)
+
+        override suspend fun playsOnDay(localDay: Long): List<ListeningPlay> = plays.takeIf { localDay == StoryFixtures.night.toEpochDay() }.orEmpty()
 
         override fun observePlayedShows(): Flow<List<ListeningPlayedShow>> = flowOf(emptyList())
 
