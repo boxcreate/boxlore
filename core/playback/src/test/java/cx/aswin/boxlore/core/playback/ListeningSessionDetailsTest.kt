@@ -5,6 +5,8 @@ import cx.aswin.boxlore.core.database.ListeningPlayTime
 import cx.aswin.boxlore.core.database.ListeningSessionValues
 import cx.aswin.boxlore.core.playback.service.ListeningOutputRoute
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -126,5 +128,17 @@ class ListeningSessionDetailsTest {
         // A play without a length counts where it started.
         assertEquals(5_000L, hours[8])
         assertEquals(List(24) { 0L }, ListeningSessionRecordLogic.byHour(emptyList(), ZoneOffset.UTC))
+    }
+
+    @Test(timeout = 10_000)
+    fun aPlayThroughAClockChangeIsSharedOverTheHoursItShowed() {
+        // Lord Howe goes back half an hour at 2:00, to 1:30: this hour of listening shows 1 o'clock for an hour and a half of the clock.
+        val zone = ZoneId.of("Australia/Lord_Howe")
+        val start = OffsetDateTime.parse("2026-04-05T01:45+11:00").toInstant().toEpochMilli()
+        val hours = ListeningSessionRecordLogic.byHour(listOf(ListeningPlayTime(start, start + 60 * 60_000L, 60 * 60_000L)), zone)
+
+        assertEquals(45 * 60_000L, hours[1])
+        assertEquals(15 * 60_000L, hours[2])
+        assertEquals(60 * 60_000L, hours.sum())
     }
 }

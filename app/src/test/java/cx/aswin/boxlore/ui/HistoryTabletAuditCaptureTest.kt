@@ -289,7 +289,7 @@ class HistoryTabletAuditCaptureTest(private val view: String, configuration: Pho
 }
 
 /** The boards' history: Oct 26 to Oct 30, 2026, with their shows, times and progress. */
-internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, loading: Boolean = false, finished: Int = Int.MAX_VALUE) : ListeningHistoryPort {
+internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, loading: Boolean = false, finished: Int = Int.MAX_VALUE, olderDays: Int = 0) : ListeningHistoryPort {
     /** True while the board holds every answer back, as a slow database would; [finishLoading] lets them through. */
     private val loading = MutableStateFlow(loading)
 
@@ -314,7 +314,7 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
                 // At most [finished] of them finished: the rest are dropped.
                 var kept = 0
                 rows.filter { !it.isCompleted || kept++ < finished }
-            }
+            } + (1..olderDays).map { back -> row("older$back", "An older episode", "The Vergecast", "vc", 26 - back, 20, 0, completed = true) }
         }
 
     /** True once Clear all reached the history: every list then answers empty. */

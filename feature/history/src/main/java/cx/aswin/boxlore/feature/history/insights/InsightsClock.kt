@@ -30,12 +30,13 @@ internal object InsightsClock {
         if (day.timed <= 0L) return null
         val lead = lead(day)
         val curve = smooth(day.perHour)
-        val peak = lead.hours.maxBy { curve[it] }
+        // Known hours have a busiest one, wherever it falls; otherwise it's somewhere in the part that leads.
+        val peak = (if (exact) curve.indices.toList() else lead.hours).maxBy { curve[it] }
         val most = curve.max()
         return ListeningClock(
             curve = curve.map { it / most },
             kind = lead.kind,
-            kindMs = (total * lead.share.toDouble()).toLong(),
+            kindMs = lead.ms,
             peakHour = peak.takeIf { exact },
             centerHour = if (exact || lead.kind == ClockKind.ALL_DAY) peak else lead.hours[lead.hours.size / 2],
             top = data?.let { top(it, partOf(peak)) },
@@ -47,8 +48,8 @@ internal object InsightsClock {
         val timed = parts.values.sum()
     }
 
-    /** The time of day that names the listener, its share of the listening and its hours. */
-    private class Lead(val kind: ClockKind, val share: Float, val hours: List<Int>)
+    /** The time of day that names the listener, the listening known to fall in it and its hours. */
+    private class Lead(val kind: ClockKind, val ms: Long, val hours: List<Int>)
 
     private fun exactDay(hours: List<Long>) = DayListening(
         parts = PART_HOURS.mapValues { (_, within) -> within.sumOf { hours[it] } },
@@ -68,9 +69,9 @@ internal object InsightsClock {
         val share = ms.toFloat() / day.timed
         val midnight = day.afterMidnight.toFloat() / day.timed
         return when {
-            share < LEADS_FROM -> Lead(ClockKind.ALL_DAY, 1f, (0 until HOURS).toList())
-            part == DayPart.NIGHT && midnight >= LEADS_FROM -> Lead(ClockKind.MIDNIGHT, midnight, AFTER_MIDNIGHT.toList())
-            else -> Lead(ClockKind.valueOf(part.name), share, PART_HOURS.getValue(part))
+            share < LEADS_FROM -> Lead(ClockKind.ALL_DAY, day.timed, (0 until HOURS).toList())
+            part == DayPart.NIGHT && midnight >= LEADS_FROM -> Lead(ClockKind.MIDNIGHT, day.afterMidnight, AFTER_MIDNIGHT.toList())
+            else -> Lead(ClockKind.valueOf(part.name), ms, PART_HOURS.getValue(part))
         }
     }
 

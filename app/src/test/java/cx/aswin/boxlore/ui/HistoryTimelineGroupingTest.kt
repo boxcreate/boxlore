@@ -15,6 +15,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ import cx.aswin.boxlore.feature.history.HistoryScreen
 import cx.aswin.boxlore.feature.history.HistoryTab
 import cx.aswin.boxlore.feature.history.HistoryViewModel
 import cx.aswin.boxlore.feature.history.TimelineUiState
+import cx.aswin.boxlore.feature.history.timeline.DAY_RAIL_TAG
 import cx.aswin.boxlore.feature.history.timeline.TimelineFilter
 import cx.aswin.boxlore.feature.history.timeline.TimelineGrouping
 import java.time.ZoneId
@@ -84,6 +87,21 @@ class HistoryTimelineGroupingTest {
         assertEquals(shows, toggleTop(), 1f)
         val tops = switchTo(TimelineGrouping.DAYS)
         assertGradual(tops, from = shows, to = days)
+    }
+
+    @Test fun `on narrow windows the toggle goes under a long month and the days at the side get smaller`() {
+        window.value = BoxloreWindowLayout(400f, 890f)
+        render()
+        for ((width, railWidth, wraps) in listOf(Triple(384f, 66f, false), Triple(383f, 54f, false), Triple(300f, 54f, true), Triple(384f, 66f, false))) {
+            compose.runOnIdle { window.value = BoxloreWindowLayout(width, 890f) }
+            compose.waitForIdle()
+            val rail = compose.onAllNodesWithTag(DAY_RAIL_TAG).onFirst().getUnclippedBoundsInRoot()
+            assertEquals("the days at $width", railWidth, (rail.right - rail.left).value, 0.5f)
+            val month = compose.onNodeWithText("October").getUnclippedBoundsInRoot()
+            val toggle = compose.onNodeWithText("Days").getUnclippedBoundsInRoot()
+            assertEquals("the toggle under the month at $width", wraps, toggle.top >= month.bottom && toggle.left < month.right)
+            compose.onNodeWithText("Days").assertIsOn()
+        }
     }
 
     @Test fun `All in progress scrolls to the filters on a phone`() {

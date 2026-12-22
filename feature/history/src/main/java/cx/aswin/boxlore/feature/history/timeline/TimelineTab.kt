@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +82,7 @@ internal fun TimelineTab(state: TimelineTabState, entries: List<TimelineEntry>, 
         }
         TimelineFastScroller(
             listState = listState,
+            under = if (header.immersive) with(LocalDensity.current) { header.barHeight.roundToPx() } else 0,
             dateAt = { index -> entries.getOrNull(index)?.date },
             modifier = Modifier.align(Alignment.TopEnd).padding(top = header.barHeight, bottom = bottomPadding),
         )

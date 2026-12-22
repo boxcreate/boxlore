@@ -29,7 +29,7 @@ enum class ClockKind {
  * When in the day the period's listening falls.
  *
  * @property curve listening through the day as shares of its busiest hour, midnight first
- * @property kindMs the listening behind [kind]
+ * @property kindMs the listening known to fall in [kind], never an estimate
  * @property peakHour the busiest hour; null when only the parts of the day are known
  * @property top the show most played around then
  */

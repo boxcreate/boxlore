@@ -14,7 +14,6 @@ import cx.aswin.boxlore.core.model.ListeningTopShow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToLong
 
 object ListeningSessionRecordLogic {
@@ -59,19 +58,28 @@ object ListeningSessionRecordLogic {
     fun byHour(plays: List<ListeningPlayTime>, zoneId: ZoneId): List<Long> {
         val hours = DoubleArray(HOURS_IN_DAY)
         plays.forEach { play ->
-            val end = Instant.ofEpochMilli(play.endedAt).atZone(zoneId)
-            var at = Instant.ofEpochMilli(play.startedAt).atZone(zoneId)
+            var at = play.startedAt
             val span = play.endedAt - play.startedAt
-            if (span <= 0L) hours[at.hour] += play.consumedMs.toDouble()
-            while (at < end) {
-                val next = minOf(at.truncatedTo(ChronoUnit.HOURS).plusHours(1), end)
-                hours[at.hour] += play.consumedMs.toDouble() * ChronoUnit.MILLIS.between(at, next) / span
+            if (span <= 0L) hours[Instant.ofEpochMilli(at).atZone(zoneId).hour] += play.consumedMs.toDouble()
+            while (at < play.endedAt) {
+                val next = minOf(nextHour(at, zoneId), play.endedAt)
+                hours[Instant.ofEpochMilli(at).atZone(zoneId).hour] += play.consumedMs.toDouble() * (next - at) / span
                 at = next
             }
         }
         return hours.map { it.roundToLong() }
     }
 
+    /** When the clock next shows another hour, or is put forward or back: always later than [epochMs]. */
+    private fun nextHour(epochMs: Long, zoneId: ZoneId): Long {
+        val at = Instant.ofEpochMilli(epochMs)
+        val hour = epochMs + HOUR_MS - at.atZone(zoneId).toLocalTime().toNanoOfDay() / NANOS_IN_MS % HOUR_MS
+        val change = zoneId.rules.nextTransition(at)?.instant?.toEpochMilli() ?: return hour
+        return minOf(hour, change)
+    }
+
+    private const val HOUR_MS = 3_600_000L
+    private const val NANOS_IN_MS = 1_000_000L
     private const val HOURS_IN_DAY = 24
 
     fun shouldPersist(consumedMs: Long): Boolean = consumedMs >= MIN_CONSUMED_MS

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.center
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -42,6 +43,8 @@ import cx.aswin.boxlore.feature.history.insights.INSIGHTS_HERO_TAG
 import cx.aswin.boxlore.feature.history.insights.INSIGHTS_LIST_TAG
 import cx.aswin.boxlore.feature.history.insights.LEFT_EPISODE_TAG
 import cx.aswin.boxlore.feature.history.insights.MONTH_GRID_TAG
+import cx.aswin.boxlore.feature.history.timeline.DAY_RAIL_TAG
+import cx.aswin.boxlore.feature.history.timeline.TIMELINE_LIST_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -276,6 +279,39 @@ class HistoryTabsStateTest {
             compose.onNodeWithTag(INSIGHTS_LIST_TAG).performScrollToKey("totals")
             val totals = compose.onNode(hasText("You listened for", substring = true)).fetchSemanticsNode().boundsInRoot
             if (window == BoxloreTestWindows.DESKTOP) assertTrue("$window: $totals beside $hero", totals.left > hero.right) else assertTrue("$window: $totals under $hero", totals.left < hero.right)
+        }
+    }
+
+    @Test fun `with little listening timed, the header stays at its top as the window changes`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(port = BoardHistory(empty = false, timedDays = 2), tab = HistoryTab.INSIGHTS)
+        compose.walkWindows(history.window, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { window ->
+            compose.waitForIdle()
+            val list = compose.onNodeWithTag(INSIGHTS_LIST_TAG).fetchSemanticsNode()
+            assertEquals("$window", 0f, list.config[SemanticsProperties.VerticalScrollAxisRange].value(), 0.5f)
+        }
+    }
+
+    @Test fun `dragging the scroller brings a day to the bar's edge, not under it`() {
+        history.window.value = BoxloreTestWindows.PHONE
+        history.render(port = BoardHistory(empty = false, olderDays = 25), tab = HistoryTab.TIMELINE)
+        compose.walkWindows(history.window, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE) { window ->
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag(TIMELINE_LIST_TAG).performTouchInput { swipe(center, center - Offset(0f, 300f), durationMillis = 200) }
+            compose.mainClock.advanceTimeBy(500)
+            val thumb = compose.onNode(hasContentDescription("Scroll through your history"))
+            thumb.performTouchInput { down(center) }
+            // Each step brings another entry to the top: a month's name at some, a day at others.
+            val days = (1..8).flatMap {
+                thumb.performTouchInput { moveBy(Offset(0f, 20f)) }
+                compose.mainClock.advanceTimeBy(50)
+                compose.onAllNodesWithTag(DAY_RAIL_TAG).fetchSemanticsNodes().map { day -> day.positionInRoot.y }
+            }
+            val bar = compose.onNodeWithTag(HISTORY_TOP_BAR_TAG).bounds().bottom
+            thumb.performTouchInput { up() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertTrue("$window: a day starts at the bar's edge ($bar): $days", days.any { it - bar in -1f..1f })
         }
     }
 

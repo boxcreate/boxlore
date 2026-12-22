@@ -82,7 +82,8 @@ internal fun InsightsTab(content: InsightsContent, period: ListeningPeriod, toda
     }
 }
 
-private const val HERO_KEY = "hero"
+/** The header's list key, with little listening timed or all of it. */
+internal const val HERO_KEY = "hero"
 
 /** The colours of the cards and the header they stand under. */
 internal class InsightsLook(val palette: StoryPalette, val header: HistoryHeader)

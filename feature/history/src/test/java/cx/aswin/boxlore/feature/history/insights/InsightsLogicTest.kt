@@ -51,6 +51,29 @@ class InsightsLogicTest {
     }
 
     @Test
+    fun theBusiestHourMayFallOutsideThePartOfTheDayThatLeads() {
+        // An hour in each hour of the morning, and five at eight in the evening.
+        val listening = (20..25).map { day(it, "dd", 110, morning = 60, evening = 50) }
+
+        val clock = build(listening, hours = hours(5 to 60, 6 to 60, 7 to 60, 8 to 60, 9 to 60, 10 to 60, 20 to 300)).clock!!
+
+        assertEquals(ClockKind.MORNING, clock.kind)
+        assertEquals(20, clock.peakHour)
+        assertEquals(1f, clock.curve[20], 0.001f)
+    }
+
+    @Test
+    fun onlyListeningKnownToFallInAPartOfTheDayCountsForIt() {
+        // Nine hours of plays at night, and a tenth hour known only as the morning's total.
+        val listening = (20..28).map { day(it, "dd", 60, night = 60) } + day(29, "dd", 60, morning = 60)
+
+        val clock = build(listening, hours = hours(23 to 540)).clock!!
+
+        assertEquals(ClockKind.NIGHT, clock.kind)
+        assertEquals(540 * MINUTE, clock.kindMs)
+    }
+
+    @Test
     fun theHourOfThePlaysNamesTheListener() {
         val listening = (20..25).map { day(it, "dd", 60, evening = 20, night = 40) }
 

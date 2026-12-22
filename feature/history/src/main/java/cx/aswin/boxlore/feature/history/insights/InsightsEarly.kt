@@ -37,7 +37,7 @@ import java.time.LocalDate
 
 /** The cards while listening time fills in: what the history alone can say. */
 internal fun earlyItems(early: EarlyInsights, look: InsightsLook): List<InsightsItem> = buildList {
-    add(InsightsItem("early_hero") { EarlyHero(early, look) })
+    add(InsightsItem(HERO_KEY) { EarlyHero(early, look) })
     if (early.historyBeforeTiming) add(InsightsItem("early_timing") { TimingNotice(early.timingSince, look.palette) })
     add(InsightsItem("early_clock") { DaysToGo(early, look.palette) })
     if (early.showsByEpisodes.isNotEmpty()) add(InsightsItem("early_shows") { ShowsByEpisodes(early.showsByEpisodes, look.palette) })
