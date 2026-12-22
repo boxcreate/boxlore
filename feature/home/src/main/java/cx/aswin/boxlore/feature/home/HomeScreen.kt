@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
+import cx.aswin.boxlore.core.catalog.campaign.ShownCampaign
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.components.BoxloreSnackbarHost
 import cx.aswin.boxlore.core.designsystem.components.LocalMessageSheetUp
@@ -56,8 +57,8 @@ import cx.aswin.boxlore.feature.home.campaign.CampaignLogoSlot
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignCallbacks
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaignLogo
 import cx.aswin.boxlore.feature.home.campaign.HomeCampaigns
-import cx.aswin.boxlore.feature.home.campaign.LocalHomePill
-import cx.aswin.boxlore.feature.home.campaign.rememberHomePill
+import cx.aswin.boxlore.feature.home.campaign.LocalHomePills
+import cx.aswin.boxlore.feature.home.campaign.rememberHomePills
 import cx.aswin.boxlore.feature.home.components.ChangeRecommendationPodcastSheet
 import cx.aswin.boxlore.feature.home.components.LocalHeroCardStyle
 import cx.aswin.boxlore.feature.home.components.LocalHeroCoverShade
@@ -200,13 +201,11 @@ fun HomeRoute(
     onAiOnboardingClick: () -> Unit = {},
     onInitialContentReady: () -> Unit = {},
     onBriefingClick: (String) -> Unit = {},
-    /** The campaign shown since the last boundary (the hero slide and the pill); null shows none. */
-    campaign: ActiveCampaign? = null,
-    /** The app's campaigns (the logo, and where the hero and pill are); null shows the wordmark and no slide or pill. */
+    /** The app's campaigns (the logo, the hero slide and the pills); null shows the wordmark and no slide or pill. */
     campaigns: HomeCampaigns? = null,
     /** Opens [ActiveCampaign]'s page from an entry on Home. */
     onOpenCampaign: (ActiveCampaign, CampaignEntry) -> Unit = { _, _ -> },
-    onCampaignShown: (CampaignEntry) -> Unit = {},
+    onCampaignShown: (ShownCampaign, CampaignEntry) -> Unit = { _, _ -> },
     navController: NavController? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -398,11 +397,11 @@ fun HomeRoute(
         }
 
     val tidyUp by viewModel.unfinishedTidyUp.ui.collectAsState()
-    // Where the hero is and whether the pill shows: at boundaries, and at once after a ×.
-    val campaignState = collectHomeCampaignState(campaigns)
-    val campaignActions = rememberHomeCampaignActions(campaign, campaigns, campaignState.boundary, onOpenCampaign, onCampaignShown, snackbarHostState)
-    val heroPromo = rememberHeroPromo(campaign, campaignState.presence, campaignActions, campaignState.boundary)
-    val homePill = rememberHomePill(campaign, campaignState.presence, campaignActions)
+    // Which campaign has the hero slide and which show a pill: at boundaries, and at once after a ×.
+    val lineup = collectCampaignLineup(campaigns)
+    val campaignActions = rememberHomeCampaignActions(campaigns, onOpenCampaign, onCampaignShown, snackbarHostState)
+    val heroPromo = rememberHeroPromo(lineup, campaignActions)
+    val homePills = rememberHomePills(lineup.strips, campaignActions)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalBriefPlace provides viewModel.briefPlace,
         LocalUnfinishedCard provides rememberUnfinishedCard(viewModel.unfinishedTidyUp, tidyUp),
@@ -412,8 +411,8 @@ fun HomeRoute(
         LocalHeroTideProgress provides heroTideProgress,
         LocalHomeDiscoverySections provides discoverySections,
         LocalHeroPromo provides heroPromo,
-        LocalHomePill provides homePill,
-        LocalHeroPromoPending provides heroPromoPending(campaign),
+        LocalHomePills provides homePills,
+        LocalHeroPromoPending provides heroPromoPending(lineup),
     ) {
         HomeScreen(
             uiState = uiState,

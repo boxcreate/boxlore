@@ -25,13 +25,18 @@ Announcement title:
 - Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
 
 ## New
+- You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
+- The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.
+- On an episode's page, the played button now just says Played and fills in once you've finished the episode.
 - Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.
 - The mini player no longer covers the buttons on the welcome screen.
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
+- In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.
+- On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.

@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The phone's campaign: what the `campaign` flag offered, its files, and the [activeCampaign] shown
+ * One [CampaignSpot]'s campaign: what its flag offered, its files, and the [activeCampaign] shown
  * from one presentation boundary to the next. State survives process death in [CampaignStore], so
  * the first boundary of a launch shows what the last launch armed, before flags load.
  *
@@ -233,7 +233,7 @@ class CampaignRepository(
         mutex.withLock {
             val now = clock()
             var state = CampaignLifecycle.prune(state(), now, activeRecord?.key?.id)
-            save(state)
+            if (state != state()) save(state)
             // The campaign on screen keeps its files until the next boundary, even when superseded.
             val onScreen = active.value?.files.orEmpty().map { it.name.substringBefore('.') }
             files.retainOnly(CampaignLifecycle.keptHashes(state) + onScreen)

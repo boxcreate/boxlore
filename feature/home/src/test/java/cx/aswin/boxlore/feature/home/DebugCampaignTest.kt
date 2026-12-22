@@ -13,6 +13,8 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignRejectReason
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRejection
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import cx.aswin.boxlore.core.catalog.campaign.CampaignState
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStatus
 import cx.aswin.boxlore.core.catalog.campaign.CampaignStore
@@ -125,9 +127,10 @@ class DebugCampaignTest {
                 languageTag = { null },
                 clock = { NOW_MS },
             )
+        val spots = CampaignSpots(mapOf(CampaignSpot.ALL to repository))
         var opened = 0
-        val denied = CampaignDebugAccess({ repository.also { opened++ } }, canApplyNow = false)
-        val allowed = CampaignDebugAccess({ repository }, canApplyNow = true)
+        val denied = CampaignDebugAccess({ spots.also { opened++ } }, canApplyNow = false)
+        val allowed = CampaignDebugAccess({ spots }, canApplyNow = true)
 
         assertTrue(allowed.readout(NOW_MS).records.isEmpty())
         repository.onFlagsLoaded(valid)

@@ -91,7 +91,7 @@ It does not own playback, downloads, Compose UI, Room schema ([`:core:database`]
 - `crosspromo.CrossPromotionDetector` finds and `CrossPromotionResolver` resolves episodes promoting another show.
 - `EngagementPromptCoordinator`: one proactive prompt per session, at a finish.
 - `privacy.ConsentManager`: crash and analytics consent.
-- `campaign.CampaignRepository` keeps spec, files and per-id listener state across launches; `activeCampaign`, `boundaries`, `presentedCampaign` (from the first) and `presence` move at boundaries (`presence` also on ×); broken animations show stills.
+- `campaign.CampaignSpots` runs a `CampaignRepository` (spec, files, listener state) per `CampaignSpot` flag; its `lineup` moves at boundaries and on ×; a spot's campaign beats the shared one.
 - `servercards.ServerCardsRepository`: `/v2/cards` per `ServerCardPlace`, filtered on the phone; asks once the copy expires; keeps hidden ids, daily views.
 
 ### Shared wiring and ports
@@ -136,7 +136,7 @@ src/main/res/                  # auto_*, download_*, mood_* strings; Auto drawab
 Never rename these:
 
 - SharedPreferences: `boxlore_discovery_last_good` (keys `v2_recommendations|<personal or home>|<country>`, each with `|fallback`), `boxlore_feed_reports`, `boxlore_notification_reregistrations`, `boxlore_pending_opml_imports` (feed address, `#misses:`, `#first_miss:` and `#last_miss:` keys), `boxlore_upgrade_repair_report`, `content_catalog_cache`, and `boxlore_player` / `boxlore_referrer_prefs`.
-- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), `server_cards_v1.json`, `server_cards_memory_v1.json`, `campaign/`, RSS consent and registration journals (URL fingerprints only).
+- `noBackupFilesDir`: `upgrade_repair_notifications`, `home_section_v1.json` (Home's section and ETag), `server_cards_v1.json`, `server_cards_memory_v1.json`, `campaign/`, `campaign_logo/`, `campaign_hero/`, `campaign_strip/`, RSS consent and registration journals (URL fingerprints only).
 - `FeedUrlSources` values: `feed_move`, `podcast_lookup`, `cloud_sync`, `feed_report`, `backup_restore`, `registry`, or a `registry:` source.
 - RTDB `tracked_podcasts/<show ID>` holds only `title`, `imageUrl` and optional HTTPS `feedUrl`; RSS rows use per-device keys. FCM topics: `new_ep_<show ID>`; `rss:` becomes `rss_` plus feed fingerprint.
 - Sync metadata version 3 (`IDENTITY_SYNC_METADATA_VERSION`) marks identity catch-up done.

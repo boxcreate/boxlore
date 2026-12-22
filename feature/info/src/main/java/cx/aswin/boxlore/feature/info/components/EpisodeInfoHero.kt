@@ -74,6 +74,7 @@ internal fun EpisodeInfoHero(
     onPodcastClick: () -> Unit,
     completionState: EpisodeCompletionState,
     onToggleCompletion: () -> Unit,
+    onToggleArchive: (archive: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onMarkPlayedTipDismissed: () -> Unit = {},
     form: EpisodeHeroForm = EpisodeHeroForm.Stacked,
@@ -89,7 +90,7 @@ internal fun EpisodeInfoHero(
         EpisodeShowLink(podcastTitle, onPodcastClick)
         EpisodeExpandableTitle(episode.id, episode.title, titleExpanded, compact = form == EpisodeHeroForm.Row)
         Spacer(Modifier.height(8.dp))
-        EpisodeMetadata(episode, completionState, onToggleCompletion, onMarkPlayedTipDismissed)
+        EpisodeMetadata(episode, completionState, onToggleCompletion, onToggleArchive, onMarkPlayedTipDismissed)
     }
     // A size animation keyed on the form: a window change snaps to the new layout instead of animating it.
     key(form) {
@@ -158,13 +159,18 @@ private fun EpisodeShowLink(podcastTitle: String, onPodcastClick: () -> Unit) {
 }
 
 /**
- * Date, length and number on one line that scrolls when it runs long, with the Archived and Mark played
- * pills fixed at its end. Only a column too narrow for the pills and [MinDetailsWidth] of details gives
- * the details the whole line and puts the pills at the end of the next one.
+ * Date, length and number on one line that scrolls when it runs long, with the Played and Archive
+ * buttons fixed at its end. Only a column too narrow for the buttons and [MinDetailsWidth] of details
+ * gives the details the whole line and puts the buttons at the end of the next one.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EpisodeMetadata(episode: Episode, completion: EpisodeCompletionState, onToggleCompletion: () -> Unit, onTipDismissed: () -> Unit) {
+private fun EpisodeMetadata(
+    episode: Episode,
+    completion: EpisodeCompletionState,
+    onToggleCompletion: () -> Unit,
+    onToggleArchive: (archive: Boolean) -> Unit,
+    onTipDismissed: () -> Unit,
+) {
     val locale = currentLocale()
     val date = remember(episode.publishedDate, locale) {
         episode.publishedDate.takeIf { it > 0L }?.let { LocaleFormats.date(it * 1_000L, LocaleFormats.DateStyle.DAY_MONTH_YEAR, locale) }
@@ -190,38 +196,32 @@ private fun EpisodeMetadata(episode: Episode, completion: EpisodeCompletionState
                     ),
                 )
             }
-            // Archiving is done from the show page's selection menu; here an archived episode is only marked.
-            // The pills wrap, each whole, only in a column too narrow for both.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(MetadataGap, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(MetadataGap),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (completion.isArchived) EpisodeArchivedPill()
-                MarkPlayedTip(episode.id, completion.showTip, onTipDismissed) { EpisodeCompletionPill(completion.isCompleted, onToggleCompletion) }
+            Row(horizontalArrangement = Arrangement.spacedBy(StatusButtonGap), verticalAlignment = Alignment.CenterVertically) {
+                MarkPlayedTip(episode.id, completion.showTip, onTipDismissed) { EpisodePlayedToggle(completion.isCompleted, onToggleCompletion) }
+                EpisodeArchiveToggle(completion.isArchived, onToggleArchive)
             }
         },
         modifier = Modifier.fillMaxWidth(),
     ) { measurables, constraints ->
         val details = measurables.takeIf { it.size == 2 }?.first()
-        val pills = measurables.last()
+        val buttons = measurables.last()
         val width = constraints.maxWidth
         val gap = MetadataGap.roundToPx()
-        val pillsPlaced = pills.measure(Constraints(maxWidth = width))
-        val oneLine = details == null || pills.maxIntrinsicWidth(Constraints.Infinity) + gap + MinDetailsWidth.roundToPx() <= width
+        val buttonsPlaced = buttons.measure(Constraints(maxWidth = width))
+        val oneLine = details == null || buttons.maxIntrinsicWidth(Constraints.Infinity) + gap + MinDetailsWidth.roundToPx() <= width
         if (oneLine) {
-            val detailsPlaced = details?.measure(Constraints.fixedWidth((width - pillsPlaced.width - gap).coerceAtLeast(0)))
-            val height = maxOf(detailsPlaced?.height ?: 0, pillsPlaced.height)
+            val detailsPlaced = details?.measure(Constraints.fixedWidth((width - buttonsPlaced.width - gap).coerceAtLeast(0)))
+            val height = maxOf(detailsPlaced?.height ?: 0, buttonsPlaced.height)
             layout(width, height) {
                 detailsPlaced?.placeRelative(0, (height - detailsPlaced.height) / 2)
-                pillsPlaced.placeRelative(width - pillsPlaced.width, (height - pillsPlaced.height) / 2)
+                buttonsPlaced.placeRelative(width - buttonsPlaced.width, (height - buttonsPlaced.height) / 2)
             }
         } else {
             val detailsPlaced = details.measure(Constraints.fixedWidth(width))
             val top = detailsPlaced.height + MetadataLineGap.roundToPx()
-            layout(width, top + pillsPlaced.height) {
+            layout(width, top + buttonsPlaced.height) {
                 detailsPlaced.placeRelative(0, 0)
-                pillsPlaced.placeRelative(width - pillsPlaced.width, top)
+                buttonsPlaced.placeRelative(width - buttonsPlaced.width, top)
             }
         }
     }
@@ -230,7 +230,7 @@ private fun EpisodeMetadata(episode: Episode, completion: EpisodeCompletionState
 private val MetadataGap = 8.dp
 private val MetadataLineGap = 4.dp
 
-/** The least room the scrolling details keep beside the pills before the pills move to the next line. */
+/** The least room the scrolling details keep beside the buttons before the buttons move to the next line. */
 internal val MinDetailsWidth = 80.dp
 
 /**

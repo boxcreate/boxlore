@@ -11,12 +11,16 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,6 +32,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.component.appBottomChromeContentPadding
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFold
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldOrientation
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreFoldState
@@ -37,6 +42,7 @@ import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneWidth
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
@@ -51,11 +57,15 @@ import cx.aswin.boxlore.feature.info.components.EPISODE_SKELETON_RAIL_TAG
 import cx.aswin.boxlore.feature.info.components.EpisodeLinkStatusTags
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.anyBoolean
+import org.mockito.ArgumentMatchers.anyList
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.`when`
@@ -75,6 +85,8 @@ import org.robolectric.annotation.GraphicsMode
 class EpisodeInfoAdaptiveTransitionTest {
     @get:Rule val fixture = PhoneGoldenRule(PhoneGoldenConfiguration(1_280, 800, false))
 
+    private var miniPlayer = false
+    private var chrome = 0.dp
     private val window = mutableStateOf(COMPACT)
     private val pane = mutableStateOf<BoxloreLayoutBounds?>(null)
     private val uiState = MutableStateFlow<EpisodeInfoUiState>(EpisodeInfoUiState.Loading)
@@ -167,25 +179,35 @@ class EpisodeInfoAdaptiveTransitionTest {
     }
 
     @Test
-    fun `the episode page offers no Archive button and only marks an archived episode, in every layout`() {
-        render()
-        val episode = TestFixtures.episode(id = LINK_ID, title = "A trailer", podcastId = "920666", podcastTitle = "Curious world")
-        uiState.value = EpisodeInfoUiState.Success(episode, "920666", "Curious world", relatedEpisodesLoading = false, similarEpisodesLoading = false)
-        fixture.compose.waitForIdle()
-        acrossWindowChanges {
-            assertTrue("no Archive button", !labelled("Archive") && !labelled("Unarchive"))
-            assertTrue("not marked yet", !labelled("Archived"))
-        }
+    fun `Archive takes the episode out of the lists with an Undo that survives a fold, in every layout`() {
+        val calls = stubArchiving()
+        val savingInApp = savingForRecreation
+        savingForRecreation = { true }
+        try {
+            render()
+            showEpisode()
+            acrossWindowChanges { statusButtons(played = false, archived = false) }
 
-        // Archived from the show page: this page only says so.
-        archived.value = setOf(LINK_ID)
-        acrossWindowChanges {
-            assertTrue("marked archived", labelled("Archived"))
-            assertTrue("still no Unarchive button", !labelled("Unarchive"))
-            assertTrue("Mark played is unchanged", labelled("Mark played"))
+            fixture.compose.onNodeWithContentDescription("Archived").performClick()
+            fixture.compose.waitForIdle()
+            statusButtons(played = false, archived = true)
+            recreate(FOLD_TABLETOP)
+            statusButtons(played = false, archived = true)
+            fixture.compose.onNodeWithText("Undo").performClick()
+            fixture.compose.waitForIdle()
+            assertEquals(listOf(Triple(listOf(LINK_ID), true, false), Triple(listOf(LINK_ID), false, true)), calls)
+            acrossWindowChanges { statusButtons(played = false, archived = false) }
+
+            // Archived elsewhere, such as from the show page: the same button brings it back.
+            archived.value = setOf(LINK_ID)
+            acrossWindowChanges { statusButtons(played = false, archived = true) }
+            fixture.compose.onNodeWithContentDescription("Archived").performClick()
+            fixture.compose.waitForIdle()
+            assertEquals(Triple(listOf(LINK_ID), false, false), calls.last())
+            statusButtons(played = false, archived = false)
+        } finally {
+            savingForRecreation = savingInApp
         }
-        recreate(FOLD_TABLETOP)
-        assertTrue(labelled("Archived"))
     }
 
     @Test
@@ -439,6 +461,44 @@ class EpisodeInfoAdaptiveTransitionTest {
         assertTrue("$message ($play)", (play.bottom - play.top).value > 0f && play.top.value >= 64f && play.bottom.value <= pageHeight)
     }
 
+    @Test
+    fun `the Archive message and its Undo sit above the bar and mini player on phones`() {
+        stubArchiving()
+        miniPlayer = true
+        window.value = BoxloreTestWindows.PHONE
+        render()
+        showEpisode()
+        fixture.compose.onNodeWithContentDescription("Archived").performClick()
+        fixture.compose.waitForIdle()
+        for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_SMALL, BoxloreTestWindows.PHONE_LAND)) {
+            fixture.compose.runOnIdle { window.value = layout }
+            fixture.compose.waitForIdle()
+            val undo = fixture.compose.onNodeWithText("Undo").getBoundsInRoot()
+            assertTrue("${layout.widthDp}dp: Undo ends at ${undo.bottom}, under ${layout.heightDp.dp - chrome}", undo.bottom <= layout.heightDp.dp - chrome)
+        }
+    }
+
+    private fun statusButtons(played: Boolean, archived: Boolean) {
+        fixture.compose.onNode(hasText("Played") and isToggleable()).assert(isOn(played))
+        fixture.compose.onNode(hasContentDescription("Archived") and isToggleable()).assert(isOn(archived))
+    }
+
+    private fun isOn(on: Boolean) = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState(on))
+
+    /** The ViewModel's archive, as far as the page sees it; returns each call's episode IDs, archive and undo. */
+    private fun stubArchiving(): List<Triple<List<String>, Boolean, Boolean>> {
+        val calls = mutableListOf<Triple<List<String>, Boolean, Boolean>>()
+        doAnswer { invocation ->
+            val episodes = invocation.getArgument<List<Episode>>(0)
+            val archive = invocation.getArgument<Boolean>(1)
+            val ids = episodes.map(Episode::id)
+            calls += Triple(ids, archive, invocation.getArgument<Boolean>(2))
+            archived.update { if (archive) it + ids else it - ids.toSet() }
+            episodes
+        }.`when`(model).setEpisodesArchived(anyList(), anyBoolean(), anyBoolean())
+        return calls
+    }
+
     private fun listScroll(): Float =
         fixture.compose.onNodeWithTag(EpisodeInfoTags.LIST).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
@@ -529,6 +589,7 @@ class EpisodeInfoAdaptiveTransitionTest {
                                 onPodcastClick = { openedShows += it },
                                 onEpisodeClick = {},
                                 onPlay = {},
+                                bottomContentPadding = appBottomChromeContentPadding(isMiniPlayerVisible = miniPlayer).also { chrome = it },
                             )
                         }
                     }

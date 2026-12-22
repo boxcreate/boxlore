@@ -58,6 +58,7 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import cx.aswin.boxlore.core.catalog.campaign.CampaignLogoTint
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.core.designsystem.components.BoxLoreLogo
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.feature.home.components.rememberMotionAllowed
@@ -120,7 +121,8 @@ fun CampaignLogoSlot(
 /**
  * The campaign's mark in place of the boxlore wordmark: a button named by the payload's label whose
  * action is its tap hint. It plays its animation [ActiveCampaign.Logo.loops] times while Home is
- * on screen and motion is allowed, from its first frame, then rests on the still. The still never
+ * on screen and motion is allowed, from its first frame, then rests on the still; an endless one never
+ * rests while Home is on screen. The still never
  * shows before the animation at a boundary ([HomeCampaignLogo.drawsAnimation]). `theme` art takes
  * [color], the wordmark's colour (it changes with Marquee's cover); `none` art keeps its own
  * colours, follows the app's light or dark theme and sits on a small solid pill over the cover
@@ -221,7 +223,7 @@ private fun CampaignLogoArtwork(logo: HomeCampaignLogo, color: Color, onScreen: 
 /**
  * Plays [composition] [ActiveCampaign.Logo.loops] times while [playing]. Once it ends, or if it leaves
  * the screen after starting (a fold or a resize swaps Home's layout), the logo is played and draws
- * its still from then on.
+ * its still from then on; an endless one ([CampaignLoops.FOREVER]) starts over instead.
  */
 @Composable
 private fun CampaignLogoAnimation(logo: HomeCampaignLogo, composition: LottieComposition, tint: Color?, playing: Boolean) {
@@ -239,7 +241,7 @@ private fun CampaignLogoAnimation(logo: HomeCampaignLogo, composition: LottieCom
         logo.played = true
     }
     DisposableEffect(logo) {
-        onDispose { if (started) logo.played = true }
+        onDispose { if (started && !CampaignLoops.isEndless(logo.logo.loops)) logo.played = true }
     }
     val filter = PorterDuffColorFilter((tint ?: Color.Transparent).toArgb(), PorterDuff.Mode.SRC_ATOP)
     val properties = rememberLottieDynamicProperties(

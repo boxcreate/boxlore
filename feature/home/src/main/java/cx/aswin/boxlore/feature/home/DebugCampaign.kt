@@ -12,27 +12,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.catalog.campaign.CampaignRecord
-import cx.aswin.boxlore.core.catalog.campaign.CampaignRepository
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpot
+import cx.aswin.boxlore.core.catalog.campaign.CampaignSpots
 import cx.aswin.boxlore.core.catalog.campaign.CampaignState
 import java.time.Instant
 
 /**
- * The debug screen's way into the stored campaign. [repository] is called off the main thread;
+ * The debug screen's way into the stored campaigns. [campaigns] is called off the main thread;
  * [canApplyNow] offers Apply now, which skips the download delay and applies a boundary at once.
  */
 class CampaignDebugAccess(
-    val repository: () -> CampaignRepository,
+    val campaigns: () -> CampaignSpots,
     val canApplyNow: Boolean,
 ) {
     /** What the Flags tab shows about the stored campaign right now. */
-    internal suspend fun readout(nowMs: Long): CampaignDebugReadout = campaignDebugReadout(repository().snapshot(), nowMs)
+    internal suspend fun readout(nowMs: Long): CampaignDebugReadout = campaignDebugReadout(campaigns().snapshots(), nowMs)
 
     /** Apply now, then a fresh readout; null when this build doesn't offer it. */
     internal suspend fun applyNow(nowMs: Long): CampaignDebugReadout? {
         if (!canApplyNow) return null
-        val campaigns = repository()
-        campaigns.applyNow()
-        return campaignDebugReadout(campaigns.snapshot(), nowMs)
+        campaigns().applyNow()
+        return readout(nowMs)
     }
 }
 
@@ -48,6 +48,19 @@ internal data class CampaignDebugReadout(
 )
 
 private const val SHORT_DIGEST = 8
+
+/** Every spot's readout as one; a line from a spot's own flag starts with its name. */
+internal fun campaignDebugReadout(states: Map<CampaignSpot, CampaignState>, nowMs: Long): CampaignDebugReadout {
+    val readouts = states.map { (spot, state) -> spot to campaignDebugReadout(state, nowMs) }
+    fun lines(of: (CampaignDebugReadout) -> List<String>) =
+        readouts.flatMap { (spot, readout) -> of(readout).map { if (spot == CampaignSpot.ALL) it else "${spot.flag}: $it" } }
+    return CampaignDebugReadout(
+        records = lines { it.records },
+        warnings = lines { it.warnings },
+        lastRejection = lines { listOfNotNull(it.lastRejection) }.joinToString("\n").ifEmpty { null },
+        listeners = lines { it.listeners },
+    )
+}
 
 internal fun campaignDebugReadout(state: CampaignState, nowMs: Long): CampaignDebugReadout =
     CampaignDebugReadout(

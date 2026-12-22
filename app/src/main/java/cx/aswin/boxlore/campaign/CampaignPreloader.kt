@@ -38,7 +38,7 @@ internal data class CampaignPreloadConditions(
  * created over the application context and moved to the Activity when a route takes it
  * ([take]). Images stay blocked until then, so publishers' artwork loads only when the page opens.
  * The prepared page is released on memory pressure ([onTrimMemory]), after [BACKGROUND_RELEASE_MS]
- * in the background, or when the active campaign changes ([onActiveCampaign]).
+ * in the background, or when its campaign leaves ([onActiveCampaigns]).
  *
  * Home asks for a preload ([preload]) once a campaign entry ships; until then nothing calls it.
  */
@@ -83,9 +83,9 @@ internal class CampaignPreloader(
         return session
     }
 
-    /** The active campaign changed (a presentation boundary); a page prepared for another one goes. */
-    fun onActiveCampaign(active: ActiveCampaign?) {
-        if (prepared != null && prepared?.campaign?.key != active?.key) release()
+    /** The campaigns on this phone changed (a presentation boundary); a page prepared for one that left goes. */
+    fun onActiveCampaigns(active: List<ActiveCampaign>) {
+        if (prepared != null && active.none { it.key == prepared?.campaign?.key }) release()
     }
 
     /** Memory is running low, or the UI went to the background: the prepared page goes. */

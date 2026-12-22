@@ -123,6 +123,7 @@ import cx.aswin.boxlore.feature.library.subscriptions.SubscriptionSortSheet
 import cx.aswin.boxlore.feature.library.subscriptions.SubscriptionsTabSelectorFab
 import cx.aswin.boxlore.feature.library.subscriptions.genreFolders
 import cx.aswin.boxlore.feature.library.subscriptions.latestQueueMessage
+import cx.aswin.boxlore.feature.library.subscriptions.newEpisodesBadgeCount
 import cx.aswin.boxlore.feature.library.subscriptions.rememberFolderPagesState
 import cx.aswin.boxlore.feature.library.subscriptions.rememberSubscriptionsScreenState
 import kotlin.math.roundToInt
@@ -284,6 +285,9 @@ fun SubscriptionsScreen(
         )
 
         val successState = uiState as? LibraryUiState.Success
+        val newEpisodesCount = remember(successState?.subscribedPodcasts, successState?.dismissedEpisodeIds, pendingPlayedEpisodeIds) {
+            newEpisodesBadgeCount(successState?.subscribedPodcasts.orEmpty(), successState?.dismissedEpisodeIds.orEmpty(), pendingPlayedEpisodeIds)
+        }
         val hasSubscribedPodcasts = successState != null && successState.subscribedPodcasts.isNotEmpty()
         val openFolder = folders.find { it.id == folderPages.openFolderId }
         val isFolderOpen = openFolder != null
@@ -372,13 +376,11 @@ fun SubscriptionsScreen(
                             scrollBehavior = scrollBehavior
                         )
 
-                        val latestCount = successState?.subscribedPodcasts?.count { it.latestEpisode != null } ?: 0
-
                         if (!isFloatingTabs) {
                             ExpressiveTabSwitcher(
                                 tabs = listOf(stringResource(R.string.library_tab_shows), stringResource(R.string.library_tab_new_episodes)),
                                 selectedIndex = pagerState.currentPage,
-                                badge = if (latestCount > 0) mapOf(1 to latestCount) else emptyMap(),
+                                badge = if (newEpisodesCount > 0) mapOf(1 to newEpisodesCount) else emptyMap(),
                                 onTabSelected = { index ->
                                     coroutineScope.launch {
                                         pagerState.animateScrollToPage(index)
@@ -520,8 +522,6 @@ fun SubscriptionsScreen(
                     ),
                     label = "subscriptions_tab_fab_bottom_offset",
                 )
-                val latestCount = successState?.subscribedPodcasts?.count { it.latestEpisode != null } ?: 0
-
                 SubscriptionsTabSelectorFab(
                     selectedTab = pagerState.currentPage,
                     onTabSelected = { index ->
@@ -529,7 +529,7 @@ fun SubscriptionsScreen(
                             pagerState.animateScrollToPage(index)
                         }
                     },
-                    badgeCount = latestCount,
+                    badgeCount = newEpisodesCount,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .adaptivePlayerOverlayOffset(isMiniPlayerVisible = isPlayerActive)

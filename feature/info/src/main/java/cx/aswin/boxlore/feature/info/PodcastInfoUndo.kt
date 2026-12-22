@@ -21,11 +21,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** What an Undo on the show page puts back. */
+/** What an Undo on the show page or the episode page puts back. */
 internal enum class UndoKind { HideShow, Archive, Unarchive }
 
 /**
- * An Undo the show page has offered and that hasn't run out yet: what it undoes, the episodes
+ * An Undo the page has offered and that hasn't run out yet: what it undoes, the episodes
  * ([ids]) for archiving, and when the offer ends ([expiresAtMs], wall clock). Saved through a
  * recreation (a fold or resize that recreates the page), so the page offers it again for the time
  * it had left; never when the listener leaves the page and comes back.
@@ -67,12 +67,12 @@ internal var undoClockMs: () -> Long = System::currentTimeMillis
 internal var savingForRecreation: (Context) -> Boolean = { context -> context.findActivity()?.isChangingConfigurations == true }
 
 /**
- * The page's saved pending Undo for [podcastId]. It is kept only when the page is saved for a
+ * The page's saved pending Undo for [pageId], its show or episode. It is kept only when the page is saved for a
  * recreation: leaving the page (opening an episode, then Back) drops it, so Undo isn't offered
  * again on return.
  */
 @Composable
-internal fun rememberPendingUndo(podcastId: String): MutableState<PendingUndo?> {
+internal fun rememberPendingUndo(pageId: String): MutableState<PendingUndo?> {
     val context = LocalContext.current
     val saver = remember(context) {
         Saver<PendingUndo?, Any>(
@@ -81,7 +81,7 @@ internal fun rememberPendingUndo(podcastId: String): MutableState<PendingUndo?> 
             restore = { saved -> PendingUndo.Saver.restore(saved) },
         )
     }
-    return rememberSaveable(podcastId, stateSaver = saver) { mutableStateOf(null) }
+    return rememberSaveable(pageId, stateSaver = saver) { mutableStateOf(null) }
 }
 
 /**
@@ -122,19 +122,17 @@ private suspend fun showForRemaining(host: SnackbarHostState, message: String, a
 
 /**
  * After the page is recreated (a fold or unfold), offers a saved Undo again for the time it had
- * left, unless the snackbar host already shows something. An expired offer is dropped. An archive
- * Undo looks its episodes up with [findEpisodes] when it runs, so episodes chosen with Select all
- * or in search, which the loaded list may not hold, come back too.
+ * left, unless the snackbar host already shows something. An expired offer is dropped. [onUndo]
+ * puts back what the offer covers.
  */
 @Composable
 internal fun RestorePendingUndo(
     pending: MutableState<PendingUndo?>,
     snackbarHostState: SnackbarHostState,
-    viewModel: PodcastInfoViewModel,
-    findEpisodes: suspend (ids: List<String>) -> List<Episode>,
+    onUndo: suspend (PendingUndo) -> Unit,
 ) {
     val resources = LocalContext.current.resources
-    val find by rememberUpdatedState(findEpisodes)
+    val putBack by rememberUpdatedState(onUndo)
     LaunchedEffect(Unit) {
         val undo = pending.value ?: return@LaunchedEffect
         if (snackbarHostState.currentSnackbarData != null) return@LaunchedEffect
@@ -150,13 +148,29 @@ internal fun RestorePendingUndo(
                 undo.ids.size,
             ) to resources.getString(R.string.episode_archive_undo)
         }
-        offerUndo(snackbarHostState, pending, undo, message, action) {
-            when (undo.kind) {
-                UndoKind.HideShow -> viewModel.undoHideShow()
-                UndoKind.Archive, UndoKind.Unarchive -> {
-                    val changed = find(undo.ids)
-                    if (changed.isNotEmpty()) viewModel.setEpisodesArchived(changed, archive = undo.kind == UndoKind.Unarchive, undo = true)
-                }
+        offerUndo(snackbarHostState, pending, undo, message, action) { putBack(undo) }
+    }
+}
+
+/**
+ * The show page's restored Undo. An archive Undo looks its episodes up with [findEpisodes] when it
+ * runs, so episodes chosen with Select all or in search, which the loaded list may not hold, come
+ * back too.
+ */
+@Composable
+internal fun RestorePendingUndo(
+    pending: MutableState<PendingUndo?>,
+    snackbarHostState: SnackbarHostState,
+    viewModel: PodcastInfoViewModel,
+    findEpisodes: suspend (ids: List<String>) -> List<Episode>,
+) {
+    val find by rememberUpdatedState(findEpisodes)
+    RestorePendingUndo(pending, snackbarHostState) { undo ->
+        when (undo.kind) {
+            UndoKind.HideShow -> viewModel.undoHideShow()
+            UndoKind.Archive, UndoKind.Unarchive -> {
+                val changed = find(undo.ids)
+                if (changed.isNotEmpty()) viewModel.setEpisodesArchived(changed, archive = undo.kind == UndoKind.Unarchive, undo = true)
             }
         }
     }

@@ -262,6 +262,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeFullPathDestination(w
             entryPointContext = playContext,
             showMarkPlayedTip = !hasSeenMarkPlayedTip,
             onMarkPlayedTipDismissed = { scope.launch { userPrefs.markMarkPlayedTipSeen() } },
+            bottomContentPadding = miniPlayerBottomPadding(playbackRepository),
         )
         }
     }
