@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PageNavHost`, `SlidingPages` and `PageOverlay` give every route, Settings pane, Library folder, Explore topic and onboarding step one shared slide with a finger-following back preview ([#1377](https://github.com/boxcreate/boxlore/pull/1377)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Full-screen phone dialogs and the monthly story slide up and down ([#1377](https://github.com/boxcreate/boxlore/pull/1377)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - The episode page's Mark played button reads Played and fills in once finished ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Listening history: redesigned Insights (time of day, totals and streak, genres, top shows, month, records, finishes, unfinished episodes) and Timeline in Material 3 Expressive ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Insights keeps the listener's card when the window changes between one and two columns ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home's campaign strip has a smaller close button, and two strips share one swiping row ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
@@ -37,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Episodes badge skips played and archived episodes (`newEpisodesBadgeCount`) ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Leftover black background in Darknet Diaries' header picture ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+### Removed
+- Insights cards for listening type, places, weekdays and milestones ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
 
 ### Added

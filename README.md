@@ -66,6 +66,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>✨ Highlights:</b>
 <ul align="left">
 <li>The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.</li>
+<li>Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.</li>
 <li>Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.</li>
 </ul>
 <b>🆕 New:</b>
