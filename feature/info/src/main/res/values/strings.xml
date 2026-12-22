@@ -54,6 +54,8 @@
     <string name="episode_info_mark_played">Mark played</string>
     <string name="episode_info_played">Played</string>
     <string name="episode_info_mark_unplayed">Mark unplayed</string>
+    <string name="episode_info_archive">Archive</string>
+    <string name="episode_info_unarchive">Unarchive</string>
     <string name="episode_info_mark_tip">Mark played to move this episode out of your unplayed list.</string>
     <string name="episode_info_featured_show">Featured show</string>
     <string name="episode_info_featured_show_possible">Possible featured show</string>

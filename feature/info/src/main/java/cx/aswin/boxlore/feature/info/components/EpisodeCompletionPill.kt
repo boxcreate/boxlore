@@ -21,9 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.feature.info.R
 
-/** The episode page's played row: the played state, the first-time tip, and Archive beside it (null leaves it out). */
-internal data class EpisodeCompletionState(val isCompleted: Boolean, val showTip: Boolean = false, val isArchived: Boolean = false)
-
 @Composable
 internal fun EpisodeCompletionPill(isCompleted: Boolean, onToggleCompletion: () -> Unit) {
     val label = stringResource(if (isCompleted) R.string.episode_info_played else R.string.episode_info_mark_played)

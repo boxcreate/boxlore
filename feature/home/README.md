@@ -13,7 +13,7 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - `HeroStylePreview`: any hero style scaled into given bounds, for Settings previews.
 - `ModeSwitchState`: an app-wide flag that hides the mini player during a mode switch.
 - `DebugScreen` and `DebugViewModel`: learner, playback, flag, NPS and campaign diagnostics on the app's `debug` route, opened by long-pressing Home's Settings.
-- Campaigns: `HomeCampaigns`, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignMotion` is Lottie or animated WebP. `CampaignLogo` replaces the wordmark, rests on its still after looping, changes only at boundaries, waits while Home is covered. `CampaignPill`, under Your shows or the import banner, plays once per run.
+- Campaigns: `HomeCampaigns`, `LocalHomeCovered` and the `LottieCampaignArtDecoder` art check, wired by `:app`; `CampaignMotion` is Lottie or animated WebP. `CampaignLogo` replaces the wordmark, rests on its still after looping, changes only at boundaries. `HomePillSlot`, under Your shows, holds the strips: a swiping row, or side by side when wide.
 
 ## Your shows
 
@@ -53,7 +53,7 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 Shared rules:
 
 - Styles share ordering, playback, details and analytics callbacks; colours follow `LocalHeroCoverShade`.
-- A campaign slide (`PromoHeroCards.kt`) shows where `presence` puts it (first, after Resume, last or none; `HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Every style but Marquee shares one card: art (`HeroPromoArt`, or nearer-shaped wide art) under the payload's parts, all read aloud. It animates once settled (`PromoHeroMotion.kt`); its × applies with Undo.
+- A campaign slide (`PromoHeroCards.kt`) shows where its `presence` puts it (first, after Resume, last or none; `HeroPages`); analytics positions skip it; `HomeSectionsUiState` keeps the listener's card. Every style but Marquee shares one card: art (`HeroPromoArt`, or nearer-shaped wide art) under the payload's parts, all read aloud. It animates once settled (`PromoHeroMotion.kt`); its × applies with Undo.
 - Every style ships its own loading skeleton (`HeroSkeletonCards.kt`); `HeroSkeletonCardsTest` fails for any `HeroCardStyle` without one. The slide's (`PromoHeroSkeletonCards.kt`) draws its parts.
 - `homeHeroStyle` shows Cover for Marquee on tablets, keeping the saved choice. `homeHeroHeight` fits the hero between the bars above a tabletop fold and shortens on sideways phones and split-screen halves to a floor that grows with text size. Below `ShortHeroHeight`, Halo shows as Cover and titles keep to two lines.
 - `ResponsiveHeroCarousel` and its skeleton show one large card and a peek in compact windows, a row of whole cards on tablets and sideways phones, and one full-width card in narrow panes; a small end padding avoids a material3 crash (`HeroCarouselEndTest`).

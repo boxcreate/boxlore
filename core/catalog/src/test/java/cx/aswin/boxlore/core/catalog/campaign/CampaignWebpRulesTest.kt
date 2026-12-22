@@ -101,12 +101,12 @@ class CampaignWebpRulesTest {
     }
 
     @Test
-    fun aLoopOf5sOrLessIn2To300FramesPlays() {
+    fun aLoopOf20sOrLessIn2To600FramesPlays() {
         fun accepts(durations: List<Int>) = CampaignWebpRules.accepts(CampaignWebpRules.read(animated(durations = durations)), CampaignWebpRules.MAX_HERO_CANVAS_PX)
-        assertTrue(accepts(List(2) { 2_500 }), "exactly 5 s")
-        assertFalse(accepts(List(2) { 2_501 }), "over 5 s")
-        assertTrue(accepts(List(300) { 10 }), "300 frames")
-        assertFalse(accepts(List(301) { 10 }), "301 frames")
+        assertTrue(accepts(List(2) { 10_000 }), "exactly 20 s")
+        assertFalse(accepts(List(2) { 10_001 }), "over 20 s")
+        assertTrue(accepts(List(600) { 10 }), "600 frames")
+        assertFalse(accepts(List(601) { 10 }), "601 frames")
         assertFalse(accepts(listOf(100)), "a single frame")
         assertFalse(accepts(List(3) { 0 }), "no time at all")
     }

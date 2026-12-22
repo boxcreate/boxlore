@@ -16,8 +16,10 @@ import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPart
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroPosition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLineup
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
+import cx.aswin.boxlore.core.catalog.campaign.ShownCampaign
 import cx.aswin.boxlore.feature.home.components.HeroPromoPlays
 
 /**
@@ -121,8 +123,8 @@ val LocalHeroPromo = staticCompositionLocalOf<HeroPromo?> { null }
 /** True while the active campaign's slide waits for its art to decode: coming, not gone. */
 val LocalHeroPromoPending = staticCompositionLocalOf { false }
 
-/** Whether [campaign]'s slide still waits for its art ([HeroPromoArtCache.pending]); a snapshot read. */
-internal fun heroPromoPending(campaign: ActiveCampaign?): Boolean = HeroPromoArtCache.pending(campaign?.let(HeroPromoArtCache::keyOf))
+/** Whether the slide of [lineup]'s hero campaign still waits for its art ([HeroPromoArtCache.pending]); a snapshot read. */
+internal fun heroPromoPending(lineup: CampaignLineup): Boolean = HeroPromoArtCache.pending(lineup.hero?.campaign?.let(HeroPromoArtCache::keyOf))
 
 /**
  * The hero slide of the campaign shown since the last presentation boundary ([boundary]), where
@@ -144,12 +146,20 @@ internal fun rememberHeroPromo(campaign: ActiveCampaign?, presence: CampaignPres
                 onOpen = { current.onOpen(CampaignEntry.HERO) },
                 onShown = { current.onShown(CampaignEntry.HERO) },
                 // The played mark outlives Home's screen, so coming back never plays the slide again.
-                plays = key?.let(HeroPromoArtCache::plays) ?: HeroPromoPlays(),
+                plays = key?.let { HeroPromoArtCache.plays(it, ui.loops) } ?: HeroPromoPlays(),
                 onSeen = { current.onHeroSeen() },
                 onClose = { current.onClose(CampaignSurface.HERO) },
             )
         }
     }
+}
+
+/** The hero slide of [lineup]'s hero campaign, with what [actionsFor] it do. */
+@Composable
+internal fun rememberHeroPromo(lineup: CampaignLineup, actionsFor: (ShownCampaign) -> HomeCampaignActions): HeroPromo? {
+    val hero = lineup.hero
+    val actions = remember(hero, actionsFor) { hero?.let(actionsFor) ?: HomeCampaignActions() }
+    return rememberHeroPromo(hero?.campaign, hero?.presence, actions, lineup.number)
 }
 
 /** [campaign]'s hero art: at once when already decoded, otherwise once decoded off the main thread. */

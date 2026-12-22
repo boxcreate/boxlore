@@ -35,7 +35,7 @@ internal fun androidx.navigation.NavGraphBuilder.addDebugDestination(w: NavGraph
             onBack = { navController.popBackStack() },
             campaigns =
             CampaignDebugAccess(
-                repository = { container.campaigns },
+                campaigns = { container.campaigns },
                 canApplyNow = BuildConfig.DEBUG || BuildConfig.BOXLORE_ISOLATED_TESTS,
             ),
         )

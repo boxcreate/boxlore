@@ -70,8 +70,6 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
     // Home
     // -----------------------------------------------------------------------
     composable("home") {
-        // Changes only at a presentation boundary, never while Home is on screen.
-        val campaign by container.campaigns.activeCampaign.collectAsStateWithLifecycle()
         // Notifications are asked for only where the listener shows intent: a show's bell and the import card.
         HomeRoute(
             podcastRepository = podcastRepository,
@@ -130,10 +128,9 @@ internal fun androidx.navigation.NavGraphBuilder.addHomeDestination(w: NavGraphW
             onBriefingClick = { region ->
                 w.navigate("briefing?region=$region")
             },
-            campaign = campaign,
             campaigns = container.homeCampaigns,
             onOpenCampaign = { active, entry -> w.openCampaignPage(active, entry) },
-            onCampaignShown = { entry -> w.markCampaignShown(entry) },
+            onCampaignShown = { shown, entry -> w.markCampaignShown(shown, entry) },
         )
     }
 }

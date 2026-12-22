@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.airbnb.lottie.LottieComposition
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.core.catalog.campaign.CampaignWebpRules
 import java.io.File
 import kotlin.math.roundToInt
@@ -31,13 +32,14 @@ sealed interface CampaignMotion {
 }
 
 /**
- * An animated WebP decoded no larger than it is drawn, ready for one play over its still; [loopMs] is
+ * An animated WebP decoded no larger than it is drawn, ready to play over its still; [loopMs] is
  * one loop's length. Its drawable is an [Animatable2] already set to play its loops. Once that play is
  * over (its last loop ended, or a started play left the screen), [release] lets the drawable go, so its
- * frames are freed and the still is drawn from then on.
+ * frames are freed and the still is drawn from then on. An [endless] one is never over: it keeps its
+ * frames and starts again whenever it is back in front of the listener.
  */
 @Stable
-class CampaignWebpMotion(drawable: Drawable, override val loopMs: Long) : CampaignMotion {
+class CampaignWebpMotion(drawable: Drawable, override val loopMs: Long, val endless: Boolean = false) : CampaignMotion {
     /** The drawable that plays, until [release]. */
     var drawable: Drawable? by mutableStateOf(drawable)
         private set
@@ -76,7 +78,7 @@ internal val platformWebpDecoder =
             // Compose can draw into a software canvas (a captured layer), which can't take hardware memory.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-        (drawable as? AnimatedImageDrawable)?.apply { repeatCount = loops - 1 }
+        (drawable as? AnimatedImageDrawable)?.apply { repeatCount = if (CampaignLoops.isEndless(loops)) AnimatedImageDrawable.REPEAT_INFINITE else loops - 1 }
     }
 
 /** Reads a campaign's animated WebP for drawing: its container read again ([CampaignWebpRules]), then decoded no larger than it is drawn. */
@@ -98,7 +100,7 @@ internal object CampaignWebpFiles {
         val width = (animation.width * factor).roundToInt().coerceIn(1, animation.width)
         val height = (animation.height * factor).roundToInt().coerceIn(1, animation.height)
         val drawable = decoded { decoder.decode(file, width, height, loops) }?.takeIf { it is Animatable2 } ?: return null
-        return CampaignWebpMotion(drawable, animation.loopMs)
+        return CampaignWebpMotion(drawable, animation.loopMs, endless = CampaignLoops.isEndless(loops))
     }
 
     /** The scale that draws a canvas [height] px tall at most [drawnPx] tall. */

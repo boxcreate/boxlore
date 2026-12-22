@@ -217,7 +217,7 @@ class CampaignSpecParserTest {
             { section("logo").remove("still") },
             { section("logo")["aspectRatio"] = 1.9 },
             { section("logo")["aspectRatio"] = 8.1 },
-            { section("logo")["loops"] = 4.0 },
+            { section("logo")["loops"] = (CampaignLoops.MAX + 1).toDouble() },
             { section("logo")["tint"] = "none" },
             { section("hero")["seed"] = "green" },
             { section("hero").section("artwork")["focus"] = mapOf("x" to 1.2) },
@@ -389,8 +389,9 @@ class CampaignSpecParserTest {
     @Test
     fun allFilesTogetherStayWithinTheTotalCap() {
         // The hero's animation and both of the pill art's at their 500 KB, so the hero artwork tips the total; every file counts.
-        fun withSizes(heroArt: Int) = withHeroAnimation(withPill()).apply {
-            section("hero").section("artwork")["bytes"] = heroArt.toDouble()
+        fun withSizes(logoWebp: Int) = withHeroAnimation(withPill()).apply {
+            section("hero").section("artwork")["bytes"] = CampaignSpecParser.MAX_HERO_ART_BYTES.toDouble()
+            section("logo")["animatedWebp"] = CampaignFixtures.LOGO_WEBP.asset().apply { put("bytes", logoWebp.toDouble()) }
             section("hero").section("animation").section("lottie")["bytes"] = CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()
             section("pill").section("art").section("lottie")["bytes"] = CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()
             section("pill").section("art")["dark"] = mapOf(
@@ -398,10 +399,10 @@ class CampaignSpecParserTest {
                 "lottie" to CampaignFixtures.file("pill-motion-dark").asset().apply { put("bytes", CampaignSpecParser.MAX_ART_LOTTIE_BYTES.toDouble()) },
             )
         }
-        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - (valid(withSizes(heroArt = 1)).spec.assets.sumOf { it.bytes } - 1)
+        val atCap = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - (valid(withSizes(logoWebp = 1)).spec.assets.sumOf { it.bytes } - 1)
 
-        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withSizes(heroArt = atCap)))
-        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withSizes(heroArt = atCap + 1)))
+        assertInstanceOf(CampaignFlagRead.Valid::class.java, read(withSizes(logoWebp = atCap)))
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, rejected(withSizes(logoWebp = atCap + 1)))
     }
 
     @Test
@@ -416,10 +417,15 @@ class CampaignSpecParserTest {
             assertEquals(listOf(CampaignFixtures.STILL, CampaignFixtures.LOTTIE, CampaignFixtures.HERO, lottie).map { it.sha256 }, assets.map { it.sha256 })
         }
         assertEquals(1, valid(withHeroAnimation().apply { section("hero").section("animation").remove("loops") }).spec.hero!!.animation!!.loops)
+        for ((sent, plays) in listOf(CampaignLoops.MAX.toDouble() to CampaignLoops.MAX, "forever" to CampaignLoops.FOREVER)) {
+            assertEquals(plays, valid(withHeroAnimation().apply { section("hero").section("animation")["loops"] = sent }).spec.hero!!.animation!!.loops)
+            assertEquals(plays, valid(spec().apply { section("logo")["loops"] = sent }).spec.logo!!.loops)
+            assertEquals(plays, valid(withPill().apply { section("pill")["loops"] = sent }).spec.pill!!.loops)
+        }
 
         fun brokenAnimation(change: MutableMap<String, Any?>.() -> Unit) = rejected(withHeroAnimation().apply { section("hero").section("animation").change() })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 0.0) })
-        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", 4.0) })
+        assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { put("loops", "always") })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { remove("lottie") })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["bytes"] = (CampaignSpecParser.MAX_ART_LOTTIE_BYTES + 1).toDouble() })
         assertEquals(CampaignRejectReason.INVALID_PAYLOAD, brokenAnimation { section("lottie")["url"] = "https://boxlore.in/c/other-one/motion.json" })
@@ -472,12 +478,13 @@ class CampaignSpecParserTest {
 
     @Test
     fun aLottieAWebpReplacesNeverCountsTowardTheTotalCap() {
-        // The logo's, the hero's and the strip's WebPs at 500 KB each; the hero artwork fills the rest of the 1.5 MB.
+        // The logo's, the hero's and the strip's WebPs at nearly a third of the total each; the hero artwork fills the rest.
+        val webp = (CampaignSpecParser.MAX_TOTAL_ASSET_BYTES / 3 - 12 * 1024).toDouble()
         fun atCap(heroArt: Int) = CampaignFixtures.withWebp().apply {
             section("hero").section("artwork")["bytes"] = heroArt.toDouble()
-            section("logo").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
-            section("hero").section("animation").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
-            section("pill").section("art").section("animatedWebp")["bytes"] = CampaignSpecParser.MAX_ANIMATED_WEBP_BYTES.toDouble()
+            section("logo").section("animatedWebp")["bytes"] = webp
+            section("hero").section("animation").section("animatedWebp")["bytes"] = webp
+            section("pill").section("art").section("animatedWebp")["bytes"] = webp
         }
         val fill = CampaignSpecParser.MAX_TOTAL_ASSET_BYTES - (valid(atCap(heroArt = 1)).spec.assets.sumOf { it.bytes } - 1)
         assertInstanceOf(CampaignFlagRead.Valid::class.java, read(atCap(fill)))
@@ -558,7 +565,7 @@ class CampaignSpecParserTest {
             pill { section("art").section("lottie")["bytes"] = (500 * 1024 + 1).toDouble() },
             pill { section("thumbnail").section("still")["bytes"] = (20 * 1024 + 1).toDouble() },
             pill { section("thumbnail")["lottie"] = CampaignFixtures.file("thumb-motion").asset().apply { put("bytes", (60 * 1024 + 1).toDouble()) } },
-            pill { put("loops", 4.0) },
+            pill { put("loops", (CampaignLoops.MAX + 1).toDouble()) },
             pill {
                 put("layout", "compact")
                 remove("thumbnail")

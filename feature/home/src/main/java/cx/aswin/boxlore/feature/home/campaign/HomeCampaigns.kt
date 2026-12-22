@@ -12,30 +12,26 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
-import cx.aswin.boxlore.core.catalog.campaign.CampaignBoundary
 import cx.aswin.boxlore.core.catalog.campaign.CampaignEntry
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHeroOutcome
 import cx.aswin.boxlore.core.catalog.campaign.CampaignHint
-import cx.aswin.boxlore.core.catalog.campaign.CampaignPresence
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLineup
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSpecKey
 import cx.aswin.boxlore.core.catalog.campaign.CampaignSurface
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 
-/** What Home needs from the app's campaign repository; `:app` implements it. */
+/** What Home needs from the app's campaigns; `:app` implements it. */
 interface HomeCampaigns {
-    /** The latest presentation boundary and the campaign it shows; a new value at every boundary. */
-    val boundaries: StateFlow<CampaignBoundary>
+    /** The campaign in each of Home's places; a new number at every boundary, and new places at once after a ×. */
+    val lineup: StateFlow<CampaignLineup>
 
-    /** Where the active campaign's hero is and whether its pill shows; changes at boundaries and at once after a ×. */
-    val presence: StateFlow<CampaignPresence?>
+    /** True the first time [entry] of [key] is shown at this id and rev. */
+    suspend fun markShown(entry: CampaignEntry, key: CampaignSpecKey): Boolean
 
-    /** True the first time [entry] of the active campaign is shown at this id and rev. */
-    suspend fun markShown(entry: CampaignEntry): Boolean
-
-    /** Counts a tap hint or a tap; true when the hint may show ([CampaignHint.SHOWING] within the limit). */
-    suspend fun noteHint(event: CampaignHint): Boolean
+    /** Counts [key]'s tap hint or a tap; true when the hint may show ([CampaignHint.SHOWING] within the limit). */
+    suspend fun noteHint(event: CampaignHint, key: CampaignSpecKey): Boolean
 
     /**
      * The hero of [key], shown at boundary number [boundary], was the main card on screen with Home
@@ -49,8 +45,8 @@ interface HomeCampaigns {
      */
     suspend fun close(surface: CampaignSurface, key: CampaignSpecKey, boundary: Int): CampaignHeroOutcome?
 
-    /** Reverses [surface]'s last ×, leaving the other element's; false when there is none to reverse. */
-    suspend fun undoClose(surface: CampaignSurface): Boolean
+    /** Reverses [surface]'s last × on [key], leaving the other element's; false when there is none to reverse. */
+    suspend fun undoClose(surface: CampaignSurface, key: CampaignSpecKey): Boolean
 }
 
 /**

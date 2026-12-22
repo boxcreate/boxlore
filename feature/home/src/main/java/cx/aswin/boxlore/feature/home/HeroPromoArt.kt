@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import com.airbnb.lottie.LottieComposition
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
+import cx.aswin.boxlore.core.catalog.campaign.CampaignLoops
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.artworkPaletteOf
 import cx.aswin.boxlore.feature.home.campaign.AnimatedWebpDecoder
@@ -76,8 +77,8 @@ internal object HeroPromoArtCache {
     /** The art decoded for [key], or null while it is not decoded or failed. */
     fun get(key: String): HeroPromoArt? = last?.takeIf { it.key == key }?.art
 
-    /** Whether [key]'s animation has played in this run of the app; the same object for the same key. */
-    fun plays(key: String): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key, ::HeroPromoPlays) }
+    /** Whether [key]'s animation, playing [loops] times, has played in this run of the app; the same object for the same key. */
+    fun plays(key: String, loops: Int): HeroPromoPlays = synchronized(plays) { plays.getOrPut(key) { HeroPromoPlays(CampaignLoops.isEndless(loops)) } }
 
     /**
      * The art for [key], decoding [file] with its [animation] (a Lottie) or [webp] (an animated WebP

@@ -19,7 +19,6 @@ internal object CampaignPillParser {
     private const val DEFAULT_SAFE_START = 0.10
     private const val DEFAULT_SAFE_END = 0.90
     private const val MAX_SAFE_SPAN = 0.85
-    private const val MAX_LOOPS = 3
     private const val LABEL_LENGTH = 80
     private const val ACTION_LABEL_LENGTH = 24
     private const val TITLE_LENGTH = 40
@@ -55,8 +54,7 @@ internal object CampaignPillParser {
         val edgeColor = CampaignSpecParts.color(source, "edgeColor")
         require(!usesArt || (art != null && edgeColor != null)) { "pill art and edgeColor are required for its layout" }
         require(usesArt || (thumbnail != null && title != null)) { "compact pill needs a thumbnail and a title" }
-        val loops = source.optInt("loops") ?: 1
-        require(loops in 1..MAX_LOOPS) { "pill loops out of range" }
+        val loops = CampaignLoops.read(source)
         return CampaignPill(
             layout = layout,
             label = CampaignSpecParts.text(source, "label", LABEL_LENGTH),
