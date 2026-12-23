@@ -301,16 +301,7 @@ internal class PlaybackTransportHelper(
         )
 
         if (controller == null) {
-            // Still connecting, as when a link has just opened the app: skip once the player answers, to
-            // wherever the episode is by then, since the queue can change meanwhile.
-            val episodeId = playerStateFlow.value.queue.getOrNull(index)?.id ?: return
-            scope.launch {
-                withContext(PlaybackThreadPolicy.mainDispatcher) {
-                    if (mediaHandle.awaitController() == null) return@withContext
-                    val indexNow = playerStateFlow.value.queue.indexOfFirst { it.id == episodeId }
-                    if (indexNow >= 0) skipToEpisode(indexNow, entryPoint, sourceContext, initialPositionMs)
-                }
-            }
+            skipOnceConnected(index, entryPoint, sourceContext, initialPositionMs)
             return
         }
 
@@ -354,6 +345,21 @@ internal class PlaybackTransportHelper(
                 "PlaybackRepo",
                 "skipToEpisode: index $index out of bounds for queue size ${playerStateFlow.value.queue.size}!",
             )
+        }
+    }
+
+    /**
+     * [skipToEpisode] for a player still connecting, as when a link has just opened the app: skips once it
+     * answers, to wherever the episode at [index] is by then, since the queue can change meanwhile.
+     */
+    private fun skipOnceConnected(index: Int, entryPoint: PlaybackEntryPoint, sourceContext: android.os.Bundle?, initialPositionMs: Long?) {
+        val episodeId = playerStateFlow.value.queue.getOrNull(index)?.id ?: return
+        scope.launch {
+            withContext(PlaybackThreadPolicy.mainDispatcher) {
+                if (mediaHandle.awaitController() == null) return@withContext
+                val indexNow = playerStateFlow.value.queue.indexOfFirst { it.id == episodeId }
+                if (indexNow >= 0) skipToEpisode(indexNow, entryPoint, sourceContext, initialPositionMs)
+            }
         }
     }
 
