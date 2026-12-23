@@ -42,8 +42,10 @@ Announcement title:
 - If you move to another spot while an episode is still loading, it now starts from there instead of jumping back.
 - Episodes you add to the queue now play before the ones boxlore picks for you, so they no longer land in the middle of a story.
 - The mini player no longer covers the buttons on the welcome screen.
+- After you stop casting, Play works right away again. It used to do nothing until you started another episode.
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
 - In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.
 - On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.
 - In Explore, search results no longer move down while you're reading them when more shows are found.
+- In Settings › Appearance, one tap now picks a Home or player style, even right after you swipe through them.
 - Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.

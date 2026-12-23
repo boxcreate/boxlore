@@ -8,9 +8,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.feature.settings.pages.heroPickerPictureHeight
 import org.junit.Assert.assertEquals
@@ -65,6 +69,9 @@ class SettingsPictureRowTest {
         val step = 240f
         assertEquals(240f - 100f, settingsPictureRowSnapOffset(100f, 2000f, step, velocity = 500f), 0.01f)
         assertEquals(-100f, settingsPictureRowSnapOffset(100f, 2000f, step, velocity = -500f), 0.01f)
+        // A fast one goes on to the tile it would have coasted to.
+        assertEquals(720f - 100f, settingsPictureRowSnapOffset(100f, 2000f, step, velocity = 3000f, coast = 560f), 0.01f)
+        assertEquals(240f - 1000f, settingsPictureRowSnapOffset(1000f, 2000f, step, velocity = -3000f, coast = -700f), 0.01f)
         assertEquals(-100f, settingsPictureRowSnapOffset(100f, 2000f, step, velocity = 0f), 0.01f)
         assertEquals(240f - 300f, settingsPictureRowSnapOffset(300f, 2000f, step, velocity = 0f), 0.01f)
         assertEquals(480f - 400f, settingsPictureRowSnapOffset(400f, 2000f, step, velocity = 0f), 0.01f)
@@ -105,6 +112,67 @@ class SettingsPictureRowTest {
             compose.waitForIdle()
             assertEquals("tile 3 at the start at $next", start, compose.onNodeWithTag("tile3").fetchSemanticsNode().positionInRoot.x, 1f)
         }
+    }
+
+    // Regression: a style had to be tapped twice, since the row was still settling though it looked still.
+    @Test fun `a tap picks a tile once the row has nearly arrived, and only stops it before that`() {
+        val picked = mutableListOf<Int>()
+        compose.setContent {
+            Box(Modifier.width(380.dp)) {
+                SettingsPictureRow(items = (0 until 8).toList(), selectedIndex = 0) { item, modifier, _ ->
+                    SettingsPictureTile(label = "Tile $item", selected = false, onClick = { picked += item }, modifier = modifier.testTag("tile$item")) { Box(Modifier.height(80.dp)) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        fun left() = compose.onNodeWithTag("tile1").fetchSemanticsNode().positionInRoot.x
+
+        // A frame passes with every move, so the tiles go along with the finger as on a phone.
+        fun drag(from: Float, by: Float) = with(compose.onRoot()) {
+            performTouchInput { down(Offset(from, 40f)) }
+            repeat(8) {
+                performTouchInput { moveBy(Offset(by, 0f), delayMillis = 16) }
+                compose.mainClock.advanceTimeByFrame()
+            }
+            performTouchInput { up() }
+        }
+        fun glideTo(distance: Float) {
+            repeat(120) { if (left() > distance) compose.mainClock.advanceTimeByFrame() }
+            assertTrue("tile 1 stopped at ${left()}", left() in 0f..distance)
+        }
+        fun swipe() = drag(from = 330f, by = -14f)
+        fun swipeBack() = drag(from = 60f, by = 14f)
+        swipe()
+        compose.mainClock.advanceTimeBy(48)
+        val moving = left()
+        compose.onNodeWithTag("tile1").performTouchInput { click(Offset(20f, 40f)) }
+        compose.mainClock.advanceTimeBy(16)
+        assertTrue("the row was still moving at $moving", moving > 60f)
+        assertEquals("a tap on a moving row only stops it", emptyList<Int>(), picked)
+
+        fun swipeAgain() {
+            swipeBack()
+            compose.mainClock.advanceTimeBy(1_000)
+            swipe()
+        }
+        swipeAgain()
+
+        // With a little left to glide, and in the frame it first looks still.
+        listOf(44f, 1f).forEach { nearly ->
+            glideTo(nearly)
+            compose.onNodeWithTag("tile1").performTouchInput { click(Offset(20f, 40f)) }
+            compose.mainClock.advanceTimeBy(1_000)
+            assertEquals("the first tap picks the tile, $nearly from its place", listOf(1), picked)
+            picked.clear()
+            swipeAgain()
+        }
+
+        // The tile moves along with a finger that swipes on, which is still no tap.
+        glideTo(44f)
+        swipeBack()
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("a second swipe picks nothing", emptyList<Int>(), picked)
     }
 
     @Test fun `hero pictures keep the Home card's shape as the tile widens`() {

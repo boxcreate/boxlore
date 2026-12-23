@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -91,7 +93,7 @@ internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, fram
     val height = mix(plan.closed.height, plan.open.height, progress)
     Box(
         modifier.fillMaxSize().background(model.colors.surface)
-            .nestedScroll(rememberStackGesture(queue))
+            .stackGesture(queue)
             .scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
     ) {
         StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)))
@@ -215,7 +217,7 @@ private fun StackHandle(content: StackCardContent, queue: StackQueueModel) {
 private fun ScrollingStack(content: StackCardContent, queue: StackQueueModel, card: StackCard, peeks: Int, frame: StackFrame, modifier: Modifier) {
     val model = content.model
     val sheet = StackQueueModel(onOpenChange = { content.actions.onQueue() })
-    Box(modifier.fillMaxSize().background(model.colors.surface).nestedScroll(rememberStackGesture(sheet))) {
+    Box(modifier.fillMaxSize().background(model.colors.surface).stackGesture(sheet)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("stack_page")) {
             StackPlayerCard(content, StackMotion(card), CARD_SHAPE, Modifier.zIndex(1f)) { StackHandle(content, sheet) }
             if (model.upNext.isEmpty()) EmptyStackRow(model, frame.row.dp, content.actions.onQueue)
@@ -231,37 +233,55 @@ private fun ScrollingStack(content: StackCardContent, queue: StackQueueModel, ca
 
 /** Up opens the queue and down closes it, before a downward drag may close the player itself. */
 @Composable
-private fun rememberStackGesture(queue: StackQueueModel): NestedScrollConnection {
+private fun Modifier.stackGesture(queue: StackQueueModel): Modifier {
     val current by rememberUpdatedState(queue)
-    val threshold = with(LocalDensity.current) { 48.dp.toPx() }
-    return remember(threshold) {
-        val up = PlayerSwipe(threshold)
-        val down = PlayerSwipe(threshold, upward = false)
-        object : NestedScrollConnection {
-            // The rest of the swipe that closed the queue must not go on to close the player.
-            private var closing = false
+    val density = LocalDensity.current
+    val gesture = remember(density) { StackGesture(with(density) { 48.dp.toPx() }, with(density) { 125.dp.toPx() }) { current } }
+    return nestedScroll(gesture).pointerInput(gesture) {
+        awaitPointerEventScope { while (true) gesture.touched(awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) }
+    }
+}
 
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                if (current.open || closing) {
-                    if (current.open && down.drag(consumed.y, available.y)) {
-                        closing = true
-                        current.onOpenChange(false)
-                    }
-                    return Offset(0f, available.y.coerceAtLeast(0f))
-                }
-                if (up.drag(consumed.y, available.y)) current.onOpenChange(true)
-                return Offset.Zero
-            }
+/**
+ * One swipe does one thing: after it has moved the queue, the rest of it is used up here until the
+ * finger lifts. The list lets go of a finger that is still down when the queue closes, and the page
+ * picks it up as if it were a new swipe, so the finger itself says when the swipe is over.
+ */
+private class StackGesture(threshold: Float, private val flick: Float, private val queue: () -> StackQueueModel) : NestedScrollConnection {
+    private val up = PlayerSwipe(threshold)
+    private val down = PlayerSwipe(threshold, upward = false)
+    private var touching = false
+    private var used = false
 
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val held = closing || (current.open && available.y > 0f && down.isActive)
-                up.reset()
-                down.reset()
-                closing = false
-                return if (held) available else Velocity.Zero
-            }
-        }
+    fun touched(now: Boolean) {
+        if (now && !touching) reset()
+        touching = now
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        val open = queue().open
+        if (!used && (if (open) down else up).drag(consumed.y, available.y)) turn(open)
+        return if (used) Offset(0f, available.y) else Offset(0f, if (open) available.y.coerceAtLeast(0f) else 0f)
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        val open = queue().open
+        if (!used && !touching && (if (open) down else up).flick(available.y, flick)) turn(open)
+        val held = used || (open && available.y > 0f && down.isActive)
+        if (!touching) reset()
+        return if (held) available else Velocity.Zero
+    }
+
+    private fun turn(open: Boolean) {
+        used = true
+        queue().onOpenChange(!open)
+    }
+
+    private fun reset() {
+        up.reset()
+        down.reset()
+        used = false
     }
 }
 

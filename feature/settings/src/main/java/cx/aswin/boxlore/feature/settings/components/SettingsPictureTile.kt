@@ -1,9 +1,19 @@
 package cx.aswin.boxlore.feature.settings.components
 
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.gestures.snapping.snapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,12 +42,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
@@ -71,7 +89,7 @@ internal fun SettingsPictureTile(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.clip(TileShape).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        modifier = modifier.clip(TileShape).tapWhileSettling(onClick).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = TileShape,
         color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
@@ -186,37 +204,91 @@ internal fun <T> SettingsPictureRow(
             }
             if (target != scroll.value) scroll.scrollTo(target)
         }
-        val snap = remember(scroll, step) { TileSnap(scroll, step) }
+        val decay = rememberSplineBasedDecay<Float>()
+        val snap = remember(scroll, step, decay) { TileSnap(scroll, step, decay) }
+        val fling = remember(snap, decay) { RowFling(snapFlingBehavior(snap, decay, TileSettle)) }
+        val nearRest = with(LocalDensity.current) { NearRest.toPx() }
+        val settling = remember(snap, fling, nearRest) { { abs(fling.left) <= nearRest && abs(snap.calculateSnapOffset(0f)) <= nearRest } }
         Row(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(scroll, flingBehavior = rememberSnapFlingBehavior(snap))
+                .horizontalScroll(scroll, flingBehavior = fling)
                 .height(IntrinsicSize.Min)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            items.forEach { item -> tile(item, Modifier.width(width).fillMaxHeight(), width) }
+            CompositionLocalProvider(LocalRowSettling provides settling) {
+                items.forEach { item -> tile(item, Modifier.width(width).fillMaxHeight(), width) }
+            }
         }
     }
 }
 
-/** Settles a fling on the nearest tile start in the fling's direction (the row's end stays reachable). */
-private class TileSnap(private val scroll: ScrollState, private val step: Float) : SnapLayoutInfoProvider {
+/**
+ * Settles a fling on the tile it was heading for (the row's end stays reachable). It goes straight
+ * there: coasting first would creep along for most of a second, looking still but taking no taps.
+ */
+private class TileSnap(private val scroll: ScrollState, private val step: Float, private val decay: DecayAnimationSpec<Float>) : SnapLayoutInfoProvider {
+    override fun calculateApproachOffset(velocity: Float, decayOffset: Float): Float = 0f
+
     override fun calculateSnapOffset(velocity: Float): Float =
-        settingsPictureRowSnapOffset(scroll.value.toFloat(), scroll.maxValue.toFloat(), step, velocity)
+        settingsPictureRowSnapOffset(scroll.value.toFloat(), scroll.maxValue.toFloat(), step, velocity, decay.calculateTargetValue(0f, velocity))
+}
+
+/** Flings like [snap] and knows how far the row has [left] to go. */
+private class RowFling(private val snap: TargetedFlingBehavior) : FlingBehavior {
+    var left = 0f
+        private set
+
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+        with(snap) { performFling(initialVelocity) { left = it } }
+}
+
+/** Ends once the row is on its place to the pixel, instead of holding on to touches for the last hundredth of one. */
+private val TileSettle = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 1f)
+
+/** With only a fingertip left to glide, each tile is as good as in its place, so a tap is meant for the one under it. */
+private val NearRest = 48.dp
+
+/** Whether the row a tile stands in is on the last bit of its way to rest. */
+private val LocalRowSettling = staticCompositionLocalOf { { false } }
+
+/** A moving row takes the first touch to stop itself. Once it has nearly arrived, that touch was a tap on the tile. */
+@Composable
+private fun Modifier.tapWhileSettling(onTap: () -> Unit): Modifier {
+    val settling by rememberUpdatedState(LocalRowSettling.current)
+    val tap by rememberUpdatedState(onTap)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            // The row takes a touch before its tiles see it; later the tile's own tap has taken it too.
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!down.isConsumed || !settling()) return@awaitEachGesture
+            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                // Added up, since a tile that goes along with the finger stays under the same spot of it.
+                var moved = Offset.Zero
+                do {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull
+                    moved += change.positionChangeIgnoreConsumed()
+                    if (moved.getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull
+                } while (change.pressed)
+                tap()
+            }
+        }
+    }
 }
 
 /** Where a row scrolled to [position] with tiles [oldStep] apart sits once they are [newStep] apart: the same tile first. */
 internal fun settingsPictureRowRescroll(position: Float, oldStep: Float, newStep: Float): Int =
     if (oldStep <= 0f) 0 else (round(position / oldStep) * newStep).roundToInt()
 
-/** How far a row at [position] should move to settle on a tile start, given the fling [velocity]. */
-internal fun settingsPictureRowSnapOffset(position: Float, max: Float, step: Float, velocity: Float): Float {
+/** How far a row at [position] should move to settle on a tile start, given the fling [velocity] and how far that would [coast]. */
+internal fun settingsPictureRowSnapOffset(position: Float, max: Float, step: Float, velocity: Float, coast: Float = 0f): Float {
     if (step <= 0f) return 0f
     val tiles = position / step
+    val landing = round((position + coast) / step)
     val target = when {
-        velocity > 0f -> ceil(tiles)
-        velocity < 0f -> floor(tiles)
+        velocity > 0f -> maxOf(ceil(tiles), landing)
+        velocity < 0f -> minOf(floor(tiles), landing)
         else -> round(tiles)
     } * step
     // Past the last whole tile start the row simply ends; do not pull it back from its end.

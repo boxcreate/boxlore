@@ -156,6 +156,10 @@ internal class PlaybackMediaControllerBridge(
         val isLoading = playbackState == androidx.media3.common.Player.STATE_BUFFERING
         playerStateFlow.value = playerStateFlow.value.copy(isLoading = isLoading)
 
+        // A controller that is told to stop says it is idle, never that it no longer plays.
+        val stopped = playbackState == Player.STATE_IDLE && mediaHandle.controller?.playbackState == Player.STATE_IDLE
+        if (stopped && playerStateFlow.value.isPlaying) onIsPlayingChanged(false)
+
         if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
             Log.d("PlaybackRepo", "Playback ENDED. Completion persistence remains service-owned.")
 

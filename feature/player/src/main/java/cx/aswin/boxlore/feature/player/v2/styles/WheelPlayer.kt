@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,11 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -44,10 +46,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
+import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.player.R
 import cx.aswin.boxlore.feature.player.formatTime
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerStyleSection
@@ -95,22 +102,47 @@ private fun WheelHeading(model: PlayerStyleModel, actions: PlayerStyleActions, s
 
 @Composable
 private fun SeekWheel(model: PlayerStyleModel, actions: PlayerStyleActions, scrub: PlayerScrub, modifier: Modifier) {
-    val colors = model.colors
     MediaDirection {
         BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
             val geometry = remember(maxWidth, maxHeight) { wheelGeometry(maxWidth.value, maxHeight.value) }
-            TurningWheel(model, actions, scrub, geometry)
-            val corner = Modifier.size(geometry.corner.dp)
-            SeekButton(model, forward = false, CircleShape, actions.onBack, corner.align(Alignment.TopStart), look = model.colors.plainButton(32.dp))
-            SeekButton(model, forward = true, CircleShape, actions.onForward, corner.align(Alignment.TopEnd), look = model.colors.plainButton(32.dp))
-            if (model.hasSupportPanel) {
-                RoundIconButton(Icons.Rounded.Speed, stringResource(R.string.player_playback_speed), colors.plainButton(), actions.onSpeed, corner.align(Alignment.BottomStart))
-            } else {
-                RoundIconButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), colors.plainButton(), actions.onQueue, corner.align(Alignment.BottomStart))
+            Box(Modifier.size(geometry.width.dp, geometry.height.dp), contentAlignment = Alignment.Center) {
+                TurningWheel(model, actions, scrub, geometry)
+                WheelCorners(model, actions, geometry)
             }
-            RoundIconButton(Icons.Rounded.MoreHoriz, stringResource(R.string.player_more), colors.plainButton(), actions.onMore, corner.align(Alignment.BottomEnd))
         }
     }
+}
+
+/** Back and Forward above the wheel, in its own colour since they move it too; quieter tools below. */
+@Composable
+private fun BoxScope.WheelCorners(model: PlayerStyleModel, actions: PlayerStyleActions, geometry: WheelGeometry) {
+    val colors = model.colors
+    val seek = ButtonLook(colors.primaryContainer, colors.onPrimaryContainer, 32.dp)
+    val quiet = colors.plainButton()
+    val haptics = LocalHapticFeedback.current
+    listOf(false to Alignment.TopStart, true to Alignment.TopEnd).forEach { (forward, place) ->
+        WheelCorner(geometry, place, seek.container, {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (forward) actions.onForward() else actions.onBack()
+        }) { SeekGlyph(model, forward, seek) }
+    }
+    if (model.hasSupportPanel) {
+        WheelCorner(geometry, Alignment.BottomStart, quiet.container, actions.onSpeed) { Icon(Icons.Rounded.Speed, stringResource(R.string.player_playback_speed), Modifier.size(quiet.iconSize), tint = quiet.content) }
+    } else {
+        WheelCorner(geometry, Alignment.BottomStart, quiet.container, actions.onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), Modifier.size(quiet.iconSize), tint = quiet.content) }
+    }
+    WheelCorner(geometry, Alignment.BottomEnd, quiet.container, actions.onMore) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.player_more), Modifier.size(quiet.iconSize), tint = quiet.content) }
+}
+
+/** A button that fills its corner of the page and follows the wheel's edge round. */
+@Composable
+private fun BoxScope.WheelCorner(geometry: WheelGeometry, place: Alignment, container: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val shape = remember(geometry, place) { WheelCornerShape(geometry, atEnd = place == Alignment.TopEnd || place == Alignment.BottomEnd, atFoot = place == Alignment.BottomStart || place == Alignment.BottomEnd) }
+    Box(
+        Modifier.align(place).size(geometry.cornerSide.dp)
+            .expressiveClickable(shape = shape, feedback = ExpressivePressFeedback.Control, onClick = onClick)
+            .background(container, shape).semantics(mergeDescendants = true) { role = Role.Button },
+    ) { Box(Modifier.align(place).size(geometry.target.dp), contentAlignment = Alignment.Center) { content() } }
 }
 
 @Composable

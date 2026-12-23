@@ -23,6 +23,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Matrix
@@ -35,7 +36,10 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
+import cx.aswin.boxlore.feature.player.v2.logic.WheelGeometry
+import kotlin.math.atan2
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -117,6 +121,53 @@ private class MorphShape(morph: Morph, progress: Float, private val middle: Offs
         }
     }
 }
+
+/**
+ * One corner around a wheel: square to the page's edges with a round outer corner, and hollowed out
+ * along the wheel. Its two arms end round where they would get too thin.
+ */
+internal class WheelCornerShape(private val geometry: WheelGeometry, private val atEnd: Boolean, private val atFoot: Boolean) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val scale = density.density
+        val middle = Offset(geometry.width / 2f, geometry.height / 2f) * scale
+        val hollow = geometry.hollow * scale
+        val round = minOf(CORNER_ROUND * scale, size.width / 2f, size.height / 2f)
+        val tip = ARM_TIP * scale
+        val bend = tip * ARM_BEND
+
+        // Where the hollow's edge stands below the top edge, and beside the start edge.
+        fun below(x: Float) = middle.y - sqrt((hollow * hollow - (middle.x - x) * (middle.x - x)).coerceAtLeast(0f))
+        fun beside(y: Float) = middle.x - sqrt((hollow * hollow - (middle.y - y) * (middle.y - y)).coerceAtLeast(0f))
+
+        // The way the hollow runs at a point on it.
+        fun along(at: Offset) = Offset(middle.y - at.y, at.x - middle.x) * (bend / hollow)
+
+        fun degrees(at: Offset) = Math.toDegrees(atan2(at.y - middle.y, at.x - middle.x).toDouble()).toFloat()
+
+        val across = Offset(size.width - tip, below(size.width - tip))
+        val down = Offset(beside(size.height - tip), size.height - tip)
+        val path = Path().apply {
+            moveTo(0f, round)
+            quadraticTo(0f, 0f, round, 0f)
+            lineTo(size.width - tip, 0f)
+            // Each arm leaves the edge and meets the hollow without a kink, so its end is simply round.
+            along(across).let { cubicTo(size.width - tip + bend, 0f, across.x + it.x, across.y + it.y, across.x, across.y) }
+            // atan2 jumps at the start side, so the sweep is taken the short way, back towards the foot.
+            arcTo(Rect(middle, hollow), degrees(across), -((degrees(across) - degrees(down) + 360f) % 360f), forceMoveTo = false)
+            along(down).let { cubicTo(down.x - it.x, down.y - it.y, 0f, size.height - tip + bend, 0f, size.height - tip) }
+            close()
+            val placed = Matrix()
+            placed.translate(if (atEnd) size.width else 0f, if (atFoot) size.height else 0f)
+            placed.scale(if (atEnd) -1f else 1f, if (atFoot) -1f else 1f)
+            transform(placed)
+        }
+        return Outline.Generic(path)
+    }
+}
+
+private const val CORNER_ROUND = 30f
+private const val ARM_TIP = 12f
+private const val ARM_BEND = 1.1f
 
 /**
  * An angle that grows by one turn every [periodMillis] while [running], and holds where it is
