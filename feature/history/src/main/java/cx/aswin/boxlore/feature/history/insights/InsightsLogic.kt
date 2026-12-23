@@ -41,7 +41,7 @@ object InsightsLogic {
         val range = periodRange(input.period, input.today, timedDays.firstOrNull())
         val before = previousRange(input.period, range, timedDays.firstOrNull())
         val inPeriod = input.listening.within(range)
-        val data = StoryLogic.periodData(range, before, StoryInput(input.history, input.listening, input.playedShows))
+        val data = StoryLogic.periodData(range, before, StoryInput(input.history, input.listening, input.playedShows, input.zoneId))
         return InsightsContent(
             early = InsightsParts.early(input, timedDays),
             hasEnoughTiming = timedDays.size >= TIMED_DAYS_FOR_INSIGHTS,

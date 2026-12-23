@@ -88,17 +88,25 @@ internal fun ChangeGroup.label(): String = when {
 }
 
 /** A pattern in one line, for the opening card and the entry card. */
+@Suppress("CyclomaticComplexMethod") // One line for each kind of insight.
 @Composable
 internal fun StoryInsight.teaser(month: YearMonth, clock: @Composable (Long) -> String): String = when (this) {
     is StoryInsight.Changed -> changedTeaser(month)
-    is StoryInsight.OneShow -> stringResource(R.string.history_story_tease_one_show)
-    is StoryInsight.Finishes -> stringResource(finishesTeaser(finishers.size))
+    is StoryInsight.ShowIs -> stringResource(teaserRes())
+    is StoryInsight.Compared -> stringResource(teaserRes())
+    is StoryInsight.OneShow -> stringResource(teaserRes())
     is StoryInsight.Binge -> times?.takeIf { it.oneTap }?.let { stringResource(R.string.history_story_tease_one_tap, clock(it.endedAt)) }
         ?: pluralStringResource(R.plurals.history_story_tease_binge, episodes.size, episodes.size)
     is StoryInsight.DayParts -> stringResource(R.string.history_story_tease_parts)
-    is StoryInsight.Week -> stringResource(if (weekend) R.string.history_story_tease_weekend else R.string.history_story_tease_weekday)
+    is StoryInsight.Week -> stringResource(teaserRes())
     is StoryInsight.Length -> stringResource(R.string.history_story_tease_length)
     is StoryInsight.WentQuiet -> stringResource(R.string.history_story_tease_quiet)
+    is StoryInsight.Holds -> stringResource(R.string.history_story_tease_holds)
+    is StoryInsight.Tried -> pluralStringResource(R.plurals.history_story_tease_tried, shows.size, shows.size)
+    is StoryInsight.DayClock -> stringResource(R.string.history_story_tease_day_clock)
+    is StoryInsight.BigDay -> stringResource(R.string.history_story_tease_day)
+    is StoryInsight.Milestone -> stringResource(R.string.history_story_tease_milestone)
+    is StoryInsight.Nearly -> stringResource(R.string.history_story_tease_nearly)
 }
 
 @Composable
@@ -112,13 +120,6 @@ private fun StoryInsight.Changed.changedTeaser(month: YearMonth): String {
     }
 }
 
-@StringRes
-private fun finishesTeaser(shows: Int): Int = when (shows) {
-    1 -> R.string.history_story_tease_finish_one
-    2 -> R.string.history_story_tease_finish_two
-    else -> R.string.history_story_tease_finish_three
-}
-
 /** The hours the card's group gained, the hours the other lost, and the hours between the two months. */
 internal fun StoryInsight.Changed.gainedHours(): Int = StoryText.hoursApart(main.ms, main.previousMs)
 
@@ -127,24 +128,38 @@ internal fun StoryInsight.Changed.lostHours(): Int = lost?.let { StoryText.hours
 internal fun StoryInsight.Changed.totalHoursApart(): Int = StoryText.hoursApart(totalMs, previousMs)
 
 /** A pattern's headline: one sentence, or two that come one after the other. */
+@Suppress("CyclomaticComplexMethod") // One line for each kind of insight.
 @Composable
 internal fun StoryInsight.headline(month: YearMonth): List<AnnotatedString> = when (this) {
     is StoryInsight.Changed -> changedHeadline(month)
-    is StoryInsight.OneShow -> listOf(stringResource(R.string.history_story_one_headline, StoryNames.mark(top.name)))
-    is StoryInsight.Finishes -> listOf(finishesHeadline())
+    is StoryInsight.ShowIs -> listOf(sentence())
+    is StoryInsight.Compared -> sentences()
+    is StoryInsight.OneShow -> listOf(sentence())
     is StoryInsight.Binge -> bingeHeadline()
     is StoryInsight.DayParts -> listOf(first, second).map { stringResource(partLine(it.part), StoryNames.mark(it.show.name)) }
-    is StoryInsight.Week -> listOf(stringResource(if (weekend) R.string.history_story_week_weekend else R.string.history_story_week_weekday))
+    is StoryInsight.Week -> listOf(sentence())
     is StoryInsight.Length -> listOf(stringResource(lengthHeadline()))
     is StoryInsight.WentQuiet -> listOf(stringResource(if (resume != null && !backSince) R.string.history_story_quiet_hanging else R.string.history_story_quiet_plain, StoryNames.mark(show.name)))
+    is StoryInsight.Holds -> listOf(stringResource(R.string.history_story_holds_first, StoryNames.mark(held.show.name)), stringResource(R.string.history_story_holds_second, StoryNames.mark(lost.show.name)))
+    is StoryInsight.Tried -> sentences()
+    is StoryInsight.DayClock -> return listOf(StoryNames.readBrackets(stringResource(clockLine())))
+    is StoryInsight.BigDay -> sentences()
+    is StoryInsight.Milestone -> listOf(stringResource(R.string.history_story_milestone_headline, number))
+    is StoryInsight.Nearly -> listOf(stringResource(R.string.history_story_nearly_headline, StoryNames.mark(show.name)))
 }.map(StoryNames::read)
 
+@StringRes
+private fun StoryInsight.Week.teaserRes(): Int = when {
+    day != null -> R.string.history_story_tease_week_day
+    weekend -> R.string.history_story_tease_weekend
+    else -> R.string.history_story_tease_weekday
+}
+
 @Composable
-private fun StoryInsight.Finishes.finishesHeadline(): String = when (perfect.size) {
-    0 -> stringResource(R.string.history_story_fin_most, StoryNames.mark(finishers.first().show.name))
-    1 -> stringResource(R.string.history_story_fin_one, StoryNames.mark(perfect.first().show.name))
-    2 -> stringResource(R.string.history_story_fin_two)
-    else -> stringResource(R.string.history_story_fin_three)
+private fun StoryInsight.Week.sentence(): String = when {
+    day != null -> stringResource(R.string.history_story_week_day, StoryNames.mark(dayName())).replaceFirstChar { it.titlecase(currentLocale()) }
+    weekend -> stringResource(R.string.history_story_week_weekend)
+    else -> stringResource(R.string.history_story_week_weekday)
 }
 
 @Composable
@@ -195,7 +210,8 @@ private fun StoryInsight.Changed.changedHeadline(month: YearMonth): List<String>
     }
 }
 
-private fun partLine(part: DayPart): Int = when (part) {
+@StringRes
+internal fun partLine(part: DayPart): Int = when (part) {
     DayPart.MORNING -> R.string.history_story_parts_morning
     DayPart.AFTERNOON -> R.string.history_story_parts_afternoon
     DayPart.EVENING -> R.string.history_story_parts_evening
@@ -203,6 +219,7 @@ private fun partLine(part: DayPart): Int = when (part) {
 }
 
 /** "turned to fiction": what the month did, after "My December" on the share card. */
+@Suppress("CyclomaticComplexMethod") // One line for each kind of insight.
 @Composable
 internal fun StoryInsight.shareLine(): AnnotatedString = when (this) {
     is StoryInsight.Changed -> when (kind) {
@@ -210,11 +227,18 @@ internal fun StoryInsight.shareLine(): AnnotatedString = when (this) {
         ChangeKind.MORE -> stringResource(R.string.history_story_share_more)
         ChangeKind.LESS -> stringResource(R.string.history_story_share_less)
     }
+    is StoryInsight.ShowIs -> shared()
+    is StoryInsight.Compared -> shared()
     is StoryInsight.OneShow -> stringResource(R.string.history_story_share_one, StoryNames.mark(top.name))
-    is StoryInsight.Finishes -> stringResource(R.string.history_story_share_finish)
     is StoryInsight.Binge -> pluralStringResource(R.plurals.history_story_share_binge, episodes.size, episodes.size)
     is StoryInsight.DayParts -> stringResource(R.string.history_story_share_parts)
-    is StoryInsight.Week -> stringResource(if (weekend) R.string.history_story_share_weekend else R.string.history_story_share_weekday)
+    is StoryInsight.Week -> if (day != null) stringResource(R.string.history_story_share_week_day, dayName()) else stringResource(if (weekend) R.string.history_story_share_weekend else R.string.history_story_share_weekday)
     is StoryInsight.Length -> stringResource(if (shortWins) R.string.history_story_share_short else R.string.history_story_share_long)
     is StoryInsight.WentQuiet -> stringResource(R.string.history_story_quiet_plain, StoryNames.mark(show.name))
+    is StoryInsight.Holds -> stringResource(R.string.history_story_share_holds, StoryNames.mark(held.show.name))
+    is StoryInsight.Tried -> pluralStringResource(R.plurals.history_story_share_tried, shows.size, shows.size)
+    is StoryInsight.DayClock -> shared()
+    is StoryInsight.BigDay -> stringResource(R.string.history_story_share_day, InsightsWording.dayOfMonth(date.dayOfMonth, currentLocale()))
+    is StoryInsight.Milestone -> stringResource(R.string.history_story_share_milestone, number)
+    is StoryInsight.Nearly -> stringResource(R.string.history_story_share_nearly, StoryNames.mark(show.name))
 }.let(StoryNames::read)

@@ -98,7 +98,7 @@ private fun insightItems(content: InsightsContent, period: ListeningPeriod, toda
     if (content.topShows.isNotEmpty()) add(InsightsItem("top_shows") { TopShowsCard(content.topShows, palette, callbacks.onOpenShow) })
     add(InsightsItem("month") { MonthCard(content.month, today, palette, callbacks.onOpenDay) })
     add(InsightsItem("records") { RecordsCard(content.records, palette) })
-    content.finishes?.let { add(InsightsItem("finishes") { FinishersCard(it, content.month.month, palette) }) }
+    content.finishes?.let { add(InsightsItem("finishes") { FinishersCard(it, palette) }) }
     if (content.leftHanging.latest.isNotEmpty()) add(InsightsItem("left_hanging") { LeftHangingCard(content.leftHanging, callbacks.episode, callbacks.onReviewInProgress) })
     addAll(stories.earlier)
 }

@@ -139,7 +139,8 @@ fun StoryDialog(story: MonthStory, startAtShare: Boolean, onClose: () -> Unit, o
 fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, onPlay: (ListeningHistoryItem) -> Unit, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
     val palette = rememberStoryPalette()
     val spec = rememberEchoCharacterSpec()
-    val cards = remember(story) { StoryLogic.cards(story) }
+    val scenes = remember(story, palette) { StoryScene.of(story, palette) }
+    val cards = remember(scenes) { scenes.map { it.card } }
     var index by rememberSaveable(story.month) { mutableIntStateOf(cards.indexOf(startCard).coerceAtLeast(0)) }
     var plays by rememberSaveable(story.month) { mutableIntStateOf(0) }
     // Picks Echo's lines: a new seed each time the story opens, kept through rotation and resizing.
@@ -153,7 +154,8 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
     var frameScrolls by remember { mutableStateOf(false) }
     // The play whose card waited while cut off: it keeps waiting for a tap once it fits.
     val waitedPlay = rememberSaveable(story.month) { mutableIntStateOf(-1) }
-    val card = cards[index.coerceIn(0, cards.lastIndex)]
+    val scene = scenes[index.coerceIn(0, scenes.lastIndex)]
+    val card = scene.card
     TrackScreenView("listening_story_card", story.month, card) { previous ->
         cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackScreenViewed("listening_story_card", previous, mapOf("card" to card.name.lowercase(), "month" to story.month.toString()))
     }
@@ -161,16 +163,15 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
     val go: (Int) -> Unit = { target ->
         val next = target.coerceIn(0, cards.lastIndex)
         if (next != index) {
-            hopFrom = card.echo(story, palette).box
+            hopFrom = scene.echo.box
             index = next
             plays++
             buttonPaused = false // A new card plays: the side pause was for the card being left.
         }
     }
     StoryAutoAdvance(plays, canGoOn = index < cards.lastIndex, frameScrolls, clock, waitedPlay) { go(index + 1) }
-    val (background, content) = card.colors(palette)
-    val bg by animateColorAsState(background, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyBackground")
-    val fg by animateColorAsState(content, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyContent")
+    val bg by animateColorAsState(scene.colors.background, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyBackground")
+    val fg by animateColorAsState(scene.colors.text, tween(StoryMotion.RISE_MS, easing = StoryMotion.Standard), label = "storyContent")
     // In its dialog the story covers the system bars too, in the card's colour, with icons that read on it.
     StoryWindowBars(bg)
     val frame = rememberGraphicsLayer()
@@ -213,12 +214,12 @@ fun StoryPlayer(story: MonthStory, startCard: StoryCard, onClose: () -> Unit, on
                             drawLayer(frame)
                         },
                 ) {
-                    StoryCardContent(card, story, palette, clock, StoryActions(onPlay, share) { go(0) })
+                    StoryCardContent(scene, story, palette, clock, StoryActions(onPlay, share) { go(0) })
                     if (spec != null) {
-                        val echo = card.echo(story, palette)
-                        val next = cards.getOrNull(index + 1)?.echo(story, palette)?.sequence
+                        val echo = scene.echo
+                        val next = scenes.getOrNull(index + 1)?.echo?.sequence
                         StoryEcho(spec, echo, StoryEchoMoment(hopFrom, plays, held), clock, listOfNotNull(StoryEchoStage.HOP, next), Modifier.zIndex(StoryLayers.ECHO))
-                        StoryEchoStage.bounds(spec, echo)?.let { StoryEchoLine(storyEchoLine(card, story, lineSeed), it, echo.box.onRight, card.bubble(palette), card.echoDelay(), clock) }
+                        StoryEchoStage.bounds(spec, echo)?.let { StoryEchoLine(storyEchoLine(card, story, lineSeed), it, echo.box.onRight, scene.colors.bubble, card.echoDelay(), clock) }
                     }
                     StoryTapAreas(onPrevious = { go(index - 1) }, onNext = { go(index + 1) }, onHold = { pressHeld = it })
                     StoryChrome(cards.size, index, fg, clock, onClose)
@@ -304,45 +305,34 @@ private fun BoxScope.StorySideButtons(
 private class StoryActions(val onPlay: (ListeningHistoryItem) -> Unit, val onShare: () -> Unit, val onWatchAgain: () -> Unit)
 
 /** A card's own content, by kind. */
+@Suppress("CyclomaticComplexMethod") // One line for each kind of insight.
 @Composable
-private fun BoxScope.StoryCardContent(card: StoryCard, story: MonthStory, palette: StoryPalette, clock: StoryClock, actions: StoryActions) {
-    when (val insight = story.insights.firstOrNull { it.card == card }) {
-        null -> if (card == StoryCard.SHARE) StoryShareCard(story, palette, clock, actions.onShare, actions.onWatchAgain) else StoryOpeningCard(story, palette, clock)
+private fun BoxScope.StoryCardContent(scene: StoryScene, story: MonthStory, palette: StoryPalette, clock: StoryClock, actions: StoryActions) {
+    val colors = scene.colors
+    when (val insight = story.insights.firstOrNull { it.card == scene.card }) {
+        null -> if (scene.card == StoryCard.SHARE) StoryShareCard(story, palette, clock, actions.onShare, actions.onWatchAgain) else StoryOpeningCard(story, palette, clock)
         is StoryInsight.Changed -> StoryChangedCard(story, insight, palette, clock)
         is StoryInsight.OneShow -> StoryOneShowCard(story, insight, palette, clock)
-        is StoryInsight.Finishes -> StoryFinishesCard(story, insight, palette, clock)
         is StoryInsight.Binge -> StoryBingeCard(story, insight, palette, clock)
         is StoryInsight.DayParts -> StoryDayPartsCard(story, insight, palette, clock)
         is StoryInsight.Week -> StoryWeekCard(story, insight, palette, clock)
         is StoryInsight.Length -> StoryLengthCard(story, insight, palette, clock)
         is StoryInsight.WentQuiet -> StoryWentQuietCard(story, insight, palette, clock, actions.onPlay)
+        is StoryInsight.ShowIs -> StoryRoleCard(story, insight, colors, clock)
+        is StoryInsight.Compared -> StoryComparedCard(story, insight, colors, clock)
+        is StoryInsight.Holds -> StoryHoldsCard(story, insight, colors, clock)
+        is StoryInsight.Tried -> StoryTriedCard(story, insight, colors, clock)
+        is StoryInsight.DayClock -> StoryDayClockCard(story, insight, colors, clock)
+        is StoryInsight.BigDay -> StoryBigDayCard(story, insight, colors, clock)
+        is StoryInsight.Milestone -> StoryMilestoneCard(story, insight, colors, clock)
+        is StoryInsight.Nearly -> StoryNearlyCard(story, insight, palette, clock, actions.onPlay)
     }
-}
-
-/** The card's colours: background and content. */
-internal fun StoryCard.colors(palette: StoryPalette): Pair<Color, Color> = when (this) {
-    StoryCard.OPENING -> palette.container to palette.onContainer
-    StoryCard.CHANGED, StoryCard.LENGTH, StoryCard.DAY_PARTS -> palette.dusk to palette.onContainer
-    StoryCard.ONE_SHOW -> palette.vivid to Color.White
-    StoryCard.FINISHES -> palette.green to palette.onGreen
-    StoryCard.BINGE -> palette.ink to palette.onContainer
-    StoryCard.WEEK -> palette.slate to palette.onSlate
-    StoryCard.WENT_QUIET -> palette.pale to palette.deep
-    StoryCard.SHARE -> palette.primary to palette.onPrimary
-}
-
-/** The bubble Echo's line sits in. */
-internal fun StoryCard.bubble(palette: StoryPalette): StoryBubbleColors = when (this) {
-    StoryCard.FINISHES -> StoryBubbleColors(palette.onGreen, palette.greenInk, palette.vivid)
-    StoryCard.WEEK -> StoryBubbleColors(palette.onSlate, palette.slateInk, palette.vivid)
-    StoryCard.WENT_QUIET, StoryCard.SHARE -> StoryBubbleColors(palette.onPrimary, palette.onContainer, palette.onGreen)
-    else -> StoryBubbleColors(palette.onContainer, palette.deep, palette.vivid)
 }
 
 /** When Echo speaks: after the card's own point. */
 private fun StoryCard.echoDelay(): Int = when (this) {
-    StoryCard.CHANGED, StoryCard.FINISHES -> 5_000
-    StoryCard.OPENING, StoryCard.BINGE, StoryCard.WENT_QUIET -> 4_500
+    StoryCard.CHANGED -> 5_000
+    StoryCard.OPENING, StoryCard.BINGE, StoryCard.WENT_QUIET, StoryCard.TRIED, StoryCard.HOLDS -> 4_500
     StoryCard.SHARE -> 3_000
     else -> 3_800
 }

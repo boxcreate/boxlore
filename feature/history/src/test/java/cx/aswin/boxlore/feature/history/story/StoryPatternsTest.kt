@@ -11,12 +11,11 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** The patterns a monthly story tells: what each one finds, and when there is nothing to tell. */
+/** Everything a monthly story can tell: what each finding needs, and when it isn't so. */
 class StoryPatternsTest {
     private val december = StoryLogic.build(StoryFixtures.december, StoryFixtures.input)!!
 
@@ -54,7 +53,7 @@ class StoryPatternsTest {
         val played = StoryFixtures.played + StoryFixtures.show("none", "A show without a genre", genre = null)
         fun change(vararg december: Pair<String, Long>): StoryInsight.Changed {
             val listening = listOf("vc", "ct").flatMap { days(11, 1..5, it, 60) } + december.flatMap { (id, minutes) -> days(12, 1..5, id, minutes) }
-            return StoryPatterns.all(StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played))!!).filterIsInstance<StoryInsight.Changed>().single()
+            return everything(StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played, ZoneOffset.UTC))!!).filterIsInstance<StoryInsight.Changed>().single()
         }
 
         // Technology grew by half an hour, listening without a genre by four and a half.
@@ -79,7 +78,7 @@ class StoryPatternsTest {
     fun twoShowsWithOneNameStayTwo() {
         val played = listOf("a", "b").map { StoryFixtures.show(it, "The Daily", genre = null) } + StoryFixtures.show("c", "Serial", genre = null)
         val listening = listOf("a", "b", "c").flatMap { days(11, 1..5, it, 60) } + days(12, 1..5, "a", 120) + days(12, 1..5, "b", 60) + days(12, 1..5, "c", 60)
-        val change = StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played))!!.let(StoryPatterns::all).filterIsInstance<StoryInsight.Changed>().single()
+        val change = StoryLogic.monthData(YearMonth.of(2026, 12), StoryInput(emptyList(), listening, played, ZoneOffset.UTC))!!.let(::everything).filterIsInstance<StoryInsight.Changed>().single()
 
         assertEquals(listOf("The Daily", "The Daily", "Serial").sorted(), change.groups.mapNotNull { it.name }.sorted())
         assertEquals("a", change.main.shows.single().podcastId)
@@ -87,23 +86,133 @@ class StoryPatternsTest {
     }
 
     @Test
-    fun oneShowNeedsMoreThanHalfOfTheMonthAmongAtLeastThree() {
-        fun top(minutes: Long, others: List<String>) = patterns(days(12, 1..5, "ct", minutes) + others.flatMap { days(12, 1..2, it, 100) }).filterIsInstance<StoryInsight.OneShow>().firstOrNull()
+    fun theMostPlayedShowSaysHowLongItHasLed() {
+        fun top(listening: List<ListeningDayEpisode>) = StoryFacts.mostPlayed(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input(listening))!!)
+        val october = days(10, 1..5, "ct", 60)
+        val november = days(11, 1..5, "ct", 60)
 
-        val found = top(100, listOf("dc", "vc"))!!
-        assertEquals("ct", found.top.podcastId)
-        assertEquals(2, found.otherCount)
-        assertNull(top(80, listOf("dc", "vc")))
-        assertNull(top(100, listOf("dc")))
+        val led = top(october + november + days(12, 1..5, "ct", 60) + days(12, 1..2, "vc", 60))
+        assertEquals(3 to null, led.monthsLed to led.tookOverFrom)
+        assertTrue(led.overHalf)
+        // Another show led the month before; and a month in between ends the row.
+        assertEquals("ct", top(november + days(12, 1..5, "vc", 60)).tookOverFrom?.podcastId)
+        assertEquals(1, top(october + days(12, 1..5, "ct", 60)).monthsLed)
     }
 
     @Test
-    fun finishesAreShowsNearlyAlwaysHeardToTheEndAndTheOneThatGotAway() {
-        val finishes = december.insight<StoryInsight.Finishes>()!!
+    fun finishesAreShowsNearlyAlwaysHeardToTheEnd() {
+        val finishes = StoryPatterns.finishes(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input)!!)!!
 
         assertEquals(listOf("ct" to 5, "dc" to 4, "vc" to 8), finishes.finishers.map { it.show.podcastId to it.finished })
         assertEquals(2, finishes.perfect.size)
-        assertEquals("Episode vc-12-9" to 5 * MINUTE, finishes.gotAway!!.let { it.title to it.leftAtMs })
+    }
+
+    @Test
+    fun anEpisodeSkippedToItsEndIsNotFinished() {
+        // Regression: episodes marked as completed after a few minutes made "you finish what you start".
+        val rows = days(12, 1..5, "ct", 60) + days(12, 6..10, "ct", 6)
+        fun rate(firstPlayed: LocalDate) = everything(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input(rows, rows.map { item(it, finished = true, progress = 0, duration = 60).copy(firstPlayedAt = firstPlayed.atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()) }))!!)
+            .let { all -> all.filterIsInstance<StoryInsight.Compared>().single { it.kind == ComparedKind.FINISH_RATE }.yours to all.any { it is StoryInsight.ShowIs && it.role == ShowRole.TO_THE_END } }
+
+        assertEquals(0.5f to false, rate(LocalDate.of(2026, 12, 1)))
+        // Started before listening was timed, how much was heard isn't known: the history's word counts.
+        assertEquals(1f to true, rate(LocalDate.of(2026, 10, 1)))
+        // Episodes marked as played by hand aren't in the history: with two of ten unknown, there is no rate to tell.
+        assertTrue(patterns(rows, rows.drop(2).map { item(it, finished = true, progress = 0, duration = 60) }).none { it is StoryInsight.Compared && it.kind == ComparedKind.FINISH_RATE })
+    }
+
+    @Test
+    fun aShowIsWhatTheListenerMakesOfIt() {
+        fun roles(rows: List<ListeningDayEpisode>, id: String, history: List<cx.aswin.boxlore.core.model.ListeningHistoryItem> = emptyList()) =
+            patterns(rows, history).filterIsInstance<StoryInsight.ShowIs>().filter { it.month.show.podcastId == id }.associate { it.role to it.month }
+        val others = days(12, 1..10, "vc", 30)
+
+        // Played on eight of the ten days something was.
+        val habit = roles(days(12, 1..8, "ct", 30) + others, "ct").getValue(ShowRole.HABIT)
+        assertEquals(8 to 10, habit.days.size to habit.listenedDays)
+        assertTrue(ShowRole.HABIT !in roles(days(12, 1..4, "ct", 30) + others, "ct"))
+        assertTrue(ShowRole.HABIT !in roles(days(12, 1..8, "ct", 30), "ct"), "the only show goes without saying")
+
+        // Older episodes, or all within a week of release.
+        fun released(new: Boolean) = days(12, 1..6, "ct", 30).map { it.copy(releaseKnownMs = it.consumedMs, newReleaseMs = if (new) it.consumedMs else 0L) }
+        assertEquals(6, roles(released(new = false) + others, "ct").getValue(ShowRole.ARCHIVE).fresh.count { !it })
+        assertEquals(6, roles(released(new = true) + others, "ct").getValue(ShowRole.DAY_ONE).fresh.count { it })
+
+        // At night, unlike the rest; when everything is played at night it says nothing about the show.
+        fun atNight(rows: List<ListeningDayEpisode>) = rows.map { it.copy(nightMs = it.consumedMs) }
+        assertEquals(DayPart.NIGHT, roles(atNight(days(12, 1..4, "ct", 30)) + others.map { it.copy(morningMs = it.consumedMs) }, "ct").getValue(ShowRole.CLOCK).part)
+        assertTrue(ShowRole.CLOCK !in roles(atNight(days(12, 1..4, "ct", 30) + others), "ct"))
+
+        // All of them finished, or hardly any.
+        val rows = days(12, 1..5, "ct", 30)
+        fun finished(count: Int) = rows.mapIndexed { index, row -> item(row, finished = index < count, progress = 10, duration = 60) }
+        assertEquals(5, roles(rows + others, "ct", finished(5)).getValue(ShowRole.TO_THE_END).finished)
+        assertEquals(1, roles(rows + others, "ct", finished(1)).getValue(ShowRole.DIP_IN).finished)
+        assertTrue(roles(rows + others, "ct", finished(3)).keys.none { it == ShowRole.TO_THE_END || it == ShowRole.DIP_IN })
+
+        // Back after more than a month without.
+        val back = roles(days(10, 1..2, "ct", 30) + days(11, 1..3, "vc", 30) + rows + others, "ct").getValue(ShowRole.CAME_BACK)
+        assertEquals(LocalDate.of(2026, 10, 2), back.away)
+        assertTrue(ShowRole.CAME_BACK !in roles(days(11, 28..29, "ct", 30) + rows + others, "ct"))
+    }
+
+    @Test
+    fun anEpisodeIsNearlyFinishedOnlyCloseToItsEnd() {
+        fun nearly(progress: Long, duration: Long) = patterns(days(12, 1..1, "ct", 60), listOf(item(day(12, 1, "ct", 60), finished = false, progress = progress, duration = duration))).filterIsInstance<StoryInsight.Nearly>().firstOrNull()
+
+        assertEquals(12 * MINUTE, nearly(48, 60)!!.remainingMs)
+        assertNull(nearly(20, 60))
+        // More than half of a very long one can still leave hours.
+        assertNull(nearly(400, 660))
+    }
+
+    @Test
+    fun aShowWithoutARealNameIsNotToldAbout() {
+        val played = StoryFixtures.played + StoryFixtures.show("stub", "Loading...", genre = null)
+        val data = StoryLogic.monthData(StoryFixtures.december, StoryInput(emptyList(), days(12, 1..3, "ct", 30) + days(12, 1..3, "stub", 90), played, ZoneOffset.UTC))!!
+
+        assertEquals(listOf("ct"), data.shows.map { it.podcastId })
+    }
+
+    @Test
+    fun aShowIsNewOnlyWhenItsFirstPlayIsKnownToBeThatMonth() {
+        fun found(firstPlayed: LocalDate?): StoryMonthData {
+            val played = StoryFixtures.played.map { if (it.podcastId == "sh" && firstPlayed != null) it.copy(firstPlayedAt = firstPlayed.atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()) else it }
+            return StoryLogic.monthData(StoryFixtures.december, StoryInput(emptyList(), days(11, 1..5, "vc", 60) + days(12, 1..5, "vc", 60) + days(12, 3..5, "sh", 60), played, ZoneOffset.UTC))!!
+        }
+
+        val new = everything(found(LocalDate.of(2026, 12, 3)))
+        assertEquals("sh", new.filterIsInstance<StoryInsight.ShowIs>().single { it.role == ShowRole.FOUND }.month.show.podcastId)
+        assertEquals(listOf("sh"), new.filterIsInstance<StoryInsight.Tried>().single().kept.map { it.podcastId })
+        // Not known, or played long before: it isn't new.
+        assertTrue(everything(found(null)).none { it is StoryInsight.Tried })
+        assertTrue(everything(found(LocalDate.of(2026, 5, 3))).none { it is StoryInsight.Tried })
+    }
+
+    @Test
+    fun theListenerStandsBesideMostPeopleAndBesideTheirOwnUsual() {
+        fun compared(rows: List<ListeningDayEpisode>, kind: ComparedKind) = patterns(rows).filterIsInstance<StoryInsight.Compared>().singleOrNull { it.kind == kind }
+        val crime = days(12, 1..9, "ct", 60) + days(12, 1..1, "vc", 60)
+
+        val genre = compared(crime, ComparedKind.GENRE)!!
+        assertEquals("True Crime" to 0.9f, genre.genre to genre.yours)
+        assertTrue(genre.more)
+        assertFalse(compared(crime, ComparedKind.SHOW_COUNT)!!.more)
+        // Five shows are what most people play: nothing to say.
+        assertNull(compared(listOf("ct", "vc", "sh", "rh", "wf").flatMap { days(12, 1..2, it, 60) }, ComparedKind.SHOW_COUNT))
+        // Only months timed from their start make a usual one; a bigger difference is a change, told by itself.
+        assertEquals(500 * MINUTE.toFloat(), compared(days(11, 1..9, "ct", 50) + days(11, 1..1, "vc", 50) + crime, ComparedKind.USUAL)!!.usual)
+        assertNull(compared(days(11, 20..25, "ct", 60) + crime, ComparedKind.USUAL))
+    }
+
+    @Test
+    fun aRoundNumberIsOnlyCountedWhenEveryFinishHasItsDate() {
+        val rows = days(12, 1..12, "ct", 30)
+        fun milestone(date: (Int) -> Long?) = patterns(rows, rows.mapIndexed { index, row -> item(row, finished = true, progress = 0, duration = 30).copy(finishedAt = date(index)) }).filterIsInstance<StoryInsight.Milestone>().singleOrNull()
+
+        val tenth = milestone { rows[it].localDay * 24 * 60 * MINUTE }!!
+        assertEquals(10 to "Episode ct-12-10", tenth.number to tenth.title)
+        assertNull(milestone { if (it == 3) null else rows[it].localDay * 24 * 60 * MINUTE })
     }
 
     @Test
@@ -160,7 +269,7 @@ class StoryPatternsTest {
         assertTrue(week(60, 10)!!.weekend)
         assertEquals(240 * MINUTE, week(60, 10)!!.onThoseDaysMs)
         assertFalse(week(2, 60)!!.weekend)
-        assertNull(week(30, 60))
+        assertNull(week(30, 60)?.takeIf { it.day == null })
     }
 
     @Test
@@ -191,14 +300,15 @@ class StoryPatternsTest {
 
     @Test
     fun briefsClipsAndShowsWithoutANameSayNothingAboutTaste() {
-        val rows = days(12, 1..4, "ct", 30) + day(12, 5, "dc", 0).copy(consumedMs = 30_000L) + day(12, 6, "unknown", 90) + day(12, 7, "briefing_us", 90)
+        val rows = listOf(day(12, 5, "dc", 0).copy(consumedMs = 30_000L), day(12, 6, "unknown", 90), day(12, 7, "briefing_us", 90))
 
-        // Only four episodes are left: too few for a story.
         assertNull(StoryLogic.build(StoryFixtures.december, StoryFixtures.input(rows)))
-        assertNotNull(december.lead)
+        assertEquals(4 to 1, StoryLogic.build(StoryFixtures.december, StoryFixtures.input(rows + days(12, 1..4, "ct", 30)))!!.let { it.episodes to it.shows })
     }
 
-    /** Every pattern found in December for [listening], before the strongest are picked. */
+    private fun everything(data: StoryMonthData): List<StoryInsight> = StoryShowRoles.all(data) + StoryFacts.all(data)
+
+    /** Everything found in December for [listening], before the strongest are picked. */
     private fun patterns(listening: List<ListeningDayEpisode>, history: List<cx.aswin.boxlore.core.model.ListeningHistoryItem> = emptyList()): List<StoryInsight> =
-        StoryLogic.monthData(YearMonth.of(2026, 12), StoryFixtures.input(listening, history))?.let(StoryPatterns::all).orEmpty()
+        StoryLogic.monthData(YearMonth.of(2026, 12), StoryFixtures.input(listening, history))?.let(::everything).orEmpty()
 }

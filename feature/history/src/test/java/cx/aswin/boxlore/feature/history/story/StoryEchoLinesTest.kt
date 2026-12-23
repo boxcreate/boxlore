@@ -15,8 +15,8 @@ class StoryEchoLinesTest {
 
     @Test
     fun aSpecialSituationSpeaksOverTheRest() {
-        // No listening timed before the month: the first on record, whatever the seed.
-        val first = december.copy(previousMonthMs = null)
+        // Nothing played before the month: the first on record, whatever the seed.
+        val first = december.copy(isFirst = true)
         (0..40).forEach { seed -> assertEquals(R.array.history_echo_hello_first_big, StoryEchoLines.lines(StoryCard.OPENING, first, seed)) }
         assertEquals(R.array.history_echo_hello_gap, StoryEchoLines.lines(StoryCard.OPENING, december.copy(previousMonthMs = 0L)))
         // A night of listening that ran past bedtime.
@@ -86,7 +86,7 @@ class StoryEchoLinesTest {
         // A month opening the line gets its capital; inside it stays as the language writes it.
         assertEquals("Novembro, novembro", StoryEchoLines.fill("{previous}, {previous}", mapOf("previous" to "novembro")))
         val picked = StoryCard.entries.map { StoryEchoLines.index(12, seed = 5, card = it) }
-        assertEquals(picked.size, picked.distinct().size)
+        assertTrue(picked.windowed(12).all { it.distinct().size == 12 })
         assertTrue(picked.all { it in 0 until 12 })
         assertEquals(0, StoryEchoLines.index(1, seed = -3, card = StoryCard.SHARE))
     }
@@ -100,7 +100,7 @@ class StoryEchoLinesTest {
         // Every array the picker names exists, and every array is named (StoryEchoLines.kt names them all).
         val named = Regex("""R\.array\.(\w+)""").findAll(File("src/main/java/cx/aswin/boxlore/feature/history/story/StoryEchoLines.kt").readText()).map { it.groupValues[1] }.toSet()
         assertEquals(named, arrays.keys)
-        val known = setOf("month", "previous", "days", "hours", "time", "diff", "show", "share", "finished", "episodes", "count", "genre", "previousGenre")
+        val known = setOf("month", "previous", "days", "hours", "time", "diff", "show", "share", "finished", "episodes", "count", "genre", "previousGenre", "shows", "bigDay", "bigDayTime", "newShare")
         // The usual lines are the last resort, so they only name facts every month has.
         val always = setOf("month", "previous", "time")
         val lines = arrays.values.flatten()

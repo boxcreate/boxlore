@@ -2,70 +2,21 @@ package cx.aswin.boxlore.feature.history.story
 
 import cx.aswin.boxlore.core.model.ListeningCompletionLogic
 import cx.aswin.boxlore.core.model.ListeningDayEpisode
-import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.feature.history.insights.DayPart
 import cx.aswin.boxlore.feature.history.insights.InsightsLogic
 import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.abs
 
 /**
- * One month's listening and the one before's, as the patterns read it: only episodes played for at
- * least a minute, without boxlore's own briefs.
- */
-internal class StoryMonthData(
-    val month: YearMonth,
-    val rows: List<ListeningDayEpisode>,
-    val previous: List<ListeningDayEpisode>,
-    /** The first day any listening was timed. */
-    val firstTimed: LocalDate,
-    /** The day each show was last played, over everything timed. */
-    val lastDayOf: Map<String, LocalDate>,
-    val history: Map<String, ListeningHistoryItem>,
-    private val names: Map<String, StoryShow>,
-    private val genres: Map<String, String>,
-) {
-    val totalMs: Long = rows.sumOf { it.consumedMs }
-    val previousMs: Long = previous.sumOf { it.consumedMs }
-    val episodes: Set<String> = rows.mapTo(LinkedHashSet()) { it.episodeId }
-
-    /** The month's shows, the most played first. */
-    val shows: List<StoryShow> = shows(rows)
-
-    fun genre(podcastId: String): String? = genres[podcastId]
-
-    fun shows(of: List<ListeningDayEpisode>): List<StoryShow> =
-        of.groupBy { it.podcastId }.map { (id, show) -> show(id, show.sumOf { it.consumedMs }) }.sortedWith(compareByDescending<StoryShow> { it.ms }.thenBy { it.podcastId })
-
-    fun show(podcastId: String, ms: Long): StoryShow = names[podcastId]?.copy(ms = ms) ?: StoryShow(podcastId, "", null, ms)
-}
-
-/**
- * The eight patterns a monthly story can tell. Each is found only when it is clear: a pattern that
- * isn't there is null, and its card isn't made.
+ * The patterns that are only there when they are clear ([StoryFacts] and [StoryShowRoles] tell the rest of
+ * a month): one that isn't there is null, and its card isn't made.
  */
 internal object StoryPatterns {
     private const val MINUTE_MS = 60_000L
     private const val HOUR_MS = 60 * MINUTE_MS
-
-    fun all(data: StoryMonthData): List<StoryInsight> =
-        listOfNotNull(StoryChangePattern.find(data), oneShow(data), finishes(data), binge(data), dayParts(data), week(data), length(data), wentQuiet(data))
-
-    // One show takes half
-
-    private const val ONE_SHOW_SHARE = 0.5f
-    private const val ONE_SHOW_MIN_SHOWS = 3
-    private const val ONE_SHOW_OTHERS = 4
-
-    fun oneShow(data: StoryMonthData): StoryInsight.OneShow? {
-        val top = data.shows.firstOrNull() ?: return null
-        val share = top.ms.toFloat() / data.totalMs
-        if (data.shows.size < ONE_SHOW_MIN_SHOWS || share <= ONE_SHOW_SHARE || data.totalMs < HOUR_MS) return null
-        return StoryInsight.OneShow(score(0.8f, (share - ONE_SHOW_SHARE) / 0.4f), top, data.shows.drop(1).take(ONE_SHOW_OTHERS), data.shows.size - 1, data.totalMs)
-    }
 
     // Nearly always finished
 
@@ -73,29 +24,20 @@ internal object StoryPatterns {
     private const val FINISH_RATE = 0.8f
     private const val FINISH_SHOWS = 3
 
-    fun finishes(data: StoryMonthData): StoryInsight.Finishes? {
-        val order = data.rows.groupBy { it.episodeId }.mapValues { (_, rows) -> rows.minOf { it.localDay } }
-        val finishers = data.rows.groupBy { it.podcastId }.mapNotNull { (podcastId, rows) ->
-            val items = rows.map { it.episodeId }.distinct().sortedBy { order[it] }.mapNotNull { data.history[it] }
-            val done = items.count { InsightsLogic.finished(it) }
-            if (items.size < FINISH_MIN_EPISODES || done < items.size * FINISH_RATE) return@mapNotNull null
-            FinishedShow(data.show(podcastId, rows.sumOf { it.consumedMs }), items.map(::played), done) to items
-        }.sortedWith(compareByDescending<Pair<FinishedShow, List<ListeningHistoryItem>>> { it.first.finished == it.first.episodes.size }.thenByDescending { it.first.finished })
+    /** The shows nearly always heard to the end, those never left first. */
+    fun finishes(data: StoryMonthData): ShowFinishes? {
+        val finishers = data.rows.groupBy { it.podcastId }.mapNotNull { (podcastId, rows) -> finishedShow(podcastId, rows, data) }
+            .filter { it.episodes.size >= FINISH_MIN_EPISODES && it.finished >= it.episodes.size * FINISH_RATE }
+            .sortedWith(compareByDescending<FinishedShow> { it.finished == it.episodes.size }.thenByDescending { it.finished })
             .take(FINISH_SHOWS)
-        if (finishers.isEmpty()) return null
-        val gotAway = finishers.flatMap { it.second }.filter { ListeningCompletionLogic.isInProgress(it.isCompleted, it.progressMs, it.durationMs) }.minByOrNull(::played)
-        return StoryInsight.Finishes(
-            strength = score(0.8f, finishers.sumOf { it.first.finished } / 12f),
-            finishers = finishers.map { it.first },
-            gotAway = gotAway?.let { GotAway(it.episodeTitle, it.progressMs) },
-        )
+        return finishers.takeIf { it.isNotEmpty() }?.let(::ShowFinishes)
     }
 
-    /** The share of an episode that was played: all of it once finished. */
-    private fun played(item: ListeningHistoryItem): Float = when {
-        InsightsLogic.finished(item) -> 1f
-        item.durationMs > 0L -> (item.progressMs.toFloat() / item.durationMs).coerceIn(0f, 1f)
-        else -> 0f
+    /** How far each of a show's episodes was played, in the order they were first played; null when too few are known. */
+    fun finishedShow(podcastId: String, rows: List<ListeningDayEpisode>, data: StoryMonthData): FinishedShow? {
+        val first = rows.groupBy { it.episodeId }.mapValues { (_, played) -> played.minOf { it.localDay } }
+        val items = data.known(first.keys.sortedBy { first[it] }) ?: return null
+        return FinishedShow(data.show(podcastId, rows.sumOf { it.consumedMs }), items.map(data::played), items.count(data::finished))
     }
 
     // The biggest binge
@@ -103,17 +45,30 @@ internal object StoryPatterns {
     private const val BINGE_EPISODES = 3
     private const val BINGE_MIN_MS = 45 * MINUTE_MS
 
-    /** The most episodes of one show in a day, the longest of those when several days tie. */
-    fun binge(data: StoryMonthData): StoryInsight.Binge? {
-        val (key, rows) = data.rows.filter { it.consumedMs >= MINUTE_MS }.groupBy { it.localDay to it.podcastId }.entries
-            .filter { (_, rows) -> rows.size >= BINGE_EPISODES && rows.sumOf { it.consumedMs } >= BINGE_MIN_MS }
-            .maxWithOrNull(compareBy({ it.value.size }, { it.value.sumOf { row -> row.consumedMs } }, { it.key.first })) ?: return null
+    /** A binge is a good part of the month's episodes of its show. */
+    private const val BINGE_SHARE = 0.4f
+
+    /** The most episodes of [podcastId] in a day, the longest of those when several days tie. */
+    fun binge(data: StoryMonthData, podcastId: String): StoryInsight.Binge? {
+        val own = data.rows.filter { it.podcastId == podcastId && it.consumedMs >= MINUTE_MS }
+        val inMonth = own.distinctBy { it.episodeId }.size
+        val (day, rows) = own.groupBy { it.localDay }.entries
+            .filter { (_, rows) -> rows.size >= BINGE_EPISODES && rows.size >= inMonth * BINGE_SHARE && rows.sumOf { heardMs(it, data) } >= BINGE_MIN_MS }
+            .maxWithOrNull(compareBy({ it.value.size }, { it.value.sumOf { row -> row.consumedMs } }, { it.key })) ?: return null
         return StoryInsight.Binge(
-            strength = score(0.8f, (rows.size - 2) / 8f),
-            show = data.show(key.second, rows.sumOf { it.consumedMs }),
-            date = LocalDate.ofEpochDay(key.first),
-            episodes = rows.sortedBy { it.lastListenedAt }.map { BingeEpisode(it.episodeId, data.history[it.episodeId]?.episodeTitle.orEmpty(), it.consumedMs) },
+            strength = (0.4f + rows.size / 12f + 0.3f * rows.size / inMonth).coerceAtMost(1f),
+            show = data.show(podcastId, rows.sumOf { it.consumedMs }),
+            date = LocalDate.ofEpochDay(day),
+            episodes = rows.sortedBy { it.lastListenedAt }.map { BingeEpisode(it.episodeId, data.history[it.episodeId]?.episodeTitle.orEmpty(), heardMs(it, data)) },
+            inMonth = inMonth,
         )
+    }
+
+    /** What was heard of an episode that day; in a month that wasn't timed, how far it was played. */
+    private fun heardMs(row: ListeningDayEpisode, data: StoryMonthData): Long {
+        if (data.timed) return row.consumedMs
+        val item = data.history[row.episodeId] ?: return row.consumedMs
+        return if (InsightsLogic.finished(item)) maxOf(item.durationMs, item.progressMs) else item.progressMs
     }
 
     private const val SAME_GO_GAP_MS = 5 * MINUTE_MS
@@ -165,13 +120,6 @@ internal object StoryPatterns {
         return StoryInsight.DayParts(score(0.85f, (share - PART_SHARE) / 0.5f), earlier, later)
     }
 
-    private fun ListeningDayEpisode.inPart(part: DayPart): Long = when (part) {
-        DayPart.MORNING -> morningMs
-        DayPart.AFTERNOON -> afternoonMs
-        DayPart.EVENING -> eveningMs
-        DayPart.NIGHT -> nightMs
-    }
-
     // Weekend or weekday
 
     private const val WEEK_MIN_DAYS = 5
@@ -179,7 +127,7 @@ internal object StoryPatterns {
     private const val WEEKDAY_BELOW = 0.12f
 
     fun week(data: StoryMonthData): StoryInsight.Week? {
-        if (data.totalMs < HOUR_MS || data.rows.distinctBy { it.localDay }.size < WEEK_MIN_DAYS) return null
+        if (!data.timed || data.totalMs < HOUR_MS || data.rows.distinctBy { it.localDay }.size < WEEK_MIN_DAYS) return null
         val perDay = LongArray(7)
         data.rows.forEach { perDay[LocalDate.ofEpochDay(it.localDay).dayOfWeek.value - 1] += it.consumedMs }
         val share = perDay.drop(StoryInsight.WEEKDAYS).sum().toFloat() / data.totalMs
@@ -199,7 +147,8 @@ internal object StoryPatterns {
     private const val RATE_APART = 0.3f
 
     fun length(data: StoryMonthData): StoryInsight.Length? {
-        val items = data.episodes.mapNotNull { data.history[it] }.filter { it.durationMs > 0L }.map { LengthEpisode(it.durationMs, played(it), InsightsLogic.finished(it)) }
+        if (!data.timed) return null
+        val items = data.episodes.mapNotNull { data.history[it] }.filter { it.durationMs > 0L }.map { LengthEpisode(it.durationMs, data.played(it), data.finished(it)) }
         val short = items.filter { it.durationMs < SHORT_UNDER_MS }
         val long = items.filter { it.durationMs >= LONG_FROM_MS }
         val apart = abs(StoryInsight.rate(short) - StoryInsight.rate(long))
@@ -213,6 +162,7 @@ internal object StoryPatterns {
     private const val QUIET_MIN_MS = 30 * MINUTE_MS
 
     fun wentQuiet(data: StoryMonthData): StoryInsight.WentQuiet? {
+        if (!data.timed) return null
         val now = data.shows.mapTo(HashSet()) { it.podcastId }
         val show = data.shows(data.previous).firstOrNull { show ->
             show.podcastId !in now && show.ms >= QUIET_MIN_MS && data.previous.filter { it.podcastId == show.podcastId }.distinctBy { it.episodeId }.size >= QUIET_EPISODES
@@ -224,7 +174,7 @@ internal object StoryPatterns {
             show = show,
             lastPlayed = LocalDate.ofEpochDay(last.localDay),
             resume = left,
-            backSince = data.lastDayOf[show.podcastId]?.let { it > data.month.atEndOfMonth() } == true,
+            backSince = data.lastDayOf(show.podcastId)?.let { it > data.month.atEndOfMonth() } == true,
         )
     }
 

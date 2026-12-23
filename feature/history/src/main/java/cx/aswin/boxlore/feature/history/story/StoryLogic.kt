@@ -4,10 +4,7 @@ import cx.aswin.boxlore.core.model.ListeningDayEpisode
 import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.core.model.ListeningPlay
 import cx.aswin.boxlore.core.model.ListeningPlayedShow
-import cx.aswin.boxlore.core.model.PodcastGenres
 import cx.aswin.boxlore.feature.history.insights.DayPart
-import cx.aswin.boxlore.feature.history.insights.InsightsParts
-import cx.aswin.boxlore.feature.history.timeline.HistoryTimelineLogic
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -32,88 +29,112 @@ enum class EchoOutfit(val asset: String) {
     HEALTH("story-health"),
 }
 
-/** The story's cards, in the order it shows them: the opening, the patterns it found, the share card. */
-enum class StoryCard { OPENING, CHANGED, ONE_SHOW, FINISHES, BINGE, DAY_PARTS, WEEK, LENGTH, WENT_QUIET, SHARE }
+/** Every card a story can have: the opening, what a show was to the listener, what the month says about them, the share card. */
+enum class StoryCard {
+    OPENING,
+    HABIT,
+    ARCHIVE,
+    DAY_ONE,
+    SHOW_CLOCK,
+    BINGE,
+    TO_THE_END,
+    DIP_IN,
+    FOUND,
+    CAME_BACK,
+    CHANGED,
+    USUAL,
+    ONE_SHOW,
+    SHOW_COUNT,
+    TRIED,
+    GENRE,
+    FINISH_RATE,
+    HOLDS,
+    LENGTH,
+    EPISODE_LENGTH,
+    DAY_PARTS,
+    DAY_CLOCK,
+    WEEK,
+    BIG_DAY,
+    FRESH,
+    MILESTONE,
+    WENT_QUIET,
+    NEARLY,
+    SHARE,
+}
 
-/** One month's story: its totals and the patterns it tells, in card order. */
+/** One month's story: its totals and what it tells, in card order. */
 data class MonthStory(
     val month: YearMonth,
+    /** The month's listening, and on how many days; 0 when it wasn't [timed]. */
     val totalMs: Long,
     val listenedDays: Int,
     val episodes: Int,
     val shows: Int,
-    /** The month before's listening; null when listening wasn't timed yet then. */
+    /** The month before's listening; null when it wasn't timed from its start. */
     val previousMonthMs: Long?,
     val insights: List<StoryInsight>,
     val echo: StoryEchoFacts = StoryEchoFacts(),
+    /** Nothing was played before this month: the first story. */
+    val isFirst: Boolean = false,
+    /** False for a month from before listening was timed, which counts episodes instead of hours. */
+    val timed: Boolean = true,
 ) {
-    /** The strongest pattern: the share card's and the entry card's. */
+    /** The strongest thing it tells: the share card's and the entry card's. */
     val lead: StoryInsight get() = StoryLogic.lead(insights)
-
-    /** No listening was timed before this month: the first story. */
-    val isFirst: Boolean get() = previousMonthMs == null
 
     inline fun <reified T : StoryInsight> insight(): T? = insights.firstNotNullOfOrNull { it as? T }
 }
 
-/** A month with a story, for its entry card and Earlier stories: its time, Echo's outfit and its strongest pattern. */
-data class StoryMonth(val month: YearMonth, val totalMs: Long, val outfit: EchoOutfit, val lead: StoryInsight)
+/** A month with a story, for its entry card and Earlier stories: Echo's outfit and the strongest thing it tells. */
+data class StoryMonth(val month: YearMonth, val outfit: EchoOutfit, val lead: StoryInsight)
 
 /** Everything a story is made from. */
 data class StoryInput(
     val history: List<ListeningHistoryItem>,
     val listening: List<ListeningDayEpisode>,
     val played: List<ListeningPlayedShow>,
+    val zoneId: ZoneId,
 )
 
 /**
- * The monthly story: from the 1st of a month, the month before gets one when its listening has at
- * least two clear patterns ([StoryPatterns]). A month without them has no story.
+ * The monthly story: from the 1st of a month, the month before has one, and so does every month before
+ * it with anything played. A month from before listening was timed counts episodes instead of hours.
  */
 object StoryLogic {
-    /** The fewest patterns that make a story, and the most it tells. */
-    private const val FEWEST = 2
-    private const val MOST = 5
-
-    /** Fewer episodes than this say too little about a month. */
-    private const val MIN_EPISODES = 5
-    private const val COUNTS_FROM_MS = 60_000L
-
-    /** Every month before [today]'s that has a story, newest first. */
+    /** Every month before [today]'s with something played, newest first. */
     fun months(input: StoryInput, today: LocalDate): List<StoryMonth> {
-        val listening = Listening(input)
+        val listening = StoryListening(input)
         val current = YearMonth.from(today)
-        return listening.byMonth.keys.filter { it < current }.sortedDescending().mapNotNull { month ->
+        return listening.months.filter { it < current }.sortedDescending().mapNotNull { month ->
             val data = listening.month(month) ?: return@mapNotNull null
-            val insights = strongest(StoryPatterns.all(data))
-            if (insights.isEmpty()) return@mapNotNull null
-            StoryMonth(month, listening.totalMs(month), genreOutfit(topGenre(data)), lead(insights))
+            StoryMonth(month, genreOutfit(topGenre(data)), lead(StoryPicks.of(data)))
         }
     }
 
-    /** [month]'s story, or null when it has none. The binge's clock times come from [withPlays]. */
+    /** [month]'s story, or null when nothing was played in it. The binge's clock times come from [withPlays]. */
     fun build(month: YearMonth, input: StoryInput): MonthStory? {
-        val listening = Listening(input)
+        val listening = StoryListening(input)
         val data = listening.month(month) ?: return null
-        val insights = strongest(StoryPatterns.all(data))
-        if (insights.isEmpty()) return null
+        val before = month.minusMonths(1)
         return MonthStory(
             month = month,
-            totalMs = listening.totalMs(month),
-            listenedDays = data.rows.distinctBy { it.localDay }.size,
+            totalMs = if (data.timed) data.totalMs else 0L,
+            listenedDays = if (data.timed) data.listenedDays.size else 0,
             episodes = data.episodes.size,
             shows = data.shows.size,
-            previousMonthMs = if (data.firstTimed < month.atDay(1)) listening.totalMs(month.minusMonths(1)) else null,
-            insights = insights,
+            previousMonthMs = if (data.timed && data.timedFromStart(before)) data.previousMs else null,
+            insights = StoryPicks.of(data),
             echo = StoryEchoFacts.of(data),
+            isFirst = listening.months.none { it < month },
+            timed = data.timed,
         )
     }
 
-    /** What the patterns read about [month], or null when it holds too little listening. */
-    internal fun monthData(month: YearMonth, input: StoryInput): StoryMonthData? = Listening(input).month(month)
+    /** What [month] holds, or null when nothing was played in it. */
+    internal fun monthData(month: YearMonth, input: StoryInput): StoryMonthData? = StoryListening(input).month(month)
 
-    /** What the patterns read about the days in [range], against the days in [before]; null when nothing was timed yet. */
-    internal fun periodData(range: ClosedRange<LocalDate>, before: ClosedRange<LocalDate>?, input: StoryInput): StoryMonthData? = Listening(input).days(range, before)
+    /** The days in [range], against the days in [before]; null when nothing was timed yet. */
+    internal fun periodData(range: ClosedRange<LocalDate>, before: ClosedRange<LocalDate>?, input: StoryInput): StoryMonthData? = StoryListening(input).days(range, before)
 
     /** The day whose plays, one by one, tell when [story]'s binge began and ended. */
     fun bingeDay(story: MonthStory): Long? = story.insight<StoryInsight.Binge>()?.date?.toEpochDay()
@@ -124,12 +145,9 @@ object StoryLogic {
 
     fun cards(story: MonthStory): List<StoryCard> = listOf(StoryCard.OPENING) + story.insights.map { it.card } + StoryCard.SHARE
 
-    /** The strongest [MOST] of [found], in card order; none when there are fewer than [FEWEST]. */
-    internal fun strongest(found: List<StoryInsight>): List<StoryInsight> =
-        if (found.size < FEWEST) emptyList() else found.sortedByDescending { it.strength }.take(MOST).sortedBy { it.card }
-
-    /** The strongest of [insights]; a show left behind isn't what a month was about, so it never leads. */
-    fun lead(insights: List<StoryInsight>): StoryInsight = insights.filter { it !is StoryInsight.WentQuiet }.maxBy { it.strength }
+    /** The strongest of [insights]; something left behind isn't what a month was about, so it leads only when it is all there is. */
+    fun lead(insights: List<StoryInsight>): StoryInsight =
+        (insights.filterNot { it is StoryInsight.WentQuiet || it is StoryInsight.Nearly }.ifEmpty { insights }).maxBy { it.strength }
 
     /** Echo's still for a story month's tile: its outfit at rest. */
     fun tileSequence(outfit: EchoOutfit): String = outfit.asset + "-still"
@@ -162,44 +180,4 @@ object StoryLogic {
 
     internal fun topGenre(data: StoryMonthData): String? =
         data.rows.groupBy { data.genre(it.podcastId) }.filterKeys { it != null }.maxByOrNull { (_, rows) -> rows.sumOf { it.consumedMs } }?.key
-
-    private fun genreName(filed: String?): String? {
-        val first = filed?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() && !PodcastGenres.isPlaceholder(it) } ?: return null
-        return PodcastGenres.canonicalize(first) ?: first
-    }
-
-    /** The listening of every month, split once for all of them. */
-    private class Listening(input: StoryInput) {
-        private val timed = input.listening.filter { it.consumedMs > 0L }
-        val byMonth: Map<YearMonth, List<ListeningDayEpisode>> = timed.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.localDay)) }
-        private val firstTimed: LocalDate? = timed.minOfOrNull { it.localDay }?.let(LocalDate::ofEpochDay)
-        private val lastDayOf = timed.groupBy { it.podcastId }.mapValues { (_, rows) -> LocalDate.ofEpochDay(rows.maxOf { it.localDay }) }
-        private val history = input.history.associateBy { it.episodeId }
-        private val names = InsightsParts.showInfo(input.history, input.played).mapValues { (id, meta) -> StoryShow(id, meta.name, meta.imageUrl, 0L) }
-
-        // A show can be filed under several genres: the first is its main one. Genres that mean the same share a name.
-        private val genres = input.played.mapNotNull { show -> genreName(show.genre)?.let { show.podcastId to it } }.toMap()
-
-        fun totalMs(month: YearMonth): Long = byMonth[month].orEmpty().sumOf { it.consumedMs }
-
-        fun month(month: YearMonth): StoryMonthData? {
-            val rows = counted(month)
-            val since = firstTimed ?: return null
-            if (rows.distinctBy { it.episodeId }.size < MIN_EPISODES) return null
-            return StoryMonthData(month, rows, counted(month.minusMonths(1)), since, lastDayOf, history, names, genres)
-        }
-
-        fun days(range: ClosedRange<LocalDate>, before: ClosedRange<LocalDate>?): StoryMonthData? {
-            val since = firstTimed ?: return null
-            val within = { days: ClosedRange<LocalDate> -> counted(timed.filter { LocalDate.ofEpochDay(it.localDay) in days }) }
-            return StoryMonthData(YearMonth.from(range.endInclusive), within(range), before?.let(within).orEmpty(), since, lastDayOf, history, names, genres)
-        }
-
-        private fun counted(month: YearMonth): List<ListeningDayEpisode> = counted(byMonth[month].orEmpty())
-
-        /** Episodes played for at least a minute in those days; boxlore's own briefs say nothing about taste, and a show without a name can't be told about. */
-        private fun counted(rows: List<ListeningDayEpisode>): List<ListeningDayEpisode> =
-            rows.filterNot { HistoryTimelineLogic.isBrief(it.episodeId, it.podcastId) || names[it.podcastId]?.name.isNullOrBlank() }
-                .groupBy { it.episodeId }.values.filter { rows -> rows.sumOf { it.consumedMs } >= COUNTS_FROM_MS }.flatten()
-    }
 }
