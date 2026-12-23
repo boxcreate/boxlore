@@ -1,9 +1,15 @@
 package cx.aswin.boxlore.campaign
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
@@ -18,6 +24,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.graphics.createBitmap
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -240,6 +247,28 @@ internal class WebViewCampaignPage(
     }
 
     override fun canScrollUp(): Boolean = webView.canScrollVertically(-1)
+
+    /** Copies the page's part of the window, as last shown; a web view draws itself into a bitmap only slowly. */
+    override fun takePicture(onResult: (Bitmap?) -> Unit) {
+        val window = generateSequence(wrapper.baseContext) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        val onScreen = view.isAttachedToWindow && view.width > 0 && view.height > 0
+        if (window == null || !onScreen) return onResult(null)
+        val corner = IntArray(2).also(view::getLocationInWindow)
+        val area = Rect(corner[0], corner[1], corner[0] + view.width, corner[1] + view.height)
+        val picture = createBitmap(view.width, view.height)
+        // A window that isn't drawn right now refuses the copy.
+        runCatching {
+            PixelCopy.request(window, area, picture, { result -> onResult(picture.takeIf { result == PixelCopy.SUCCESS }) }, Handler(Looper.getMainLooper()))
+        }.onFailure { onResult(null) }
+    }
+
+    override fun whenReadyToDraw(onReady: () -> Unit) =
+        webView.postVisualStateCallback(
+            0L,
+            object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = onReady()
+            },
+        )
 
     override fun allowImages() {
         webView.settings.blockNetworkImage = false

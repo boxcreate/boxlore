@@ -78,11 +78,16 @@ internal fun CampaignPageHost(
     val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var opened by remember(session) { mutableStateOf(session.hasPage) }
-    LaunchedEffect(session, resumed) { if (resumed) opened = true }
+    val pageBounds = remember { RestingBounds() }
+    LaunchedEffect(session, resumed) {
+        if (resumed) {
+            opened = true
+            pageBounds.settle()
+        }
+    }
     val status by session.state.collectAsState()
     val generation by session.pageGeneration.collectAsState()
-    var pageBounds by remember { mutableStateOf<BoxloreLayoutBounds?>(null) }
-    val environment = rememberCampaignEnvironment(pageBounds)
+    val environment = rememberCampaignEnvironment(pageBounds.value)
     val currentHost by rememberUpdatedState(host)
     val currentOnline by rememberUpdatedState(isOnline)
     val context = LocalContext.current
@@ -104,12 +109,13 @@ internal fun CampaignPageHost(
             key(generation) {
                 // Painting a web view redraws it, so it is painted only when the theme's surface changes, never per layout.
                 val painted = remember { PaintedSurface() }
+                val ground = rememberPageGround(session, surface)
                 AndroidView(
                     factory = { viewContext -> session.attach(viewContext) ?: View(viewContext) },
                     update = { view ->
-                        if (painted.color != surface) {
-                            view.paint(surface)
-                            painted.color = surface
+                        if (painted.color != ground) {
+                            view.paint(ground)
+                            painted.color = ground
                         }
                         // Until the page is revealed, accessibility services skip it like the eye does.
                         view.importantForAccessibility =
@@ -119,12 +125,14 @@ internal fun CampaignPageHost(
                         .fillMaxSize()
                         .onGloballyPositioned { coordinates ->
                             val bounds = coordinates.boundsInWindow()
-                            pageBounds = with(density) {
+                            val placed = with(density) {
                                 BoxloreLayoutBounds(bounds.left.toDp().value, bounds.top.toDp().value, bounds.right.toDp().value, bounds.bottom.toDp().value)
                             }
+                            pageBounds.place(placed, atRest = resumed)
                         }
                         .testTag(CAMPAIGN_PAGE_TAG),
                 )
+                CampaignPageAsLeft(session)
             }
             LaunchedEffect(session) { session.start(currentOnline()) }
         }
@@ -169,6 +177,32 @@ private fun plainCanScrollUp(status: CampaignPageStatus, page: Boolean, state: B
 /** A shown plain page's own colour; boxlore's [surface] while it loads, shows a native state, or names no colour. */
 internal fun plainFrameColor(status: CampaignPageStatus, pageColor: Int?, surface: Color): Color =
     if (status == CampaignPageStatus.READY && pageColor != null) Color(pageColor) else surface
+
+/**
+ * Where the page is while it rests. A slide moves it on every frame, and following that would rebuild
+ * the page's environment each time.
+ */
+private class RestingBounds {
+    private var latest: BoxloreLayoutBounds? = null
+    var value by mutableStateOf<BoxloreLayoutBounds?>(null)
+        private set
+
+    fun place(bounds: BoxloreLayoutBounds, atRest: Boolean) {
+        latest = bounds
+        if (atRest) settle()
+    }
+
+    fun settle() {
+        latest?.let { value = it }
+    }
+}
+
+/** What shows until the page's view draws: boxlore's [surface] while it first loads, the page's own colour when it comes back. */
+@Composable
+private fun rememberPageGround(session: CampaignPageSession, surface: Color): Color {
+    val status = remember { session.state.value }
+    return remember(surface) { plainFrameColor(status, session.pageColor.value, surface) }
+}
 
 /** The surface last painted onto the page's view. */
 private class PaintedSurface(var color: Color? = null)
