@@ -81,7 +81,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>The Brief stays on Home after you finish it, so you can play it again.</li>
 <li>On an episode's page, the played button now just says Played and fills in once you've finished the episode.</li>
 <li>Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.</li>
-<li>Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it to flip it over for a hint. Lore history wears the same colours.</li>
+<li>Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it to flip it over for a hint. The navigation bar and Lore history wear the same colours.</li>
 </ul>
 <b>🐛 Fixed:</b>
 <ul align="left">

@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The episode page's Mark played button reads Played and fills in once finished ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Listening history: redesigned Insights (time of day, totals and streak, genres, top shows, month, records, finishes, unfinished episodes) and Timeline in Material 3 Expressive ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Insights keeps the listener's card when the window changes between one and two columns ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Lore's episode row and buttons stay on screen while the page turns (`LoreActions`, `LoreMotion`), with colours and the next question's shape morphing between questions. ([#1387](https://github.com/boxcreate/boxlore/pull/1387)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- The navigation bar and rail wear Lore's colours and follow a swipe (`PageNavigationColors`). ([#1387](https://github.com/boxcreate/boxlore/pull/1387)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home's campaign strip has a smaller close button, and two strips share one swiping row ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
@@ -52,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The open player follows a back swipe that starts while it is still settling ([#1377](https://github.com/boxcreate/boxlore/pull/1377)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - New Episodes badge skips played and archived episodes (`newEpisodesBadgeCount`) ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Leftover black background in Darknet Diaries' header picture ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Lore covers no longer load again each time a swipe lands. ([#1387](https://github.com/boxcreate/boxlore/pull/1387)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Removed
