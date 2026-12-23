@@ -10,7 +10,8 @@ import androidx.graphics.shapes.RoundedPolygon
 /**
  * The colours of one Lore question. [ground] fills the page and [ink] is its text; [shape] carries
  * the question in [onShape], with the big [word] on top. [soft] backs the quieter buttons and
- * [track] is the unplayed part of the ring around the shape.
+ * [track] is the unplayed part of the ring around the shape. Turned over, the shape is [answer] with
+ * [onAnswer] on it: light in every theme, so the two sides are never mistaken for each other.
  */
 @Immutable
 internal data class LorePalette(
@@ -21,6 +22,8 @@ internal data class LorePalette(
     val soft: Color,
     val word: Color,
     val track: Color,
+    val answer: Color,
+    val onAnswer: Color,
 )
 
 @Immutable
@@ -37,6 +40,8 @@ internal fun lerp(from: LorePalette, to: LorePalette, amount: Float): LorePalett
         soft = lerp(from.soft, to.soft, amount),
         word = lerp(from.word, to.word, amount),
         track = lerp(from.track, to.track, amount),
+        answer = lerp(from.answer, to.answer, amount),
+        onAnswer = lerp(from.onAnswer, to.onAnswer, amount),
     )
 }
 
@@ -83,10 +88,24 @@ internal enum class LoreLook(
             soft = Color(darkSoft),
             word = Color(onShape),
             track = lerp(page, Color(onShape), DARK_TRACK),
+            answer = answer,
+            onAnswer = Color(ink),
         )
     } else {
-        LorePalette(Color(ground), Color(ink), Color(shape), Color(onShape), Color(soft), word = Color(ground), track = Color(onShape))
+        LorePalette(
+            ground = Color(ground),
+            ink = Color(ink),
+            shape = Color(shape),
+            onShape = Color(onShape),
+            soft = Color(soft),
+            word = Color(ground),
+            track = Color(onShape),
+            answer = answer,
+            onAnswer = Color(ink),
+        )
     }
+
+    private val answer: Color get() = lerp(Color(soft), Color.White, ANSWER_TINT)
 
     /**
      * The colours of the button that leads to this look from a page that looks like [from]. Always
@@ -117,6 +136,7 @@ internal enum class LoreLook(
 
     companion object {
         private const val DARK_TRACK = 0.3f
+        private const val ANSWER_TINT = 0.72f
 
         fun of(word: String): LoreLook {
             val letters = word.trim { !it.isLetter() }
@@ -125,18 +145,21 @@ internal enum class LoreLook(
     }
 }
 
-/** One question split for the page: its first [word] big, the [rest] of the sentence under it. */
+/**
+ * One question split for the page: its first [word] big, the [rest] of the sentence under it. The
+ * [answer] is the hint on the shape's other side, null when there is none to turn over to.
+ */
 @Immutable
-internal data class LoreSlide(val key: String, val word: String, val rest: String, val look: LoreLook) {
+internal data class LoreSlide(val key: String, val word: String, val rest: String, val look: LoreLook, val answer: String? = null) {
     val sentence: String get() = if (rest.isEmpty()) word else "$word $rest"
 
     companion object {
         private val Space = Regex("\\s+")
 
-        fun of(key: String, sentence: String, look: LoreLook? = null): LoreSlide {
+        fun of(key: String, sentence: String, look: LoreLook? = null, answer: String? = null): LoreSlide {
             val words = sentence.trim().split(Space, limit = 2)
             val word = words.first()
-            return LoreSlide(key, word, words.getOrElse(1) { "" }.replace(Space, " "), look ?: LoreLook.of(word))
+            return LoreSlide(key, word, words.getOrElse(1) { "" }.replace(Space, " "), look ?: LoreLook.of(word), answer?.trim()?.ifEmpty { null })
         }
     }
 }

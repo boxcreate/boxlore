@@ -170,7 +170,7 @@ class ExploreTabletAuditCaptureTest(private val scene: String, configuration: Ph
         }
         `when`(playback.playerState).thenReturn(MutableStateFlow(playing))
         withChrome("learn") {
-            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = playing.currentEpisode != null), {}, {}, { _, _, _, _ -> }, {})
+            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = playing.currentEpisode != null), {}, {}, {})
         }
     }
 

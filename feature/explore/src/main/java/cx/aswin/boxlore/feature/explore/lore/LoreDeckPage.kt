@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,9 +55,8 @@ internal class LoreDeckActions(
     val onBack: (LearnCuriosityCard) -> Unit,
     val onPlay: (LearnCuriosityCard) -> Unit,
     val onQueue: (LearnCuriosityCard) -> Unit,
-    val onPodcast: (LearnCuriosityCard) -> Unit,
     val onEpisode: (LearnCuriosityCard) -> Unit,
-    /** They asked for more about the question, by opening it or its episode. */
+    /** They asked for more about the question, by turning it over or opening its episode. */
     val onDetails: (LearnCuriosityCard) -> Unit,
 )
 
@@ -68,8 +66,8 @@ internal class LoreListening(val played: () -> Float, val minutesLeft: () -> Lon
 
 /**
  * One question filling the page. Swiping up, or its button, moves on to the next; swiping down goes
- * back. Tapping the shape opens it into the cover and a hint, or straight to the episode in windows
- * that already show those beside it or are too short to.
+ * back, on either side of the shape. Tapping it turns it over to a hint of the answer, or opens the
+ * episode when there is no hint or the window shows it beside the shape or is too short for it.
  */
 @Composable
 internal fun LoreDeckPage(
@@ -86,17 +84,18 @@ internal fun LoreDeckPage(
     val latestActions by rememberUpdatedState(actions)
     val opening = rememberLoreOpening(deck.current.episodeId)
     val turn = remember(scope, haptics, opening) {
-        LoreTurn(scope, onCommitPoint = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { way, page ->
+        LoreTurn(scope, onCommitPoint = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { way, _ ->
             val shown = latestDeck
-            val turns = way == LoreWay.Next || (!page.closes && shown.previous != null)
+            val turns = way == LoreWay.Next || shown.previous != null
             when {
                 way == LoreWay.Next -> latestActions.onNext(shown.current)
                 turns -> latestActions.onBack(shown.current)
-                else -> opening.closeNow()
             }
             turns
         }
     }
+    // Every new deck, not only a new question: a refresh can keep the one a turn was leaving.
+    LaunchedEffect(deck, turn) { turn.onShown(deck.current.episodeId) }
     val palettes = rememberLorePalettes()
     val slides = rememberLoreSlides(deck)
     val stage = remember(deck, slides, turn, opening, palettes) {
@@ -123,10 +122,10 @@ internal class LoreSlides(private val slides: Map<String, LoreSlide>) {
 @Composable
 private fun rememberLoreSlides(deck: LoreDeck): LoreSlides {
     val cards = remember(deck) { listOfNotNull(deck.previous) + deck.cards.take(SLIDES_AHEAD) }
-    return remember(cards) { LoreSlides(cards.associate { it.episodeId to LoreSlide.of(it.episodeId, it.question) }) }
+    return remember(cards) { LoreSlides(cards.associate { it.episodeId to LoreSlide.of(it.episodeId, it.question, answer = it.explanation) }) }
 }
 
-/** Which question is tapped open, and how far open it is. */
+/** Which question is turned over to its hint, and how far round it is. */
 @Stable
 internal class LoreOpening(initial: String?) {
     var openId by mutableStateOf(initial)
@@ -153,14 +152,14 @@ internal class LoreOpening(initial: String?) {
         amount = 0f
     }
 
-    suspend fun settle() = animate(amount, if (openId != null) 1f else 0f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 300f, visibilityThreshold = 0.002f)) { value, _ -> amount = value }
+    suspend fun settle() = animate(amount, if (openId != null) 1f else 0f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 230f, visibilityThreshold = 0.002f)) { value, _ -> amount = value }
 }
 
 @Composable
 private fun rememberLoreOpening(currentId: String): LoreOpening {
     var saved by rememberSaveable { mutableStateOf<String?>(null) }
     val opening = remember { LoreOpening(saved) }
-    // A question that is no longer on screen closes, so coming back to it starts from its shape.
+    // A question that is no longer on screen turns back, so coming back to it starts from its own side.
     LaunchedEffect(currentId) { if (opening.openId != null && opening.openId != currentId) opening.closeNow() }
     LaunchedEffect(opening.openId) {
         saved = opening.openId
@@ -181,11 +180,8 @@ internal class LoreDeckStage(
 ) {
     private val id = deck.current.episodeId
 
-    /** Dragging an opened question down closes it instead of going back. */
-    private fun closing(): Boolean = turn.progressOf(id) < 0f && turn.closes
-
     /** How far the page has turned, either way and by swipe or button. */
-    private fun turned(): Float = if (closing()) 0f else turn.progressOf(id)
+    private fun turned(): Float = turn.progressOf(id)
 
     /** How far the shape itself has turned; a pressed button grows the next page over it instead. */
     fun swiped(): Float = if (growsFrom() != null) 0f else turned()
@@ -194,10 +190,8 @@ internal class LoreDeckStage(
 
     fun growsFrom(): Offset? = turn.growsFrom.takeIf { turned() > 0f }
 
-    fun open(): Float {
-        val amount = opening.amountOf(id)
-        return if (closing()) amount * (1f - loreEase(abs(turn.progressOf(id)).coerceAtMost(1f))) else amount
-    }
+    /** How far the question is turned over to its hint. */
+    fun over(): Float = opening.amountOf(id).coerceIn(0f, 1f)
 
     private fun target(): LorePalette = if (turned() < 0f) previous ?: current else next
 
@@ -205,10 +199,9 @@ internal class LoreDeckStage(
 
     fun ground(): Color = lerp(current.ground, target().ground, mixed(swiped()))
 
-    fun headerInk(): Color = lerp(lerp(current.ink, current.onShape, open()), target().ink, mixed(turned()))
+    fun headerInk(): Color = lerp(current.ink, target().ink, mixed(turned()))
 
-    fun headerSoft(): Color =
-        lerp(lerp(current.soft, lerp(current.shape, current.onShape, HEADER_ON_SHAPE), open()), target().soft, mixed(turned()))
+    fun headerSoft(): Color = lerp(current.soft, target().soft, mixed(turned()))
 
     /** How visible the text and buttons of the question on screen are, and of the one coming in. */
     fun leaving(): Float = (1f - abs(swiped()) * LEAVE_RATE).coerceIn(0f, 1f)
@@ -233,7 +226,7 @@ private fun rememberLoreScenes(stage: LoreDeckStage, slides: LoreSlides, frame: 
     return LoreDeckScenes(current, next, previous)
 }
 
-/** One laid-out deck: what its questions, their shape and the opened page all need. */
+/** One laid-out deck: what its questions and their shape all need. */
 @Stable
 private class LoreDeckView(
     val stage: LoreDeckStage,
@@ -247,12 +240,11 @@ private class LoreDeckView(
 ) {
     val deck: LoreDeck = stage.deck
     val card: LearnCuriosityCard = deck.current
-    val openLayout: LoreOpenLayout = LoreOpenLayout.of(frame, scenes.current.look, textScale)
 
-    /** Whether the question is asked to be open; [open] is how far it is on its way there. */
-    val isOpen: Boolean = frame.opens && stage.opening.isOpen(card.episodeId)
+    /** Whether the question is asked to be turned over; [over] is how far it is on its way there. */
+    val isOver: Boolean = scenes.current.answer != null && stage.opening.isOpen(card.episodeId)
 
-    fun open(): Float = if (frame.opens) stage.open() else 0f
+    fun over(): Float = if (scenes.current.answer != null) stage.over() else 0f
 
     fun lookOf(shown: LearnCuriosityCard, scene: LoreScene): LoreCardLook {
         val state = episodeState(shown)
@@ -263,11 +255,11 @@ private class LoreDeckView(
     fun actionsOf(shown: LearnCuriosityCard, button: Offset) = LoreCardActions(
         onQuestion = {
             actions.onDetails(shown)
-            if (frame.opens) stage.opening.open(shown.episodeId) else actions.onEpisode(shown)
+            if (scenes.current.answer != null) stage.opening.open(shown.episodeId) else actions.onEpisode(shown)
         },
+        onQuestionSide = stage.opening::close,
         onPlay = { actions.onPlay(shown) },
         onQueue = { actions.onQueue(shown) },
-        onPodcast = { actions.onPodcast(shown) },
         onEpisode = {
             actions.onDetails(shown)
             actions.onEpisode(shown)
@@ -292,28 +284,13 @@ private fun LoreDeckContent(
     val scenes = rememberLoreScenes(stage, slides, frame, scale, type)
     val view = LoreDeckView(stage, slides, scenes, frame, scale.smallest, episodeState, listening, actions)
     val id = view.card.episodeId
-    val onShape by remember(stage, frame) { derivedStateOf { frame.opens && stage.open() > 0.5f && abs(stage.grown()) < 0.5f } }
-    LoreStatusBarIcons(onShape)
-    BackHandler(enabled = view.isOpen) { stage.opening.close() }
+    BackHandler(enabled = view.isOver) { stage.opening.close() }
     LoreTurnSize(view)
 
     val guard = remember(stage.turn, id) { LoreScrollGuard({ stage.turn.progressOf(id) != 0f }, stage.turn.dragState::dispatchRawDelta) }
     val scroll = LoreScrolling(rememberLoreScroll(id), guard)
-    val openedScroll = LoreScrolling(rememberLoreScroll("open-$id"), guard)
-    LoreDeckShape(view, scroll.state, openedScroll.state)
+    LoreDeckShape(view, scroll.state)
     LoreDeckCards(view, type, scroll)
-
-    val opened by remember(stage, frame) { derivedStateOf { frame.opens && stage.open() > 0f } }
-    if (view.isOpen || opened) {
-        LoreOpened(
-            look = view.lookOf(view.card, scenes.current),
-            frame = frame,
-            layout = view.openLayout,
-            scroll = openedScroll,
-            onEpisode = { actions.onEpisode(view.card) },
-            modifier = Modifier.graphicsLayer { alpha = ((stage.open() - OPENED_FROM) / (1f - OPENED_FROM)).coerceIn(0f, 1f) * stage.leaving() },
-        )
-    }
 }
 
 /** Tells the turn how far a finger goes on this page. */
@@ -324,8 +301,7 @@ private fun LoreTurnSize(view: LoreDeckView) {
             key = view.card.episodeId,
             span = max(view.frame.side(view.textScale), SMALLEST_SPAN).dp.toPx(),
             commit = COMMIT.dp.toPx(),
-            hasBack = view.deck.previous != null || view.isOpen,
-            closes = view.isOpen,
+            hasBack = view.deck.previous != null,
         )
     }
     view.stage.turn.update(page)
@@ -344,20 +320,20 @@ private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreScroll
     LoreRevealStage(scenes.next, scenes.next.look.button(from = scenes.current.look).container, reveal, stage::growsFrom, stage::grown, Modifier.zIndex(1f))
 
     @Composable
-    fun page(shown: LearnCuriosityCard, scene: LoreScene, scrolling: LoreScrolling, around: () -> Float, modifier: Modifier) {
-        LoreCardContent(view.lookOf(shown, scene), frame, type, scrolling, view.actionsOf(shown, button), around, modifier)
+    fun page(shown: LearnCuriosityCard, scene: LoreScene, scrolling: LoreScrolling, over: () -> Float, modifier: Modifier) {
+        LoreCardContent(view.lookOf(shown, scene), frame, type, scrolling, view.actionsOf(shown, button), over, modifier)
     }
 
     @Composable
     fun waiting(shown: LearnCuriosityCard, scene: LoreScene, modifier: Modifier) =
-        page(shown, scene, LoreScrolling(rememberLoreScroll(shown.episodeId), scroll.guard), { 1f }, modifier)
+        page(shown, scene, LoreScrolling(rememberLoreScroll(shown.episodeId), scroll.guard), { 0f }, modifier)
 
     val (before, after) = view.deck.previous to view.deck.next
     if (before != null && scenes.previous != null) {
         key(before.episodeId) { waiting(before, scenes.previous, Modifier.waiting { stage.arriving(LoreWay.Back) }) }
     }
     key(view.card.episodeId) {
-        page(view.card, scenes.current, scroll, { (1f - view.open() * AROUND_FADE).coerceIn(0f, 1f) }, Modifier.graphicsLayer { alpha = stage.leaving() })
+        page(view.card, scenes.current, scroll, view::over, Modifier.graphicsLayer { alpha = stage.leaving() })
     }
     if (after != null) {
         key(after.episodeId) {
@@ -372,7 +348,7 @@ private fun Modifier.waiting(visible: () -> Float): Modifier =
 
 /** The shape, with its playback ring and swipe arrows. */
 @Composable
-private fun LoreDeckShape(view: LoreDeckView, scroll: ScrollState, openedScroll: ScrollState) {
+private fun LoreDeckShape(view: LoreDeckView, scroll: ScrollState) {
     val (stage, scenes, frame) = Triple(view.stage, view.scenes, view.frame)
     val current = scenes.current
     val key = current.slide.key
@@ -384,16 +360,13 @@ private fun LoreDeckShape(view: LoreDeckView, scroll: ScrollState, openedScroll:
     LoreStage(
         current = current,
         target = { if (stage.swiped() < 0f) scenes.previous else scenes.next },
-        state = {
-            val seat = with(density) {
-                LoreOpenSeat(Offset((frame.width / 2f).dp.toPx(), view.openLayout.centreY.dp.toPx() - openedScroll.value), view.openLayout.side.dp.toPx())
-            }
-            LoreFrameState(stage.swiped(), view.open(), seat, ring.value, current.scrolledBy(scroll), scrollTop)
-        },
+        state = { LoreFrameState(stage.swiped(), view.over(), ring.value, current.scrolledBy(scroll), scrollTop) },
     )
     if (inside == null) return
-    val still = { stage.leaving() * (1f - view.open() * MARKS_FADE).coerceIn(0f, 1f) }
-    if (isPlaying) LoreRing(current, { ring.value * still() }, view.listening.played)
+    // A hint set on the page takes the shape's place, and what is around the shape goes with it.
+    val hides = current.answer is LoreAnswerFit.OnPage
+    val still = { stage.leaving() * if (hides) (1f - view.over() * MARKS_FADE).coerceIn(0f, 1f) else 1f }
+    if (isPlaying) LoreRing(current, { ring.value * still() }, view::over, view.listening.played)
     LoreArrows(key, LoreArrowSeat.of(frame, view.textScale, inside.side, scenes.previous != null), current.palette.ink, stage::swiped, still)
 }
 
@@ -410,12 +383,9 @@ private const val SMALLEST_SPAN = 260f
 
 /** How far a finger drags before letting go turns the page. */
 private const val COMMIT = 88f
-private const val HEADER_ON_SHAPE = 0.18f
 private const val LEAVE_RATE = 2.4f
 private const val ARRIVE_FROM = 0.6f
 private const val GROWN_FROM = 0.4f
 private const val GROWN_BY = 0.75f
-private const val AROUND_FADE = 2f
-private const val OPENED_FROM = 0.45f
 private const val MARKS_FADE = 3f
 private const val REVEAL_BLEED = 160f

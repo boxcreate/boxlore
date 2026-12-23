@@ -69,7 +69,6 @@ class LearnViewModel(
     private var cardsDismissedCount = 0
     private var cardsQueuedCount = 0
     private var playsCount = 0
-    private var podcastsClickedCount = 0
     private var infosClickedCount = 0
     private val visibleSince = mutableMapOf<String, Long>()
 
@@ -84,7 +83,6 @@ class LearnViewModel(
             cardsDismissedCount = 0
             cardsQueuedCount = 0
             playsCount = 0
-            podcastsClickedCount = 0
             infosClickedCount = 0
         }
     }
@@ -118,7 +116,6 @@ class LearnViewModel(
             cardsDismissedCount = cardsDismissedCount,
             cardsQueuedCount = cardsQueuedCount,
             playsCount = playsCount,
-            podcastsClickedCount = podcastsClickedCount,
             infosClickedCount = infosClickedCount
         )
     }
@@ -163,11 +160,6 @@ class LearnViewModel(
     fun trackPlayClicked(card: LearnCuriosityCard) {
         playsCount++
         askedToQueue.remove(card.episodeId)
-        recordLoreAction(card, RankingAction.OPEN_DETAILS)
-    }
-
-    fun trackPodcastClicked(card: LearnCuriosityCard) {
-        podcastsClickedCount++
         recordLoreAction(card, RankingAction.OPEN_DETAILS)
     }
 

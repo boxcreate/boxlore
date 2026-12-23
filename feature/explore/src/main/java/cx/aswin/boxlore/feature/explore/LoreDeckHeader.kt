@@ -15,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,12 +76,12 @@ private fun LoreTinted(painter: Painter, description: String, color: () -> Color
 }
 
 /**
- * Lore's round icon buttons (History, Back, Clear history): a 48dp tonal circle whose whole shape
+ * Lore history's round icon buttons (Back, Clear history, Restore): a 48dp circle in Lore's colours whose whole shape
  * reacts to a press, named in a tooltip on hover or long-press with its screen-reader label.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun LoreRoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LoreRoundIconButton(icon: ImageVector, label: String, container: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // The tooltip box wraps the button, so placement goes on this outer box.
     Box(modifier) {
         BoxloreTooltip(label = label) {
@@ -91,8 +90,8 @@ internal fun LoreRoundIconButton(icon: ImageVector, label: String, onClick: () -
                 modifier = Modifier.size(48.dp),
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = container,
+                    contentColor = ink,
                 ),
             ) {
                 Icon(imageVector = icon, contentDescription = label)

@@ -66,7 +66,7 @@ class ExplorePhoneGoldenTest(configuration: PhoneGoldenConfiguration) {
         val playback = mock(PlaybackRepository::class.java)
         `when`(playback.playerState).thenReturn(MutableStateFlow(PlayerState()))
         render("lore", "learn") {
-            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = false), {}, {}, { _, _, _, _ -> }, {})
+            LearnScreen(viewModel, playback, appBottomChromeContentPadding(isMiniPlayerVisible = false), {}, {}, {})
         }
     }
 

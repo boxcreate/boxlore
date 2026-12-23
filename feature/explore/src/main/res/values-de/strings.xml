@@ -35,13 +35,14 @@
     <string name="explore_video">Video-Podcast</string>
     <string name="lore_next_question">Nächste Frage</string>
     <string name="lore_previous_question">Vorherige Frage</string>
+    <string name="lore_back_to_question">Zurück zur Frage</string>
+    <string name="lore_show_hint">Hinweis anzeigen</string>
     <string name="lore_action_details">Details</string>
     <string name="lore_action_add_to_queue">Zur Warteschlange</string>
     <string name="lore_play_episode">Folge abspielen</string>
     <string name="lore_resume_episode">Folge fortsetzen</string>
     <string name="lore_pause_episode">Folge pausieren</string>
     <string name="lore_loading_episode">Folge wird geladen</string>
-    <string name="lore_open_podcast">Podcast öffnen: %1$s</string>
     <string name="lore_podcast_fallback">Podcast</string>
     <string name="lore_button_play">Abspielen</string>
     <string name="lore_button_resume">Fortsetzen</string>
@@ -93,8 +94,8 @@
     <string name="lore_unknown_artist">Unbekannt</string>
     <string name="lore_time_left">Noch %1$s</string>
     <string name="lore_loading">Fragen werden geladen</string>
-    <string name="lore_history_title">Dein Lore-Verlauf</string>
-    <string name="lore_history_subtitle">Fragen, die du übersprungen oder eingereiht hast, bereit zum Wiederentdecken.</string>
+    <string name="lore_history_title">Verlauf</string>
+    <string name="lore_history_subtitle">Fragen, die du übersprungen oder eingereiht hast.</string>
     <string name="lore_history_empty_title">Noch nichts aus Lore zum Wiederansehen</string>
     <string name="lore_history_empty_body">Fragen, die du überspringst oder einreihst, warten hier auf einen zweiten Blick.</string>
     <string name="lore_history_clear">Verlauf löschen</string>

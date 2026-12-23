@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.feature.explore.lore
 
-import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -28,10 +26,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 
 /**
@@ -117,17 +113,4 @@ internal fun rememberLoreScene(slide: LoreSlide, palette: LorePalette, frame: Lo
 internal fun LoreStage(current: LoreScene, target: () -> LoreScene?, state: () -> LoreFrameState, modifier: Modifier = Modifier) {
     val path = remember { Path() }
     Canvas(modifier.fillMaxSize().graphicsLayer { }) { drawLoreStage(current, target(), state(), path) }
-}
-
-/** White clock and battery icons while the dark shape is under them in the light theme. */
-@Composable
-internal fun LoreStatusBarIcons(onShape: Boolean) {
-    val view = LocalView.current
-    val window = (view.context as? Activity)?.window ?: return
-    val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
-    val dark by rememberUpdatedState(LocalEffectiveDarkTheme.current)
-    SideEffect { controller.isAppearanceLightStatusBars = !onShape && !dark }
-    DisposableEffect(controller) {
-        onDispose { controller.isAppearanceLightStatusBars = !dark }
-    }
 }

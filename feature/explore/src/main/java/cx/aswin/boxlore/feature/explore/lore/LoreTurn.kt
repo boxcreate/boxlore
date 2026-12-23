@@ -29,8 +29,6 @@ internal data class LoreTurnPage(
     val span: Float,
     val commit: Float,
     val hasBack: Boolean,
-    /** Whether pulling down closes the opened question instead of going back. */
-    val closes: Boolean = false,
 )
 
 /**
@@ -61,10 +59,16 @@ internal class LoreTurn(
 
     val dragState = ScrollableState(::drag)
 
-    val closes: Boolean get() = page.closes
-
     fun update(next: LoreTurnPage) {
         page = next
+    }
+
+    /**
+     * The deck now shows question [key]. A finished turn has nothing left to do then, whether it led
+     * here or a new deck kept or brought back the question it was leaving.
+     */
+    fun onShown(key: String) {
+        if (this.key != null && (done || this.key != key)) rest()
     }
 
     fun progressOf(page: String): Float = if (key == page) progress else 0f
@@ -108,7 +112,10 @@ internal class LoreTurn(
         growsFrom = null
     }
 
-    /** Follows the finger; what it can't use (pulling down on the first question) goes to pull to refresh. */
+    /**
+     * Follows the finger. Only pulling down on the first question is left for pull to refresh: any
+     * other drag is the turn's to its end, or a long pull would turn the page and refresh the deck.
+     */
     private fun drag(delta: Float): Float {
         if (key != page.key) begin()
         if (done) return delta
@@ -117,7 +124,7 @@ internal class LoreTurn(
         val commit = page.commit / page.span
         if (abs(before) < commit && abs(after) >= commit) onCommitPoint()
         progress = after
-        return (before - after) * page.span
+        return if (page.hasBack || before > 0f) delta else (before - after) * page.span
     }
 
     private suspend fun settle(way: LoreWay?, velocity: Float) {

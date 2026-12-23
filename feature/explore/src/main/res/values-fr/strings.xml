@@ -36,13 +36,14 @@
     <string name="explore_video">Podcast vidéo</string>
     <string name="lore_next_question">Question suivante</string>
     <string name="lore_previous_question">Question précédente</string>
+    <string name="lore_back_to_question">Retour à la question</string>
+    <string name="lore_show_hint">Afficher l’indice</string>
     <string name="lore_action_details">Détails</string>
     <string name="lore_action_add_to_queue">Ajouter à la file</string>
     <string name="lore_play_episode">Lire l’épisode</string>
     <string name="lore_resume_episode">Reprendre l’épisode</string>
     <string name="lore_pause_episode">Mettre l’épisode en pause</string>
     <string name="lore_loading_episode">Chargement de l’épisode</string>
-    <string name="lore_open_podcast">Ouvrir le podcast : %1$s</string>
     <string name="lore_podcast_fallback">Podcast</string>
     <string name="lore_button_play">Lire</string>
     <string name="lore_button_resume">Reprendre</string>
@@ -94,8 +95,8 @@
     <string name="lore_unknown_artist">Inconnu</string>
     <string name="lore_time_left">Il reste %1$s</string>
     <string name="lore_loading">Chargement des questions</string>
-    <string name="lore_history_title">Votre historique Lore</string>
-    <string name="lore_history_subtitle">Les questions que vous avez passées ou mises en file, prêtes à être redécouvertes.</string>
+    <string name="lore_history_title">Historique</string>
+    <string name="lore_history_subtitle">Les questions que vous avez passées ou mises en file.</string>
     <string name="lore_history_empty_title">Rien à revoir dans Lore pour l’instant</string>
     <string name="lore_history_empty_body">Les questions que vous passez ou mettez en file vous attendront ici.</string>
     <string name="lore_history_clear">Effacer l’historique</string>

@@ -7,6 +7,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -32,9 +34,11 @@ import cx.aswin.boxlore.core.testing.BoxloreTestWindows.W839
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows.W841
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
+import cx.aswin.boxlore.feature.explore.lore.LoreLook
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,6 +119,33 @@ class LearnHistoryScreenTest {
         fixture.compose.onNodeWithText(string(R.string.lore_history_filter_skipped)).performClick()
         fixture.compose.waitForIdle()
         assertEquals(listOf("Question 1?", "Question 3?", "Question 5?"), shownQuestions())
+    }
+
+    @Test
+    fun `a row reads out its whole question, whether or not its first word fits the shape`() {
+        val questions = listOf("Why were twins separated?", "Why?", "Throughout history, who vanished?", "Donaudampfschifffahrtsgesellschaft wohin?")
+        render(questions.mapIndexed { index, question -> entry(index, LearnHistoryAction.DISMISS, System.currentTimeMillis() - index).copy(question = question) })
+        questions.forEach { fixture.compose.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    fun `no row vanishes into the page, and its words stay readable`() {
+        for (dark in listOf(false, true)) {
+            val page = LoreLook.Other.palette(dark)
+            for (look in LoreLook.entries) {
+                val palette = look.palette(dark)
+                val row = learnHistoryRowColors(palette, page, dark)
+                assertNotEquals("$look dark=$dark", page.ground, row.container)
+                assertNotEquals("$look dark=$dark button", row.container, row.button)
+                assertTrue("$look dark=$dark words", contrast(palette.ink, row.container) >= 4.5f)
+                assertTrue("$look dark=$dark button", contrast(palette.ink, row.button) >= 3f)
+            }
+        }
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        return (light + 0.05f) / (dark + 0.05f)
     }
 
     @Test

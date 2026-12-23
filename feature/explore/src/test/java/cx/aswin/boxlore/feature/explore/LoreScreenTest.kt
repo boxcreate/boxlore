@@ -39,10 +39,12 @@ import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
 import cx.aswin.boxlore.feature.explore.lore.LORE_ARROW_DOWN_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_ARROW_UP_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_BACK_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_LOADING_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_NEXT_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_OPENED_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_QUESTION_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_SOURCE_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,50 +117,128 @@ class LoreScreenTest {
     }
 
     @Test
-    fun `tapping a question opens it in place, or its episode where the details already show`() {
+    fun `tapping a question turns it over to its hint, and its button, a tap or Back turn it back`() {
         host.render()
-        host.question().performClick()
-        host.settle()
-        host.node(LORE_OPENED_TAG).assertExists()
+        val ways = listOf<() -> Unit>(
+            { host.node(LORE_BACK_TAG).performClick() },
+            { host.node(LORE_OPENED_TAG).performClick() },
+            { fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() } },
+        )
+        for (turnBack in ways) {
+            host.question().performClick()
+            host.settle()
+            host.node(LORE_OPENED_TAG).assertTextContains(HINT)
+            assertFalse("the question isn't repeated", host.shows(LORE_QUESTION_TAG))
+            assertTrue("the episode and the buttons stay", host.shows(LORE_SOURCE_TAG) && host.shows(LORE_NEXT_TAG))
+
+            // It stays turned over through a rotation, where the hint is already beside the shape.
+            host.moveTo(PHONE_LAND)
+            assertFalse(host.exists(LORE_OPENED_TAG))
+            host.moveTo(PHONE)
+            assertTrue(host.exists(LORE_OPENED_TAG))
+
+            turnBack()
+            host.settle()
+            assertFalse(host.exists(LORE_OPENED_TAG))
+            host.assertQuestion(0)
+        }
         assertTrue(host.openedEpisodes.isEmpty())
-
-        // It stays open through a rotation, where everything it shows is already beside the shape.
-        host.moveTo(PHONE_LAND)
-        assertFalse(host.exists(LORE_OPENED_TAG))
-        host.moveTo(PHONE)
-        assertTrue(host.exists(LORE_OPENED_TAG))
-
-        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
-        host.settle()
-        assertFalse(host.exists(LORE_OPENED_TAG))
-        host.assertQuestion(0)
-
-        host.moveTo(TABLET)
-        host.question().performClick()
-        host.settle()
-        assertEquals(listOf("episode-0"), host.openedEpisodes)
     }
 
     @Test
-    fun `swiping an opened question down closes it, and goes back where its details already show`() {
+    fun `tapping a question opens its episode where the hint already shows, or there is none`() {
         host.render()
+        host.moveTo(TABLET)
         host.question().performClick()
         host.settle()
-        drag(up = -160f, tag = LORE_OPENED_TAG)
+        host.moveTo(PHONE)
+        host.show(LearnUiState.Success(LoreDeckHost.cards(explanation = null)))
+        host.question().performClick()
+        host.settle()
         assertFalse(host.exists(LORE_OPENED_TAG))
-        host.assertQuestion(0)
+        assertEquals(listOf("episode-0", "episode-0"), host.openedEpisodes)
+    }
 
-        // The page still turns after that.
-        host.node(LORE_NEXT_TAG).performClick()
-        host.settle()
-        host.assertQuestion(1)
+    @Test
+    fun `the row with the question names its episode first and opens it`() {
+        host.render()
+        for (window in listOf(PHONE, PHONE_LAND, TABLET)) {
+            host.moveTo(window)
+            host.openedEpisodes.clear()
+            val texts = host.node(LORE_SOURCE_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            assertEquals("$window", "How we find our way", texts.first())
+            assertTrue("$window: $texts", texts.last().endsWith("Curious world"))
+            host.node(LORE_SOURCE_TAG).performClick()
+            host.settle()
+            assertEquals("$window", listOf("episode-0"), host.openedEpisodes)
+        }
+    }
 
+    @Test
+    fun `swiping turns the page the same way from a hint, and lands on the question's own side`() {
+        host.render()
+        for ((up, lands) in listOf(160f to 1, -160f to 0)) {
+            host.question().performClick()
+            host.settle()
+            drag(up = up, tag = LORE_OPENED_TAG)
+            assertFalse(host.exists(LORE_OPENED_TAG))
+            host.assertQuestion(lands)
+        }
+        assertEquals(1, host.calls("nextCuriosity"))
+        assertEquals(1, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `a long pull on a hint goes back without checking for new ones`() {
+        host.render()
+        drag(up = 160f)
         host.question().performClick()
         host.settle()
-        host.moveTo(PHONE_LAND)
-        drag(up = -160f)
+        val refreshes = host.calls("refresh")
+        drag(up = -650f, tag = LORE_OPENED_TAG)
         host.assertQuestion(0)
-        assertEquals(1, host.calls("previousCuriosity"))
+        assertEquals(refreshes, host.calls("refresh"))
+
+        drag(up = 160f)
+        host.assertQuestion(1)
+    }
+
+    @Test
+    fun `a hint never scrolls and leaves its way back in reach, on every phone and text size`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(explanation = LONGEST_HINT))
+        host.render(miniPlayer = true)
+        host.question().performClick()
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            host.fontScale.floatValue = scale
+            for (window in listOf(PHONE, PHONE_SMALL)) {
+                host.moveTo(window)
+                val label = "$window text=$scale"
+                host.node(LORE_OPENED_TAG).assertTextContains(LONGEST_HINT)
+                val ranges = fixture.compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
+                    .map { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() }
+                if (window == PHONE || scale < 2f) assertTrue("$label scrolls by $ranges", ranges.all { it == 0f })
+                val (back, hint, play) = listOf(host.node(LORE_BACK_TAG), host.node(LORE_OPENED_TAG), host.described(R.string.lore_play_episode)).map(host::bounds)
+                assertTrue("$label: way back $back", back.inside(host.rootBounds()) && back.height >= 47.5.dp)
+                assertTrue("$label: the hint clears Play ($hint, $play)", hint.bottom <= play.top + 0.5.dp)
+            }
+        }
+    }
+
+    @Test
+    fun `a deck that keeps or brings back the question just left can still be turned`() {
+        host.render()
+        drag(up = 160f)
+        host.assertQuestion(1)
+        host.show(LearnUiState.Success(LoreDeckHost.cards()))
+        host.assertQuestion(0)
+
+        host.moveOn = { host.state.value = LearnUiState.Success(LoreDeckHost.cards(explanation = "Another hint.")) }
+        drag(up = 160f)
+        host.assertQuestion(0)
+
+        host.moveOn = host::toNext
+        drag(up = 160f)
+        host.assertQuestion(1)
     }
 
     @Test
@@ -351,6 +431,10 @@ class LoreScreenTest {
     private companion object {
         const val DRAG_STEPS = 12
         const val LONG_QUESTION = "Why did a single faulty relay in a quiet substation leave fifty million people in the dark for days, and what did it teach engineers?"
+        const val HINT = "Discover how memory and attention shape the places we call home."
+
+        /** As long as Lore writes them: one sentence of 24 words. */
+        const val LONGEST_HINT = "Follow the engineers who spent thirteen years untangling one faulty relay, and discover how a single forgotten switch left fifty million people without any electricity."
         val Failed = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
 
         /** Phones, a split-screen half, folds with the lower half of a tabletop, both gates and tablets. */

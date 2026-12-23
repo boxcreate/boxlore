@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,6 +92,56 @@ class LoreFitTest {
         }
     }
 
+    private fun answer(look: LoreLook, hint: String, frame: LoreFrame, scale: Float): LoreAnswerFit =
+        requireNotNull(type.answers.fit(LoreSlide("q", look.name, "happens next?", look, hint), LoreTextScale(scale, scale), frame::room))
+
+    @Test
+    fun `every hint clears its shape and the way back, on every window and text size`() {
+        val problems = LoreLook.entries.flatMap { look ->
+            Hints.flatMap { hint ->
+                Frames.filterValues { it.opens }.flatMap { (name, frame) ->
+                    Scales.flatMap { scale -> hintProblems(look, answer(look, hint, frame, scale), frame, scale).map { "$name x$scale $look '${hint.take(20)}': $it" } }
+                }
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    private fun hintProblems(look: LoreLook, fit: LoreAnswerFit, frame: LoreFrame, scale: Float): List<String> = buildList {
+        val smallest = (if (fit is LoreAnswerFit.Inside) SMALLEST_HINT else SMALLEST_HINT_ON_PAGE) * scale
+        if (fit.lines.size < smallest - 0.01f) add("hint is only ${fit.lines.size}")
+        if (fit.lines.splitsWord && fit.lines.size > smallest + 0.01f) add("a word is split")
+        val room = frame.room(scale)
+        when (fit) {
+            is LoreAnswerFit.Inside -> {
+                val reach = fit.side / 2f
+                fit.lines.widths.forEachIndexed { row, width ->
+                    val top = fit.top + row * fit.lines.lineHeight
+                    if (!look.outline.holds((width / 2 + CLEAR) / reach, top / reach, (top + fit.lines.lineHeight) / reach)) add("line $row touches the edge")
+                }
+                if (fit.top + fit.lines.height > reach - room.backHeight) add("runs under the way back")
+            }
+            is LoreAnswerFit.OnPage -> {
+                val source = if (fit.showsSource) PAGE_SOURCE_ABOVE + room.answerSource + PAGE_SOURCE_BELOW else 0f
+                if (!fit.scrolls && room.backHeight + PAGE_GAP + fit.lines.height + source > room.pageHeight) add("runs over the buttons without scrolling")
+            }
+        }
+    }
+
+    @Test
+    fun `the longest hint Lore writes never has to scroll, and sits in the shape on phones`() {
+        for (look in LoreLook.entries) {
+            for ((name, frame) in Frames.filterValues { it.opens }) {
+                for (scale in Scales) {
+                    val fit = answer(look, LONGEST_HINT, frame, scale)
+                    assertFalse("$name x$scale $look", fit is LoreAnswerFit.OnPage && fit.scrolls)
+                }
+            }
+            assertTrue("$look", answer(look, LONGEST_HINT, Frames.getValue("phone"), 1f) is LoreAnswerFit.Inside)
+        }
+        assertNull(type.answers.fit(LoreSlide.of("q", "Why?", answer = " "), LoreTextScale(1f, 1f), Frames.getValue("phone")::room))
+    }
+
     @Test
     fun `only a question set on the page moves with its scroll`() {
         val scroll = ScrollState(40)
@@ -110,6 +162,18 @@ class LoreFitTest {
         /** The least space kept between a letter and the shape's edge. */
         const val CLEAR = 6f
         const val SMALLEST = 20f
+        const val SMALLEST_HINT = 18f
+        const val SMALLEST_HINT_ON_PAGE = 16f
+
+        /** Lore's hints are one sentence of at most 24 words. */
+        const val LONGEST_HINT = "Follow the engineers who spent thirteen years untangling one faulty relay, and discover how a single forgotten switch left fifty million people without any electricity."
+        val Hints = listOf(
+            LONGEST_HINT,
+            "Uncover the shocking 1960s experiment where identical twins were separated at birth.",
+            "Discover how memory and attention shape the places we call home.",
+            "Counterintuitive psychopharmacological misunderstandings fundamentally transformed twentieth-century institutions.",
+            "Listen.",
+        )
         const val REAL = 7
         val Scales = listOf(1f, 1.15f, 1.3f, 1.5f, 2f)
         val Frames = mapOf(

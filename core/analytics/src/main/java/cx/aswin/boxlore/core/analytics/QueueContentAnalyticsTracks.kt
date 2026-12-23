@@ -286,18 +286,6 @@ internal object QueueContentAnalyticsTracks {
         trackLearnCardAction("info", episodeId, episodeTitle, podcastId, podcastTitle)
     }
 
-    fun trackLearnCardPodcastClicked(podcastId: String?, podcastTitle: String?,) {
-        AnalyticsEmit.event(
-            "learn_card_action",
-            buildMap {
-                put("action", "podcast")
-                put("episode_id", "unknown")
-                put("podcast_id", podcastId ?: "unknown")
-                podcastTitle?.let { put("podcast_title", it) }
-            },
-        )
-    }
-
     fun trackLearnCardPlayClicked(episodeId: String, episodeTitle: String?, podcastId: String?, podcastTitle: String?,) {
         trackLearnCardAction("play", episodeId, episodeTitle, podcastId, podcastTitle)
     }
@@ -307,21 +295,18 @@ internal object QueueContentAnalyticsTracks {
         cardsDismissedCount: Int,
         cardsQueuedCount: Int,
         playsCount: Int,
-        podcastsClickedCount: Int,
         infosClickedCount: Int,
     ) {
         ScreenAnalyticsTracks.trackScreenLeft(
             "learn",
             mapOf(
                 "cards_available" to (
-                    cardsDismissedCount + cardsQueuedCount + playsCount +
-                        podcastsClickedCount + infosClickedCount
+                    cardsDismissedCount + cardsQueuedCount + playsCount + infosClickedCount
                     ),
                 "time_spent_seconds" to timeSpentSeconds,
                 "cards_dismissed_count" to cardsDismissedCount,
                 "cards_queued_count" to cardsQueuedCount,
                 "plays_count" to playsCount,
-                "podcasts_clicked_count" to podcastsClickedCount,
                 "infos_clicked_count" to infosClickedCount,
             ),
         )

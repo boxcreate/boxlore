@@ -24,15 +24,15 @@ internal data class LoreFrame(val width: Float, val height: Float, val top: Floa
     private val shapeWidth: Float = if (sideBySide) infoStart else width
     val actionsTop: Float = height - actionsHeight
 
-    /** Whether a tapped question opens in place. Side by side its details already show; short windows have no room. */
+    /** Whether a tapped question turns over in place. Side by side its hint already shows; short windows have no room. */
     val opens: Boolean = !sideBySide && height - top - actionsHeight >= OPENS_FROM
 
     /** Windows this short have no room above and below the shape, so the arrows go beside it. */
     val arrowsBeside: Boolean = sideBySide && height - 2 * ARROW_ROOM < ARROWS_BESIDE_UNDER
 
-    /** The show's row, one line of the episode's name or two once the text is large. */
+    /** The episode's row: up to two lines of its name, then its length and show. */
     fun sourceHeight(textScale: Float): Float =
-        max(COVER, (TITLE_LINE + META_LINE * loreMetaLines(textScale)) * textScale)
+        max(COVER, (TITLE_LINE * TITLE_LINES + META_LINE * loreMetaLines(textScale)) * textScale)
 
     fun sourceTop(textScale: Float): Float = actionsTop - sourceGap - sourceHeight(textScale)
 
@@ -66,10 +66,20 @@ internal data class LoreFrame(val width: Float, val height: Float, val top: Floa
         pageHeight = max(0f, pageBottom - pageTop),
         // Side by side, the show has its own place next to the question.
         sourceHeight = if (sideBySide) 0f else sourceHeight(textScale),
+        backHeight = backHeight(textScale),
+        answerSource = answerSource(textScale),
     )
+
+    /** The button that turns a question back over. */
+    fun backHeight(textScale: Float): Float = max(TOUCH, BACK_LABEL * textScale + BACK_PADDING)
+
+    /** The episode's row under a hint set on the page: large text needs the cover's room. */
+    private fun answerSource(textScale: Float): Float =
+        max(if (loreShowsCover(textScale)) COVER else 0f, (TITLE_LINE * TITLE_LINES + META_LINE) * textScale)
 
     companion object {
         const val COVER = 56f
+        const val TITLE_LINES = 2
         const val ARROW_WIDTH = 40f
         const val ARROW_HEIGHT = 26f
 
@@ -79,6 +89,9 @@ internal data class LoreFrame(val width: Float, val height: Float, val top: Floa
         private const val ARROWS_BESIDE_UNDER = 260f
         private const val OPENS_FROM = 300f
         private const val TITLE_LINE = 24f
+        private const val TOUCH = 48f
+        private const val BACK_LABEL = 20f
+        private const val BACK_PADDING = 24f
         private const val META_LINE = 21f
         private const val NARROW = 400f
         private const val ROOMY = 640f
@@ -94,8 +107,11 @@ internal data class LoreFrame(val width: Float, val height: Float, val top: Floa
 /** The header's height: a 48dp button with 6dp above it. */
 internal const val LORE_HEADER_HEIGHT = 54f
 
-/** Above this text scale the episode's name gets a second line. */
+/** Above this text scale the show's line gets a second one. */
 internal fun loreMetaLines(textScale: Float): Int = if (textScale > 1.15f) 2 else 1
+
+/** Whether a hint set on the page still has the episode's cover under it. */
+internal fun loreShowsCover(textScale: Float): Boolean = textScale <= 1.3f
 
 /** The row of buttons: as tall as the next question's shape, smaller in a very short window. */
 internal fun loreActionsHeight(height: Float): Float = if (height < 380f) 68f else 92f

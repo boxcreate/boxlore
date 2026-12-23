@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -26,9 +29,10 @@ import cx.aswin.boxlore.feature.explore.R
 /** What one question's page can do. [onBack] is null on the first question. */
 internal class LoreCardActions(
     val onQuestion: () -> Unit,
+    /** Back from the hint to the question. */
+    val onQuestionSide: () -> Unit,
     val onPlay: () -> Unit,
     val onQueue: () -> Unit,
-    val onPodcast: () -> Unit,
     val onEpisode: () -> Unit,
     /** From the next button, which the new page grows out of. */
     val onNext: () -> Unit,
@@ -49,8 +53,8 @@ internal data class LoreCardLook(
 )
 
 /**
- * The question's place, its show and its buttons. [around] fades all but the buttons as the
- * question is tapped open.
+ * The question's place, its episode and its buttons, or its hint once it is turned [over]. The
+ * episode and the buttons stay where they are, unless the hint needs the whole page.
  */
 @Composable
 internal fun LoreCardContent(
@@ -59,27 +63,34 @@ internal fun LoreCardContent(
     type: LoreType,
     scroll: LoreScrolling,
     actions: LoreCardActions,
-    around: () -> Float,
+    over: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val palette = look.scene.palette
     val textScale = loreTextScale().smallest
     // Held in every window, so the details keep their place while there is no room for them beside the shape.
     val beside = rememberLoreScroll("beside-${look.card.episodeId}")
+    val hint = LoreScrolling(rememberLoreScroll("open-${look.card.episodeId}"), scroll.guard)
+    val answer = look.scene.answer
+    val isOver by remember(over) { derivedStateOf { over() > 0f } }
+    val front = Modifier.shownWhile { !loreShowsBack(over()) }.graphicsLayer { alpha = (1f - 2f * over()).coerceIn(0f, 1f) }
+    val back = Modifier.shownWhile { loreShowsBack(over()) }.graphicsLayer { alpha = (2f * over() - 1f).coerceIn(0f, 1f) }
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().shownWhile { around() > 0f }.graphicsLayer { alpha = around() }) {
-            val source = @Composable { place: Modifier ->
-                LoreSource(look.card, palette, look.minutesLeft, loreMetaLines(textScale), actions.onPodcast, place)
-            }
-            val onPage = look.scene.fit is LoreFit.OnPage
-            LoreQuestion(look.scene, frame, scroll.state, type, Modifier.loreQuestionActions(look.scene.look, actions), scroll.guard) {
+        val source = @Composable { place: Modifier ->
+            LoreSource(look.card, palette, look.minutesLeft, loreMetaLines(textScale), actions.onEpisode, place)
+        }
+        Box(Modifier.fillMaxSize().then(front)) {
+            LoreQuestion(look.scene, frame, scroll.state, type, Modifier.loreQuestionActions(look.scene, actions), scroll.guard) {
                 if (!frame.sideBySide) source(Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
             }
-            if (frame.sideBySide) {
-                LoreBeside(look.card, palette, frame, beside, look.minutesLeft, actions.onPodcast, actions.onEpisode)
-            } else if (!onPage) {
-                source(Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).width(frame.infoWidth.dp))
-            }
+            if (frame.sideBySide) LoreBeside(look.card, palette, frame, beside, look.minutesLeft, actions.onEpisode)
+        }
+        if (!frame.sideBySide && look.scene.fit is LoreFit.Inside) {
+            val place = Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).width(frame.infoWidth.dp)
+            source(if (answer is LoreAnswerFit.OnPage) place.then(front) else place)
+        }
+        if (answer != null && isOver) {
+            Box(Modifier.fillMaxSize().then(back)) { LoreAnswer(look, answer, frame, type, hint, actions) }
         }
         LoreActions(
             look = look,
@@ -93,9 +104,16 @@ internal fun LoreCardContent(
     }
 }
 
-/** Tapping the question asks for more about it; screen readers can also turn the page from it. */
+/** Tapping the question turns it over, or opens its episode where there is nothing to turn over to. */
 @Composable
-private fun Modifier.loreQuestionActions(look: LoreLook, actions: LoreCardActions): Modifier {
+private fun Modifier.loreQuestionActions(scene: LoreScene, actions: LoreCardActions): Modifier {
+    val label = stringResource(if (scene.answer != null) R.string.lore_show_hint else R.string.lore_action_details)
+    return loreTurnable(remember(scene.look) { LoreOutlineShape(scene.look) }, label, actions, actions.onQuestion)
+}
+
+/** A side of the question: a tap does what [label] says, and screen readers can also turn the page from it. */
+@Composable
+internal fun Modifier.loreTurnable(shape: Shape, label: String, actions: LoreCardActions, onClick: () -> Unit): Modifier {
     val next = stringResource(R.string.lore_next_question)
     val back = stringResource(R.string.lore_previous_question)
     val interaction = remember { MutableInteractionSource() }
@@ -106,16 +124,16 @@ private fun Modifier.loreQuestionActions(look: LoreLook, actions: LoreCardAction
                 actions.onSwipeNext()
                 true
             },
-            actions.onBack?.let {
+            actions.onBack?.let { goBack ->
                 CustomAccessibilityAction(back) {
-                it()
-                true
-            }
+                    goBack()
+                    true
+                }
             },
         )
     }
-        .tabletInputFeedback(interaction, remember(look) { LoreOutlineShape(look) }, enabled = true)
-        .clickable(interaction, indication = null, onClickLabel = stringResource(R.string.lore_action_details), onClick = actions.onQuestion)
+        .tabletInputFeedback(interaction, shape, enabled = true)
+        .clickable(interaction, indication = null, onClickLabel = label, onClick = onClick)
 }
 
 /** Leaves its content out of the page, and out of reach of touches and screen readers, until [visible]. */

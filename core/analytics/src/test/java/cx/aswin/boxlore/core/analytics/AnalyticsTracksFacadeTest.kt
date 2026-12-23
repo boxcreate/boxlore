@@ -467,10 +467,8 @@ class AnalyticsTracksFacadeTest {
         AnalyticsHelper.trackLearnCardDismissed("e1", "Ep", "p1", "Pod")
         AnalyticsHelper.trackLearnCardQueued("e1", null, null, null)
         AnalyticsHelper.trackLearnCardInfoClicked("e1", "Ep", "p1", "Pod")
-        AnalyticsHelper.trackLearnCardPodcastClicked("p1", "Pod")
-        AnalyticsHelper.trackLearnCardPodcastClicked(null, null)
         AnalyticsHelper.trackLearnCardPlayClicked("e1", "Ep", "p1", "Pod")
-        AnalyticsHelper.trackLearnScreenSession(30f, 1, 2, 3, 4, 5)
+        AnalyticsHelper.trackLearnScreenSession(30f, 1, 2, 3, 5)
 
         assertTrue("nav_tab_clicked" in names())
         assertTrue("learn_screen_viewed" in names())
