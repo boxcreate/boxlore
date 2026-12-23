@@ -88,7 +88,7 @@ Hermetic JVM tests live in `feature/briefing/src/test`, using suspend fakes and 
 
 ## CI relevance
 
-- `unit-tests.yml` runs these tests in the `features-a` shard and includes the module in merged coverage.
+- `unit-tests.yml` runs these tests and includes the module in merged coverage.
 - `:core:testing` architecture guards check this README, page-view coverage and the dependency rules.
 
 ## See also

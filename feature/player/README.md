@@ -122,7 +122,7 @@ Hermetic JVM tests live in `feature/player/src/test`, logic on plain JVM and UI 
 
 ## CI relevance
 
-- `unit-tests.yml` runs this module's JVM tests in the features-a shard and includes it in merged coverage; phone goldens stay out of it.
+- `unit-tests.yml` runs this module's JVM tests and includes it in merged coverage; phone goldens stay out of it.
 - `scripts/ci/check-feature-no-posthog.sh` guards direct PostHog use.
 
 ## See also

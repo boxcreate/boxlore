@@ -169,7 +169,7 @@ JVM tests use `:core:testing` fixtures, Robolectric and real NavHosts.
 
 ## CI relevance
 
-- `unit-tests.yml` runs app JVM tests in their own shard with a CI Firebase stub, plus detekt and `:app:dependencyGuard`.
+- `unit-tests.yml` runs app JVM tests with a CI Firebase stub, plus detekt and `:app:dependencyGuard`.
 - `release-contracts.yml` builds the optimized APK and Play bundle and checks their release contracts ([optimized release validation](../docs/TESTING.md#optimized-release-validation)).
 
 ## See also

@@ -4,10 +4,11 @@ name: Unit Tests
 # - `pull_request` — every PR push (new commits cancel the previous in-progress run)
 # - `push` to `master` — refreshes the GitHub Actions Gradle caches that PR runs read
 # - `workflow_dispatch` — manual full gate (always runs; ignores [skip unit] and docs-only changes)
-# The suite runs as parallel jobs: static checks, unit tests in four shards (app, core, and the feature
-# modules in two groups of similar test weight), merged coverage over the shards' results, and lint in
-# three shards (app, core, features). `testDebugUnitTest`,
-# the check the master ruleset requires, passes only when every one of them passed.
+# The suite runs as parallel jobs: static checks, the unit tests in groups of modules, lint for every
+# module, and merged coverage, which loads the groups' test results through the build cache instead of
+# testing or compiling again. `testDebugUnitTest`, the check the master ruleset requires, passes only when
+# every one of them passed.
+# Passing results on never decides a check: whatever fails to arrive is done again.
 # Put `[skip unit]` in the PR title to no-op (still reports green as `testDebugUnitTest`); a PR that
 # changes only documentation skips the Android jobs on its own. Use these only with no logic risk.
 # Bot pushes to master use boxlore-master-pusher (ruleset Integration bypass).
@@ -17,18 +18,29 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# One active run per PR / ref — a new commit cancels the previous in-progress run.
+# One active run per PR: a new commit cancels the previous in-progress run. Runs on master finish, because
+# they save the Gradle cache every PR starts from; while one runs, only the newest commit waits.
 concurrency:
   group: unit-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
-  # The feature modules with the heaviest tests; the others run in the features-b shard, so a new
-  # feature module lands there without a workflow change. Keep the two groups' run times similar.
-  FEATURES_A: '^:feature:(home|player|library|widgets|history|briefing)$'
+  # Every job reads one shared Gradle cache, which the save-cache job writes on master. A cache per job
+  # overflowed the repository's 10 GB, and GitHub then deleted the entries pull requests needed.
+  GRADLE_BUILD_ACTION_CACHE_KEY_JOB: unit-suite
+  GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
+  # Test groups of similar run time, one per line. The `rest` group tests every module not listed here, so a
+  # new module is tested without a workflow change.
+  TEST_GROUPS: |
+    app :app
+    playback :core:catalog :core:downloads :core:playback
+    home :feature:briefing :feature:home :feature:widgets
+    info :feature:info :feature:library
+    player :feature:player :feature:settings
+    explore :feature:explore :feature:history :feature:onboarding
 
 jobs:
   changes:
@@ -40,7 +52,13 @@ jobs:
       pull-requests: read
     outputs:
       skip: ${{ steps.check.outputs.skip }}
+      groups: ${{ steps.groups.outputs.groups }}
     steps:
+      - name: List the test groups
+        id: groups
+        run: |
+          set -euo pipefail
+          { printf '%s' "$TEST_GROUPS" | cut -d' ' -f1; echo rest; } | jq -Rnc '[inputs]' | sed 's/^/groups=/' >> "$GITHUB_OUTPUT"
       - name: Skip for [skip unit] or a docs-only PR
         id: check
         env:
@@ -57,9 +75,10 @@ jobs:
               skip=true
               echo "Skipped via [skip unit] in the PR title."
             else
-              files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename')"
-              # Documentation: Markdown outside source sets, docs/, screenshots/ and the license.
-              code="$(printf '%s\n' "$files" | awk 'NF && !((/\.md$/ && !/\/src\//) || /^docs\// || /^screenshots\// || /^LICENSE$/)')"
+              files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')"
+              # Documentation: Markdown outside source sets, docs/, screenshots/ and the license, except the
+              # files tests check: module READMEs, the analytics glossary and the hard-coded text baseline.
+              code="$(printf '%s\n' "$files" | awk 'NF && (/^(app|wear|tv|(core|feature)\/[^\/]+)\/README\.md$/ || /^docs\/(analytics\/|ANALYTICS_EVENT_GLOSSARY\.md$|i18n\/hardcoded-text-baseline\.txt$)/ || !((/\.md$/ && !/\/src\//) || /^docs\// || /^screenshots\// || /^LICENSE$/))')"
               if [ -n "$files" ] && [ -z "$code" ]; then
                 skip=true
                 echo "Only documentation changed; the Android jobs are skipped:"
@@ -89,21 +108,24 @@ jobs:
           bash scripts/ci/check-feature-no-boxlore-database.sh
           bash scripts/ci/check-feature-no-posthog.sh
 
-      - name: Every module belongs to a test shard
-        run: |
-          set -euo pipefail
-          other="$(grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/' | grep -vE '^(:app|:wear|:tv|:core:.+|:feature:.+)$' || true)"
-          if [ -n "$other" ]; then
-            echo "::error::Add these modules to a shard in .github/workflows/unit-tests.yml: ${other}"
-            exit 1
-          fi
-
       - uses: ./.github/actions/android-setup
-      - name: Detekt and dependency guards
-        run: ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard --continue
+        with:
+          save-cache: "false"
+      - uses: ./.github/actions/build-cache-share
+        with:
+          mode: start
+      # The update test build has its own sources (the ADB preview receiver); compile them too.
+      - name: Detekt, dependency guards and the update test build
+        run: ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard :app:compileUpdateTestKotlin --continue
+      - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+        with:
+          mode: save
+          name: static
 
   tests:
-    name: Unit tests (${{ matrix.shard }})
+    name: Unit tests (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -111,125 +133,151 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [app, core, features-a, features-b]
+        group: ${{ fromJSON(needs.changes.outputs.groups) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: ./.github/actions/android-setup
+        with:
+          save-cache: "false"
 
-      # Robolectric downloads an Android runtime jar per test SDK into ~/.m2 when tests start, and a
-      # failed download fails every test that needs it. Keep the jars per shard; the key changes with
-      # the Robolectric version and the set of SDKs tests pin. Only master saves, like the Gradle cache.
-      - name: Robolectric cache key
-        id: robolectric-key
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          version="$(sed -nE 's/^robolectric = "([^"]+)"/\1/p' gradle/libs.versions.toml)"
-          sdks="$(grep -rhoE 'sdk *= *\[[0-9, ]+\]' --include='*.kt' . | tr -d ' ' | sort -u | sha256sum | cut -c1-12)"
-          echo "key=robolectric-${SHARD}-${version}-${sdks}" >> "$GITHUB_OUTPUT"
-      - name: Restore Robolectric runtime jars
-        id: robolectric-cache
+      # Robolectric downloads an Android runtime per test SDK into ~/.m2 when tests start. Take the newest
+      # saved set; a runtime it lacks comes from the mirror set in build.gradle.kts.
+      - name: Robolectric version
+        id: robolectric
+        run: sed -nE 's/^robolectric = "([^"]+)"/version=\1/p' gradle/libs.versions.toml >> "$GITHUB_OUTPUT"
+      - name: Restore Robolectric runtimes
+        id: runtimes
         uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric-key.outputs.key }}
+          key: robolectric-runtimes-${{ steps.robolectric.outputs.version }}-newest
+          restore-keys: robolectric-runtimes-${{ steps.robolectric.outputs.version }}-
 
+      - uses: ./.github/actions/build-cache-share
+        with:
+          mode: start
       - name: Unit tests
         env:
-          SHARD: ${{ matrix.shard }}
+          GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
-          modules() { grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/'; }
-          case "$SHARD" in
-            app) selected="$(modules | grep -E '^:(app|wear|tv)$')" ;;
-            core) selected="$(modules | grep -E '^:core:')" ;;
-            features-a) selected="$(modules | grep -E "$FEATURES_A")" ;;
-            features-b) selected="$(modules | grep -E '^:feature:' | grep -vE "$FEATURES_A")" ;;
-          esac
-          tasks="$(printf '%s\n' "$selected" | sed 's/$/:testDebugUnitTest/' | tr '\n' ' ')"
+          if [ "$GROUP" = rest ]; then
+            listed="$(printf '%s' "$TEST_GROUPS" | cut -d' ' -f2- | tr ' ' '\n')"
+            modules="$(grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/' | grep -vxF "$listed")"
+          else
+            modules="$(printf '%s' "$TEST_GROUPS" | grep "^$GROUP " | cut -d' ' -f2-)"
+          fi
+          tasks="$(printf '%s\n' $modules | sed 's/$/:testDebugUnitTest/' | tr '\n' ' ')"
           echo "Running: $tasks"
           ./gradlew $tasks --continue
 
-      - name: Save Robolectric runtime jars
-        if: success() && github.ref == 'refs/heads/master' && steps.robolectric-cache.outputs.cache-hit != 'true'
+      - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
+        if: success() || github.ref == 'refs/heads/master'
+        with:
+          mode: save
+          name: tests-${{ matrix.group }}
+
+      # One group saves the set, or each would save its own part of it: `player`, whose tests use every
+      # Android version. The key names the runtimes in the set, so it is saved again only when that changes.
+      - name: Name this set of Robolectric runtimes
+        id: runtimes-now
+        if: matrix.group == 'player' && github.ref == 'refs/heads/master' && !cancelled()
+        env:
+          VERSION: ${{ steps.robolectric.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.m2/repository/org/robolectric
+          jars="$(find ~/.m2/repository/org/robolectric -name '*.jar' -printf '%f\n' | LC_ALL=C sort)"
+          [ -z "$jars" ] || echo "key=robolectric-runtimes-$VERSION-$(sha256sum <<< "$jars" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      - name: Save Robolectric runtimes
+        if: >-
+          !cancelled() && steps.runtimes-now.outputs.key != ''
+          && steps.runtimes-now.outputs.key != steps.runtimes.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:
           path: ~/.m2/repository/org/robolectric
-          key: ${{ steps.robolectric-key.outputs.key }}
-
-      # Each test task writes its coverage (Kover's binary report); the coverage job merges every shard's.
-      - name: Pack coverage data
-        run: find . -path '*/build/kover/bin-reports/*.ic' -print0 | tar --null -czf "kover-${{ matrix.shard }}.tgz" --files-from=-
-      - name: Upload coverage data
-        uses: actions/upload-artifact@v4
-        with:
-          name: kover-${{ matrix.shard }}
-          path: kover-${{ matrix.shard }}.tgz
-          retention-days: 1
+          key: ${{ steps.runtimes-now.outputs.key }}
 
   coverage:
     name: Coverage
     needs: [changes, tests]
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: ./.github/actions/android-setup
-
-      - name: Download the shards' coverage data
-        uses: actions/download-artifact@v4
         with:
-          pattern: kover-*
-          path: ${{ runner.temp }}/kover
-          merge-multiple: true
-      - name: Unpack coverage data
-        run: for pack in "$RUNNER_TEMP"/kover/*.tgz; do tar -xzf "$pack"; done
+          save-cache: "false"
+      - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
+        with:
+          mode: load
+          name: tests-*
 
-      # The tests already ran in the shards: verify the merged floor from their coverage data.
+      # Asks for every module's tests, so none can be missed: the groups' results load from the build cache,
+      # and a module no group ran is tested here.
       - name: Merged coverage floor
-        run: ./gradlew :koverVerifyMerged -x testDebugUnitTest
+        run: ./gradlew testDebugUnitTest :koverVerifyMerged
 
+  # One job for every module: linting a module needs the analysis of all the modules it uses, and that data
+  # differs from one machine to the next, so other jobs' results could not be reused.
   lint-debug:
-    name: Lint Debug (${{ matrix.shard }})
+    name: Lint Debug
     needs: changes
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [app, core, features]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: ./.github/actions/android-setup
-
+        with:
+          save-cache: "false"
+      - uses: ./.github/actions/build-cache-share
+        with:
+          mode: start
       - name: Lint debug
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          modules() { grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/'; }
-          case "$SHARD" in
-            app) prefix='^:(app|wear|tv)$' ;;
-            core) prefix='^:core:' ;;
-            features) prefix='^:feature:' ;;
-          esac
-          tasks="$(modules | grep -E "$prefix" | sed 's/$/:lintDebug/' | tr '\n' ' ')"
-          # The update test build has its own sources (the ADB preview receiver); compile them too.
-          if [ "$SHARD" = app ]; then tasks="$tasks :app:compileUpdateTestKotlin"; fi
-          echo "Running: $tasks"
-          ./gradlew $tasks --continue
+        run: ./gradlew lintDebug --continue
+      - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+        with:
+          mode: save
+          name: lint
+
+  # Runs the whole gate from the other jobs' results, because the saved cache keeps only what this job used.
+  # It isn't part of the required check, and it also runs after a failure, to save what passed.
+  save-cache:
+    name: Save the Gradle cache
+    needs: [changes, static, tests, coverage, lint-debug]
+    if: github.ref == 'refs/heads/master' && !cancelled() && needs.changes.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-setup
+      - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
+        with:
+          mode: load
+          name: "*"
+      - name: Load every result
+        run: >-
+          ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard
+          :app:compileUpdateTestKotlin testDebugUnitTest :koverVerifyMerged lintDebug --continue
 
   testDebugUnitTest:
     name: testDebugUnitTest

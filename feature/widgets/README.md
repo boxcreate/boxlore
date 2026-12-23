@@ -119,7 +119,7 @@ Hermetic JVM tests live in `feature/widgets/src/test`, using Robolectric and fak
 
 ## CI relevance
 
-- `unit-tests.yml` runs widget JVM tests in the features shard; the root `build.gradle.kts` includes the module in merged Kover coverage.
+- `unit-tests.yml` runs widget JVM tests; the root `build.gradle.kts` includes the module in merged Kover coverage.
 
 ## See also
 

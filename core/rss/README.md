@@ -150,7 +150,7 @@ Tests live in `core/rss/src/test`. Room tests use Robolectric with an in-memory 
 
 ## CI relevance
 
-- `unit-tests.yml` runs these tests in the core shard.
+- `unit-tests.yml` runs these tests.
 - The module is in the merged Kover coverage gate (`:koverVerifyMerged`).
 - `:core:testing` architecture guards check this README and the dependency rules.
 

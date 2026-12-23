@@ -128,7 +128,7 @@ Hermetic JVM tests live in `feature/library/src/test`, using fakes from [`:core:
 
 ## CI relevance
 
-- `unit-tests.yml` runs Library JVM tests in the features shard and includes the module in merged coverage verification.
+- `unit-tests.yml` runs Library JVM tests and includes the module in merged coverage verification.
 
 ## See also
 

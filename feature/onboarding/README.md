@@ -118,7 +118,7 @@ Hermetic JVM tests live in `feature/onboarding/src/test`, using fakes from [`:co
 
 ## CI relevance
 
-- `unit-tests.yml` runs these tests in the `features-b` shard and includes the module in merged coverage; `EchoPhoneGoldenTest` stays local.
+- `unit-tests.yml` runs these tests and includes the module in merged coverage; `EchoPhoneGoldenTest` stays local.
 - `:core:testing` architecture guards check this README, page-view coverage and the dependency rules.
 
 ## See also

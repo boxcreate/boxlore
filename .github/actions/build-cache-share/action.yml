@@ -1,0 +1,69 @@
+name: Share Gradle build results between jobs
+description: >
+  Passes the build cache entries a job created (compiled classes, test results, coverage data, lint
+  analysis) to a later job of the same run, so that job loads them instead of doing the work again.
+  An entry that doesn't arrive only costs time: Gradle rebuilds whatever it can't load.
+
+inputs:
+  mode:
+    description: >
+      "start" before the job's Gradle build, "save" after it to upload the new entries, or "load" in
+      the later job, before its build.
+    required: true
+  name:
+    description: >
+      For "save", a name for this job's entries, unique within the run. For "load", the names to load; `*`
+      matches any.
+    default: "*"
+
+runs:
+  using: composite
+  steps:
+    - name: Note the entries already there
+      if: inputs.mode == 'start'
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/caches/build-cache-1
+        ls ~/.gradle/caches/build-cache-1 | LC_ALL=C sort > "$RUNNER_TEMP/build-cache-before"
+
+    # Entries are named by a hash of the task's inputs and are already compressed.
+    - name: Pack the new entries
+      if: inputs.mode == 'save'
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: |
+        set -euo pipefail
+        cd ~/.gradle/caches/build-cache-1
+        ls | LC_ALL=C sort | LC_ALL=C comm -13 "$RUNNER_TEMP/build-cache-before" - \
+          | grep -E '^[0-9a-f]{32,}$' > "$RUNNER_TEMP/build-cache-new" || true
+        tar -cf "$RUNNER_TEMP/build-cache-$NAME.tar" -T "$RUNNER_TEMP/build-cache-new"
+        echo "$(wc -l < "$RUNNER_TEMP/build-cache-new") new entries, $(du -h "$RUNNER_TEMP/build-cache-$NAME.tar" | cut -f1)"
+    - name: Upload the new entries
+      if: inputs.mode == 'save'
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-cache-${{ inputs.name }}
+        path: ${{ runner.temp }}/build-cache-${{ inputs.name }}.tar
+        compression-level: 0
+        retention-days: 1
+        overwrite: true
+
+    - name: Download the other jobs' entries
+      if: inputs.mode == 'load'
+      uses: actions/download-artifact@v4
+      with:
+        pattern: build-cache-${{ inputs.name }}
+        path: ${{ runner.temp }}/build-cache
+        merge-multiple: true
+    - name: Unpack the other jobs' entries
+      if: inputs.mode == 'load'
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        mkdir -p ~/.gradle/caches/build-cache-1
+        for pack in "$RUNNER_TEMP"/build-cache/*.tar; do
+          tar -xf "$pack" -C ~/.gradle/caches/build-cache-1
+        done
+        echo "$(ls ~/.gradle/caches/build-cache-1 | wc -l) entries ready"
