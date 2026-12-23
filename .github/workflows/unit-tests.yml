@@ -35,12 +35,13 @@ env:
   # Groups of similar run time, one per line. The `rest` group runs every module not listed here, so a new
   # module is checked without a workflow change.
   MODULE_GROUPS: |
-    app :app :wear :tv
+    app :app
     playback :core:catalog :core:downloads :core:playback
-    home :feature:briefing :feature:home :feature:settings :feature:widgets
-    info :feature:history :feature:info
-    player :feature:library :feature:player
-    explore :feature:explore :feature:onboarding
+    home :feature:home :feature:widgets
+    info :feature:info :feature:library
+    player :feature:player :feature:settings
+    explore :feature:briefing :feature:explore
+    onboarding :feature:history :feature:onboarding
 
 jobs:
   changes:
@@ -171,7 +172,10 @@ jobs:
           tasks=()
           for module in $wanted; do tasks+=("$module:testDebugUnitTest"); done
           for module in $wanted; do
-            tasks+=("$module:lintAnalyzeDebug" "$module:lintAnalyzeDebugUnitTest" "$module:lintAnalyzeDebugAndroidTest")
+            tasks+=("$module:lintAnalyzeDebugUnitTest" "$module:lintAnalyzeDebugAndroidTest")
+            # Analysing a module's main sources first analyses every module it uses. For :app that is all of
+            # them, so it waits for the last job, which loads the others' analyses.
+            if [ "$module" != :app ]; then tasks+=("$module:lintAnalyzeDebug"); fi
           done
           echo "Running: ${tasks[*]}"
           ./gradlew "${tasks[@]}" --continue
@@ -182,11 +186,11 @@ jobs:
           mode: save
           name: ${{ matrix.group }}
 
-      # One group saves the set, or each would save its own part of it: `home`, whose tests use every
+      # One group saves the set, or each would save its own part of it: `player`, whose tests use every
       # Android version. The key names the runtimes in the set, so it is saved again only when that changes.
       - name: Name this set of Robolectric runtimes
         id: runtimes-now
-        if: matrix.group == 'home' && github.ref == 'refs/heads/master' && !cancelled()
+        if: matrix.group == 'player' && github.ref == 'refs/heads/master' && !cancelled()
         env:
           VERSION: ${{ steps.robolectric.outputs.version }}
         run: |
