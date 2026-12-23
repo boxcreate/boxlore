@@ -1,6 +1,6 @@
 <resources>
     <string name="lore_queue_conflict_title">Lore-Warteschlange starten?</string>
-    <string name="lore_queue_conflict_message">Du hast schon Folgen in deiner Warteschlange. Wenn du eine Lore-Warteschlange startest, stoppt die Wiedergabe und deine aktuelle Warteschlange wird durch diese Folge ersetzt. Wische auf anderen Lore-Karten nach rechts, um mehr hinzuzufügen.\n\nWenn du Folgen lieber zu deiner bestehenden Warteschlange hinzufügen willst, wähle „Aktuelle Warteschlange behalten“. Tippe dann auf eine Karte, um ihre Details zu öffnen, und wähle „Zur Warteschlange hinzufügen“.</string>
+    <string name="lore_queue_conflict_message">Du hast schon Folgen in deiner Warteschlange. Wenn du eine Lore-Warteschlange startest, stoppt die Wiedergabe und deine aktuelle Warteschlange wird durch diese Folge ersetzt. Nutze bei anderen Lore-Fragen die Warteschlangen-Taste, um mehr hinzuzufügen.\n\nWenn du Folgen lieber zu deiner bestehenden Warteschlange hinzufügen willst, wähle „Aktuelle Warteschlange behalten“. Tippe dann auf eine Frage, öffne ihre Folge und wähle „Zur Warteschlange hinzufügen“.</string>
     <string name="lore_queue_conflict_replace">Lore-Warteschlange starten</string>
     <string name="lore_queue_conflict_keep">Aktuelle Warteschlange behalten</string>
 

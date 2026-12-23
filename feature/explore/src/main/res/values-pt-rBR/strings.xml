@@ -34,7 +34,8 @@
     <string name="explore_question_search_loading">Procurando podcasts e episódios</string>
     <string name="explore_topic_empty">Nenhum podcast para mostrar agora</string>
     <string name="explore_video">Videocast</string>
-    <string name="lore_action_skip">Pular</string>
+    <string name="lore_next_question">Próxima pergunta</string>
+    <string name="lore_previous_question">Pergunta anterior</string>
     <string name="lore_action_details">Detalhes</string>
     <string name="lore_action_add_to_queue">Adicionar à fila</string>
     <string name="lore_play_episode">Tocar episódio</string>
@@ -95,17 +96,14 @@
     <string name="explore_concept_example_conspiracies">Por que as pessoas acreditam em teorias da conspiração?</string>
     <string name="explore_concept_example_money">Como o dinheiro funciona de verdade?</string>
     <string name="lore_history">Histórico do Lore</string>
-    <string name="lore_caught_up_title">Você está em dia</string>
-    <string name="lore_caught_up_body">Novas curiosidades chegam todo dia. Recupere uma favorita do seu histórico do Lore quando bater a inspiração.</string>
+    <string name="lore_caught_up">Você está em dia. Novas curiosidades chegam todo dia.</string>
     <string name="lore_check_new_cards">Buscar novos cards</string>
     <string name="lore_open_history">Abrir histórico do Lore</string>
-    <string name="lore_error_title">O Lore perdeu o fio da meada</string>
-    <string name="lore_error_load_failed">Falha ao carregar a seleção de curiosidades</string>
-    <string name="lore_error_refresh_failed">Falha ao atualizar a seleção de curiosidades</string>
-    <string name="lore_error_unknown">Ocorreu um erro desconhecido</string>
+    <string name="lore_error_title">Lore perdeu o fio da meada</string>
     <!-- Artist shown for a Lore episode whose show name is missing. -->
     <string name="lore_unknown_artist">Desconhecido</string>
-    <string name="lore_deck_empty">Acabaram as curiosidades de hoje!</string>
+    <string name="lore_time_left">Tempo restante: %1$s</string>
+    <string name="lore_loading">Carregando perguntas</string>
     <string name="lore_history_title">Seu histórico do Lore</string>
     <string name="lore_history_subtitle">Perguntas que você pulou ou pôs na fila, prontas para redescobrir.</string>
     <string name="lore_history_empty_title">Nada do Lore para rever ainda</string>

@@ -578,7 +578,7 @@ re-ranks inside tie windows with `DISCOVERY`.
 
 ### F — Lore card swipe
 
-Exposure on show → dismiss/play resolves → genre/show facets move → later Home rails and Explore feel the shift.
+Exposure on show → moving on or playing resolves → genre/show facets move → later Home rails and Explore feel the shift.
 
 ### G — Backup & restore
 

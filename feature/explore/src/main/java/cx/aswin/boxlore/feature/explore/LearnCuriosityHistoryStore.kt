@@ -51,15 +51,18 @@ class LearnCuriosityHistoryStore(application: Application) {
 
     fun getDismissedIds(): Set<String> = boxcastPrefs.getDismissedCuriosityIds()
 
+    /** Remembers [card] as seen. Moving past a card that was queued keeps it as queued. */
     fun recordDismissal(card: LearnCuriosityCard, action: LearnHistoryAction) {
         val episodeId = card.episodeId
+        val earlier = getEntries()
+        if (action == LearnHistoryAction.DISMISS && earlier.any { it.episodeId == episodeId && it.action == LearnHistoryAction.QUEUE }) return
         val entry = card.toHistoryEntry(action)
 
         val dismissed = getDismissedIds().toMutableSet()
         dismissed.add(episodeId)
         boxcastPrefs.setDismissedCuriosityIds(dismissed)
 
-        val updated = listOf(entry) + getEntries().filterNot { it.episodeId == episodeId }
+        val updated = listOf(entry) + earlier.filterNot { it.episodeId == episodeId }
         saveEntries(updated.take(MAX_ENTRIES))
     }
 
@@ -79,6 +82,9 @@ class LearnCuriosityHistoryStore(application: Application) {
         }
         return entry
     }
+
+    /** Whether [episodeId] was added to the queue from Lore. */
+    fun isQueued(episodeId: String): Boolean = getEntries().any { it.episodeId == episodeId && it.action == LearnHistoryAction.QUEUE }
 
     fun clearAll() {
         boxcastPrefs.clearLearnCuriosity()

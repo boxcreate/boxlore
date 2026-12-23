@@ -33,7 +33,8 @@
     <string name="explore_question_search_loading">Buscando podcasts y episodios</string>
     <string name="explore_topic_empty">No hay podcasts para mostrar ahora</string>
     <string name="explore_video">Videopodcast</string>
-    <string name="lore_action_skip">Omitir</string>
+    <string name="lore_next_question">Siguiente pregunta</string>
+    <string name="lore_previous_question">Pregunta anterior</string>
     <string name="lore_action_details">Detalles</string>
     <string name="lore_action_add_to_queue">Añadir a la cola</string>
     <string name="lore_play_episode">Reproducir episodio</string>
@@ -94,17 +95,14 @@
     <string name="explore_concept_example_conspiracies">¿Por qué la gente cree en conspiraciones?</string>
     <string name="explore_concept_example_money">¿Cómo funciona realmente el dinero?</string>
     <string name="lore_history">Historial de Lore</string>
-    <string name="lore_caught_up_title">Estás al día</string>
-    <string name="lore_caught_up_body">Cada día llegan nuevas curiosidades. Recupera una favorita de tu historial de Lore cuando te llegue la inspiración.</string>
+    <string name="lore_caught_up">Estás al día. Cada día llegan nuevas curiosidades.</string>
     <string name="lore_check_new_cards">Buscar tarjetas nuevas</string>
     <string name="lore_open_history">Abrir historial de Lore</string>
     <string name="lore_error_title">Lore perdió el hilo</string>
-    <string name="lore_error_load_failed">No se pudieron cargar las curiosidades</string>
-    <string name="lore_error_refresh_failed">No se pudieron actualizar las curiosidades</string>
-    <string name="lore_error_unknown">Se produjo un error desconocido</string>
     <!-- Artist shown for a Lore episode whose show name is missing. -->
     <string name="lore_unknown_artist">Desconocido</string>
-    <string name="lore_deck_empty">¡No hay más curiosidades por hoy!</string>
+    <string name="lore_time_left">Tiempo restante: %1$s</string>
+    <string name="lore_loading">Cargando preguntas</string>
     <string name="lore_history_title">Tu historial de Lore</string>
     <string name="lore_history_subtitle">Preguntas que omitiste o pusiste en cola, listas para redescubrir.</string>
     <string name="lore_history_empty_title">Aún no hay Lore para revisitar</string>

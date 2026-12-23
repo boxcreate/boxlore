@@ -1,0 +1,373 @@
+package cx.aswin.boxlore.feature.explore
+
+import android.app.Application
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
+import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.core.model.text.UiText
+import cx.aswin.boxlore.core.playback.PlayerState
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.COVER_443
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.COVER_475
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.DESKTOP
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.FOLD_FLAT
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.FOLD_TABLETOP
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.GATE_599x479
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.GATE_600x480
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.PHONE
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.PHONE_LAND
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.PHONE_SMALL
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.SPLIT_HALF
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.TABLET
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.TABLET_PORTRAIT
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows.UPRIGHT_BOOK
+import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
+import cx.aswin.boxlore.core.testing.PhoneGoldenRule
+import cx.aswin.boxlore.feature.explore.lore.LORE_ARROW_DOWN_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_ARROW_UP_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_LOADING_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_NEXT_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_OPENED_TAG
+import cx.aswin.boxlore.feature.explore.lore.LORE_QUESTION_TAG
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Lore page as listeners use it: turning, opening, playing and queueing questions in every window. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LoreScreenTest {
+    @get:Rule val fixture = PhoneGoldenRule(PhoneGoldenConfiguration(1_600, 1_280, false))
+
+    private val host = LoreDeckHost(fixture)
+
+    @Test
+    fun `swiping up moves on, swiping down goes back, and the arrows show which ways there are`() {
+        host.render()
+        for (window in listOf(PHONE, PHONE_LAND, TABLET)) {
+            host.show(LearnUiState.Success(LoreDeckHost.cards()))
+            host.moveTo(window)
+            assertTrue("$window: up from the first question", host.exists(LORE_ARROW_UP_TAG))
+            assertFalse("$window: nothing before the first question", host.exists(LORE_ARROW_DOWN_TAG))
+
+            drag(up = 160f)
+            host.assertQuestion(1)
+            assertTrue("$window: both ways", host.exists(LORE_ARROW_UP_TAG) && host.exists(LORE_ARROW_DOWN_TAG))
+
+            drag(up = -160f)
+            host.assertQuestion(0)
+        }
+        assertEquals(3, host.calls("nextCuriosity"))
+        assertEquals(3, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `a short drag puts the question back, and pulling down on the first one checks for new ones`() {
+        host.render()
+        val refreshes = host.calls("refresh")
+        drag(up = 50f)
+        host.assertQuestion(0)
+        assertEquals(0, host.calls("nextCuriosity"))
+
+        drag(up = -400f)
+        assertEquals(0, host.calls("previousCuriosity"))
+        assertEquals(refreshes + 1, host.calls("refresh"))
+    }
+
+    @Test
+    fun `the next button and screen reader actions turn the page once each`() {
+        host.render()
+        host.node(LORE_NEXT_TAG).performClick()
+        // Pressed again while the page is still turning: that finishes the turn, it doesn't start another.
+        fixture.compose.mainClock.advanceTimeBy(120)
+        fixture.compose.onAllNodes(hasTestTag(LORE_NEXT_TAG))[0].performClick()
+        host.settle()
+        host.assertQuestion(1)
+        assertEquals(1, host.calls("nextCuriosity"))
+
+        val actions = host.question().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf(host.string(R.string.lore_next_question), host.string(R.string.lore_previous_question)), actions.map { it.label })
+        fixture.compose.runOnUiThread { actions.last().action() }
+        host.settle()
+        host.assertQuestion(0)
+        assertEquals(1, host.question().fetchSemanticsNode().config[SemanticsActions.CustomActions].size)
+    }
+
+    @Test
+    fun `tapping a question opens it in place, or its episode where the details already show`() {
+        host.render()
+        host.question().performClick()
+        host.settle()
+        host.node(LORE_OPENED_TAG).assertExists()
+        assertTrue(host.openedEpisodes.isEmpty())
+
+        // It stays open through a rotation, where everything it shows is already beside the shape.
+        host.moveTo(PHONE_LAND)
+        assertFalse(host.exists(LORE_OPENED_TAG))
+        host.moveTo(PHONE)
+        assertTrue(host.exists(LORE_OPENED_TAG))
+
+        fixture.compose.runOnUiThread { fixture.compose.activity.onBackPressedDispatcher.onBackPressed() }
+        host.settle()
+        assertFalse(host.exists(LORE_OPENED_TAG))
+        host.assertQuestion(0)
+
+        host.moveTo(TABLET)
+        host.question().performClick()
+        host.settle()
+        assertEquals(listOf("episode-0"), host.openedEpisodes)
+    }
+
+    @Test
+    fun `swiping an opened question down closes it, and goes back where its details already show`() {
+        host.render()
+        host.question().performClick()
+        host.settle()
+        drag(up = -160f, tag = LORE_OPENED_TAG)
+        assertFalse(host.exists(LORE_OPENED_TAG))
+        host.assertQuestion(0)
+
+        // The page still turns after that.
+        host.node(LORE_NEXT_TAG).performClick()
+        host.settle()
+        host.assertQuestion(1)
+
+        host.question().performClick()
+        host.settle()
+        host.moveTo(PHONE_LAND)
+        drag(up = -160f)
+        host.assertQuestion(0)
+        assertEquals(1, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `a new deck that arrives while a page turns keeps its first question`() {
+        host.render()
+        drag(up = 160f, settles = false)
+        fixture.compose.mainClock.advanceTimeBy(48)
+        host.show(LearnUiState.Success(LoreDeckHost.cards().drop(2)))
+        host.assertQuestion(2)
+        assertEquals(0, host.calls("nextCuriosity"))
+
+        drag(up = 160f)
+        host.assertQuestion(3)
+    }
+
+    @Test
+    fun `queueing stays on the question and counts once the player holds it, and the episode playing here can be paused`() {
+        host.render()
+        host.described(R.string.lore_action_add_to_queue).performClick()
+        host.settle()
+        assertEquals(listOf("episode-0"), host.queuedEpisodes)
+        assertEquals(1, host.calls("askToQueue"))
+        assertEquals("the app may still be asking about the queue already there", emptySet<String>(), host.heldByPlayer())
+        host.queue("episode-0")
+        assertEquals(setOf("episode-0"), host.heldByPlayer())
+        host.described(R.string.lore_history_queued).assertIsNotEnabled()
+        host.assertQuestion(0)
+
+        host.play("episode-0", positionMs = 60_000, durationMs = 3_600_000)
+        host.described(R.string.lore_pause_episode).assertExists()
+        host.described(R.string.lore_action_add_to_queue).assertIsNotEnabled()
+        host.play("another")
+        host.described(R.string.lore_action_add_to_queue).assertIsEnabled()
+        host.described(R.string.lore_play_episode).assertExists()
+    }
+
+    @Test
+    fun `the question and its buttons stay whole and in reach through every window and text size`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { if (it == 1) LONG_QUESTION else LoreDeckHost.questionAt(it) }))
+        host.render(miniPlayer = true)
+        host.node(LORE_NEXT_TAG).performClick()
+        host.settle()
+        for (scale in listOf(1f, 1.3f, 2f, 1f)) {
+            host.fontScale.floatValue = scale
+            for ((window, pane) in Windows + Windows.reversed()) {
+                host.moveTo(window, pane)
+                val label = "$window pane=$pane text=$scale"
+                host.question().assertTextContains(LONG_QUESTION)
+                val root = host.rootBounds()
+                for (id in listOf(R.string.lore_play_episode, R.string.lore_action_add_to_queue, R.string.lore_next_question, R.string.lore_history)) {
+                    val button = host.bounds(host.described(id).assertHasClickAction())
+                    assertTrue("$label: ${host.string(id)} $button inside $root", button.inside(root))
+                    assertTrue("$label: ${host.string(id)} is 48dp", button.width >= 47.5.dp && button.height >= 47.5.dp)
+                }
+                val question = host.bounds(host.question())
+                assertTrue("$label: the question has room ($question)", question.inside(root) && question.height > 60.dp)
+                val play = host.bounds(host.described(R.string.lore_play_episode))
+                assertTrue("$label: the question clears Play ($question, $play)", question.bottom <= play.top + 0.5.dp || question.right <= play.left + 0.5.dp)
+            }
+        }
+        assertEquals("no window change turned the page", 1, host.calls("nextCuriosity"))
+        assertEquals(0, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `reading positions survive windows that have no use for them`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { LONG_QUESTION }, explanation = "A long hint of the answer. ".repeat(80)))
+        host.render()
+
+        // A question set on the page, by way of a window where it fits in its shape.
+        host.fontScale.floatValue = 2f
+        host.moveTo(SPLIT_HALF)
+        val question = scrollDown()
+        host.fontScale.floatValue = 1f
+        host.moveTo(PHONE)
+        host.fontScale.floatValue = 2f
+        host.moveTo(SPLIT_HALF)
+        assertEquals(question, scrolling().position, 0.5f)
+
+        // The details beside the shape, by way of windows with no room or too little for them.
+        host.fontScale.floatValue = 1f
+        host.moveTo(TABLET)
+        val beside = scrollDown()
+        for (window in listOf(PHONE, PHONE_LAND)) {
+            host.moveTo(window)
+            host.moveTo(TABLET)
+            assertEquals("by way of $window", beside, scrolling().position, 0.5f)
+        }
+    }
+
+    @Test
+    fun `arrows leave when large text needs their room`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { LONG_QUESTION }))
+        host.render()
+        assertTrue(host.exists(LORE_ARROW_UP_TAG))
+        host.fontScale.floatValue = 2f
+        host.settle()
+        assertFalse(host.exists(LORE_ARROW_UP_TAG))
+        host.fontScale.floatValue = 1f
+        host.settle()
+        assertTrue(host.exists(LORE_ARROW_UP_TAG))
+    }
+
+    @Test
+    fun `caught up and failed pages keep their buttons in reach above the mini player`() {
+        host.playerState.value = PlayerState(currentEpisode = Episode(id = "playing", title = "Playing", description = "", audioUrl = ""))
+        host.state.value = LearnUiState.CaughtUp()
+        host.render(miniPlayer = true)
+        for (scale in listOf(1f, 2f)) {
+            host.fontScale.floatValue = scale
+            for ((window, pane) in Windows) {
+                host.moveTo(window, pane)
+                host.show(LearnUiState.CaughtUp())
+                host.question().assertTextContains(host.string(R.string.lore_caught_up))
+                val refreshes = host.calls("refresh")
+                val opened = host.historyOpened
+                tap(host.string(R.string.lore_check_new_cards))
+                tap(host.string(R.string.lore_open_history))
+                host.show(Failed)
+                tap(host.string(R.string.explore_try_again))
+                assertEquals("$window text=$scale", refreshes + 2, host.calls("refresh"))
+                assertEquals("$window text=$scale", opened + 1, host.historyOpened)
+            }
+        }
+    }
+
+    @Test
+    fun `the header stays in one place through every state, and loading is announced`() {
+        host.render()
+        for (window in listOf(PHONE, PHONE_LAND, TABLET, TABLET_PORTRAIT, DESKTOP)) {
+            host.moveTo(window)
+            val states = listOf(LearnUiState.Loading, LearnUiState.Success(LoreDeckHost.cards()), LearnUiState.CaughtUp(), Failed)
+            val headers = (states + states.reversed()).map { state ->
+                host.show(state)
+                if (state == LearnUiState.Loading) {
+                    host.node(LORE_LOADING_TAG).assertExists()
+                    fixture.compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)).assertExists()
+                }
+                host.bounds(host.node(LORE_DECK_HEADER_TAG))
+            }
+            headers.forEach { assertEquals("$window header", headers.first(), it) }
+        }
+    }
+
+    /** A steady drag of [up] dp over the shape, held still at the end so its speed doesn't count. */
+    private fun drag(up: Float, tag: String = LORE_QUESTION_TAG, settles: Boolean = true) {
+        host.node(tag).performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) {
+                advanceEventTime(16)
+                moveBy(Offset(0f, -up.dp.toPx() / DRAG_STEPS))
+            }
+            repeat(4) {
+                advanceEventTime(50)
+                move()
+            }
+            up()
+        }
+        if (settles) host.settle()
+    }
+
+    /** Scrolls the one thing on the page that can, and says how far it went. */
+    private fun scrollDown(): Float {
+        val node = scrolling()
+        fixture.compose.runOnUiThread { node.config[SemanticsActions.ScrollBy].action?.invoke(0f, 40f) }
+        host.settle()
+        return scrolling().position.also { assertTrue("scrolled to $it", it > 0f) }
+    }
+
+    private fun scrolling(): SemanticsNode =
+        fixture.compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
+            .single { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f }
+
+    private val SemanticsNode.position: Float get() = config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    private fun tap(text: String) {
+        val node = fixture.compose.onNodeWithText(text)
+        val button = host.bounds(node)
+        assertTrue("$text $button sits inside ${host.rootBounds()}", button.inside(host.rootBounds()))
+        node.performClick()
+        host.settle()
+    }
+
+    private fun DpRect.inside(root: DpRect) =
+        top >= root.top - 0.5.dp && bottom <= root.bottom + 0.5.dp && left >= root.left - 0.5.dp && right <= root.right + 0.5.dp
+
+    private val DpRect.width get() = right - left
+    private val DpRect.height get() = bottom - top
+
+    private companion object {
+        const val DRAG_STEPS = 12
+        const val LONG_QUESTION = "Why did a single faulty relay in a quiet substation leave fifty million people in the dark for days, and what did it teach engineers?"
+        val Failed = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
+
+        /** Phones, a split-screen half, folds with the lower half of a tabletop, both gates and tablets. */
+        val Windows = listOf(
+            PHONE to null,
+            PHONE_SMALL to null,
+            PHONE_LAND to null,
+            SPLIT_HALF to null,
+            COVER_443 to null,
+            COVER_475 to null,
+            UPRIGHT_BOOK to null,
+            FOLD_FLAT to null,
+            FOLD_TABLETOP to BoxloreLayoutBounds(80f, 336f, 932f, 650f),
+            GATE_599x479 to null,
+            GATE_600x480 to null,
+            TABLET to null,
+            TABLET_PORTRAIT to null,
+        )
+    }
+}

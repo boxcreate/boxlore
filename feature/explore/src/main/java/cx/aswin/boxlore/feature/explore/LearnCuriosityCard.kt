@@ -62,3 +62,15 @@ fun LearnCuriosityCard.toEpisode(): Episode = Episode(
     podcastId = podcastId,
     duration = duration,
 )
+
+internal fun loreArtworkSources(imageUrl: String?, feedImage: String?): List<String> =
+    listOfNotNull(imageUrl, feedImage).map(String::trim).filter(String::isNotEmpty).distinct()
+
+internal val LearnCuriosityCard.artworkSources: List<String>
+    get() = loreArtworkSources(imageUrl, feedImage)
+
+/** An episode's length in whole minutes, rounded up (never 0), or null when it isn't known. */
+internal fun loreDurationMinutes(durationSeconds: Int): Int? =
+    if (durationSeconds <= 0) null else (durationSeconds - 1) / SECONDS_PER_MINUTE + 1
+
+private const val SECONDS_PER_MINUTE = 60
