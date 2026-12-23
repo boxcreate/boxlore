@@ -96,6 +96,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>In Explore, search results no longer move down while you're reading them when more shows are found.</li>
 <li>When you open a link to a moment in an episode, it now starts there and keeps playing. Before, it could start somewhere else, keep jumping back, or move the episode you were already playing.</li>
 <li>Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.</li>
+<li>Opening boxlore is smoother. The app no longer flashes on the screen while the boxlore logo is still showing.</li>
 </ul>
 <!-- release-upcoming:end -->
 

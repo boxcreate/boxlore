@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing Stack's queue with a swipe no longer closes the player. ([#1390](https://github.com/boxcreate/boxlore/pull/1390)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Monthly story no longer counts skipped or hand-marked episodes as finished ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Listening time under a Timeline date is no longer cut off ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Leave the splash exit to Android so the app no longer shows for a frame between two splash frames on a cold launch. ([#1394](https://github.com/boxcreate/boxlore/pull/1394)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Stack player: opening a short queue no longer leaves blank space; the player takes the room the queue does not need. ([#1395](https://github.com/boxcreate/boxlore/pull/1395)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
