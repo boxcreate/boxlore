@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -132,12 +133,12 @@ class BriefingAdaptiveTest {
             val back = compose.onNodeWithTag("briefingBack").bounds()
             val logo = compose.onNodeWithContentDescription("The boxlore brief", useUnmergedTree = true).bounds()
             assertTrue("$size: Back starts at ${back.left - frame.left}", back.left - frame.left >= 32f)
-            assertTrue("$size: the logo sits beside Back", logo.left >= back.right)
+            assertTrue("$size: the logo starts at ${logo.left - frame.left}", logo.left - frame.left >= 32f)
             assertTrue("$size: the stories end ${frame.right - compose.onNodeWithTag(BRIEFING_STORY_LINE_TAG).bounds().right} from the end", frame.right - compose.onNodeWithTag(BRIEFING_STORY_LINE_TAG).bounds().right >= 48f)
         }
     }
 
-    @Test fun `Back sits at the start above the logo, Preferences at the end, both 48dp and calling once`() {
+    @Test fun `Back and the edition sit at the start above the logo, Preferences at the end, all 48dp and calling once`() {
         render()
         for (layout in LayoutDirection.entries) {
             direction.value = layout
@@ -148,7 +149,9 @@ class BriefingAdaptiveTest {
             assertEquals(48f, back.width, 0.5f)
             assertEquals(48f, preferences.width, 0.5f)
             assertTrue("$layout: Back stands clear of the logo", back.bottom <= logo.top)
-            assertEquals("$layout: Back is at the start", layout == LayoutDirection.Ltr, back.right < preferences.left)
+            val inReadingOrder = listOf(back, editionButton().bounds(), preferences).let { if (layout == LayoutDirection.Ltr) it else it.reversed() }
+            assertTrue("$layout: Back, the edition, Preferences", inReadingOrder.zipWithNext().all { (first, second) -> first.right < second.left })
+            assertEquals(48f, editionButton().bounds().height, 0.5f)
         }
         compose.onNodeWithTag("briefingBack").performClick()
         assertEquals(1, backs)
@@ -230,6 +233,19 @@ class BriefingAdaptiveTest {
         assertEquals("Listen reaches where Sources ended", row.right, compose.onNodeWithTag("briefingListen").bounds().right, 1f)
     }
 
+    @Test fun `the picture reaches a phone's edges, and is framed with its buttons inside on wider and short windows`() {
+        render()
+        compose.walkWindows(window, BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_SMALL, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { size ->
+            val page = compose.onNodeWithTag("briefing_reading_frame").bounds()
+            val cover = compose.onNodeWithTag("briefingPageCover").bounds()
+            val phone = size.widthDp < 600f
+            assertEquals("$size: from the page's edge", phone, cover.left == page.left && cover.top == page.top)
+            listOf(compose.onNodeWithTag("briefingBack"), editionButton(), compose.onNodeWithContentDescription("Brief preferences")).map { it.bounds() }.forEach { button ->
+                assertTrue("$size: $button stands on $cover", button.left > cover.left && button.right < cover.right && button.top > cover.top && button.bottom < cover.bottom)
+            }
+        }
+    }
+
     @Test fun `text scrolls under a band, never under bare buttons`() {
         render()
         compose.onNodeWithTag(BRIEFING_TOP_BAND_TAG).assertDoesNotExist()
@@ -237,6 +253,7 @@ class BriefingAdaptiveTest {
         val band = compose.onNodeWithTag(BRIEFING_TOP_BAND_TAG).bounds()
         assertTrue(compose.onNodeWithTag("briefingBack").bounds().bottom <= band.bottom)
         assertTrue(compose.onNodeWithContentDescription("Brief preferences").bounds().bottom <= band.bottom)
+        assertTrue("The edition can still be changed", editionButton().bounds().bottom <= band.bottom)
     }
 
     @Test fun `opening a story further down closes the open one and keeps its title clear of the buttons`() {
@@ -245,7 +262,7 @@ class BriefingAdaptiveTest {
         val second = compose.onNode(hasTestTag(BRIEFING_STORY_TAG) and hasText("Story title 2"))
         second.performScrollTo().performClick()
         compose.waitForIdle()
-        assertTrue("The title ends up at ${second.bounds().top}", second.bounds().top >= BRIEFING_TOP_BAND_HEIGHT.value)
+        assertTrue("The title ends up at ${second.bounds().top}", second.bounds().top >= compose.onNodeWithTag("briefingBack").bounds().bottom)
         second.assertIsDisplayed()
         assertEquals(1, compose.onAllNodes(hasTestTag(STORY_PLAY_BUTTON_TAG)).fetchSemanticsNodes().size)
         compose.onNodeWithTag(STORY_PLAY_BUTTON_TAG).assertContentDescriptionEquals("Play story: Story title 2")
@@ -266,7 +283,7 @@ class BriefingAdaptiveTest {
         assertEquals("2:00 of 8:00", compose.onNodeWithTag("briefingSeekbar").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
-    @Test fun `every edition's name fits beside the date on a small phone, also with large text`() {
+    @Test fun `every edition's name fits between the buttons on a small phone, also with large text`() {
         window.value = BoxloreTestWindows.PHONE_SMALL
         render()
         for (scale in listOf(1f, 1.5f)) {
@@ -281,6 +298,8 @@ class BriefingAdaptiveTest {
             }
         }
     }
+
+    private fun editionButton() = compose.onNode(hasContentDescription("Choose Brief edition") and hasClickAction())
 
     private fun scrollToEnd(node: SemanticsNodeInteraction) {
         node.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 5_000f) }

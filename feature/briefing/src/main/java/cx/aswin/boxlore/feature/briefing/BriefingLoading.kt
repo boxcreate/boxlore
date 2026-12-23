@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.R
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingRegionMenu
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingStoryBadgeSize
 import cx.aswin.boxlore.core.designsystem.briefing.briefingRegionLabel
 import cx.aswin.boxlore.core.designsystem.briefing.briefingTextStyle
@@ -62,19 +61,19 @@ import java.time.LocalDate
 
 /**
  * The edition loading in the page's own layout. The cover art is bundled, so the head for the chosen
- * edition shows at once with its edition menu; the headline, buttons, seek bar and stories shimmer in
+ * edition shows at once; the headline, buttons, seek bar and stories shimmer in
  * their final places, so the page settles in place instead of swapping a spinner for content.
  */
 @Composable
-internal fun BriefingLoadingContent(region: String, layout: BriefingPageLayout, onRegion: (String) -> Unit) {
+internal fun BriefingLoadingContent(region: String, layout: BriefingPageLayout) {
     val label = stringResource(R.string.briefing_loading_edition, stringResource(briefingRegionLabel(region)))
     val today = remember { LocalDate.now().toString() }
     val page = Modifier.fillMaxSize().testTag("briefingLoading").semantics { contentDescription = label }
     ShimmerScope(active = true) {
         val header: @Composable () -> Unit = {
             Column {
-                BriefingHeadBlock(region, today, layout, onRegion)
-                LoadingHeaderBlocks()
+                BriefingHeadBlock(region, today, layout)
+                LoadingHeaderBlocks(layout.textMargin)
             }
         }
         val split = layout.split
@@ -101,10 +100,10 @@ internal fun BriefingLoadingContent(region: String, layout: BriefingPageLayout, 
 
 /** The two-line headline, the buttons and the seek bar, as placeholders. */
 @Composable
-private fun LoadingHeaderBlocks() {
-    Column(Modifier.padding(start = 20.dp, top = 30.dp, end = 20.dp)) {
-        LoadingBlock(Modifier.fillMaxWidth(0.9f).height(26.dp), CircleShape)
-        LoadingBlock(Modifier.padding(top = 12.dp).fillMaxWidth(0.66f).height(26.dp), CircleShape)
+private fun LoadingHeaderBlocks(textMargin: Dp) {
+    Column(Modifier.padding(start = 20.dp, top = 28.dp, end = 20.dp)) {
+        LoadingBlock(Modifier.padding(start = textMargin - 20.dp).fillMaxWidth(0.9f).height(26.dp), CircleShape)
+        LoadingBlock(Modifier.padding(start = textMargin - 20.dp, top = 12.dp).fillMaxWidth(0.66f).height(26.dp), CircleShape)
         LoadingBlock(Modifier.padding(top = 26.dp).fillMaxWidth().height(60.dp), CircleShape)
         LoadingBlock(Modifier.padding(top = 25.dp, bottom = 19.dp).fillMaxWidth().height(10.dp), CircleShape)
     }
@@ -176,17 +175,17 @@ internal fun storiesPlaceholderText(loading: Boolean): Int =
     if (loading) BriefingR.string.briefing_screen_stories_loading else BriefingR.string.briefing_screen_stories_unavailable
 
 /**
- * An edition that failed to load: what happened, then Try again and the edition menu. It clears the
- * floating buttons at the top and the mini player at the bottom, and scrolls in short windows.
+ * An edition that failed to load: what happened, then Try again. It clears the buttons at the top,
+ * where another edition can be chosen, and the mini player at the bottom, and scrolls in short windows.
  */
 @Composable
-internal fun BriefingErrorContent(state: BriefingUiState.Error, top: Dp, bottom: Dp, onRegionSelect: (String) -> Unit) {
+internal fun BriefingErrorContent(state: BriefingUiState.Error, layout: BriefingPageLayout, onRegionSelect: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     // Every message says what happened, then what to do: the first sentence is the title.
     val (title, advice) = remember(state.message) { state.message.substringBefore(". ") to state.message.substringAfter(". ", "") }
     BoxloreScrollableCenteredColumn(
         modifier = Modifier.fillMaxSize().boxloreHorizontalSafePadding().testTag("briefingError"),
-        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = top + BRIEFING_TOP_BAND_HEIGHT + 8.dp, bottom = bottom),
+        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = layout.bandHeight + 8.dp, bottom = layout.bottom),
     ) {
         Box(Modifier.size(116.dp).background(scheme.surfaceContainer, RoundedCornerShape(topStart = 58.dp, topEnd = 58.dp, bottomStart = 22.dp, bottomEnd = 22.dp)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Close, null, Modifier.size(44.dp), tint = scheme.tertiary)
@@ -195,10 +194,8 @@ internal fun BriefingErrorContent(state: BriefingUiState.Error, top: Dp, bottom:
         if (advice.isNotEmpty()) {
             Text(advice, Modifier.padding(top = 10.dp).widthIn(max = 420.dp), color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, style = briefingTextStyle(16, 24, GoogleSansWeight.regular))
         }
-        // The page's one way forward, filled; the edition menu below stays quiet.
         Button(onClick = { onRegionSelect(state.selectedRegion) }, modifier = Modifier.padding(top = 24.dp).heightIn(min = 56.dp), contentPadding = PaddingValues(horizontal = 32.dp)) {
             Text(stringResource(R.string.briefing_try_again), style = briefingTextStyle(16, 21))
         }
-        BriefingRegionMenu(state.selectedRegion, onRegionSelect, Modifier.padding(top = 10.dp))
     }
 }

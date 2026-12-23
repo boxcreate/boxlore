@@ -1,8 +1,12 @@
 package cx.aswin.boxlore.core.designsystem.briefing
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.model.BriefingArtwork
 import java.time.LocalDate
+import org.junit.Assert.assertTrue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -58,5 +62,21 @@ class BriefingArtworkTest {
         listOf("", "not-a-date", "2026-02-30").forEach { date ->
             assertEquals(R.drawable.briefing_cover_uk_01, briefingCoverResource("gb", date))
         }
+    }
+
+    @Test
+    fun `every cover fills its picture and a tall one keeps the map in view`() {
+        val picture = IntSize(582, 364)
+        val tall = IntSize(320, 364)
+        for (region in listOf("global", "in", "gb", "us")) {
+            for (day in 5..11) {
+                val map = briefingCoverMap(region, "2026-10-%02d".format(day))
+                val left = briefingCoverAlignment(map).align(picture, tall, LayoutDirection.Ltr).x
+                assertTrue("$region $day leaves a gap at $left", left in tall.width - picture.width..0)
+                assertTrue("$region $day shows its map", left + map * picture.width in 0f..tall.width.toFloat())
+            }
+        }
+        val wide = briefingCoverAlignment(1f).align(IntSize(486, 304), IntSize(412, 304), LayoutDirection.Ltr)
+        assertEquals("Other pictures keep the cover's right side", IntOffset(412 - 486, 0), wide)
     }
 }

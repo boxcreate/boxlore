@@ -197,6 +197,8 @@ class DailyBriefingCardTest {
 
     @Test fun `the cover stands beside the text once the card is wide, and the open list stays open`() {
         render()
+        // The picture says which edition it is, also to TalkBack.
+        compose.onNodeWithContentDescription("Global edition", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Show all 6 stories").performClick()
         for ((width, beside) in listOf(320.dp to false, 559.dp to false, 560.dp to true, 720.dp to true, 364.dp to false)) {
             cardWidth.value = width
@@ -206,6 +208,8 @@ class DailyBriefingCardTest {
             assertEquals("$width: the cover beside the headline", beside, headline.left >= cover.right)
             assertEquals("$width: the cover above the headline", !beside, headline.top >= cover.bottom)
             assertEquals("$width: the full list", 6, shownStories().size)
+            val close = compose.onNodeWithTag("home_brief_hide", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$width: the close button stays off the picture's edge", if (beside) close.left > cover.right else close.right < cover.right && close.top > cover.top)
         }
     }
 
