@@ -142,8 +142,8 @@ private fun StoryTrack(timeline: BriefingTimeline, share: Float, waving: Boolean
     val phase = rememberWavePhase(waving)
     Canvas(modifier.fillMaxWidth().height(TRACK_HEIGHT)) {
         // The wave is read here, so its frames only redraw the bar.
-        val look = TrackLook(path, scheme.outline, scheme.tertiary, height.value, phase.value)
-        val draw: DrawScope.() -> Unit = { drawPieces(timeline, share * size.width, look) }
+        val look = TrackLook(path, scheme.outline, scheme.tertiary, scheme.onTertiary, height.value, phase.value)
+        val draw: DrawScope.() -> Unit = { drawTrack(timeline, share * size.width, look) }
         if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f, block = draw) else draw()
     }
 }
@@ -161,13 +161,31 @@ private fun rememberWavePhase(waving: Boolean): State<Float> {
 }
 
 /** The track's colours, and its wave: [height] from 0 (flat) to 1, and [phase] along the bar. */
-private class TrackLook(val path: Path, val rest: Color, val heard: Color, val height: Float, val phase: Float)
+private class TrackLook(val path: Path, val rest: Color, val heard: Color, val dot: Color, val height: Float, val phase: Float)
 
-private fun DrawScope.drawPieces(timeline: BriefingTimeline, filled: Float, look: TrackLook) {
+/** What is heard up to [filled] is one line with a dot where each next story starts; the stories to come are pieces of the bar. */
+private fun DrawScope.drawTrack(timeline: BriefingTimeline, filled: Float, look: TrackLook) {
+    drawRest(timeline, filled, look)
+    if (filled <= 0f) return
+    val end = if (filled < size.width) filled - HANDLE_WIDTH.toPx() / 2 else size.width
+    drawHeard(end, look)
+    val room = DOT_RADIUS.toPx() * 2
+    timeline.startsHeardBy((end - room) / size.width).forEach { start ->
+        val x = start * size.width
+        drawCircle(look.dot, DOT_RADIUS.toPx(), Offset(x, waveAt(x, look)))
+    }
+}
+
+/** Where the stories after the first start, as shares of the whole, up to the share [heard]. */
+internal fun BriefingTimeline.startsHeardBy(heard: Float): List<Float> =
+    (0 until storyCount - 1).runningFold(0f) { start, story -> start + shareOf(story) }.drop(1).takeWhile { it <= heard }
+
+private fun DrawScope.drawRest(timeline: BriefingTimeline, filled: Float, look: TrackLook) {
     val pieces = timeline.storyCount.coerceAtLeast(1)
     val half = PIECE_GAP.toPx() / 2
     val outer = CornerRadius(5.dp.toPx())
     val inner = CornerRadius(3.dp.toPx())
+    val sliver = (HANDLE_WIDTH + TRACK_HEIGHT).toPx() / 2
     var left = 0f
     for (story in 0 until pieces) {
         val right = if (story == pieces - 1) size.width else left + timeline.shareOf(story) * size.width
@@ -175,49 +193,40 @@ private fun DrawScope.drawPieces(timeline: BriefingTimeline, filled: Float, look
         val last = if (story == pieces - 1) outer else inner
         val start = if (story == 0) left else left + half
         val end = (if (story == pieces - 1) right else right - half).coerceAtLeast(start)
-        val (from, to) = besideHandle(start, end, filled)
-        if (filled < to) {
+        // Beside the handle, an end too short to read as part of the bar is left out.
+        if (filled <= 0f || end - filled >= sliver) {
             look.path.rewind()
-            look.path.addRoundRect(RoundRect(Rect(from, 0f, to, size.height), topLeft = first, topRight = last, bottomRight = last, bottomLeft = first))
+            look.path.addRoundRect(RoundRect(Rect(start, 0f, end, size.height), topLeft = first, topRight = last, bottomRight = last, bottomLeft = first))
             clipRect(left = filled) { drawPath(look.path, look.rest) }
         }
-        if (filled > from) drawHeard(from, if (filled < size.width) minOf(to, filled - HANDLE_WIDTH.toPx() / 2) else to, look)
         left = right
     }
 }
 
-/** The heard part of one piece: a line as thick as the track, which thins into a wave. */
-private fun DrawScope.drawHeard(from: Float, to: Float, look: TrackLook) {
-    if (to <= from) return
+/** The heard part up to [to]: a line as thick as the track, which thins into a wave. */
+private fun DrawScope.drawHeard(to: Float, look: TrackLook) {
+    if (to <= 0f) return
     val thickness = lerp(TRACK_HEIGHT, WAVE_THICKNESS, look.height).toPx()
-    val start = from + thickness / 2
+    val start = thickness / 2
     val end = to - thickness / 2
     if (end <= start) {
         // Too short for a line with round ends.
-        drawRoundRect(look.heard, Offset(from, (size.height - thickness) / 2), Size(to - from, thickness), CornerRadius((to - from) / 2))
+        drawRoundRect(look.heard, Offset(0f, (size.height - thickness) / 2), Size(to, thickness), CornerRadius(to / 2))
         return
     }
-    val swing = WAVE_SWING.toPx() * look.height
-    val turn = FULL_TURN / WAVE_LENGTH.toPx()
-    fun y(x: Float) = center.y + swing * sin(x * turn - look.phase)
     look.path.rewind()
-    look.path.moveTo(start, y(start))
+    look.path.moveTo(start, waveAt(start, look))
     var x = start
     while (x < end) {
         x = minOf(x + WAVE_STEP, end)
-        look.path.lineTo(x, y(x))
+        look.path.lineTo(x, waveAt(x, look))
     }
     drawPath(look.path, look.heard, style = Stroke(thickness, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/** What shows of a piece with the handle at [filled]: beside it, an end too short to read as part of the bar is left out. */
-private fun DrawScope.besideHandle(start: Float, end: Float, filled: Float): Pair<Float, Float> {
-    val handle = HANDLE_WIDTH.toPx() / 2
-    val sliver = TRACK_HEIGHT.toPx() / 2
-    val from = if (filled > start && filled - handle - start < sliver) minOf(filled, end) else start
-    val to = if (filled < end && end - filled - handle < sliver) maxOf(filled, from) else end
-    return from to to
-}
+/** The heard line's middle at [x]. */
+private fun DrawScope.waveAt(x: Float, look: TrackLook): Float =
+    center.y + WAVE_SWING.toPx() * look.height * sin(x * FULL_TURN / WAVE_LENGTH.toPx() - look.phase)
 
 internal const val BRIEFING_SEEKBAR_TAG = "briefingSeekbar"
 
@@ -231,7 +240,8 @@ private val PIECE_GAP = 4.dp
 /** As fast as the player's wave, but as short as the mini player's, so even a short story shows one. */
 private val WAVE_LENGTH = 24.dp
 private val WAVE_SWING = 2.5.dp
-private val WAVE_THICKNESS = 6.dp
+private val WAVE_THICKNESS = 8.dp
+private val DOT_RADIUS = 2.25.dp
 private const val WAVE_STEP = 3f
 private const val WAVE_TURN_MS = 1200
 private const val WAVE_SETTLE_MS = 450

@@ -9,12 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -44,26 +44,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.R
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingArch
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingControlsActions
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingControlsEnd
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingControlsLook
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingControlsState
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingDateBadge
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingEditionName
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingEditorialTheme
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingHead
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingHeadSpec
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingLogo
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingPlayControls
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingPlayIntent
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingProgress
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingRoundButton
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingTimeline
 import cx.aswin.boxlore.core.designsystem.briefing.briefingHeadlineStyle
+import cx.aswin.boxlore.core.designsystem.briefing.briefingRegionLabel
 import cx.aswin.boxlore.core.designsystem.briefing.briefingTextStyle
 import cx.aswin.boxlore.core.designsystem.briefing.rememberBriefingPlayIntent
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreCardFamily
@@ -76,6 +74,7 @@ import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.feature.home.BriefPlace
 import cx.aswin.boxlore.feature.home.HomeSectionsUiState
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
+import kotlin.math.roundToInt
 
 // Kept as a public state name for callers and existing Home contracts.
 enum class DailyBriefingCardState { NORMAL, CONFIRM_DISMISS, CONFIRM_FOREVER }
@@ -107,8 +106,8 @@ class DailyBriefingActions(
 )
 
 /**
- * Today's Brief on Home: the edition's cover in an arch, the headline, its buttons and its stories on
- * a line. The whole card opens the Brief page, which continues in the same colours.
+ * Today's Brief on Home: the edition's cover with the logo in its cut-out corner, the headline, its
+ * buttons and its stories on a line. The whole card opens the Brief page, which continues in the same colours.
  */
 @Composable
 fun DailyBriefingCard(
@@ -130,7 +129,7 @@ fun DailyBriefingCard(
             modifier = modifier.boxloreCardWidth(if (tablet) BoxloreCardFamily.Reading else BoxloreCardFamily.Hero).fillMaxWidth(),
         ) {
             BoxWithConstraints {
-                val body: @Composable () -> Unit = { BriefingCardBody(briefing, chapters, listening, actions, card) }
+                val body: @Composable (Dp) -> Unit = { titleRight -> BriefingCardBody(briefing, chapters, listening, actions, card, titleRight) }
                 val hide: @Composable (Modifier, Boolean) -> Unit = { hideModifier, ringed -> BriefingHideButton(briefing, card, hideModifier, ringed) }
                 if (maxWidth >= SIDE_BY_SIDE_WIDTH) SideBySideCard(briefing, hide, body) else StackedCard(briefing, hide, body)
             }
@@ -138,53 +137,56 @@ fun DailyBriefingCard(
     }
 }
 
-/** Phones and narrow panes: the arch beside the logo, everything else below at the card's full width. */
+/** Phones and narrow panes: the cover across the card, everything else below it. */
 @Composable
-private fun StackedCard(briefing: Briefing, hide: @Composable (Modifier, Boolean) -> Unit, body: @Composable () -> Unit) {
+private fun StackedCard(briefing: Briefing, hide: @Composable (Modifier, Boolean) -> Unit, body: @Composable (Dp) -> Unit) {
     Column(Modifier.padding(8.dp)) {
-        Box(Modifier.padding(start = 4.dp, top = 4.dp, end = 12.dp)) {
-            BriefingHead(briefing.region, briefing.date, BriefingHeadSpec.Card, Modifier, Modifier.testTag("home_brief_cover")) { place, textRoom ->
-                BriefingEditionName(briefing.region, textRoom, place)
-            }
-            hide(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp), true)
+        Box {
+            BriefingCardHead(briefing, BriefingHeadSpec.Card)
+            // Inside the picture like the date below it, on its right in every layout direction.
+            hide(Modifier.align(AbsoluteAlignment.TopRight).padding(BriefingHeadSpec.Card.badgeInset), true)
         }
-        // Clears the date, which hangs below the arch.
-        Box(Modifier.padding(top = 22.dp)) { body() }
+        Box(Modifier.padding(top = 20.dp)) { body(12.dp) }
     }
 }
 
-/** Tablets and other wide cards: the arch as tall as the card, everything else beside it. */
+/** Tablets and other wide cards: the cover as tall as the card, everything else beside it. */
 @Composable
-private fun SideBySideCard(briefing: Briefing, hide: @Composable (Modifier, Boolean) -> Unit, body: @Composable () -> Unit) {
+private fun SideBySideCard(briefing: Briefing, hide: @Composable (Modifier, Boolean) -> Unit, body: @Composable (Dp) -> Unit) {
     Layout(
         modifier = Modifier.padding(12.dp),
         content = {
-            Box {
-                BriefingArch(briefing.region, briefing.date, Modifier.fillMaxSize().testTag("home_brief_cover"))
-                BriefingDateBadge(briefing.date, 88.dp, Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-22).dp))
-            }
-            Column {
-                Row(Modifier.padding(start = 12.dp, top = 8.dp)) {
-                    BriefingLogo(Modifier.width(132.dp))
-                    BoxWithConstraints(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp, top = 14.dp)) {
-                        BriefingEditionName(briefing.region, maxWidth - 12.dp, Modifier.heightIn(min = 36.dp))
-                    }
-                    hide(Modifier, false)
-                }
-                Box(Modifier.padding(top = 12.dp)) { body() }
-            }
+            BriefingCardHead(briefing, BriefingHeadSpec.WideCard)
+            // The headline and the hide question's title end before the hide button.
+            Box(Modifier.padding(top = 8.dp)) { body(60.dp) }
+            hide(Modifier, false)
         },
     ) { measurables, constraints ->
-        val arch = 232.dp.roundToPx()
-        val gap = 20.dp.roundToPx()
-        val details = measurables[1].measure(Constraints.fixedWidth(constraints.maxWidth - arch - gap))
-        val height = maxOf(details.height, 300.dp.roundToPx())
-        val cover = measurables[0].measure(Constraints.fixed(arch, height))
+        val cover = (constraints.maxWidth * 0.45f).roundToInt().coerceIn(232.dp.roundToPx(), 320.dp.roundToPx())
+        val gap = 16.dp.roundToPx()
+        val details = measurables[1].measure(Constraints.fixedWidth(constraints.maxWidth - cover - gap))
+        val height = maxOf(details.height, BriefingHeadSpec.WideCard.height.roundToPx())
+        val picture = measurables[0].measure(Constraints.fixed(cover, height))
+        val hideButton = measurables[2].measure(Constraints())
         layout(constraints.maxWidth, height) {
-            details.placeRelative(arch + gap, (height - details.height) / 2)
-            cover.placeRelative(0, 0)
+            // Not mirrored: like the picture itself, Hide keeps its side in every layout direction.
+            details.place(cover + gap, (height - details.height) / 2)
+            picture.place(0, 0)
+            hideButton.place(constraints.maxWidth - hideButton.width, 0)
         }
     }
+}
+
+/** The card shows its edition by picture and colour; TalkBack hears its name. */
+@Composable
+private fun BriefingCardHead(briefing: Briefing, spec: BriefingHeadSpec) {
+    BriefingHead(
+        region = briefing.region,
+        editionDate = briefing.date,
+        spec = spec,
+        coverModifier = Modifier.testTag("home_brief_cover"),
+        coverDescription = stringResource(R.string.briefing_region_edition, stringResource(briefingRegionLabel(briefing.region))),
+    )
 }
 
 @Composable
@@ -205,13 +207,14 @@ private fun BriefingHideButton(briefing: Briefing, card: BriefCardState, modifie
     }
 }
 
-/** Under the head: the headline, buttons and stories, or the question a hide asks. */
+/** Under or beside the head: the headline, buttons and stories, or the question a hide asks. The title keeps [titleRight] free for Hide. */
 @Composable
-private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState) {
+private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleRight: Dp) {
     AnimatedContent(card.step, label = "briefHomeState") { step ->
         when (step) {
-            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, listening, actions, card)
+            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, listening, actions, card, titleRight)
             DailyBriefingCardState.CONFIRM_DISMISS -> HideQuestion(
+                titleRight = titleRight,
                 title = stringResource(R.string.briefing_hide_today_title),
                 description = stringResource(R.string.briefing_hide_today_description),
             ) {
@@ -232,6 +235,7 @@ private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listen
                 )
             }
             DailyBriefingCardState.CONFIRM_FOREVER -> HideQuestion(
+                titleRight = titleRight,
                 title = stringResource(R.string.briefing_always_hide_title),
                 description = stringResource(R.string.briefing_always_hide_description),
             ) {
@@ -277,7 +281,7 @@ private fun rememberBriefListening(briefing: Briefing, chapters: List<Chapter>, 
 }
 
 @Composable
-private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState) {
+private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleRight: Dp) {
     val (progress, intent) = listening.progress to listening.intent
     val timeline = progress.timeline
     val playFrom = { action: String, placeMs: Long ->
@@ -288,7 +292,7 @@ private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, liste
     Column {
         Text(
             briefing.title,
-            Modifier.padding(horizontal = 12.dp),
+            Modifier.absolutePadding(left = 12.dp, right = titleRight),
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
             style = briefingHeadlineStyle(25, 30),
@@ -343,9 +347,9 @@ private fun BriefingCardButtons(progress: BriefingProgress, intent: BriefingPlay
 private fun Briefing.track(action: String, extra: Map<String, Any> = emptyMap()) = AnalyticsHelper.trackDailyBriefingInteraction(action, region, date, extra)
 
 @Composable
-private fun HideQuestion(title: String, description: String, choices: @Composable () -> Unit) {
+private fun HideQuestion(titleRight: Dp, title: String, description: String, choices: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.padding(horizontal = 12.dp), style = briefingTextStyle(22, 28))
+        Text(title, Modifier.absolutePadding(left = 12.dp, right = titleRight), style = briefingTextStyle(22, 28))
         Text(
             description,
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
@@ -356,7 +360,7 @@ private fun HideQuestion(title: String, description: String, choices: @Composabl
     }
 }
 
-/** The card's width from which the arch stands beside the text instead of above it. */
+/** The card's width from which the cover stands beside the text instead of above it. */
 private val SIDE_BY_SIDE_WIDTH = 560.dp
 
 /** The Brief's paired buttons: rounded at the outer ends, square-ish where they meet. */
