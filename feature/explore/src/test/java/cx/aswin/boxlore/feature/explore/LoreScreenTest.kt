@@ -2,6 +2,8 @@ package cx.aswin.boxlore.feature.explore
 
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -11,12 +13,16 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.text.UiText
@@ -45,6 +51,8 @@ import cx.aswin.boxlore.feature.explore.lore.LORE_NEXT_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_OPENED_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_QUESTION_TAG
 import cx.aswin.boxlore.feature.explore.lore.LORE_SOURCE_TAG
+import cx.aswin.boxlore.feature.explore.lore.LoreLook
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,6 +90,56 @@ class LoreScreenTest {
         }
         assertEquals(3, host.calls("nextCuriosity"))
         assertEquals(3, host.calls("previousCuriosity"))
+    }
+
+    @Test
+    fun `the episode and the buttons stay in place and in sight for the whole of a turn`() {
+        host.render()
+        for (window in listOf(PHONE, PHONE_LAND, TABLET)) {
+            host.show(LearnUiState.Success(LoreDeckHost.cards()))
+            host.moveTo(window)
+            val resting = assertControlsShow("$window at rest")
+            whileDragging { moveUp ->
+                repeat(TURN_STEPS) { step ->
+                    moveUp(45f)
+                    assertEquals("$window, step $step of a swipe", resting, assertControlsShow("$window, step $step of a swipe"))
+                }
+            }
+            host.settle()
+            host.assertQuestion(1)
+            host.described(R.string.lore_action_add_to_queue).performClick()
+            assertEquals("the buttons now belong to the next question", "episode-1", host.queuedEpisodes.last())
+
+            host.node(LORE_NEXT_TAG).performClick()
+            repeat(TURN_STEPS) { step ->
+                fixture.compose.mainClock.advanceTimeBy(80)
+                assertEquals("$window, step $step after the button", resting, assertControlsShow("$window, step $step after the button"))
+            }
+            host.settle()
+            host.assertQuestion(2)
+        }
+    }
+
+    @Test
+    fun `the navigation bar wears the question's colours and follows a swipe to the next one's`() {
+        fun bar() = host.navigation.movingColorsFor(LoreDeckHost.ENTRY)!!().primary
+        fun settled() = host.navigation.colorsFor(LoreDeckHost.ENTRY)!!.primary
+        fun shapeOf(look: LoreLook) = look.palette(dark = false).shape
+        host.render()
+        assertEquals(shapeOf(LoreLook.Why), bar())
+
+        whileDragging { moveUp ->
+            moveUp(180f)
+            assertTrue("halfway between the two", bar() != shapeOf(LoreLook.Why) && bar() != shapeOf(LoreLook.How))
+            // Only the bar follows the finger: the rest of the app would redraw with every step.
+            assertEquals(shapeOf(LoreLook.Why), settled())
+        }
+        host.settle()
+        assertEquals(shapeOf(LoreLook.How), bar())
+        assertEquals(shapeOf(LoreLook.How), settled())
+
+        host.show(LearnUiState.CaughtUp())
+        assertEquals(shapeOf(LoreLook.Other), bar())
     }
 
     @Test
@@ -385,6 +443,44 @@ class LoreScreenTest {
         }
     }
 
+    /** Holds a finger on the question for [checks], and lifts it even when one fails, so that failure is what the test reports. */
+    private fun whileDragging(checks: (moveUp: (Float) -> Unit) -> Unit) {
+        val question = host.question()
+        question.performTouchInput { down(center) }
+        try {
+            checks { by ->
+                question.performTouchInput { moveBy(Offset(0f, -by)) }
+                fixture.compose.mainClock.advanceTimeByFrame()
+            }
+        } finally {
+            question.performTouchInput { up() }
+        }
+    }
+
+    /** The episode's cover and every button stand out from the page behind them; returns where they are. */
+    private fun assertControlsShow(moment: String): List<DpRect> {
+        val pixels = host.node(LoreDeckHost.ROOT).captureToImage().toPixelMap()
+        val play = host.bounds(host.described(R.string.lore_play_episode))
+        val queue = host.bounds(host.described(R.string.lore_action_add_to_queue))
+        val next = host.bounds(host.node(LORE_NEXT_TAG))
+        val episode = host.bounds(host.node(LORE_SOURCE_TAG))
+
+        // The test window is one pixel to a dp.
+        fun at(x: Dp, y: Dp) = pixels[x.value.toInt(), y.value.toInt()]
+        val between = (play.right + queue.left) / 2
+        val middle = (play.top + play.bottom) / 2
+        val page = at(between, middle)
+        mapOf(
+            "Play" to at(play.left + 10.dp, middle),
+            "Queue" to at((queue.left + queue.right) / 2, queue.top + 8.dp),
+            "Next" to at(next.left + next.width * 0.18f, middle),
+            "Cover" to at(episode.left + 28.dp, episode.top + minOf(episode.height / 2, 45.dp)),
+        ).forEach { (name, colour) -> assertTrue("$name shows: $moment, $colour on $page", apart(colour, page) > 0.05f) }
+        return listOf(play, queue, next, episode)
+    }
+
+    private fun apart(a: Color, b: Color): Float = abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue)
+
     /** A steady drag of [up] dp over the shape, held still at the end so its speed doesn't count. */
     private fun drag(up: Float, tag: String = LORE_QUESTION_TAG, settles: Boolean = true) {
         host.node(tag).performTouchInput {
@@ -432,6 +528,7 @@ class LoreScreenTest {
 
     private companion object {
         const val DRAG_STEPS = 12
+        const val TURN_STEPS = 5
         const val LONG_QUESTION = "Why did a single faulty relay in a quiet substation leave fifty million people in the dark for days, and what did it teach engineers?"
         const val HINT = "Discover how memory and attention shape the places we call home."
 

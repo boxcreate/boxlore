@@ -18,9 +18,12 @@ import cx.aswin.boxlore.core.designsystem.theme.tabletInputFeedback
 internal const val LoreControlPressedScale = 0.97f
 internal val LoreControlPressAnimation = tween<Float>(durationMillis = 120, easing = FastOutSlowInEasing)
 
-/** Small, bounded feedback for controls; the card itself only follows the swipe. */
+/**
+ * Small, bounded feedback for controls; the card itself only follows the swipe. A control that draws a
+ * changing shape of its own passes [clips] false.
+ */
 @Composable
-internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onClickLabel: String? = null, onClick: () -> Unit): Modifier {
+internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onClickLabel: String? = null, clips: Boolean = true, onClick: () -> Unit): Modifier {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -32,7 +35,7 @@ internal fun Modifier.loreControlClickable(enabled: Boolean, shape: Shape, onCli
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
-            clip = true
+            clip = clips
             this.shape = shape
         }
         .tabletInputFeedback(interactionSource, shape, enabled)

@@ -19,6 +19,7 @@ class ArtworkNavigationColors {
     private val entries = mutableStateMapOf<String, ColorScheme>()
     private val snapshots = linkedMapOf<String, ColorScheme>()
     private val startingColors = mutableStateMapOf<String, EntryStart>()
+    private val movingColors = mutableStateMapOf<String, () -> ColorScheme>()
     private var generation = 0L
     private var activeEntryId: String? = null
     private var appColors: ColorScheme? = null
@@ -67,6 +68,16 @@ class ArtworkNavigationColors {
         }
     }
 
+    /**
+     * Colours that move with a page, such as with a swipe on it. Only the navigation bar or rail reads
+     * them while they move; [colorsFor] has the page's colours at rest for everything else.
+     */
+    fun follow(entryId: String, colors: (() -> ColorScheme)?) {
+        if (colors == null) movingColors.remove(entryId) else movingColors[entryId] = colors
+    }
+
+    fun movingColorsFor(entryId: String?): (() -> ColorScheme)? = entryId?.let(movingColors::get)
+
     private fun rememberSnapshot(entryId: String, colors: ColorScheme) {
         snapshots.remove(entryId)
         snapshots[entryId] = colors
@@ -108,6 +119,17 @@ fun navigationSchemeWithArtwork(base: ColorScheme, artwork: ColorScheme): ColorS
     onErrorContainer = base.onErrorContainer,
     scrim = base.scrim,
 )
+
+/** Whether the navigation's Lore selection glows in the page's own colours rather than in Lore's many. */
+val LocalNavigationGlowsInPageColors = compositionLocalOf { false }
+
+/** The navigation in a page's own [colors] while they move with it, or in [artwork]'s, or the app's when both are null. */
+@Composable
+fun PageNavigationTheme(colors: (() -> ColorScheme)?, artwork: ColorScheme? = null, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalNavigationGlowsInPageColors provides (colors != null)) {
+        ArtworkNavigationTheme(colors?.invoke() ?: artwork, content)
+    }
+}
 
 @Composable
 fun ArtworkNavigationTheme(artwork: ColorScheme?, content: @Composable () -> Unit) {

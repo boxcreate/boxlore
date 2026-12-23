@@ -50,7 +50,7 @@ internal fun LoreQuestion(
         is LoreFit.OnPage -> Column(
             Modifier.loreAt(frame.pageStart, frame.pageTop)
                 .size(frame.pageWidth.dp, (frame.pageBottom - frame.pageTop).coerceAtLeast(0f).dp)
-                .softEnds(scroll, above = scene.palette.ground, below = scene.palette.ground)
+                .softEnds(scroll) { scene.palette.ground }
                 .then(if (connection != null) Modifier.nestedScroll(connection) else Modifier)
                 .verticalScroll(scroll),
         ) {

@@ -48,14 +48,16 @@ internal class LoreScrollGuard(private val turning: () -> Boolean, private val t
 }
 
 /** Fades scrolling text out at the ends that have more, so a line is never cut through the middle. */
-internal fun Modifier.softEnds(scroll: ScrollState, above: Color, below: Color): Modifier = drawWithContent {
+internal fun Modifier.softEnds(scroll: ScrollState, ground: () -> Color): Modifier = drawWithContent {
     drawContent()
+    val solid = ground()
+    val clear = solid.copy(alpha = 0f)
     val soft = SOFT_END.dp.toPx()
     if (scroll.canScrollBackward) {
-        drawRect(Brush.verticalGradient(listOf(above, above.copy(alpha = 0f)), startY = 0f, endY = soft), size = Size(size.width, soft))
+        drawRect(Brush.verticalGradient(listOf(solid, clear), startY = 0f, endY = soft), size = Size(size.width, soft))
     }
     if (scroll.canScrollForward) {
-        drawRect(Brush.verticalGradient(listOf(below.copy(alpha = 0f), below), startY = size.height - soft, endY = size.height), topLeft = Offset(0f, size.height - soft), size = Size(size.width, soft))
+        drawRect(Brush.verticalGradient(listOf(clear, solid), startY = size.height - soft, endY = size.height), topLeft = Offset(0f, size.height - soft), size = Size(size.width, soft))
     }
 }
 

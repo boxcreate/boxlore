@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -53,8 +54,8 @@ internal data class LoreCardLook(
 )
 
 /**
- * The question's place, its episode and its buttons, or its hint once it is turned [over]. The
- * episode and the buttons stay where they are, unless the hint needs the whole page.
+ * The question's place and its episode, or its hint once it is turned over. The episode stays
+ * where it is, unless the hint needs the whole page. [motion] moves it all while the page turns.
  */
 @Composable
 internal fun LoreCardContent(
@@ -63,44 +64,37 @@ internal fun LoreCardContent(
     type: LoreType,
     scroll: LoreScrolling,
     actions: LoreCardActions,
-    over: () -> Float,
+    motion: LoreMotion,
     modifier: Modifier = Modifier,
 ) {
-    val palette = look.scene.palette
+    val over = motion.over
     val textScale = loreTextScale().smallest
     // Held in every window, so the details keep their place while there is no room for them beside the shape.
     val beside = rememberLoreScroll("beside-${look.card.episodeId}")
     val hint = LoreScrolling(rememberLoreScroll("open-${look.card.episodeId}"), scroll.guard)
     val answer = look.scene.answer
     val isOver by remember(over) { derivedStateOf { over() > 0f } }
+    val question = Modifier.graphicsLayer { alpha = motion.question() }
     val front = Modifier.shownWhile { !loreShowsBack(over()) }.graphicsLayer { alpha = (1f - 2f * over()).coerceIn(0f, 1f) }
     val back = Modifier.shownWhile { loreShowsBack(over()) }.graphicsLayer { alpha = (2f * over() - 1f).coerceIn(0f, 1f) }
     Box(modifier.fillMaxSize()) {
-        val source = @Composable { place: Modifier ->
-            LoreSource(look.card, palette, look.minutesLeft, loreMetaLines(textScale), actions.onEpisode, place)
-        }
-        Box(Modifier.fillMaxSize().then(front)) {
+        Box(Modifier.fillMaxSize().then(question).then(front)) {
             LoreQuestion(look.scene, frame, scroll.state, type, Modifier.loreQuestionActions(look.scene, actions), scroll.guard) {
-                if (!frame.sideBySide) source(Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
+                if (!frame.sideBySide) {
+                    LoreSource(look, loreMetaLines(textScale), actions.onEpisode, Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
+                }
             }
-            if (frame.sideBySide) LoreBeside(look.card, palette, frame, beside, look.minutesLeft, actions.onEpisode)
         }
-        if (!frame.sideBySide && look.scene.fit is LoreFit.Inside) {
-            val place = Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).width(frame.infoWidth.dp)
-            source(if (answer is LoreAnswerFit.OnPage) place.then(front) else place)
+        if (frame.sideBySide) {
+            LoreBeside(look, frame, beside, motion, actions.onEpisode)
+        } else if (look.scene.fit is LoreFit.Inside) {
+            // As tall for every question, so the cover keeps its place from one to the next.
+            val place = Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).size(frame.infoWidth.dp, frame.sourceHeight(textScale).dp)
+            LoreSource(look, loreMetaLines(textScale), actions.onEpisode, if (answer is LoreAnswerFit.OnPage) place.then(front) else place, motion = motion)
         }
         if (answer != null && isOver) {
-            Box(Modifier.fillMaxSize().then(back)) { LoreAnswer(look, answer, frame, type, hint, actions) }
+            Box(Modifier.fillMaxSize().then(question).then(back)) { LoreAnswer(look, answer, frame, type, hint, actions) }
         }
-        LoreActions(
-            look = look,
-            type = type,
-            height = frame.actionsHeight,
-            onPlay = actions.onPlay,
-            onQueue = actions.onQueue,
-            onNext = actions.onNext,
-            modifier = Modifier.loreAt(frame.infoStart, frame.actionsTop).width(frame.infoWidth.dp),
-        )
     }
 }
 
