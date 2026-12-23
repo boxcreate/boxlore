@@ -65,9 +65,9 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <!-- release-upcoming:start -->
 <b>✨ Highlights:</b>
 <ul align="left">
+<li>Five new players: Shape board, Stack, Headline, Stage and Wheel. Try them in Settings › Appearance › Player.</li>
 <li>The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.</li>
 <li>Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.</li>
-<li>Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.</li>
 </ul>
 <b>🆕 New:</b>
 <ul align="left">
@@ -75,6 +75,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 </ul>
 <b>⚡ Improved:</b>
 <ul align="left">
+<li>Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.</li>
 <li>The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.</li>
 <li>Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.</li>
 <li>The Brief stays on Home after you finish it, so you can play it again.</li>
