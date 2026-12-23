@@ -55,6 +55,7 @@ import cx.aswin.boxlore.feature.explore.lore.LoreLook
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -123,7 +124,6 @@ class LoreScreenTest {
     @Test
     fun `the navigation bar wears the question's colours and follows a swipe to the next one's`() {
         fun bar() = host.navigation.movingColorsFor(LoreDeckHost.ENTRY)!!().primary
-        fun settled() = host.navigation.colorsFor(LoreDeckHost.ENTRY)!!.primary
         fun shapeOf(look: LoreLook) = look.palette(dark = false).shape
         host.render()
         assertEquals(shapeOf(LoreLook.Why), bar())
@@ -131,12 +131,10 @@ class LoreScreenTest {
         whileDragging { moveUp ->
             moveUp(180f)
             assertTrue("halfway between the two", bar() != shapeOf(LoreLook.Why) && bar() != shapeOf(LoreLook.How))
-            // Only the bar follows the finger: the rest of the app would redraw with every step.
-            assertEquals(shapeOf(LoreLook.Why), settled())
         }
         host.settle()
         assertEquals(shapeOf(LoreLook.How), bar())
-        assertEquals(shapeOf(LoreLook.How), settled())
+        assertNull("nothing but the bar wears them", host.navigation.colorsFor(LoreDeckHost.ENTRY))
 
         host.show(LearnUiState.CaughtUp())
         assertEquals(shapeOf(LoreLook.Other), bar())
@@ -390,6 +388,47 @@ class LoreScreenTest {
     }
 
     @Test
+    fun `a cover scrolled out of its place fades out before the next one shows`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(explanation = "A long hint of the answer. ".repeat(80)))
+        host.render()
+        host.moveTo(TABLET)
+        val cover = host.bounds(host.node(LORE_SOURCE_TAG))
+        scrollDown()
+        val (x, y) = (cover.left + 100.dp).value.toInt() to (cover.top + 20.dp).value.toInt()
+
+        fun artwork() = host.node(LoreDeckHost.ROOT).captureToImage().toPixelMap()[x, y]
+        whileDragging { moveUp ->
+            moveUp(200f)
+            assertTrue("no second cover over what the listener scrolled to", artwork().red > 0.3f)
+        }
+        host.settle()
+        host.assertQuestion(1)
+        assertTrue("the next cover is in its place", apart(artwork(), Color(0xFF146478)) < 0.05f)
+    }
+
+    @Test
+    fun `a hint that took the episode's place leaves before the next episode shows`() {
+        host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { listOf("Why", "How", "What")[it % 3] + " now?" }, explanation = LONGEST_HINT))
+        host.fontScale.floatValue = 2f
+        host.render()
+        host.moveTo(PHONE_SMALL)
+        val row = host.bounds(host.node(LORE_SOURCE_TAG))
+        host.question().performClick()
+        host.settle()
+
+        whileDragging(LORE_OPENED_TAG) { moveUp ->
+            moveUp(HALF_TURN)
+            val pixels = host.node(LoreDeckHost.ROOT).captureToImage().toPixelMap()
+            val middle = ((row.top + row.bottom) / 2).value.toInt()
+            val cover = pixels[(row.left + 28.dp).value.toInt(), middle]
+            val page = pixels[2, middle]
+            assertTrue("$cover on $page", apart(cover, page) < 0.05f)
+        }
+        host.settle()
+        host.question().assertTextContains("How now?")
+    }
+
+    @Test
     fun `arrows leave when large text needs their room`() {
         host.state.value = LearnUiState.Success(LoreDeckHost.cards(question = { LONG_QUESTION }))
         host.render()
@@ -444,8 +483,8 @@ class LoreScreenTest {
     }
 
     /** Holds a finger on the question for [checks], and lifts it even when one fails, so that failure is what the test reports. */
-    private fun whileDragging(checks: (moveUp: (Float) -> Unit) -> Unit) {
-        val question = host.question()
+    private fun whileDragging(tag: String = LORE_QUESTION_TAG, checks: (moveUp: (Float) -> Unit) -> Unit) {
+        val question = host.node(tag)
         question.performTouchInput { down(center) }
         try {
             checks { by ->
@@ -529,6 +568,9 @@ class LoreScreenTest {
     private companion object {
         const val DRAG_STEPS = 12
         const val TURN_STEPS = 5
+
+        /** In dp: the question being left has gone by then, and the next one has yet to come. */
+        const val HALF_TURN = 145f
         const val LONG_QUESTION = "Why did a single faulty relay in a quiet substation leave fifty million people in the dark for days, and what did it teach engineers?"
         const val HINT = "Discover how memory and attention shape the places we call home."
 

@@ -14,7 +14,8 @@ import androidx.compose.ui.graphics.luminance
 
 /** Entry-scoped ownership prevents an exiting detail page from recoloring the current route. */
 class ArtworkNavigationColors {
-    private data class EntryStart(val colors: ColorScheme, val generation: Long)
+    /** [bar] is what the navigation bar showed as the entry began, which for a page with its own colours differs from [colors]. */
+    private data class EntryStart(val colors: ColorScheme, val generation: Long, val bar: ColorScheme)
 
     private val entries = mutableStateMapOf<String, ColorScheme>()
     private val snapshots = linkedMapOf<String, ColorScheme>()
@@ -50,7 +51,8 @@ class ArtworkNavigationColors {
         val source = if (enabled) activeEntryId?.let { entries[it] ?: snapshots[it] } ?: base else base
         transitionColors = source
         // Forward and Back both start with the departing page; the destination owns its final palette.
-        startingColors[entryId] = EntryStart(source, ++generation)
+        val bar = activeEntryId?.let(movingColors::get)?.invoke() ?: source
+        startingColors[entryId] = EntryStart(source, ++generation, bar)
         entries[entryId] = source
         rememberSnapshot(entryId, source)
         activeEntryId = entryId
@@ -58,6 +60,7 @@ class ArtworkNavigationColors {
 
     fun colorsFor(entryId: String?): ColorScheme? = entryId?.let(entries::get)
     fun initialColorsFor(entryId: String?): ColorScheme? = entryId?.let { startingColors[it]?.colors }
+    fun initialBarColorsFor(entryId: String?): ColorScheme? = entryId?.let { startingColors[it]?.bar }
     fun handoffKeyFor(entryId: String?): Long? = entryId?.let { startingColors[it]?.generation }
     fun update(entryId: String, colors: ColorScheme?) {
         if (colors == null) {
@@ -69,8 +72,8 @@ class ArtworkNavigationColors {
     }
 
     /**
-     * Colours that move with a page, such as with a swipe on it. Only the navigation bar or rail reads
-     * them while they move; [colorsFor] has the page's colours at rest for everything else.
+     * Colours a page lends the navigation bar or rail, which can move with a swipe on it. They stay out
+     * of [colorsFor], so no page opened from it starts in them.
      */
     fun follow(entryId: String, colors: (() -> ColorScheme)?) {
         if (colors == null) movingColors.remove(entryId) else movingColors[entryId] = colors

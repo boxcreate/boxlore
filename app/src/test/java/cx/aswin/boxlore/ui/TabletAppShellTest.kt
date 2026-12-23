@@ -687,6 +687,13 @@ class TabletAppShellTest {
         fixture.compose.runOnIdle { railColors.value = { lightColorScheme(surface = lore) } }
         advance()
         assertEquals(lore, rail())
+        // A show over the page covers the colours the rail matches, too.
+        openShowAt(BoxloreWindowLayout(700f, 800f))
+        assertTrue(navigation.detailCoversPrimary)
+        assertEquals(app, rail())
+        fixture.compose.runOnIdle { window.value = BoxloreWindowLayout(1_280f, 800f) }
+        advance()
+        assertEquals(lore, rail())
         fixture.compose.runOnIdle { railColors.value = null }
         advance()
         assertEquals(app, rail())
