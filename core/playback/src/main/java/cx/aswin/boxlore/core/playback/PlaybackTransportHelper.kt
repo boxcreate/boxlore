@@ -83,90 +83,98 @@ internal class PlaybackTransportHelper(
 
         Log.d("PlaybackRepo", "resume() called: mediaItemCount=${controller.mediaItemCount}, statePos=${playerStateFlow.value.position}")
 
-        // Attribute the resume so playback_started isn't logged as "not set". An explicit
-        // source (e.g. a screen that set PendingEntryPoint just before) always wins via
-        // setIfAbsent; otherwise we tag the surface this resume came from.
-        val hasExplicitSource = entryPointContext?.getString("entry_point") != null
-
-        fun applyResumeSource(default: String) {
-            if (hasExplicitSource) {
-                storePendingEntryPoint(entryPointContext)
-            } else {
-                cx.aswin.boxlore.core.analytics.PendingEntryPoint.setIfAbsent(
-                    cx.aswin.boxlore.core.analytics.PendingEntryPoint
-                        .withScreens(mapOf("entry_point" to default)),
-                )
-            }
-        }
-
+        val currentEpisode = playerStateFlow.value.currentEpisode
         // If controller has no media but we have state, reload the FULL queue
-        if (controller.mediaItemCount == 0 && playerStateFlow.value.currentEpisode != null) {
+        if (controller.mediaItemCount == 0 && currentEpisode != null) {
             val queue = playerStateFlow.value.queue
-            val currentEpisode = playerStateFlow.value.currentEpisode!!
             val podcast = playerStateFlow.value.currentPodcast
 
             Log.d("PlaybackRepo", "resume(): Controller empty, reloading full queue (${queue.size} items)")
-
-            scope.launch {
-                val savedPosition =
-                    PlaybackControllerStatePolicy.resolveResumePositionMs(
-                        persistedPositionMs =
-                        resolvePersistedResumePositionMs(
-                            currentEpisode.id,
-                            entryPointContext?.getString("entry_point"),
-                        ),
-                        restoredStatePositionMs =
-                        playerStateFlow.value
-                            .takeIf { it.currentEpisode?.id == currentEpisode.id }
-                            ?.position
-                            ?: 0L,
-                    )
-                val cacheIds = downloadHolders((queue.map { it.id } + currentEpisode.id).distinct())
-                // Loaded while the queue was being read, by a newer play or a second tap: that one stays.
-                if (controller.mediaItemCount > 0) {
-                    controller.play()
-                    return@launch
-                }
-                // Read last: the listener may move the playhead while the queue is still being read.
-                val pickedPosition = seekBeforeLoadMs(currentEpisode.id)
-                seekBeforeLoad = null
-                val startPosition = pickedPosition ?: savedPosition
-
-                fun requestStart(episodeId: String) = PlaybackActivationRequest.set(
-                    episodeId,
-                    startPosition,
-                    applyIntroTrim = pickedPosition == null && startPosition == 0L,
-                    resumesSavedProgress = pickedPosition == null && startPosition > 0L,
-                )
-                if (queue.isNotEmpty() && podcast != null) {
-                    // Find current episode in queue and reload from that point
-                    val (reloaded, startIndex) = ResumeQueuePolicy.plan(queue, currentEpisode)
-                    Log.d("PlaybackRepo", "resume(): Reloading queue from index $startIndex with position=$startPosition")
-
-                    val mediaItems = reloaded.map { queueItem(it, podcast, entryPointContext, cacheIds[it.id]) }
-
-                    // The queue can hold the shown episode under another of its IDs; the player reports that one.
-                    requestStart(reloaded[startIndex].id)
-                    controller.setMediaItems(mediaItems, startIndex, startPosition.coerceAtLeast(0L))
-                    controller.prepare()
-                    applyResumeSource("resume_restore")
-                    controller.play()
-                } else {
-                    // Fallback: single episode resume (no queue available)
-                    Log.d("PlaybackRepo", "resume(): No queue, loading single episode")
-                    val mediaItem = singleEpisodeItem(currentEpisode, podcast, entryPointContext, cacheIds[currentEpisode.id])
-                    requestStart(currentEpisode.id)
-                    controller.setMediaItem(mediaItem, startPosition.coerceAtLeast(0L))
-                    controller.prepare()
-                    applyResumeSource("resume_restore")
-                    controller.play()
-                }
-            }
+            scope.launch { reloadAndPlay(controller, currentEpisode, podcast, queue, entryPointContext) }
         } else {
             Log.d("PlaybackRepo", "resume(): Media exists, just calling play()")
-            applyResumeSource("resume_player")
+            applyResumeSource(entryPointContext, "resume_player")
             // After a playback error the player sits idle; play() alone would not retry.
             if (controller.playbackState == androidx.media3.common.Player.STATE_IDLE) controller.prepare()
+            controller.play()
+        }
+    }
+
+    /**
+     * Attributes the resume so playback_started isn't logged as "not set". An explicit source (e.g. a
+     * screen that set PendingEntryPoint just before) always wins via setIfAbsent; otherwise [default]
+     * tags the surface this resume came from.
+     */
+    private fun applyResumeSource(entryPointContext: android.os.Bundle?, default: String) {
+        if (entryPointContext?.getString("entry_point") != null) {
+            storePendingEntryPoint(entryPointContext)
+        } else {
+            cx.aswin.boxlore.core.analytics.PendingEntryPoint.setIfAbsent(
+                cx.aswin.boxlore.core.analytics.PendingEntryPoint
+                    .withScreens(mapOf("entry_point" to default)),
+            )
+        }
+    }
+
+    /** Loads [queue], or [currentEpisode] alone without one, into the empty player and plays [currentEpisode]. */
+    private suspend fun reloadAndPlay(
+        controller: androidx.media3.session.MediaController,
+        currentEpisode: Episode,
+        podcast: Podcast?,
+        queue: List<Episode>,
+        entryPointContext: android.os.Bundle?,
+    ) {
+        val savedPosition =
+            PlaybackControllerStatePolicy.resolveResumePositionMs(
+                persistedPositionMs =
+                resolvePersistedResumePositionMs(
+                    currentEpisode.id,
+                    entryPointContext?.getString("entry_point"),
+                ),
+                restoredStatePositionMs =
+                playerStateFlow.value
+                    .takeIf { it.currentEpisode?.id == currentEpisode.id }
+                    ?.position
+                    ?: 0L,
+            )
+        val cacheIds = downloadHolders((queue.map { it.id } + currentEpisode.id).distinct())
+        // Loaded while the queue was being read, by a newer play or a second tap: that one stays.
+        if (controller.mediaItemCount > 0) {
+            controller.play()
+            return
+        }
+        // Read last: the listener may move the playhead while the queue is still being read.
+        val pickedPosition = seekBeforeLoadMs(currentEpisode.id)
+        seekBeforeLoad = null
+        val startPosition = pickedPosition ?: savedPosition
+
+        fun requestStart(episodeId: String) = PlaybackActivationRequest.set(
+            episodeId,
+            startPosition,
+            applyIntroTrim = pickedPosition == null && startPosition == 0L,
+            resumesSavedProgress = pickedPosition == null && startPosition > 0L,
+        )
+        if (queue.isNotEmpty() && podcast != null) {
+            // Find current episode in queue and reload from that point
+            val (reloaded, startIndex) = ResumeQueuePolicy.plan(queue, currentEpisode)
+            Log.d("PlaybackRepo", "resume(): Reloading queue from index $startIndex with position=$startPosition")
+
+            val mediaItems = reloaded.map { queueItem(it, podcast, entryPointContext, cacheIds[it.id]) }
+
+            // The queue can hold the shown episode under another of its IDs; the player reports that one.
+            requestStart(reloaded[startIndex].id)
+            controller.setMediaItems(mediaItems, startIndex, startPosition.coerceAtLeast(0L))
+            controller.prepare()
+            applyResumeSource(entryPointContext, "resume_restore")
+            controller.play()
+        } else {
+            // Fallback: single episode resume (no queue available)
+            Log.d("PlaybackRepo", "resume(): No queue, loading single episode")
+            val mediaItem = singleEpisodeItem(currentEpisode, podcast, entryPointContext, cacheIds[currentEpisode.id])
+            requestStart(currentEpisode.id)
+            controller.setMediaItem(mediaItem, startPosition.coerceAtLeast(0L))
+            controller.prepare()
+            applyResumeSource(entryPointContext, "resume_restore")
             controller.play()
         }
     }
