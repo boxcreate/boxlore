@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -24,12 +25,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
@@ -88,6 +93,7 @@ class TabletAppShellTest {
     private val allowed = mutableStateOf(true)
     private val navigationVisible = mutableStateOf(true)
     private val overlayUp = mutableStateOf(false)
+    private val railColors = mutableStateOf<(() -> androidx.compose.material3.ColorScheme)?>(null)
     private val campaignLogo = mutableStateOf<HomeCampaignLogo?>(null)
     private val logoEvents = mutableListOf<String>()
     private var homeCovered: Boolean? = null
@@ -672,6 +678,20 @@ class TabletAppShellTest {
         }
     }
 
+    @Test
+    fun `the rail wears the page's own colours and gives them back`() {
+        render()
+        fun rail() = fixture.compose.onRoot().captureToImage().toPixelMap()[2, 400]
+        val app = rail()
+        val lore = Color(0xFFAFC6FF)
+        fixture.compose.runOnIdle { railColors.value = { lightColorScheme(surface = lore) } }
+        advance()
+        assertEquals(lore, rail())
+        fixture.compose.runOnIdle { railColors.value = null }
+        advance()
+        assertEquals(app, rail())
+    }
+
     /** Leaves the test show open in [size], opening it beside browsing first when it is closed. */
     private fun openShowAt(size: BoxloreWindowLayout) {
         if (!navigation.hasDetail) {
@@ -768,6 +788,7 @@ class TabletAppShellTest {
                             player = { context -> Text(if (context) "Pane playback" else "Docked playback") },
                             ),
                             overlayOverPrimary = overlayUp.value,
+                            railColors = railColors.value,
                         )
                         }
                         overlay()

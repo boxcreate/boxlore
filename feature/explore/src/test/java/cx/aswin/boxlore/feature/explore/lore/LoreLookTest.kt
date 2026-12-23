@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.explore.lore
 
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -21,6 +23,11 @@ class LoreLookTest {
                 assertTrue(contrast(colors.onShape, colors.shape) >= 4.5f, "$look question")
                 assertTrue(contrast(colors.word, colors.shape) >= 3f, "$look big word")
                 assertTrue(contrast(colors.onAnswer, colors.answer) >= 4.5f, "$look hint")
+                val bar = colors.navigationColors(lightColorScheme())
+                assertTrue(contrast(bar.onSurfaceVariant, bar.surfaceContainerHigh) >= 4.5f, "$look navigation labels")
+                assertTrue(contrast(bar.onPrimary, bar.primary) >= 4.5f, "$look selected tab")
+                // The sheen over the Lore tab lightens it by up to a fifth.
+                assertTrue(contrast(bar.onPrimaryContainer, lerp(bar.primaryContainer, bar.onPrimaryContainer, 0.2f)) >= 3f, "$look Lore tab")
             }
         }
     }

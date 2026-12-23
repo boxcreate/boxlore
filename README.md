@@ -86,10 +86,13 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>🐛 Fixed:</b>
 <ul align="left">
 <li>Moving the Brief page's progress bar no longer skips around in another episode that's playing.</li>
+<li>If you move to another spot while an episode is still loading, it now starts from there instead of jumping back.</li>
+<li>Episodes you add to the queue now play before the ones boxlore picks for you, so they no longer land in the middle of a story.</li>
 <li>The mini player no longer covers the buttons on the welcome screen.</li>
 <li>When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.</li>
 <li>In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.</li>
 <li>On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.</li>
+<li>In Explore, search results no longer move down while you're reading them when more shows are found.</li>
 </ul>
 <!-- release-upcoming:end -->
 

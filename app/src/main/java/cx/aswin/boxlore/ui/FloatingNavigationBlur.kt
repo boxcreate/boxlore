@@ -73,7 +73,8 @@ internal fun showsFloatingNavigationBlur(style: NavigationStyle, navigationVisib
 
 /** The blur strip, drawn under the floating bar over a page marked as the [state]'s source. */
 @Composable
-internal fun FloatingNavigationBlurStrip(state: HazeState, level: String, bottomChrome: Dp, pageColor: Color, modifier: Modifier = Modifier) {
+internal fun FloatingNavigationBlurStrip(state: HazeState, level: String, bottomChrome: Dp, pageColor: () -> Color, modifier: Modifier = Modifier) {
+    val page = pageColor()
     val spec = FloatingNavigationBlur.spec(level)
     val height by animateDpAsState(FloatingNavigationBlur.stripHeight(bottomChrome, spec.reach), label = "Navigation blur height") // i18n-ignore
     val reach = with(LocalDensity.current) { spec.reach.toPx() }
@@ -91,7 +92,7 @@ internal fun FloatingNavigationBlurStrip(state: HazeState, level: String, bottom
             .height(height)
             .hazeEffect(
                 state = state,
-                style = HazeStyle(backgroundColor = pageColor, tint = HazeTint(pageColor.copy(alpha = spec.tintAlpha)), blurRadius = spec.radius, noiseFactor = 0f),
+                style = HazeStyle(backgroundColor = page, tint = HazeTint(page.copy(alpha = spec.tintAlpha)), blurRadius = spec.radius, noiseFactor = 0f),
             ) {
                 this.mask = mask
                 // A scaled-down copy is cheaper to blur and looks the same this soft.

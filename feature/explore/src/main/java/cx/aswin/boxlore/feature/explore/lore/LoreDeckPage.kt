@@ -6,10 +6,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -22,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +37,7 @@ import androidx.compose.ui.zIndex
 import cx.aswin.boxlore.feature.explore.LearnCuriosityCard
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** The questions around the one on screen; the first of [cards] is on screen, [previous] came before it. */
 @Immutable
@@ -101,14 +103,16 @@ internal fun LoreDeckPage(
     val stage = remember(deck, slides, turn, opening, palettes) {
         LoreDeckStage(
             deck = deck,
-            turn = turn,
+            turning = turn,
             opening = opening,
             current = palettes(slides.of(deck.current).look),
             next = palettes(deck.next?.let { slides.of(it).look } ?: LoreLook.Other),
             previous = deck.previous?.let { palettes(slides.of(it).look) },
         )
     }
-    LoreHeaderColors(surroundings, stage::headerInk, stage::headerSoft)
+    // The app's navigation bar follows in steps, which look the same and leave it far less to redraw.
+    val barTurn = remember(stage) { derivedStateOf { (stage.turn().coerceIn(-1f, 1f) * BAR_STEPS).roundToInt() / BAR_STEPS } }
+    LorePageColors(surroundings, stage.current, ink = { stage.colour(LorePalette::ink) }, soft = { stage.colour(LorePalette::soft) }) { stage.palette(barTurn.value) }
     LoreLayout(surroundings, area.scrollable(turn.dragState, Orientation.Vertical, flingBehavior = turn), stage::ground) { frame ->
         LoreDeckContent(stage, slides, frame, episodeState, listening, actions)
     }
@@ -172,7 +176,7 @@ private fun rememberLoreOpening(currentId: String): LoreOpening {
 @Stable
 internal class LoreDeckStage(
     val deck: LoreDeck,
-    val turn: LoreTurn,
+    val turning: LoreTurn,
     val opening: LoreOpening,
     val current: LorePalette,
     val next: LorePalette,
@@ -181,36 +185,44 @@ internal class LoreDeckStage(
     private val id = deck.current.episodeId
 
     /** How far the page has turned, either way and by swipe or button. */
-    private fun turned(): Float = turn.progressOf(id)
+    fun turn(): Float = turning.progressOf(id)
 
     /** How far the shape itself has turned; a pressed button grows the next page over it instead. */
-    fun swiped(): Float = if (growsFrom() != null) 0f else turned()
+    fun swiped(): Float = if (growsFrom() != null) 0f else turn()
 
-    fun grown(): Float = turned()
+    fun grown(): Float = turn()
 
-    fun growsFrom(): Offset? = turn.growsFrom.takeIf { turned() > 0f }
+    fun growsFrom(): Offset? = turning.growsFrom.takeIf { turn() > 0f }
 
     /** How far the question is turned over to its hint. */
     fun over(): Float = opening.amountOf(id).coerceIn(0f, 1f)
 
-    private fun target(): LorePalette = if (turned() < 0f) previous ?: current else next
+    private fun target(way: Float): LorePalette = if (way < 0f) previous ?: current else next
 
     private fun mixed(amount: Float): Float = loreEase(abs(amount).coerceAtMost(1f))
 
-    fun ground(): Color = lerp(current.ground, target().ground, mixed(swiped()))
+    fun ground(): Color = lerp(current.ground, target(swiped()).ground, mixed(swiped()))
 
-    fun headerInk(): Color = lerp(current.ink, target().ink, mixed(turned()))
+    /** A colour of what stays on screen while the page turns: the header, the buttons. */
+    fun colour(of: (LorePalette) -> Color): Color = lerp(of(current), of(target(turn())), mixed(turn()))
 
-    fun headerSoft(): Color = lerp(current.soft, target().soft, mixed(turned()))
+    /** Every colour [turn] of the way to the next question, or back to the one before. */
+    fun palette(turn: Float): LorePalette = lerp(current, target(turn), mixed(turn))
 
-    /** How visible the text and buttons of the question on screen are, and of the one coming in. */
+    /** How visible the question on screen is, and the one coming in. */
     fun leaving(): Float = (1f - abs(swiped()) * LEAVE_RATE).coerceIn(0f, 1f)
 
+    /** As [leaving], also when the next page grows out of its button. */
+    fun fading(): Float = (1f - abs(turn()) * LEAVE_RATE).coerceIn(0f, 1f)
+
+    /** How much of the next episode shows in the growing page, once the page has its own colour. */
+    fun revealed(): Float = ((turn() - REVEALED_FROM) / (REVEALED_BY - REVEALED_FROM)).coerceIn(0f, 1f)
+
     fun arriving(way: LoreWay): Float = when {
-        turned() * way.sign <= 0f -> 0f
+        turn() * way.sign <= 0f -> 0f
         // The growing shape starts plain: the next page's own buttons come once it has room for them.
-        growsFrom() != null -> ((turned() - GROWN_FROM) / (GROWN_BY - GROWN_FROM)).coerceIn(0f, 1f)
-        else -> ((abs(turned()) - ARRIVE_FROM) / (1f - ARRIVE_FROM)).coerceIn(0f, 1f)
+        growsFrom() != null -> ((turn() - GROWN_FROM) / (GROWN_BY - GROWN_FROM)).coerceIn(0f, 1f)
+        else -> ((abs(turn()) - ARRIVE_FROM) / (1f - ARRIVE_FROM)).coerceIn(0f, 1f)
     }
 }
 
@@ -264,9 +276,9 @@ private class LoreDeckView(
             actions.onDetails(shown)
             actions.onEpisode(shown)
         },
-        onNext = { stage.turn.turn(LoreWay.Next, from = button) },
-        onSwipeNext = { stage.turn.turn(LoreWay.Next) },
-        onBack = if (deck.previous == null) null else ({ stage.turn.turn(LoreWay.Back) }),
+        onNext = { stage.turning.turn(LoreWay.Next, from = button) },
+        onSwipeNext = { stage.turning.turn(LoreWay.Next) },
+        onBack = if (deck.previous == null) null else ({ stage.turning.turn(LoreWay.Back) }),
     )
 }
 
@@ -287,7 +299,7 @@ private fun LoreDeckContent(
     BackHandler(enabled = view.isOver) { stage.opening.close() }
     LoreTurnSize(view)
 
-    val guard = remember(stage.turn, id) { LoreScrollGuard({ stage.turn.progressOf(id) != 0f }, stage.turn.dragState::dispatchRawDelta) }
+    val guard = remember(stage.turning, id) { LoreScrollGuard({ stage.turning.progressOf(id) != 0f }, stage.turning.dragState::dispatchRawDelta) }
     val scroll = LoreScrolling(rememberLoreScroll(id), guard)
     LoreDeckShape(view, scroll.state)
     LoreDeckCards(view, type, scroll)
@@ -304,10 +316,10 @@ private fun LoreTurnSize(view: LoreDeckView) {
             hasBack = view.deck.previous != null,
         )
     }
-    view.stage.turn.update(page)
+    view.stage.turning.update(page)
 }
 
-/** The question on screen, with those a swipe away waiting around it. */
+/** The question on screen, with those a swipe away waiting around it, and the buttons they share. */
 @Composable
 private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreScrolling) {
     val (stage, scenes, frame) = Triple(view.stage, view.scenes, view.frame)
@@ -319,32 +331,43 @@ private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreScroll
     }
     LoreRevealStage(scenes.next, scenes.next.look.button(from = scenes.current.look).container, reveal, stage::growsFrom, stage::grown, Modifier.zIndex(1f))
 
-    @Composable
-    fun page(shown: LearnCuriosityCard, scene: LoreScene, scrolling: LoreScrolling, over: () -> Float, modifier: Modifier) {
-        LoreCardContent(view.lookOf(shown, scene), frame, type, scrolling, view.actionsOf(shown, button), over, modifier)
-    }
+    val current = view.lookOf(view.card, scenes.current)
+    val before = view.deck.previous?.let { card -> scenes.previous?.let { view.lookOf(card, it) } }
+    val after = view.deck.next?.let { view.lookOf(it, scenes.next) }
+    val stays = { way: LoreWay -> loreEpisodeStays(frame, current, if (way == LoreWay.Next) after else before) }
 
-    @Composable
-    fun waiting(shown: LearnCuriosityCard, scene: LoreScene, modifier: Modifier) =
-        page(shown, scene, LoreScrolling(rememberLoreScroll(shown.episodeId), scroll.guard), { 0f }, modifier)
-
-    val (before, after) = view.deck.previous to view.deck.next
-    if (before != null && scenes.previous != null) {
-        key(before.episodeId) { waiting(before, scenes.previous, Modifier.waiting { stage.arriving(LoreWay.Back) }) }
-    }
-    key(view.card.episodeId) {
-        page(view.card, scenes.current, scroll, view::over, Modifier.graphicsLayer { alpha = stage.leaving() })
-    }
-    if (after != null) {
-        key(after.episodeId) {
-            waiting(after, scenes.next, Modifier.zIndex(2f).waiting { stage.arriving(LoreWay.Next) }.seenThrough(reveal, stage::growsFrom, stage::grown))
+    // One place per question, so its cover and its scrolling come along when it becomes the one on screen.
+    for ((look, way) in listOfNotNull(before?.to(LoreWay.Back), current to null, after?.to(LoreWay.Next))) {
+        key(look.card.episodeId) {
+            val motion = remember(stage, way, frame, current, before, after) { LoreMotion(stage, way, if (way == null) view::over else NotOver, stays) }
+            val waiting = LoreScrolling(rememberLoreScroll(look.card.episodeId), scroll.guard)
+            val place = when (way) {
+                null -> Modifier
+                LoreWay.Back -> Modifier.zIndex(1f)
+                LoreWay.Next -> Modifier.zIndex(2f).seenThrough(reveal, stage::growsFrom, stage::grown)
+            }
+            LoreCardContent(
+                look = look,
+                frame = frame,
+                type = type,
+                scroll = if (way == null) scroll else waiting,
+                actions = view.actionsOf(look.card, button),
+                motion = motion,
+                modifier = if (way == null) place else place.shownWhile(motion::isInView).clearAndSetSemantics { },
+            )
         }
     }
+
+    val turning = remember(stage, current, before, after) { LoreButtonTurn(stage, before, current, after) }
+    LoreActions(turning, type, frame.actionsHeight, view.actionsOf(view.card, button), Modifier.zIndex(3f).loreAt(frame.infoStart, frame.actionsTop).width(frame.infoWidth.dp))
 }
 
-/** The page waiting next to the one on screen: loaded, but out of reach until it is turned to. */
-private fun Modifier.waiting(visible: () -> Float): Modifier =
-    shownWhile { visible() > 0f }.graphicsLayer { alpha = visible() }.clearAndSetSemantics { }
+/** A question waiting its turn is on its own side. */
+private val NotOver: () -> Float = { 0f }
+
+/** Whether the episodes of two questions sit in the same place, so one can give way to the other there. */
+private fun loreEpisodeStays(frame: LoreFrame, from: LoreCardLook, to: LoreCardLook?): Boolean =
+    to != null && (frame.sideBySide || (from.scene.fit is LoreFit.Inside && to.scene.fit is LoreFit.Inside))
 
 /** The shape, with its playback ring and swipe arrows. */
 @Composable
@@ -389,3 +412,6 @@ private const val GROWN_FROM = 0.4f
 private const val GROWN_BY = 0.75f
 private const val MARKS_FADE = 3f
 private const val REVEAL_BLEED = 160f
+private const val REVEALED_FROM = 0.12f
+private const val REVEALED_BY = 0.4f
+private const val BAR_STEPS = 24f

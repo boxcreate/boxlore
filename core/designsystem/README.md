@@ -16,7 +16,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `extractArtworkPalette`, `loadArtworkPalette`, `artworkPaletteOf`: the one cover-colour picker for pages, the player and Home heroes; colourless covers keep the listener's theme.
 - `artworkColorScheme`, `artworkPlayerColorScheme`, `expressivePlayerColorScheme`: schemes from a cover's seed.
 - `ArtworkShade`, `ArtworkDuotone`, `artworkDeepShade`: readable text colours, two-tone covers and deep grounds from a seed.
-- `ArtworkNavigationColors`, `ArtworkNavigationTheme`: artwork colours per navigation entry, so a leaving page never recolours the active one.
+- `ArtworkNavigationColors`, `ArtworkNavigationTheme`, `PageNavigationColors`: artwork or page colours per navigation entry; leaving pages never recolour the active one.
 - `LocalArtworkColorsEnabled`: saved artwork-colour opt-out.
 
 ### Typography

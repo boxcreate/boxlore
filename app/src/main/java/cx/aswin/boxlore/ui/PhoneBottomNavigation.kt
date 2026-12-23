@@ -15,13 +15,14 @@ import androidx.navigation.NavHostController
 import cx.aswin.boxlore.core.designsystem.component.BoxLoreNavigationBar
 import cx.aswin.boxlore.core.designsystem.component.NavigationStyle
 import cx.aswin.boxlore.core.designsystem.component.navigationStyleUsesExternalSystemNavigationInset
-import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationTheme
+import cx.aswin.boxlore.core.designsystem.theme.PageNavigationTheme
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
 import cx.aswin.boxlore.navigation.selectBottomNavTab
 
 /**
- * The phone bottom bar, tinted with [artworkColors] on artwork pages. A tap first closes a detail
- * covering the primary pane, then goes to the tapped tab; Explore tapped on the Explore page opens search.
+ * The phone bottom bar, tinted with [artworkColors] on artwork pages and with [pageColors] on Lore
+ * pages, which only this bar follows while they move. A tap first closes a detail covering the primary
+ * pane, then goes to the tapped tab; Explore tapped on the Explore page opens search.
  * The floating bar sits [sideOffsets] in from the window's sides, as the mini player does.
  */
 @Composable
@@ -35,9 +36,10 @@ internal fun BoxScope.PhoneBottomNavigation(
     initialContentReady: Boolean,
     compactProgress: State<Float>,
     sideOffsets: Pair<Dp, Dp>,
+    pageColors: (() -> ColorScheme)? = null,
 ) {
     val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    ArtworkNavigationTheme(artworkColors) {
+    PageNavigationTheme(pageColors, artworkColors) {
         BoxLoreNavigationBar(
             currentRoute = activeTab,
             onNavigate = { route ->

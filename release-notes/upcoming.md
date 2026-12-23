@@ -35,10 +35,12 @@ Announcement title:
 - The Brief stays on Home after you finish it, so you can play it again.
 - On an episode's page, the played button now just says Played and fills in once you've finished the episode.
 - Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.
-- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it to flip it over for a hint. Lore history wears the same colours.
+- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it to flip it over for a hint. The navigation bar and Lore history wear the same colours.
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.
+- If you move to another spot while an episode is still loading, it now starts from there instead of jumping back.
+- Episodes you add to the queue now play before the ones boxlore picks for you, so they no longer land in the middle of a story.
 - The mini player no longer covers the buttons on the welcome screen.
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
 - In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.

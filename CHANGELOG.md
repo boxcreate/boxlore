@@ -44,12 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pause during the Brief's start is no longer lost. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - A Lore deck that runs out while more questions can't be read offers another try instead of staying empty. ([#1380](https://github.com/boxcreate/boxlore/pull/1380)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Lore could ignore swipes after a long pull on an opened question also triggered pull to refresh, or after a refresh kept the question being left. ([#1383](https://github.com/boxcreate/boxlore/pull/1383)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Seeks and skips made before an episode has loaded are kept: starting from saved progress no longer labels the listener's next seek as `resume`, and `PlaybackTransportHelper.resume` starts from a position picked while the player was empty. ([#1386](https://github.com/boxcreate/boxlore/pull/1386)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Add to queue, on the phone and in Android Auto, inserts before Smart Queue's `AUTO_FILL` entries (`QueueMath.handAddedIndex`) instead of after them. ([#1386](https://github.com/boxcreate/boxlore/pull/1386)) <!-- impact:user-impact-high --> <!-- copy:locked -->
+- Adding an episode to the queue no longer triggers a Smart Queue refill through `AutoBrowseLibraryCallback`. ([#1386](https://github.com/boxcreate/boxlore/pull/1386)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Monthly story entry card and earlier-story tiles no longer cut the month's name on 360dp phones, in all five languages ([#1376](https://github.com/boxcreate/boxlore/pull/1376)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Settings, Feedback, Subscriptions and shows opened from Library no longer slide in from the left ([#1377](https://github.com/boxcreate/boxlore/pull/1377)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - The open player follows a back swipe that starts while it is still settling ([#1377](https://github.com/boxcreate/boxlore/pull/1377)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - New Episodes badge skips played and archived episodes (`newEpisodesBadgeCount`) ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Leftover black background in Darknet Diaries' header picture ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Removed
 - Insights cards for listening type, places, weekdays and milestones ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
