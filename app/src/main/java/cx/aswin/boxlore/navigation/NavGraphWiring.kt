@@ -498,6 +498,7 @@ internal suspend fun resolveLocalOrFallbackPodcast(
     )
 }
 
+/** Does what the link to [episodeId] asks for ([deepLinkAutoplayPlan]); false when [success] is another link's page. */
 @Suppress("LongParameterList") // The link's arguments, the page's state and the players it starts.
 internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository,
@@ -509,16 +510,19 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
     entryPoint: String? = null,
-) {
+): Boolean {
+    // After a restart the last episode is shown before the player holds it. A link that plays has to start it then;
+    // one that does not only moves its place, which the player keeps for the next play.
+    val isLoaded = (playbackRepository.controller?.mediaItemCount ?: 0) > 0
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
         autoplay = autoplay,
         t = t,
         start = start,
         success = success,
-        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id,
+        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id?.takeIf { isLoaded || autoplay != "true" },
         entryPoint = entryPoint,
-    ) ?: return
+    ) ?: return false
     if (plan.startEpisode) {
         val podcast = resolveLocalOrFallbackPodcast(
             localCatalog = localCatalog,
@@ -526,15 +530,19 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
             podcastTitle = success.podcastTitle,
             fallbackImageUrl = success.episode.podcastImageUrl ?: "",
         )
-        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint))
+        // The start loads in the background, so the time goes with it: a seek now would move whatever is loaded.
+        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint), initialPositionMs = plan.seekToMs)
+    } else {
+        plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
     }
-    plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
+    return true
 }
 
 /**
  * What a deep link's `autoplay`, `t` and `start` do once its episode page has loaded: start the
- * page's episode unless the player already has it, then seek. [playEntryPoint] is the entry point
- * the play is logged with (`campaign` from a campaign page), or null for the player's own.
+ * page's episode at [seekToMs], or only seek when the player already has it. A link that does not
+ * play leaves any other episode in the player alone, so it has no [seekToMs]. [playEntryPoint] is the
+ * entry point the play is logged with (`campaign` from a campaign page), or null for the player's own.
  */
 internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean, val playEntryPoint: String? = null)
 
@@ -554,12 +562,15 @@ internal fun deepLinkAutoplayPlan(
 ): DeepLinkAutoplayPlan? {
     if (success.requestedEpisodeId != episodeId) return null
     val play = autoplay == "true"
+    val isCurrent = currentEpisodeId == success.episode.id
     val seekToMs = when {
+        // The time is for the page's episode; without a start, a seek would move whatever else the player has.
+        !play && !isCurrent -> null
         t != null && t > 0L -> t * 1000L
         start != null && start > 0L -> start * 1000L
         else -> null
     }
     // Plays started from a campaign page say so; other links keep the entry point the player gives them.
     val playEntryPoint = entryPoint?.takeIf { it == cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks.ENTRY_POINT }
-    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
+    return DeepLinkAutoplayPlan(startEpisode = play && !isCurrent, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
 }

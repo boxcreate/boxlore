@@ -95,6 +95,8 @@ internal class TabletDetailNavigation(
             val options = linkedRoute(request)?.let(primary::enterLinkTab) ?: {}
             primary.navigate(request, navOptions(options))
         }
+        // A link tapped again while its page shows runs again there, without a second copy of the page.
+        primary.currentBackStackEntry?.noteLinkArrived()
         return true
     }
 

@@ -355,8 +355,7 @@ internal fun androidx.navigation.NavGraphBuilder.addEpisodeDeepLinkDestination(w
         val coroutineScope = rememberCoroutineScope()
         val state by viewModel.uiState.collectAsState()
 
-        LaunchedEffect(state, t, start, autoplay) {
-            val success = state as? cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success ?: return@LaunchedEffect
+        DeepLinkAutoplayEffect(state, episodeId, t, start, autoplay, backStackEntry.linkRepeats()) { success ->
             autoplayDeepLinkEpisodeIfNeeded(
                 playbackRepository = playbackRepository,
                 queueManager = queueManager,

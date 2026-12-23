@@ -34,10 +34,14 @@ class DeepLinkAutoplayPlanTest {
     }
 
     @Test
-    fun `a link without autoplay seeks without playing`() {
-        val plan = deepLinkAutoplayPlan("5001", autoplay = "false", t = 30, start = 10, success = page, currentEpisodeId = null)
+    fun `a link without autoplay moves its own episode without playing it, and never another one`() {
+        val loaded = deepLinkAutoplayPlan("5001", autoplay = "false", t = 30, start = 10, success = page, currentEpisodeId = "-9")
+        assertEquals(DeepLinkAutoplayPlan(startEpisode = false, seekToMs = 30_000L, playAfterSeek = false), loaded)
 
-        assertEquals(DeepLinkAutoplayPlan(startEpisode = false, seekToMs = 30_000L, playAfterSeek = false), plan)
+        listOf("7", null).forEach { other ->
+            val plan = deepLinkAutoplayPlan("5001", autoplay = "false", t = 30, start = 10, success = page, currentEpisodeId = other)
+            assertEquals("player holds $other", DeepLinkAutoplayPlan(startEpisode = false, seekToMs = null, playAfterSeek = false), plan)
+        }
     }
 
     @Test

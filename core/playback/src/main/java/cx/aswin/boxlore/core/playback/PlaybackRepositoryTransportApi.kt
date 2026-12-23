@@ -24,10 +24,11 @@ fun PlaybackRepository.skipToEpisode(
     index: Int,
     entryPoint: PlaybackEntryPoint = PlaybackEntryPoint.GENERIC,
     sourceContext: android.os.Bundle? = null,
+    initialPositionMs: Long? = null,
 ) {
     PlaybackUiVisibility.noteScreenPlayRequest()
     runOnMainThread {
-        transportHelper.skipToEpisode(index, entryPoint, sourceContext)
+        transportHelper.skipToEpisode(index, entryPoint, sourceContext, initialPositionMs)
     }
 }
 
