@@ -4,11 +4,10 @@ name: Unit Tests
 # - `pull_request` — every PR push (new commits cancel the previous in-progress run)
 # - `push` to `master` — refreshes the GitHub Actions Gradle caches that PR runs read
 # - `workflow_dispatch` — manual full gate (always runs; ignores [skip unit] and docs-only changes)
-# The suite runs as parallel jobs: static checks, and the modules in groups of similar weight, where each
-# group runs its unit tests next to its lint analysis so the modules compile once for both. The last job
-# loads every group's results through the build cache, then checks the merged coverage and writes the lint
-# reports without repeating the work. `testDebugUnitTest`, the check the master ruleset requires, passes
-# only when every job passed.
+# The suite runs as parallel jobs: static checks, the unit tests in groups of modules, lint for every
+# module, and merged coverage, which loads the groups' test results through the build cache instead of
+# testing or compiling again. `testDebugUnitTest`, the check the master ruleset requires, passes only when
+# every one of them passed.
 # Put `[skip unit]` in the PR title to no-op (still reports green as `testDebugUnitTest`); a PR that
 # changes only documentation skips the Android jobs on its own. Use these only with no logic risk.
 # Bot pushes to master use boxlore-master-pusher (ruleset Integration bypass).
@@ -28,20 +27,19 @@ permissions:
   contents: read
 
 env:
-  # Every job reads one shared Gradle cache, which the last job saves on master. A cache per job overflowed
-  # the repository's 10 GB, and GitHub then deleted the entries pull requests needed.
+  # Every job reads one shared Gradle cache, which the save-cache job writes on master. A cache per job
+  # overflowed the repository's 10 GB, and GitHub then deleted the entries pull requests needed.
   GRADLE_BUILD_ACTION_CACHE_KEY_JOB: unit-suite
   GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
-  # Groups of similar run time, one per line. The `rest` group runs every module not listed here, so a new
-  # module is checked without a workflow change.
-  MODULE_GROUPS: |
+  # Test groups of similar run time, one per line. The `rest` group tests every module not listed here, so a
+  # new module is tested without a workflow change.
+  TEST_GROUPS: |
     app :app
     playback :core:catalog :core:downloads :core:playback
-    home :feature:home :feature:widgets
-    info :feature:info :feature:library
+    home :feature:briefing :feature:home :feature:widgets
+    info :feature:history :feature:info :feature:library
     player :feature:player :feature:settings
-    explore :feature:briefing :feature:explore
-    onboarding :feature:history :feature:onboarding
+    explore :feature:explore :feature:onboarding
 
 jobs:
   changes:
@@ -55,11 +53,11 @@ jobs:
       skip: ${{ steps.check.outputs.skip }}
       groups: ${{ steps.groups.outputs.groups }}
     steps:
-      - name: List the module groups
+      - name: List the test groups
         id: groups
         run: |
           set -euo pipefail
-          { printf '%s' "$MODULE_GROUPS" | cut -d' ' -f1; echo rest; } | jq -Rnc '[inputs]' | sed 's/^/groups=/' >> "$GITHUB_OUTPUT"
+          { printf '%s' "$TEST_GROUPS" | cut -d' ' -f1; echo rest; } | jq -Rnc '[inputs]' | sed 's/^/groups=/' >> "$GITHUB_OUTPUT"
       - name: Skip for [skip unit] or a docs-only PR
         id: check
         env:
@@ -123,8 +121,8 @@ jobs:
           mode: save
           name: static
 
-  modules:
-    name: Tests and lint (${{ matrix.group }})
+  tests:
+    name: Unit tests (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -158,33 +156,26 @@ jobs:
       - uses: ./.github/actions/build-cache-share
         with:
           mode: start
-      - name: Unit tests and lint analysis
+      - name: Unit tests
         env:
           GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
-          all="$(grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/')"
           if [ "$GROUP" = rest ]; then
-            wanted="$(printf '%s\n' "$all" | grep -vxF -f <(printf '%s' "$MODULE_GROUPS" | cut -d' ' -f2- | tr ' ' '\n'))"
+            listed="$(printf '%s' "$TEST_GROUPS" | cut -d' ' -f2- | tr ' ' '\n')"
+            modules="$(grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/' | grep -vxF "$listed")"
           else
-            wanted="$(printf '%s' "$MODULE_GROUPS" | grep "^$GROUP " | cut -d' ' -f2- | tr ' ' '\n')"
+            modules="$(printf '%s' "$TEST_GROUPS" | grep "^$GROUP " | cut -d' ' -f2-)"
           fi
-          tasks=()
-          for module in $wanted; do tasks+=("$module:testDebugUnitTest"); done
-          for module in $wanted; do
-            tasks+=("$module:lintAnalyzeDebugUnitTest" "$module:lintAnalyzeDebugAndroidTest")
-            # Analysing a module's main sources first analyses every module it uses. For :app that is all of
-            # them, so it waits for the last job, which loads the others' analyses.
-            if [ "$module" != :app ]; then tasks+=("$module:lintAnalyzeDebug"); fi
-          done
-          echo "Running: ${tasks[*]}"
-          ./gradlew "${tasks[@]}" --continue
+          tasks="$(printf '%s\n' $modules | sed 's/$/:testDebugUnitTest/' | tr '\n' ' ')"
+          echo "Running: $tasks"
+          ./gradlew $tasks --continue
 
       - uses: ./.github/actions/build-cache-share
         if: success() || github.ref == 'refs/heads/master'
         with:
           mode: save
-          name: ${{ matrix.group }}
+          name: tests-${{ matrix.group }}
 
       # One group saves the set, or each would save its own part of it: `player`, whose tests use every
       # Android version. The key names the runtimes in the set, so it is saved again only when that changes.
@@ -206,13 +197,63 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: ${{ steps.runtimes-now.outputs.key }}
 
-  results:
-    name: Coverage and lint reports
-    needs: [changes, static, modules]
-    # On master it also runs after a failed group, to save the cache.
-    if: >-
-      needs.changes.outputs.skip != 'true'
-      && (success() || (github.ref == 'refs/heads/master' && !cancelled()))
+  coverage:
+    name: Coverage
+    needs: [changes, tests]
+    if: needs.changes.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-setup
+        with:
+          save-cache: "false"
+      - uses: ./.github/actions/build-cache-share
+        with:
+          mode: load
+          name: tests-*
+
+      # Asks for every module's tests, so none can be missed: the groups' results load from the build cache,
+      # and a module no group ran is tested here.
+      - name: Merged coverage floor
+        run: ./gradlew testDebugUnitTest :koverVerifyMerged
+
+  # One job for every module: linting a module needs the analysis of all the modules it uses, and that data
+  # differs from one machine to the next, so other jobs' results could not be reused.
+  lint-debug:
+    name: Lint Debug
+    needs: changes
+    if: needs.changes.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-setup
+        with:
+          save-cache: "false"
+      - uses: ./.github/actions/build-cache-share
+        with:
+          mode: start
+      - name: Lint debug
+        run: ./gradlew lintDebug --continue
+      - uses: ./.github/actions/build-cache-share
+        if: github.ref == 'refs/heads/master'
+        with:
+          mode: save
+          name: lint
+
+  # Runs the whole gate from the other jobs' results, because the saved cache keeps only what this job used.
+  # It isn't part of the required check, and it also runs after a failure, to save what passed.
+  save-cache:
+    name: Save the Gradle cache
+    needs: [changes, static, tests, coverage, lint-debug]
+    if: github.ref == 'refs/heads/master' && !cancelled() && needs.changes.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -224,19 +265,15 @@ jobs:
       - uses: ./.github/actions/build-cache-share
         with:
           mode: load
-
-      # Asks for every module's tests and lint, so nothing depends on the groups being complete: what they
-      # ran loads from the build cache, and anything else runs here.
-      - name: Merged coverage floor and lint reports
-        run: ./gradlew testDebugUnitTest :koverVerifyMerged lintDebug --continue
-      # The saved cache keeps only what this job used, so load the static job's results too.
-      - name: Keep the static checks' results
-        if: github.ref == 'refs/heads/master' && !cancelled()
-        run: ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard :app:compileUpdateTestKotlin --continue
+          name: "*"
+      - name: Load every result
+        run: >-
+          ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard
+          :app:compileUpdateTestKotlin testDebugUnitTest :koverVerifyMerged lintDebug --continue
 
   testDebugUnitTest:
     name: testDebugUnitTest
-    needs: [changes, static, modules, results]
+    needs: [changes, static, tests, coverage, lint-debug]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -245,18 +282,19 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SKIP: ${{ needs.changes.outputs.skip }}
           STATIC: ${{ needs.static.result }}
-          MODULES: ${{ needs.modules.result }}
-          RESULTS: ${{ needs.results.result }}
+          TESTS: ${{ needs.tests.result }}
+          COVERAGE: ${{ needs.coverage.result }}
+          LINT: ${{ needs.lint-debug.result }}
         run: |
           set -euo pipefail
           if [ "$CHANGES" = "success" ] && [ "$SKIP" = "true" ]; then
             echo "Suite skipped ([skip unit] in the PR title, or a docs-only PR)."
             exit 0
           fi
-          echo "Static checks: $STATIC; tests and lint: $MODULES; coverage and lint reports: $RESULTS"
-          for result in "$CHANGES" "$STATIC" "$MODULES" "$RESULTS"; do
+          echo "Static checks: $STATIC; unit tests: $TESTS; coverage: $COVERAGE; lint: $LINT"
+          for result in "$CHANGES" "$STATIC" "$TESTS" "$COVERAGE" "$LINT"; do
             if [ "$result" != "success" ]; then
-              echo "::error::One or more required CI check jobs did not pass (static: $STATIC, tests and lint: $MODULES, coverage and lint reports: $RESULTS)."
+              echo "::error::One or more required CI check jobs did not pass (static: $STATIC, tests: $TESTS, coverage: $COVERAGE, lint: $LINT)."
               exit 1
             fi
           done

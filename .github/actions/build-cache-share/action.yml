@@ -11,8 +11,10 @@ inputs:
       the later job, before its build.
     required: true
   name:
-    description: A name for this job's entries, unique within the run; for "save".
-    default: ""
+    description: >
+      For "save", a name for this job's entries, unique within the run. For "load", the names to load; `*`
+      matches any.
+    default: "*"
 
 runs:
   using: composite
@@ -51,7 +53,7 @@ runs:
       if: inputs.mode == 'load'
       uses: actions/download-artifact@v4
       with:
-        pattern: build-cache-*
+        pattern: build-cache-${{ inputs.name }}
         path: ${{ runner.temp }}/build-cache
         merge-multiple: true
     - name: Unpack the other jobs' entries
