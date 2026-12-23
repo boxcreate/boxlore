@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.playback.PlayerState
+import cx.aswin.boxlore.core.playback.SameShowContinuationState
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
 import kotlin.math.cos
 import kotlin.math.sin
@@ -196,6 +197,22 @@ class ExpressivePlayersTest {
         assertTrue("$changed pixels out of place", changed < 100)
     }
 
+    @Test
+    fun `a long Headline title keeps to a few lines while a readable size allows it`() {
+        look = PlayerLook.HEADLINE
+        show()
+        val words = "Why everyone keeps talking about the quiet return of small town radio and what it says about how we listen to each other now that every voice we know lives in a phone and nobody waits for anything".split(" ")
+        val walls = (12..words.size).filter { count ->
+            val title = words.take(count).joinToString(" ")
+            state = paused.copy(currentEpisode = StyleEpisode.copy(title = title))
+            compose.waitForIdle()
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(title).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            layouts.single().lineCount > 5
+        }
+        assertEquals("word counts that make more than five lines", emptyList<Int>(), walls)
+    }
+
     /** Android 15 wraps a text that may end in "…" differently from one that may not, so both must agree on what fits. */
     @Test
     @Config(sdk = [35])
@@ -247,18 +264,48 @@ class ExpressivePlayersTest {
         compose.runOnIdle { assertTrue(!queueOpen) }
     }
 
+    /** The page is 892 high, with 24 for the system bar and 24 for what may follow the last card. */
     @Test
-    fun `Stack's open queue fills the page however few episodes it holds, with every one in view`() {
+    fun `Stack's open queue ends at the foot of the page however few episodes it holds, with every one in view`() {
         look = PlayerLook.STACK
         queueOpen = true
         show()
+        val long = queue.map { it.copy(title = "${it.title}, with a name that needs a second line in the open queue") }
         (3 downTo 1).forEach { count ->
-            state = paused.copy(queue = queue.take(count + 1))
+            state = paused.copy(queue = long.take(count + 1))
             compose.waitForIdle()
-            val last = compose.onNodeWithText("Next episode $count").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            assertTrue("$count episodes end at ${last.bottom} of 892", last.bottom in 800f..868f)
-            compose.onNodeWithText("Next episode 1").assertIsDisplayed()
+            val last = compose.onNodeWithText(long[count].title).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals("where the last of $count episodes ends", 844f, last.bottom, 1.5f)
+            compose.onNodeWithText(long[1].title).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `an open queue counts the room after its last card before that has been on screen`() {
+        var total = 0f
+        compose.setContent { total = StackQueueHeights(72f).total(styleModel(paused), StackQueueModel(open = true)) }
+        compose.runOnIdle { assertEquals(5 * 72f + 24f, total, 0f) }
+    }
+
+    /** The offer of more episodes grows a little on every frame, and each step asks the player for a new height. */
+    @Test
+    fun `Stack's player makes room while the offer above a short queue opens, not after it`() {
+        look = PlayerLook.STACK
+        queueOpen = true
+        state = paused.copy(queue = queue.take(2), sameShowContinuation = SameShowContinuationState(true, StylePodcast.title, 3, queue.takeLast(3)))
+        show()
+        compose.waitForIdle()
+        val handle = compose.onNodeWithText("Up next", substring = true)
+        fun foot() = handle.fetchSemanticsNode().boundsInRoot.bottom
+        val start = foot()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Preview", substring = true).performClick()
+        val way = (1..90).map {
+            compose.mainClock.advanceTimeByFrame()
+            start - foot()
+        }
+        assertTrue("moved ${way.last()} in all", way.last() > 40f)
+        assertTrue("moved ${way[19]} of ${way.last()} after a third of a second", way[19] > way.last() * 0.4f)
     }
 
     /** One swipe does one thing: what is left of it once the queue has closed must not close the player too. */

@@ -218,7 +218,7 @@ private fun rememberHeadlineTitle(title: String, width: Dp, room: Dp, quiet: Col
             // Only a word too wide for the page, or a title too long for it, may hyphenate, and in the end shorten.
             val whole = AnnotatedString(title)
             val broken = base.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph, lineHeight = 1.14.em)
-            val largest = largestFittingSize(TITLE_LEAST, BROKEN_TITLE_MOST) { measurer.fits(whole, broken.copy(fontSize = it.dp.toSp()), page, wholeWords = false) }
+            val largest = largestFittingSize(TITLE_LEAST, BROKEN_TITLE_MOST) { measurer.fits(whole, broken.copy(fontSize = it.dp.toSp()), page, wholeWords = false, lines = if (size == null) Int.MAX_VALUE else HEADLINE_LINES) }
             // One long word would make the whole title tiny; in a low window all titles are small, and stay unbroken.
             if (size != null && (largest ?: 0f) < size * BREAKING_PAYS) return@remember HeadlineTitle(parted(size), base.copy(fontSize = size.dp.toSp()))
             HeadlineTitle(whole, broken.copy(fontSize = (largest ?: TITLE_LEAST).dp.toSp()))
@@ -244,12 +244,12 @@ private const val REST_MOST = 28f
 private const val REST_LEADING = 1.24f
 private const val REST_CLOSEST = 0.8f
 
-private fun TextMeasurer.fits(text: AnnotatedString, style: TextStyle, page: Constraints, lead: Int = text.length, wholeWords: Boolean = true): Boolean {
+private fun TextMeasurer.fits(text: AnnotatedString, style: TextStyle, page: Constraints, lead: Int = text.length, wholeWords: Boolean = true, lines: Int = HEADLINE_LINES): Boolean {
     // Asked with the page's own limits: Android wraps a text that may end in "…" differently from one that may not.
     val result = measure(text, style, TextOverflow.Ellipsis, constraints = page)
     if (result.hasVisualOverflow || result.isLineEllipsized(result.lineCount - 1)) return false
+    if (result.getLineForOffset((lead - 1).coerceAtLeast(0)) >= lines) return false
     if (!wholeWords) return true
-    if (result.getLineForOffset((lead - 1).coerceAtLeast(0)) >= HEADLINE_LINES) return false
     // A line that ends in the middle of a word, other than where the [lead] stops, means the word was too wide for the page. Scripts that
     // break anywhere (Chinese, Japanese, Thai) have no such words.
     return (0 until result.lineCount - 1).none { line ->

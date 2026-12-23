@@ -36,10 +36,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +79,7 @@ import cx.aswin.boxlore.feature.player.v2.logic.StackFrame
 import cx.aswin.boxlore.feature.player.v2.logic.stackHalfMetrics
 import cx.aswin.boxlore.feature.player.v2.logic.stackPlan
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** What the Stack player draws on its card: the player in the card's own colours, and the row above it. */
 internal class StackCardContent(val model: PlayerStyleModel, val actions: PlayerStyleActions, val scrub: PlayerScrub, val topBar: @Composable (PlayerStyleModel) -> Unit)
@@ -119,26 +122,31 @@ private fun mix(from: CardSpot, to: CardSpot, progress: Float) = CardSpot(mix(fr
 @Composable
 private fun rememberStackMotion(card: StackCard, frame: StackFrame): StackMotion {
     val move = remember(frame) { StackMove(card) }
-    LaunchedEffect(move, card) { move.to(card) }
+    val place by rememberUpdatedState(card)
+    // Each move starts while the last one still runs, which hands on its speed and its clock. Cancelled
+    // first, a card that gets a new place on every frame would stand still until the last of them.
+    LaunchedEffect(move) { snapshotFlow { place }.collect { launch { move.to(it) } } }
     return move.now
 }
 
 private class StackMove(first: StackCard) {
-    private val progress = Animatable(1f)
+    /** Every new place is one step further on, so a move never has to start its clock again. */
+    private val steps = Animatable(1f)
+    private var start by mutableFloatStateOf(0f)
     private var from by mutableStateOf(StackMotion(first))
     private var to by mutableStateOf(first)
 
-    val now: StackMotion get() = from.towards(to, progress.value)
+    val now: StackMotion get() = from.towards(to, steps.value - start)
 
     suspend fun to(card: StackCard) {
         if (card == to) return
         val here = now
-        val speed = progress.velocity * (to.height - from.height)
+        val speed = steps.velocity * (to.height - from.height)
         val way = card.height - here.height
         from = here
         to = card
-        progress.snapTo(0f)
-        progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 260f), if (abs(way) < 1f) 0f else (speed / way).coerceIn(-MOST_SPEED, MOST_SPEED))
+        start = steps.value
+        steps.animateTo(start + 1f, spring(dampingRatio = 0.86f, stiffness = 260f), if (abs(way) < 1f) 0f else (speed / way).coerceIn(-MOST_SPEED, MOST_SPEED))
     }
 
     private companion object {

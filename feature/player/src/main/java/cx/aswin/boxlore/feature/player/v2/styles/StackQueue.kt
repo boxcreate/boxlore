@@ -120,13 +120,16 @@ internal class StackQueueHeights(private val row: Float) {
     /** An episode that has not been on screen yet counts as one plain row. */
     fun total(model: PlayerStyleModel, queue: StackQueueModel): Float {
         val lead = (if (queue.showsBanner(model)) found[STACK_CONTINUATION] ?: 0f else 0f) + (if (model.upNext.isEmpty()) found[STACK_EMPTY] ?: row else 0f)
-        return lead + model.upNext.fold(0f) { sum, episode -> sum + (found[episode.id] ?: row) } + (found[STACK_AFTER] ?: 0f)
+        return lead + model.upNext.fold(0f) { sum, episode -> sum + (found[episode.id] ?: row) } + (found[STACK_AFTER] ?: AFTER_LEAST)
     }
 }
 
 private const val STACK_CONTINUATION = "stack_continuation"
 private const val STACK_EMPTY = "stack_empty"
 private const val STACK_AFTER = "stack_after"
+
+/** The room round what follows the last card, there even when nothing does. */
+private const val AFTER_LEAST = 24f
 
 private fun StackQueueModel.showsBanner(model: PlayerStyleModel): Boolean = open && model.state.sameShowContinuation.isOffered
 
