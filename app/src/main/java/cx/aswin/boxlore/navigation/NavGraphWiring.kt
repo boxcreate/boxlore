@@ -539,7 +539,8 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
 
 /**
  * What a deep link's `autoplay`, `t` and `start` do once its episode page has loaded: start the
- * page's episode at [seekToMs], or only seek when the player already has it. [playEntryPoint] is the
+ * page's episode at [seekToMs], or only seek when the player already has it. A link that does not
+ * play leaves any other episode in the player alone, so it has no [seekToMs]. [playEntryPoint] is the
  * entry point the play is logged with (`campaign` from a campaign page), or null for the player's own.
  */
 internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean, val playEntryPoint: String? = null)
@@ -560,12 +561,15 @@ internal fun deepLinkAutoplayPlan(
 ): DeepLinkAutoplayPlan? {
     if (success.requestedEpisodeId != episodeId) return null
     val play = autoplay == "true"
+    val isCurrent = currentEpisodeId == success.episode.id
     val seekToMs = when {
+        // The time is for the page's episode; without a start, a seek would move whatever else is loaded.
+        !play && !isCurrent -> null
         t != null && t > 0L -> t * 1000L
         start != null && start > 0L -> start * 1000L
         else -> null
     }
     // Plays started from a campaign page say so; other links keep the entry point the player gives them.
     val playEntryPoint = entryPoint?.takeIf { it == cx.aswin.boxlore.core.analytics.CampaignAnalyticsTracks.ENTRY_POINT }
-    return DeepLinkAutoplayPlan(startEpisode = play && currentEpisodeId != success.episode.id, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
+    return DeepLinkAutoplayPlan(startEpisode = play && !isCurrent, seekToMs = seekToMs, playAfterSeek = play, playEntryPoint = playEntryPoint)
 }

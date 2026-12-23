@@ -95,6 +95,15 @@ class DeepLinkAutoplayEffectTest {
         assertEquals(emptyList<Any?>(), seeks)
     }
 
+    @Test fun `a link that does not play leaves another episode where it is`() {
+        playerHolds(items = 1, shown = Episode("7", "Other", "", "https://cdn.example/7.mp3"))
+        openLink(autoplay = "false")
+        playAndPause()
+
+        assertEquals(emptyList<Any?>(), seeks)
+        assertEquals(emptyList<Any?>(), plays)
+    }
+
     @Test fun `tapping the same link again runs it again on the page it opened, but a cold start runs it once`() {
         lateinit var navigation: TabletDetailNavigation
         var runs = 0
@@ -145,11 +154,11 @@ class DeepLinkAutoplayEffectTest {
         playerState.value = PlayerState(currentEpisode = shown)
     }
 
-    private fun openLink() {
+    private fun openLink(autoplay: String = "true") {
         val catalog = mock(LocalCatalogPort::class.java)
         restoration.setContent {
             DeepLinkAutoplayEffect(page, "5001", seconds) { success ->
-                autoplayDeepLinkEpisodeIfNeeded(playbackRepository, queueManager, catalog, "5001", autoplay = "true", t = seconds, start = null, success = success)
+                autoplayDeepLinkEpisodeIfNeeded(playbackRepository, queueManager, catalog, "5001", autoplay = autoplay, t = seconds, start = null, success = success)
             }
         }
         compose.waitForIdle()
