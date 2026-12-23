@@ -80,7 +80,7 @@ class PlayerStyleWindowsTest {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 val model = styleModel(state).copy(showsTranscript = look == PlayerLook.HEADLINE, followsTranscript = false)
                 val actions = PlayerStyleActions(onSeek = { seeks += it }, onQueue = { ui.showQueueSheet = true })
-                val queue = StackQueueModel(open = ui.stackQueueOpen, onOpenChange = { ui.stackQueueOpen = it }, onPlace = { ui.stackQueuePlace = it }, place = ui.queuePlace)
+                val queue = StackQueueModel(open = ui.opensStackQueue, onOpenChange = { ui.stackQueueOpen = it }, onPlace = { ui.stackQueuePlace = it }, place = ui.queuePlace)
                 FoldedSurfaceEffect(look, ui)
                 ClosedQueuePlaceEffect(ui)
                 Box(Modifier.requiredSize(window.widthDp.dp, window.heightDp.dp)) {

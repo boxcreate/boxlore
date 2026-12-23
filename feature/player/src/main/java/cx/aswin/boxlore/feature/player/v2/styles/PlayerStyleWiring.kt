@@ -194,7 +194,7 @@ private fun stackQueue(source: PlayerStyleSource, hooks: PlayerStyleHooks): Stac
         onDismissSameShowBanner = { hooks.repository.dismissSameShowContinuation() },
     )
     return StackQueueModel(
-        open = hooks.ui.stackQueueOpen,
+        open = hooks.ui.opensStackQueue,
         onOpenChange = { open ->
             if (open) hooks.log("queue")
             hooks.ui.stackQueueOpen = open

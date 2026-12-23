@@ -179,6 +179,16 @@ internal class FullPlayerUiState {
     val queuePlace = ListPlace()
     val transcriptPlace = ListPlace()
 
+    /**
+     * Stack's queue is open, or is as soon as what another layout left open has moved here: drawn open
+     * from the first frame, it neither opens again nor loses its place.
+     */
+    val opensStackQueue: Boolean
+        get() {
+            val leavesTab = supportingContentUsesTablet && restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.UpNext
+            return stackQueueOpen || showQueueSheet || leavesTab
+        }
+
     /** Some layout shows the queue: as a sheet, in or beside Stack's page, or as a tablet's tab. */
     val showsQueue: Boolean
         get() {

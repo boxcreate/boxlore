@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +19,8 @@ import cx.aswin.boxlore.core.prefs.FullPlayerStyle
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.core.testing.PhoneGoldenConfiguration
 import cx.aswin.boxlore.core.testing.PhoneGoldenRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +79,30 @@ class TabletPlayerResizeStateTest {
         fixture.settlePlayer()
         // On the page, and again at the top of the sheet over it.
         fixture.compose.onAllNodesWithText("Queued 1").assertCountEquals(2)
+    }
+
+    @Test
+    fun `a queue that fits whole on a tablet or a sheet still goes back to its place`() {
+        val small = BoxloreWindowLayout(412f, 600f)
+        val window = mutableStateOf(small)
+        fixture.renderPlayerInWindow(window, queueSize = 5, store = store, style = FullPlayerStyle.STACK)
+        fixture.compose.runOnIdle { store.ui.stackQueueOpen = true }
+        fixture.settlePlayer()
+        fixture.compose.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+        fixture.settlePlayer()
+        fun spot() = fixture.compose.onNodeWithText("Queued 3").getUnclippedBoundsInRoot().top
+        val scrolledTo = spot()
+        listOf(BoxloreTestWindows.TABLET_PORTRAIT, shortPhone).forEach { roomier ->
+            listOf(roomier, small).forEach { layout ->
+                fixture.compose.runOnIdle { window.value = layout }
+                fixture.settlePlayer()
+                fixture.settlePlayer()
+            }
+            assertEquals("$roomier", scrolledTo, spot())
+        }
+        fixture.compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        fixture.settlePlayer()
+        assertNotEquals(scrolledTo, spot())
     }
 
     @Test

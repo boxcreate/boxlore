@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,13 +31,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +74,7 @@ import cx.aswin.boxlore.feature.player.SameShowContinuationBanner
 import cx.aswin.boxlore.feature.player.SameShowContinuationBannerDefaults
 import cx.aswin.boxlore.feature.player.isOffered
 import cx.aswin.boxlore.feature.player.queueReorderIndex
-import cx.aswin.boxlore.feature.player.rememberListStateAt
+import cx.aswin.boxlore.feature.player.rememberPlacedListState
 import cx.aswin.boxlore.feature.player.v2.logic.PLAYER_STYLE_MAX_WIDTH
 import cx.aswin.boxlore.feature.player.v2.logic.queueSourceLabel
 import sh.calvin.reorderable.ReorderableItem
@@ -120,13 +117,12 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
     val showsBanner = queue.open && model.state.sameShowContinuation.isOffered
     // The pile's name is an item even where it is left out, so a place in the list means the same in every layout.
     val headerItems = if (showsBanner) 2 else 1
-    val listState = rememberListStateAt(queue.place, headerItems)
+    val listState = rememberPlacedListState(queue.place, headerItems, queue.open)
     val dragStart = remember { mutableIntStateOf(-1) }
     var draggedId by remember { mutableStateOf<String?>(null) }
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         if (episodes.isNotEmpty()) queue.actions.onMove(queueReorderIndex(from.index, headerItems, episodes.size), queueReorderIndex(to.index, headerItems, episodes.size))
     }
-    StackQueuePlaceEffect(queue, headerItems, listState)
     LazyColumn(modifier.fillMaxSize(), listState, PaddingValues(top = if (pile.beside) 0.dp else STACK_CORNER, bottom = pile.bottomInset + 24.dp), userScrollEnabled = queue.open) {
         stackLead(model, queue, pile, showsBanner)
         itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
@@ -158,25 +154,6 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
             }
         }
         if (queue.open) item(key = "stack_after") { Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) { queue.after() } }
-    }
-}
-
-/**
- * An open queue keeps its place. A closed one shows its first cards: it rolls back to them once its
- * place is let go, so a queue that another layout is about to open here waits where it was.
- */
-@Composable
-private fun StackQueuePlaceEffect(queue: StackQueueModel, above: Int, list: LazyListState) {
-    val itemsAbove by rememberUpdatedState(above)
-    var wasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(queue.open, queue.place, list) {
-        if (queue.open) {
-            wasOpen = true
-            queue.place?.follow(list) { itemsAbove }
-        } else {
-            queue.place?.awaitReset()
-            if (wasOpen) list.animateScrollToItem(0) else list.scrollToItem(0)
-        }
     }
 }
 
