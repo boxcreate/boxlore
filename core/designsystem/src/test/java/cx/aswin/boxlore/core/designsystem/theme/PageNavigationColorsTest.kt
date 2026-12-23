@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,20 @@ class PageNavigationColorsTest {
     private fun scheme(primary: Color) = lightColorScheme(primary = primary)
 
     private fun bar(): Color = bars.movingColorsFor("page")!!().primary
+
+    @Test
+    fun `the next page's bar starts from the colours lent to this one, but the page itself never does`() {
+        val app = scheme(Color.Black)
+        val lent = scheme(Color.Red)
+        for (artworkColors in listOf(true, false)) {
+            bars.beginEntry("lore", app, artworkColors)
+            bars.follow("lore") { lent }
+            bars.beginEntry("next", app, artworkColors)
+            assertSame(lent, bars.initialBarColorsFor("next"))
+            assertSame(app, bars.initialColorsFor("next"))
+            assertSame(app, bars.colorsFor("next"))
+        }
+    }
 
     private fun advance(millis: Long) {
         Snapshot.sendApplyNotifications()
@@ -45,7 +60,7 @@ class PageNavigationColorsTest {
             CompositionLocalProvider(LocalArtworkNavigationColors provides bars) {
                 ArtworkNavigationEntry("page") {
                     val shown = colors.value
-                    if (open.value) PageNavigationColors(shown, content.value) { shown }
+                    if (open.value) PageNavigationColors(content.value) { shown }
                 }
             }
         }
@@ -70,6 +85,5 @@ class PageNavigationColorsTest {
         compose.runOnUiThread { open.value = false }
         advance(100)
         assertNull(bars.movingColorsFor("page"))
-        assertNull(bars.colorsFor("page"))
     }
 }

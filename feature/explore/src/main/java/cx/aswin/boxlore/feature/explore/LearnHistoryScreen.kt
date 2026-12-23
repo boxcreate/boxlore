@@ -107,7 +107,8 @@ fun LearnHistoryScreen(
 
     val palette = learnHistoryPalette()
     val appColors = MaterialTheme.colorScheme
-    PageNavigationColors(remember(palette, appColors) { palette.navigationColors(appColors) })
+    val barColors = remember(palette, appColors) { palette.navigationColors(appColors) }
+    PageNavigationColors { barColors }
     val hasEntries = (uiState as? LearnHistoryUiState.Success)?.entries?.isNotEmpty() == true
     Scaffold(
         topBar = {

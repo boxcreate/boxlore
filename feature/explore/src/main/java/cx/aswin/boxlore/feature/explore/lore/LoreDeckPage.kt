@@ -112,7 +112,7 @@ internal fun LoreDeckPage(
     }
     // The app's navigation bar follows in steps, which look the same and leave it far less to redraw.
     val barTurn = remember(stage) { derivedStateOf { (stage.turn().coerceIn(-1f, 1f) * BAR_STEPS).roundToInt() / BAR_STEPS } }
-    LorePageColors(surroundings, stage.current, ink = { stage.colour(LorePalette::ink) }, soft = { stage.colour(LorePalette::soft) }) { stage.palette(barTurn.value) }
+    LorePageColors(surroundings, { stage.palette(barTurn.value) }, ink = { stage.colour(LorePalette::ink) }, soft = { stage.colour(LorePalette::soft) })
     LoreLayout(surroundings, area.scrollable(turn.dragState, Orientation.Vertical, flingBehavior = turn), stage::ground) { frame ->
         LoreDeckContent(stage, slides, frame, episodeState, listening, actions)
     }
@@ -300,8 +300,9 @@ private fun LoreDeckContent(
     LoreTurnSize(view)
 
     val guard = remember(stage.turning, id) { LoreScrollGuard({ stage.turning.progressOf(id) != 0f }, stage.turning.dragState::dispatchRawDelta) }
-    val scroll = LoreScrolling(rememberLoreScroll(id), guard)
-    LoreDeckShape(view, scroll.state)
+    // Held in every window, so both keep their place while there is no use for them.
+    val scroll = LoreCardScrolling(LoreScrolling(rememberLoreScroll(id), guard), rememberLoreScroll("beside-$id"))
+    LoreDeckShape(view, scroll.question.state)
     LoreDeckCards(view, type, scroll)
 }
 
@@ -321,7 +322,7 @@ private fun LoreTurnSize(view: LoreDeckView) {
 
 /** The question on screen, with those a swipe away waiting around it, and the buttons they share. */
 @Composable
-private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreScrolling) {
+private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreCardScrolling) {
     val (stage, scenes, frame) = Triple(view.stage, view.scenes, view.frame)
     val density = LocalDensity.current
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -334,13 +335,16 @@ private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreScroll
     val current = view.lookOf(view.card, scenes.current)
     val before = view.deck.previous?.let { card -> scenes.previous?.let { view.lookOf(card, it) } }
     val after = view.deck.next?.let { view.lookOf(it, scenes.next) }
-    val stays = { way: LoreWay -> loreEpisodeStays(frame, current, if (way == LoreWay.Next) after else before) }
+    // A hint set on the page has taken the episode's row along with it, and a scrolled column its cover.
+    val hintOnPage = view.isOver && current.scene.answer is LoreAnswerFit.OnPage
+    val moved = { hintOnPage || (frame.sideBySide && scroll.beside.value > 0) }
+    val stays = { way: LoreWay -> !moved() && loreEpisodeStays(frame, current, if (way == LoreWay.Next) after else before) }
 
     // One place per question, so its cover and its scrolling come along when it becomes the one on screen.
     for ((look, way) in listOfNotNull(before?.to(LoreWay.Back), current to null, after?.to(LoreWay.Next))) {
         key(look.card.episodeId) {
-            val motion = remember(stage, way, frame, current, before, after) { LoreMotion(stage, way, if (way == null) view::over else NotOver, stays) }
-            val waiting = LoreScrolling(rememberLoreScroll(look.card.episodeId), scroll.guard)
+            val motion = remember(stage, way, frame, current, before, after, hintOnPage, scroll.beside) { LoreMotion(stage, way, if (way == null) view::over else NotOver, stays) }
+            val waiting = LoreCardScrolling(LoreScrolling(rememberLoreScroll(look.card.episodeId), scroll.question.guard), rememberLoreScroll("beside-${look.card.episodeId}"))
             val place = when (way) {
                 null -> Modifier
                 LoreWay.Back -> Modifier.zIndex(1f)

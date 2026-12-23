@@ -122,8 +122,9 @@ fun LearnScreen(
 
     val surroundings = remember { LoreSurroundings() }
     val appColors = MaterialTheme.colorScheme
-    surroundings.settled?.let { settled ->
-        PageNavigationColors(remember(settled, appColors) { settled.navigationColors(appColors) }, content = uiState.page) { surroundings.now().navigationColors(appColors) }
+    surroundings.now?.let { now ->
+        val bar by remember(now, appColors) { derivedStateOf { now().navigationColors(appColors) } }
+        PageNavigationColors(content = uiState.page) { bar }
     }
     // Colour runs edge to edge; everything on it stays clear of the app's bars and a sideways phone's camera.
     val area = Modifier.navigationBarsPadding()

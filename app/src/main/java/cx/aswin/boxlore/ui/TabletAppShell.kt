@@ -131,7 +131,7 @@ private fun playerCanvasBounds(window: BoxloreWindowLayout, primary: BoxloreLayo
  * [hiddenNavFullWindow] lets a route without navigation use the whole window of a half-open fold.
  * [overlayOverPrimary] is an in-window overlay (a feature announcement) drawn over every pane; with
  * a detail over the primary pane or the player filling the window, it tells Home it is covered.
- * [railColors] are the page's own, on a page that lends them to the rail beside it.
+ * [railColors] are the page's own, on a page that lends them to the rail beside it until a detail covers it.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -192,7 +192,7 @@ internal fun TabletAppShell(
             },
             rail = {
                 if (geometry.railVisible) {
-                    PageNavigationTheme(railColors) {
+                    PageNavigationTheme(railColors.takeUnless { geometry.detailCoversPrimary }) {
                         BoxLoreNavigationRail(
                             activeTab,
                             { tab -> onNavigateTab(tab, navigation.revealPrimary()) },

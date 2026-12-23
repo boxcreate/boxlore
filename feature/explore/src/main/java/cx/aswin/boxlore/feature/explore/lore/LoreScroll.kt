@@ -23,6 +23,10 @@ internal fun rememberLoreScroll(key: String): ScrollState = rememberSaveable(key
 @Immutable
 internal class LoreScrolling(val state: ScrollState, val guard: NestedScrollConnection)
 
+/** The [question]'s scrolling when it is set on the page, and that of the column [beside] its shape in wide windows. */
+@Immutable
+internal class LoreCardScrolling(val question: LoreScrolling, val beside: ScrollState)
+
 /**
  * Keeps reading and turning apart where a question scrolls: a drag that scrolls the text stops at
  * its end, and only a new drag that starts there turns the page. Once the page is turning, the

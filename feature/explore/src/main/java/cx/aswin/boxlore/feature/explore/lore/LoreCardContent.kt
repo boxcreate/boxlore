@@ -62,16 +62,14 @@ internal fun LoreCardContent(
     look: LoreCardLook,
     frame: LoreFrame,
     type: LoreType,
-    scroll: LoreScrolling,
+    scroll: LoreCardScrolling,
     actions: LoreCardActions,
     motion: LoreMotion,
     modifier: Modifier = Modifier,
 ) {
     val over = motion.over
     val textScale = loreTextScale().smallest
-    // Held in every window, so the details keep their place while there is no room for them beside the shape.
-    val beside = rememberLoreScroll("beside-${look.card.episodeId}")
-    val hint = LoreScrolling(rememberLoreScroll("open-${look.card.episodeId}"), scroll.guard)
+    val hint = LoreScrolling(rememberLoreScroll("open-${look.card.episodeId}"), scroll.question.guard)
     val answer = look.scene.answer
     val isOver by remember(over) { derivedStateOf { over() > 0f } }
     val question = Modifier.graphicsLayer { alpha = motion.question() }
@@ -79,14 +77,14 @@ internal fun LoreCardContent(
     val back = Modifier.shownWhile { loreShowsBack(over()) }.graphicsLayer { alpha = (2f * over() - 1f).coerceIn(0f, 1f) }
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().then(question).then(front)) {
-            LoreQuestion(look.scene, frame, scroll.state, type, Modifier.loreQuestionActions(look.scene, actions), scroll.guard) {
+            LoreQuestion(look.scene, frame, scroll.question.state, type, Modifier.loreQuestionActions(look.scene, actions), scroll.question.guard) {
                 if (!frame.sideBySide) {
                     LoreSource(look, loreMetaLines(textScale), actions.onEpisode, Modifier.padding(top = PAGE_SOURCE_ABOVE.dp, bottom = PAGE_SOURCE_BELOW.dp))
                 }
             }
         }
         if (frame.sideBySide) {
-            LoreBeside(look, frame, beside, motion, actions.onEpisode)
+            LoreBeside(look, frame, scroll.beside, motion, actions.onEpisode)
         } else if (look.scene.fit is LoreFit.Inside) {
             // As tall for every question, so the cover keeps its place from one to the next.
             val place = Modifier.loreAt(frame.infoStart, frame.sourceTop(textScale)).size(frame.infoWidth.dp, frame.sourceHeight(textScale).dp)
