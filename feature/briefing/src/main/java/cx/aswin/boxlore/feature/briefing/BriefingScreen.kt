@@ -188,7 +188,7 @@ fun BriefingScreen(
                     }
                     BriefingTopBar(layout, headHeight, onBackClick, onPreferences = { showPreferences = true }) { place ->
                         BriefingRegionMenu(uiState.chosenRegion(), onSelect = { choice ->
-                            AnalyticsHelper.trackDailyBriefingRegionChanged(uiState.chosenRegion(), choice, success?.briefing?.date ?: LocalDate.now().toString())
+                            uiState.trackEditionChange(choice)
                             onRegionSelect(choice)
                         }, modifier = place)
                     }
@@ -204,6 +204,13 @@ fun BriefingScreen(
             }
         }
     }
+}
+
+/** Choosing another edition after one failed to load is a retry, not counted as a change. */
+private fun BriefingUiState.trackEditionChange(choice: String) {
+    if (this is BriefingUiState.Error) return
+    val date = (this as? BriefingUiState.Success)?.briefing?.date ?: LocalDate.now().toString()
+    AnalyticsHelper.trackDailyBriefingRegionChanged(chosenRegion(), choice, date)
 }
 
 /** The scrolls of the one-column page, and of the two panes. */

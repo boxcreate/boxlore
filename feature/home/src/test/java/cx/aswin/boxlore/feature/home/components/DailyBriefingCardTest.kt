@@ -43,6 +43,7 @@ class DailyBriefingCardTest {
     @get:Rule val compose = createComposeRule()
     private val dark = mutableStateOf(false)
     private val large = mutableStateOf(false)
+    private val rtl = mutableStateOf(false)
     private val fontScale = mutableStateOf<Float?>(null)
     private val cardWidth = mutableStateOf(364.dp)
     private val stories = mutableStateOf(chapters)
@@ -59,7 +60,7 @@ class DailyBriefingCardTest {
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale.value ?: if (large.value) 2f else 1f),
-                LocalLayoutDirection provides if (large.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalLayoutDirection provides if (large.value || rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 BoxLoreTheme(darkTheme = dark.value) {
                     Box(Modifier.width(cardWidth.value)) {
@@ -200,16 +201,22 @@ class DailyBriefingCardTest {
         // The picture says which edition it is, also to TalkBack.
         compose.onNodeWithContentDescription("Global edition", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Show all 6 stories").performClick()
-        for ((width, beside) in listOf(320.dp to false, 559.dp to false, 560.dp to true, 720.dp to true, 364.dp to false)) {
-            cardWidth.value = width
-            compose.waitForIdle()
-            val cover = compose.onNodeWithTag("home_brief_cover", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val headline = compose.onNodeWithText(briefing.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertEquals("$width: the cover beside the headline", beside, headline.left >= cover.right)
-            assertEquals("$width: the cover above the headline", !beside, headline.top >= cover.bottom)
-            assertEquals("$width: the full list", 6, shownStories().size)
-            val close = compose.onNodeWithTag("home_brief_hide", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("$width: the close button stays off the picture's edge", if (beside) close.left > cover.right else close.right < cover.right && close.top > cover.top)
+        for (mirrored in listOf(false, true)) {
+            rtl.value = mirrored
+            for ((width, beside) in listOf(320.dp to false, 559.dp to false, 560.dp to true, 720.dp to true, 364.dp to false)) {
+                cardWidth.value = width
+                compose.waitForIdle()
+                val case = "$width, right to left: $mirrored"
+                val cover = compose.onNodeWithTag("home_brief_cover", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val headline = compose.onNodeWithText(briefing.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                assertEquals("$case: the cover beside the headline", beside, headline.left >= cover.right)
+                assertEquals("$case: the cover above the headline", !beside, headline.top >= cover.bottom)
+                assertEquals("$case: the full list", 6, shownStories().size)
+                val close = compose.onNodeWithTag("home_brief_hide", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                assertTrue("$case: Hide is on the right", close.left > width.value / 2)
+                assertTrue("$case: Hide stays off the picture's edge", if (beside) close.left > cover.right else close.right < cover.right && close.top > cover.top)
+                assertTrue("$case: Hide stays off the headline", headline.right <= close.left || headline.top >= close.bottom)
+            }
         }
     }
 

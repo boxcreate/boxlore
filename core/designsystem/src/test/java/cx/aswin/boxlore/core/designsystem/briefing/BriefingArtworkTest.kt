@@ -6,9 +6,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import cx.aswin.boxlore.core.designsystem.R
 import cx.aswin.boxlore.core.model.BriefingArtwork
 import java.time.LocalDate
-import org.junit.Assert.assertTrue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class BriefingArtworkTest {
@@ -72,11 +72,11 @@ class BriefingArtworkTest {
             for (day in 5..11) {
                 val map = briefingCoverMap(region, "2026-10-%02d".format(day))
                 val left = briefingCoverAlignment(map).align(picture, tall, LayoutDirection.Ltr).x
-                assertTrue("$region $day leaves a gap at $left", left in tall.width - picture.width..0)
-                assertTrue("$region $day shows its map", left + map * picture.width in 0f..tall.width.toFloat())
+                assertTrue(left in tall.width - picture.width..0, "$region $day leaves a gap at $left")
+                assertTrue(left + map * picture.width in 0f..tall.width.toFloat(), "$region $day shows its map")
             }
         }
         val wide = briefingCoverAlignment(1f).align(IntSize(486, 304), IntSize(412, 304), LayoutDirection.Ltr)
-        assertEquals("Other pictures keep the cover's right side", IntOffset(412 - 486, 0), wide)
+        assertEquals(IntOffset(412 - 486, 0), wide, "Other pictures keep the cover's right side")
     }
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
@@ -209,6 +210,36 @@ class BriefingAdaptiveTest {
         }
         compose.onNodeWithText("India").performScrollTo().performClick()
         assertEquals(listOf("in"), defaults)
+    }
+
+    @Test fun `the edition menu stays open through window and loading changes, then chooses once`() {
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+        val restore = AnalyticsHelper.installRecordingSink(events)
+        try {
+            render()
+            editionButton().performClick()
+            val india = hasText("India") and hasClickAction()
+            compose.walkWindows(window, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.W839, BoxloreTestWindows.W841, BoxloreTestWindows.FOLD_TABLETOP, BoxloreTestWindows.PHONE) { size ->
+                for (next in listOf(BriefingUiState.Loading("global"), BriefingUiState.Error(LONG_ERROR, "global"), edition())) {
+                    state.value = next
+                    compose.waitForIdle()
+                    compose.onNode(india).assertExists("$size: the menu closed on $next")
+                }
+            }
+            assertTrue("Nothing is chosen by a change around the menu", regions.isEmpty())
+            compose.onNode(india).performClick()
+            assertEquals(listOf("in"), regions)
+            assertEquals(1, events.count { (_, properties) -> properties["action"] == "region_changed" })
+            // After a failed edition the menu is another way to try again.
+            state.value = BriefingUiState.Error(LONG_ERROR, "global")
+            compose.waitForIdle()
+            editionButton().performClick()
+            compose.onNode(india).performClick()
+            assertEquals(listOf("in", "in"), regions)
+            assertEquals(1, events.count { (_, properties) -> properties["action"] == "region_changed" })
+        } finally {
+            restore()
+        }
     }
 
     @Test fun `with many sources the sources title stays while the list scrolls to the last one`() {

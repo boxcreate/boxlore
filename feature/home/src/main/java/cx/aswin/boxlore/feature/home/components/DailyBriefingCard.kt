@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -128,7 +129,7 @@ fun DailyBriefingCard(
             modifier = modifier.boxloreCardWidth(if (tablet) BoxloreCardFamily.Reading else BoxloreCardFamily.Hero).fillMaxWidth(),
         ) {
             BoxWithConstraints {
-                val body: @Composable (Dp) -> Unit = { titleEnd -> BriefingCardBody(briefing, chapters, listening, actions, card, titleEnd) }
+                val body: @Composable (Dp) -> Unit = { titleRight -> BriefingCardBody(briefing, chapters, listening, actions, card, titleRight) }
                 val hide: @Composable (Modifier, Boolean) -> Unit = { hideModifier, ringed -> BriefingHideButton(briefing, card, hideModifier, ringed) }
                 if (maxWidth >= SIDE_BY_SIDE_WIDTH) SideBySideCard(briefing, hide, body) else StackedCard(briefing, hide, body)
             }
@@ -168,9 +169,10 @@ private fun SideBySideCard(briefing: Briefing, hide: @Composable (Modifier, Bool
         val picture = measurables[0].measure(Constraints.fixed(cover, height))
         val hideButton = measurables[2].measure(Constraints())
         layout(constraints.maxWidth, height) {
-            details.placeRelative(cover + gap, (height - details.height) / 2)
-            picture.placeRelative(0, 0)
-            hideButton.placeRelative(constraints.maxWidth - hideButton.width, 0)
+            // Not mirrored: like the picture itself, Hide keeps its side in every layout direction.
+            details.place(cover + gap, (height - details.height) / 2)
+            picture.place(0, 0)
+            hideButton.place(constraints.maxWidth - hideButton.width, 0)
         }
     }
 }
@@ -205,14 +207,14 @@ private fun BriefingHideButton(briefing: Briefing, card: BriefCardState, modifie
     }
 }
 
-/** Under or beside the head: the headline, buttons and stories, or the question a hide asks. The title keeps [titleEnd] free. */
+/** Under or beside the head: the headline, buttons and stories, or the question a hide asks. The title keeps [titleRight] free for Hide. */
 @Composable
-private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleEnd: Dp) {
+private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleRight: Dp) {
     AnimatedContent(card.step, label = "briefHomeState") { step ->
         when (step) {
-            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, listening, actions, card, titleEnd)
+            DailyBriefingCardState.NORMAL -> BriefingCardStory(briefing, chapters, listening, actions, card, titleRight)
             DailyBriefingCardState.CONFIRM_DISMISS -> HideQuestion(
-                titleEnd = titleEnd,
+                titleRight = titleRight,
                 title = stringResource(R.string.briefing_hide_today_title),
                 description = stringResource(R.string.briefing_hide_today_description),
             ) {
@@ -233,7 +235,7 @@ private fun BriefingCardBody(briefing: Briefing, chapters: List<Chapter>, listen
                 )
             }
             DailyBriefingCardState.CONFIRM_FOREVER -> HideQuestion(
-                titleEnd = titleEnd,
+                titleRight = titleRight,
                 title = stringResource(R.string.briefing_always_hide_title),
                 description = stringResource(R.string.briefing_always_hide_description),
             ) {
@@ -279,7 +281,7 @@ private fun rememberBriefListening(briefing: Briefing, chapters: List<Chapter>, 
 }
 
 @Composable
-private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleEnd: Dp) {
+private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, listening: BriefListening, actions: DailyBriefingActions, card: BriefCardState, titleRight: Dp) {
     val (progress, intent) = listening.progress to listening.intent
     val timeline = progress.timeline
     val playFrom = { action: String, placeMs: Long ->
@@ -290,7 +292,7 @@ private fun BriefingCardStory(briefing: Briefing, chapters: List<Chapter>, liste
     Column {
         Text(
             briefing.title,
-            Modifier.padding(start = 12.dp, end = titleEnd),
+            Modifier.absolutePadding(left = 12.dp, right = titleRight),
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
             style = briefingHeadlineStyle(25, 30),
@@ -345,9 +347,9 @@ private fun BriefingCardButtons(progress: BriefingProgress, intent: BriefingPlay
 private fun Briefing.track(action: String, extra: Map<String, Any> = emptyMap()) = AnalyticsHelper.trackDailyBriefingInteraction(action, region, date, extra)
 
 @Composable
-private fun HideQuestion(titleEnd: Dp, title: String, description: String, choices: @Composable () -> Unit) {
+private fun HideQuestion(titleRight: Dp, title: String, description: String, choices: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.padding(start = 12.dp, end = titleEnd), style = briefingTextStyle(22, 28))
+        Text(title, Modifier.absolutePadding(left = 12.dp, right = titleRight), style = briefingTextStyle(22, 28))
         Text(
             description,
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
