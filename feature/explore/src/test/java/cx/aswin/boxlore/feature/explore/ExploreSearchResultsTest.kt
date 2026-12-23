@@ -44,9 +44,12 @@ class ExploreSearchResultsTest {
     }
 
     @Test fun `show search keeps ordered catalog and additional results with their original tap positions`() {
-        state.value = state.value.copy(searchResults = shows.take(2), alsoFoundResults = listOf(shows[1], shows[2], shows[2]))
+        state.value = state.value.copy(searchResults = shows.take(2))
         show()
-        composeRule.onNodeWithText("Matches").assertIsDisplayed()
+        val aloneTop = composeRule.onNodeWithText("Show 0").getUnclippedBoundsInRoot().top
+        composeRule.runOnIdle { state.value = state.value.copy(alsoFoundResults = listOf(shows[1], shows[2], shows[2])) }
+        // The matching shows lead with no header, so they start in the same place with or without Also found.
+        assertEquals(aloneTop.value, composeRule.onNodeWithText("Show 0").getUnclippedBoundsInRoot().top.value, 1f)
         composeRule.onNodeWithText("Show 0").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Show 1").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Also found").assertIsDisplayed()
@@ -60,6 +63,18 @@ class ExploreSearchResultsTest {
         )
         assertEquals("space", state.value.searchQuery)
         assertEquals(emptyList<String>(), queries)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun `matching shows keep their columns and place on a tablet when Also found arrives`() {
+        state.value = state.value.copy(searchResults = shows.take(2))
+        show()
+        val alone = shows.take(2).map { composeRule.onNodeWithText(it.title).getUnclippedBoundsInRoot() }
+        assertEquals("two shows share the first row", alone[0].top.value, alone[1].top.value, 1f)
+        composeRule.runOnIdle { state.value = state.value.copy(alsoFoundResults = listOf(shows[2])) }
+        composeRule.onNodeWithText("Also found").assertIsDisplayed()
+        assertEquals(alone, shows.take(2).map { composeRule.onNodeWithText(it.title).getUnclippedBoundsInRoot() })
     }
 
     @Test fun `show search hides generic podcast chips in both result sections while keeping genre and video badges`() {
