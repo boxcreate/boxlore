@@ -48,6 +48,8 @@ val repositorySources =
         listOf("app", "wear", "tv", "core/*", "feature/*").forEach { module ->
             include("$module/build.gradle.kts", "$module/README.md", "$module/src/**")
         }
+        // A local checkout of the website, not part of this repository.
+        exclude("docs/web/**")
     }
 val phoneAppDeclarations = files("app/build.gradle.kts", "app/src/main/AndroidManifest.xml")
 val filesTestsReadElsewhere =
