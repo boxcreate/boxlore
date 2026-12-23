@@ -335,10 +335,8 @@ private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreCardSc
     val current = view.lookOf(view.card, scenes.current)
     val before = view.deck.previous?.let { card -> scenes.previous?.let { view.lookOf(card, it) } }
     val after = view.deck.next?.let { view.lookOf(it, scenes.next) }
-    // A hint set on the page has taken the episode's row along with it, and a scrolled column its cover.
-    val hintOnPage = view.isOver && current.scene.answer is LoreAnswerFit.OnPage
-    val moved = { hintOnPage || (frame.sideBySide && scroll.beside.value > 0) }
-    val stays = { way: LoreWay -> !moved() && loreEpisodeStays(frame, current, if (way == LoreWay.Next) after else before) }
+    val hintOnPage = view.showsHintOnPage(current)
+    val stays = { way: LoreWay -> !hintOnPage && loreEpisodeStays(frame, scroll.beside, current, if (way == LoreWay.Next) after else before) }
 
     // One place per question, so its cover and its scrolling come along when it becomes the one on screen.
     for ((look, way) in listOfNotNull(before?.to(LoreWay.Back), current to null, after?.to(LoreWay.Next))) {
@@ -369,9 +367,18 @@ private fun LoreDeckCards(view: LoreDeckView, type: LoreType, scroll: LoreCardSc
 /** A question waiting its turn is on its own side. */
 private val NotOver: () -> Float = { 0f }
 
-/** Whether the episodes of two questions sit in the same place, so one can give way to the other there. */
-private fun loreEpisodeStays(frame: LoreFrame, from: LoreCardLook, to: LoreCardLook?): Boolean =
-    to != null && (frame.sideBySide || (from.scene.fit is LoreFit.Inside && to.scene.fit is LoreFit.Inside))
+/** Whether the question is turned over to a hint set on the page, which takes the place of the episode's row. */
+private fun LoreDeckView.showsHintOnPage(current: LoreCardLook): Boolean = isOver && current.scene.answer is LoreAnswerFit.OnPage
+
+/**
+ * Whether the episodes of two questions sit in the same place, so one can give way to the other there.
+ * A column [beside] the shape that has scrolled has taken its cover along.
+ */
+private fun loreEpisodeStays(frame: LoreFrame, beside: ScrollState, from: LoreCardLook, to: LoreCardLook?): Boolean = when {
+    to == null -> false
+    frame.sideBySide -> beside.value == 0
+    else -> from.scene.fit is LoreFit.Inside && to.scene.fit is LoreFit.Inside
+}
 
 /** The shape, with its playback ring and swipe arrows. */
 @Composable
