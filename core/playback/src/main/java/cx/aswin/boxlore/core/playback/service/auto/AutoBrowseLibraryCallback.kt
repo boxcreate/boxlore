@@ -823,23 +823,17 @@ internal class AutoBrowseLibraryCallback(
         host.serviceScope.launch {
             try {
                 val player = mediaSession.player
+
+                fun isCurrent() = player.currentMediaItem?.mediaId?.stripEpisodePrefix() == episodeId
                 // Wait briefly for the selected episode to become the current item so
                 // the engine refills relative to it (playback start is asynchronous).
                 var attempts = 0
-                while (attempts < 20) {
-                    val currentId =
-                        player.currentMediaItem
-                            ?.mediaId
-                            ?.removePrefix(
-                                AutoBrowseContract.LEARN_PREFIX,
-                            )?.removePrefix(AutoBrowseContract.EPISODE_PREFIX)
-                            ?.removePrefix(AutoBrowseContract.QUEUE_PREFIX)
-                    if (currentId == episodeId) break
+                while (!isCurrent() && attempts < 20) {
                     kotlinx.coroutines.delay(250)
                     attempts++
                 }
                 // Never became the current item: it was added to the queue, not played.
-                if (attempts == 20) return@launch
+                if (!isCurrent()) return@launch
                 if (host.isRefilling) {
                     android.util.Log.d("AutoBrowse", "Refill already in flight; skipping Auto queue build")
                     return@launch

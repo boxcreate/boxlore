@@ -505,25 +505,29 @@ class AutoBrowseLibraryCallbackTest {
             Episode(id = id, title = id, description = "", audioUrl = "https://example.com/$id.mp3", contextType = contextType)
         val queue = listOf(episode("playing"), episode("mine", "MANUAL"), episode("picked", "AUTO_FILL"))
         val added = episode("added")
-        val queueRepository = mock(QueueRepository::class.java)
-        `when`(host.queueRepository).thenReturn(queueRepository)
-        `when`(queueRepository.getQueueEpisodeSnapshot()).thenReturn(queue)
         `when`(mediaResolver.resolveDomainEpisode("added")).thenReturn(added)
-        val player = mock(Player::class.java)
-        `when`(player.mediaItemCount).thenReturn(queue.size)
-        queue.forEachIndexed { index, queued -> `when`(player.getMediaItemAt(index)).thenReturn(episodeItem(queued.id)) }
-        `when`(player.currentMediaItem).thenReturn(episodeItem("playing"))
         val args = Bundle().apply { putString(androidx.media3.session.MediaConstants.EXTRA_KEY_MEDIA_ID, "episode:added") }
 
-        callback.onCustomCommand(
-            carSessionWith(player),
-            controllerFrom("com.google.android.projection.gearhead"),
-            SessionCommand(AutoBrowseContract.COMMAND_ADD_TO_QUEUE, Bundle.EMPTY),
-            args,
-        ).get()
+        // The player holds the whole queue, or lacks "mine", as a Cast receiver that can't fetch it does.
+        for ((held, addedAt) in listOf(queue to 2, listOf(queue[0], queue[2]) to 1)) {
+            val queueRepository = mock(QueueRepository::class.java)
+            `when`(host.queueRepository).thenReturn(queueRepository)
+            `when`(queueRepository.getQueueEpisodeSnapshot()).thenReturn(queue)
+            val player = mock(Player::class.java)
+            `when`(player.mediaItemCount).thenReturn(held.size)
+            held.forEachIndexed { index, queued -> `when`(player.getMediaItemAt(index)).thenReturn(episodeItem(queued.id)) }
+            `when`(player.currentMediaItem).thenReturn(episodeItem("playing"))
 
-        verify(player).addMediaItem(Mockito.eq(2), mockAny())
-        verify(queueRepository).replaceQueue(listOf(queue[0], queue[1], added, queue[2]))
+            callback.onCustomCommand(
+                carSessionWith(player),
+                controllerFrom("com.google.android.projection.gearhead"),
+                SessionCommand(AutoBrowseContract.COMMAND_ADD_TO_QUEUE, Bundle.EMPTY),
+                args,
+            ).get()
+
+            verify(player).addMediaItem(Mockito.eq(addedAt), mockAny())
+            verify(queueRepository).replaceQueue(listOf(queue[0], queue[1], added, queue[2]))
+        }
     }
 
     @Test

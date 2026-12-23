@@ -473,12 +473,9 @@ internal class PlaybackQueueCoordinator(
             val currentQueue = playerStateFlow.value.queue
             val insertAt = QueueMath.handAddedIndex(currentQueue, playerStateFlow.value.currentEpisode?.id)
             controller.addQueuedMediaItem(mediaItem, currentQueue, insertAt)
-            Log.d("PlaybackRepo", "addToQueue: Added to Media3, new mediaItemCount=${controller.mediaItemCount}")
-
-            // Update local state; the entry keeps its own show for when it becomes current
+            // The entry keeps its own show for when it becomes current
             val newQueue = currentQueue.toMutableList().apply { add(insertAt, QueueShowPolicy.withShow(episode, podcast)) }
             playerStateFlow.value = playerStateFlow.value.copy(queue = newQueue)
-            Log.d("PlaybackRepo", "addToQueue: Updated local state, queue size=${playerStateFlow.value.queue.size}")
             syncQueueToDb()
             rankingFeedbackRepository.recordAction(
                 target =
