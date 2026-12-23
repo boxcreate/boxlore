@@ -43,3 +43,4 @@ Announcement title:
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
 - In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.
 - On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.
+- When you open a link to a moment in an episode, it now starts there and keeps playing. Before, it could start somewhere else or keep jumping back.

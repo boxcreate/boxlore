@@ -27,6 +27,7 @@ class QueueManager(private val queueRepository: QueueRepository, private val pla
         podcast: cx.aswin.boxlore.core.model.Podcast?,
         preferredSort: String? = null,
         entryPointContext: android.os.Bundle? = null,
+        initialPositionMs: Long? = null,
     ) {
         scope.launch {
             android.util.Log.d(TAG, "playEpisode called: ${episode.title}, sort=$preferredSort")
@@ -58,6 +59,7 @@ class QueueManager(private val queueRepository: QueueRepository, private val pla
                     effectivePodcast,
                     0,
                     entryPoint,
+                    initialPositionMs,
                     sourceContext = entryPointContext,
                 )
             } else {
@@ -112,7 +114,7 @@ class QueueManager(private val queueRepository: QueueRepository, private val pla
         addToQueue(item, podcast, entryPoint)
     }
 
-    // Overload for Domain Objects (UI)
+    /** Plays [episode] from [initialPositionMs], or from its saved place without one; a queue of its show that holds it stays. */
     fun playEpisode(
         episode: cx.aswin.boxlore.core.model.Episode,
         podcast: cx.aswin.boxlore.core.model.Podcast?,
@@ -138,13 +140,13 @@ class QueueManager(private val queueRepository: QueueRepository, private val pla
         if (podcast != null && currentPodcast?.id == podcast.id) {
             val index = currentQueue.indexOfFirst { it.id == episode.id }
             if (index != -1) {
-                playbackRepository.skipToEpisode(index, entryPoint, sourceContext = entryPointContext)
+                playbackRepository.skipToEpisode(index, entryPoint, sourceContext = entryPointContext, initialPositionMs = initialPositionMs)
                 return
             }
         }
 
         val item = episode.toEpisodeItem(podcast)
-        playEpisode(item, podcast, preferredSort, entryPointContext)
+        playEpisode(item, podcast, preferredSort, entryPointContext, initialPositionMs)
     }
 
     fun playEpisodes(

@@ -498,6 +498,7 @@ internal suspend fun resolveLocalOrFallbackPodcast(
     )
 }
 
+/** Does what the link to [episodeId] asks for ([deepLinkAutoplayPlan]); false when [success] is another link's page. */
 @Suppress("LongParameterList") // The link's arguments, the page's state and the players it starts.
 internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     playbackRepository: cx.aswin.boxlore.core.playback.PlaybackRepository,
@@ -509,16 +510,18 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     start: Long?,
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
     entryPoint: String? = null,
-) {
+): Boolean {
+    // After a restart the last episode is shown before the player holds it; a seek alone would then move nothing.
+    val isLoaded = (playbackRepository.controller?.mediaItemCount ?: 0) > 0
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
         autoplay = autoplay,
         t = t,
         start = start,
         success = success,
-        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id,
+        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id?.takeIf { isLoaded },
         entryPoint = entryPoint,
-    ) ?: return
+    ) ?: return false
     if (plan.startEpisode) {
         val podcast = resolveLocalOrFallbackPodcast(
             localCatalog = localCatalog,
@@ -526,15 +529,18 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
             podcastTitle = success.podcastTitle,
             fallbackImageUrl = success.episode.podcastImageUrl ?: "",
         )
-        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint))
+        // The start loads in the background, so the time goes with it: a seek now would move whatever is loaded.
+        queueManager.playEpisode(success.episode, podcast, entryPointContext = entryPointBundle(plan.playEntryPoint), initialPositionMs = plan.seekToMs)
+    } else {
+        plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
     }
-    plan.seekToMs?.let { playbackRepository.seekTo(it, play = plan.playAfterSeek) }
+    return true
 }
 
 /**
  * What a deep link's `autoplay`, `t` and `start` do once its episode page has loaded: start the
- * page's episode unless the player already has it, then seek. [playEntryPoint] is the entry point
- * the play is logged with (`campaign` from a campaign page), or null for the player's own.
+ * page's episode at [seekToMs], or only seek when the player already has it. [playEntryPoint] is the
+ * entry point the play is logged with (`campaign` from a campaign page), or null for the player's own.
  */
 internal data class DeepLinkAutoplayPlan(val startEpisode: Boolean, val seekToMs: Long?, val playAfterSeek: Boolean, val playEntryPoint: String? = null)
 

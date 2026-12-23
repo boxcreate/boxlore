@@ -185,6 +185,7 @@ internal class PlaybackTransportHelper(
         index: Int,
         entryPoint: PlaybackEntryPoint,
         sourceContext: android.os.Bundle? = null,
+        initialPositionMs: Long? = null,
     ): Boolean {
         if (controller.mediaItemCount == 0 && playerStateFlow.value.queue.isNotEmpty()) {
             android.util.Log.d("PlaybackRepo", "skipToEpisode: Controller empty but local queue exists. Re-initializing playback.")
@@ -193,7 +194,7 @@ internal class PlaybackTransportHelper(
 
             if (index in queue.indices && podcast != null) {
                 scope.launch {
-                    playQueue(queue, podcast, index, entryPoint, null, sourceContext)
+                    playQueue(queue, podcast, index, entryPoint, initialPositionMs, sourceContext)
                 }
                 return true
             }
@@ -201,31 +202,45 @@ internal class PlaybackTransportHelper(
         return false
     }
 
+    /** Moves to the item at [mediaIndex] and plays it from [initialPositionMs], or from its saved place without one. */
     fun restorePositionAndSeek(
         controller: androidx.media3.session.MediaController,
         targetEpisodeId: String,
         mediaIndex: Int,
         entryPointKey: String?,
+        initialPositionMs: Long? = null,
     ) {
         scope.launch {
-            val savedPosMs = resolveInitialSeekMs(targetEpisodeId, entryPointKey)
+            val isSavedPlace = initialPositionMs == null
+            val startPosMs = initialPositionMs ?: resolveInitialSeekMs(targetEpisodeId, entryPointKey)
             android.util.Log.d(
                 "PlaybackRepo",
-                "skipToEpisode: Restoring position ${savedPosMs}ms for $targetEpisodeId (entry=$entryPointKey)",
+                "skipToEpisode: Starting at ${startPosMs}ms for $targetEpisodeId (entry=$entryPointKey, saved=$isSavedPlace)",
             )
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 if (mediaIndex != controller.currentMediaItemIndex) {
-                    PlaybackActivationRequest.set(targetEpisodeId, savedPosMs, applyIntroTrim = savedPosMs == 0L, resumesSavedProgress = savedPosMs > 0L)
+                    PlaybackActivationRequest.set(
+                        targetEpisodeId,
+                        startPosMs,
+                        applyIntroTrim = isSavedPlace && startPosMs == 0L,
+                        resumesSavedProgress = isSavedPlace && startPosMs > 0L,
+                    )
                 } else {
                     PlaybackActivationRequest.clear()
                 }
-                controller.seekTo(mediaIndex, savedPosMs)
+                controller.seekTo(mediaIndex, startPosMs)
                 controller.play()
             }
         }
     }
 
-    fun skipToEpisode(index: Int, entryPoint: PlaybackEntryPoint = PlaybackEntryPoint.GENERIC, sourceContext: android.os.Bundle? = null,) {
+    /** Plays the queue's episode at [index] from [initialPositionMs], or from its saved place without one. */
+    fun skipToEpisode(
+        index: Int,
+        entryPoint: PlaybackEntryPoint = PlaybackEntryPoint.GENERIC,
+        sourceContext: android.os.Bundle? = null,
+        initialPositionMs: Long? = null,
+    ) {
         val controller = mediaHandle.controller
         android.util.Log.d(
             "PlaybackRepo",
@@ -233,7 +248,12 @@ internal class PlaybackTransportHelper(
         )
 
         if (controller == null) {
-            android.util.Log.e("PlaybackRepo", "skipToEpisode: mediaHandle.controller is NULL!")
+            // Still connecting, as when a link has just opened the app: skip once the player answers.
+            scope.launch {
+                withContext(PlaybackThreadPolicy.mainDispatcher) {
+                    if (mediaHandle.awaitController() != null) skipToEpisode(index, entryPoint, sourceContext, initialPositionMs)
+                }
+            }
             return
         }
 
@@ -247,7 +267,7 @@ internal class PlaybackTransportHelper(
                     null
                 }
 
-        if (reinitializePlaybackIfEmpty(controller, index, entryPoint, entryPointContext)) {
+        if (reinitializePlaybackIfEmpty(controller, index, entryPoint, entryPointContext, initialPositionMs)) {
             return
         }
 
@@ -266,6 +286,7 @@ internal class PlaybackTransportHelper(
                         targetEpisode.id,
                         i,
                         PlaybackMediaIdPolicy.parseEntryPointString(entryPointContext),
+                        initialPositionMs,
                     )
                     return
                 }
