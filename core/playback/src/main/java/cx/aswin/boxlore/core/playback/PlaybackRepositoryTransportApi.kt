@@ -103,27 +103,19 @@ fun PlaybackRepository.pause() {
 
 fun PlaybackRepository.skipForward() {
     runOnMainThread {
-        val mediaController = controller?.takeIf { it.isConnected } ?: return@runOnMainThread
+        if (controller?.isConnected != true) return@runOnMainThread
         cx.aswin.boxlore.core.analytics.AnalyticsHelper
             .setSeekSource("seek_forward")
-        val incrementMs = PlaybackSkipPolicy.sanitizeSeekForward(playerState.value.seekForwardMs)
-        val targetMs = mediaController.currentPosition.coerceAtLeast(0L) + incrementMs
-        val boundedTargetMs =
-            mediaController.duration
-                .takeIf { it > 0L }
-                ?.let(targetMs::coerceAtMost)
-                ?: targetMs
-        seekTo(boundedTargetMs)
+        transportHelper.skipBy(PlaybackSkipPolicy.sanitizeSeekForward(playerState.value.seekForwardMs))
     }
 }
 
 fun PlaybackRepository.skipBackward() {
     runOnMainThread {
-        val mediaController = controller?.takeIf { it.isConnected } ?: return@runOnMainThread
+        if (controller?.isConnected != true) return@runOnMainThread
         cx.aswin.boxlore.core.analytics.AnalyticsHelper
             .setSeekSource("seek_backward")
-        val incrementMs = PlaybackSkipPolicy.sanitizeSeekBackward(playerState.value.seekBackwardMs)
-        seekTo((mediaController.currentPosition - incrementMs).coerceAtLeast(0L))
+        transportHelper.skipBy(-PlaybackSkipPolicy.sanitizeSeekBackward(playerState.value.seekBackwardMs))
     }
 }
 
