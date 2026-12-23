@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.runtime.saveable.SaverScope
+import cx.aswin.boxlore.feature.player.ListSpot
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
 import cx.aswin.boxlore.feature.player.v2.styles.StackQueuePlace
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -203,6 +204,8 @@ class FullPlayerUiStateSaverTest {
         val store = PlayerPresentationStore()
         val original = store.forEpisode("rss:episode/one")
         original.supportingTab = PlayerSupportingTab.Notes
+        original.queuePlace.moveTo(ListSpot(7, 12))
+        original.transcriptPlace.moveTo(ListSpot(40, 3))
         store.expanded = true
         store.tabletUsed = true
         assertEquals(original, store.forEpisode("rss:episode/one"))
@@ -210,6 +213,7 @@ class FullPlayerUiStateSaverTest {
         val saved = with(PlayerPresentationStoreSaver) { scope.save(store) }
         val restored = requireNotNull(PlayerPresentationStoreSaver.restore(requireNotNull(saved)))
         assertEquals(PlayerSupportingTab.Notes, restored.forEpisode("rss:episode/one").supportingTab)
+        assertEquals(ListSpot(7, 12) to ListSpot(40, 3), restored.ui.queuePlace.spot to restored.ui.transcriptPlace.spot)
         assertTrue(restored.expanded)
         assertTrue(restored.tabletUsed)
         assertTrue(restored.opensExpanded())

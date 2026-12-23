@@ -5,13 +5,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+
+/** A list's first row in view, and how many pixels of it have scrolled away. */
+internal data class ListSpot(val row: Int = 0, val offset: Int = 0) : Comparable<ListSpot> {
+    override fun compareTo(other: ListSpot): Int = compareValuesBy(this, other, ListSpot::row, ListSpot::offset)
+}
 
 /**
  * How far a list was read, kept while a folded, turned or resized window swaps the layout that shows
@@ -19,23 +24,36 @@ import androidx.compose.runtime.snapshotFlow
  */
 @Stable
 internal class ListPlace {
-    var row by mutableIntStateOf(0)
+    var spot by mutableStateOf(ListSpot())
         private set
+    private var shown by mutableStateOf(true)
 
-    fun reset() {
-        row = 0
+    fun moveTo(next: ListSpot) {
+        spot = next
     }
 
-    /** Where the place is in a list with [above] items before its rows; at the first row those show too. */
-    fun index(above: Int): Int = if (row == 0) 0 else row + above
+    /**
+     * Whether any layout [shows] the list. Once none does the place is let go, and a list that is
+     * still gliding while it fades out can't bring it back.
+     */
+    fun show(shows: Boolean) {
+        shown = shows
+        if (!shows) spot = ListSpot()
+    }
+
+    /** The place in a list with [above] items before its rows; at the very first row those show too. */
+    fun inList(above: Int): ListSpot = if (spot == ListSpot()) spot else spot.copy(row = spot.row + above)
 
     /**
      * Keeps up with [list] until cancelled. A taller layout may run out of rows and show earlier ones
      * above the place; nobody scrolled there, so the place holds while the list rests at its end.
      */
     suspend fun follow(list: LazyListState, above: () -> Int) {
-        snapshotFlow { (list.firstVisibleItemIndex - above()).coerceAtLeast(0) to list.canScrollForward }
-            .collect { (first, hasMore) -> if (hasMore || first > row) row = first }
+        snapshotFlow {
+            val row = list.firstVisibleItemIndex - above()
+            val now = if (row < 0) ListSpot() else ListSpot(row, list.firstVisibleItemScrollOffset)
+            now.takeIf { shown } to list.canScrollForward
+        }.collect { (now, hasMore) -> if (now != null && (hasMore || now > spot)) spot = now }
     }
 }
 
@@ -45,14 +63,23 @@ internal class ListPlace {
  */
 @Composable
 internal fun rememberPlacedListState(place: ListPlace?, above: Int = 0, open: Boolean = true): LazyListState {
-    val list = rememberSaveable(place, saver = LazyListState.Saver) { LazyListState(place?.index(above).takeIf { open } ?: 0) }
+    val list = rememberSaveable(place, saver = LazyListState.Saver) {
+        val start = Snapshot.withoutReadObservation { place?.takeIf { open }?.inList(above) } ?: ListSpot()
+        LazyListState(start.row, start.offset)
+    }
     val itemsAbove by rememberUpdatedState(above)
-    var wasOpen by remember(list) { mutableStateOf(open) }
+    var rollingBack by remember(list) { mutableStateOf(false) }
     LaunchedEffect(list, place, open) {
-        val closes = wasOpen && !open
-        wasOpen = open
-        if (open) place?.follow(list) { itemsAbove }
-        if (closes) list.animateScrollToItem(0)
+        if (open) {
+            // Opened again before it had rolled all the way back.
+            if (rollingBack) list.scrollToItem(0)
+            rollingBack = false
+            place?.follow(list) { itemsAbove }
+        } else {
+            rollingBack = true
+            list.animateScrollToItem(0)
+            rollingBack = false
+        }
     }
     return list
 }

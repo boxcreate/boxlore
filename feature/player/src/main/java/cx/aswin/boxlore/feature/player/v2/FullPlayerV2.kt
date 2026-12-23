@@ -78,6 +78,7 @@ import cx.aswin.boxlore.core.playback.skipForward
 import cx.aswin.boxlore.core.playback.skipToNextEpisode
 import cx.aswin.boxlore.core.playback.stopCasting
 import cx.aswin.boxlore.feature.player.ListPlace
+import cx.aswin.boxlore.feature.player.ListSpot
 import cx.aswin.boxlore.feature.player.LocalTranscriptLook
 import cx.aswin.boxlore.feature.player.R
 import cx.aswin.boxlore.feature.player.TranscriptLook
@@ -287,7 +288,7 @@ private class CastToggleHandOff {
 }
 
 internal val FullPlayerUiStateSaver =
-    listSaver<FullPlayerUiState, Boolean>(
+    listSaver<FullPlayerUiState, Any>(
         save = { state ->
             listOf(
                 state.showQueueSheet,
@@ -317,10 +318,14 @@ internal val FullPlayerUiStateSaver =
                 state.showCastSheet,
                 state.stackQueueOpen,
                 state.notesSheetMoved,
-            )
+            ) + listOf(state.queuePlace.spot, state.transcriptPlace.spot).flatMap { listOf(it.row, it.offset) }
         },
-        restore = { values ->
+        restore = { saved ->
+            val values = saved.filterIsInstance<Boolean>()
+            val spots = saved.filterIsInstance<Int>().chunked(2) { (row, offset) -> ListSpot(row, offset) }
             FullPlayerUiState().apply {
+                spots.getOrNull(0)?.let(queuePlace::moveTo)
+                spots.getOrNull(1)?.let(transcriptPlace::moveTo)
                 showQueueSheet = values.getOrElse(0) { false }
                 showChaptersSheet = values.getOrElse(1) { false }
                 showSpeedSheet = values.getOrElse(2) { false }

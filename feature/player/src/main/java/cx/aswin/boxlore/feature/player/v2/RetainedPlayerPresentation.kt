@@ -58,13 +58,14 @@ fun playerPresentationController(): PlayerPresentationController? = LocalPlayerP
 internal val PlayerPresentationStoreSaver = listSaver<PlayerPresentationStore, Any>(
     save = { store ->
         val scope: SaverScope = this
-        val flags = with(FullPlayerUiStateSaver) { scope.save(store.ui) } as List<*>
-        listOf(store.episodeId, if (store.tabletUsed) 1 else 0) + flags.filterIsInstance<Boolean>() + store.expanded
+        val ui = with(FullPlayerUiStateSaver) { scope.save(store.ui) } as List<*>
+        listOf(store.episodeId, if (store.tabletUsed) 1 else 0) + ui.filterNotNull() + store.expanded
     },
     restore = { values ->
+        val ui = values.drop(if (values.getOrNull(1) is Int) 2 else 1).dropLast(1)
         PlayerPresentationStore(
             values.first() as String,
-            requireNotNull(FullPlayerUiStateSaver.restore(values.drop(1).dropLast(1).filterIsInstance<Boolean>())),
+            requireNotNull(FullPlayerUiStateSaver.restore(ui)),
             values.lastOrNull() as? Boolean ?: false,
             values.getOrNull(1) == 1,
         )
@@ -95,5 +96,5 @@ internal fun rememberInitialPlayerState(playbackRepository: PlaybackRepository):
 /** Lets go of the place in the queue once nothing shows it, so it next opens at its first episode. */
 @Composable
 internal fun ClosedQueuePlaceEffect(ui: FullPlayerUiState) {
-    LaunchedEffect(ui) { snapshotFlow { ui.showsQueue }.collect { shows -> if (!shows) ui.queuePlace.reset() } }
+    LaunchedEffect(ui) { snapshotFlow { ui.showsQueue }.collect(ui.queuePlace::show) }
 }
