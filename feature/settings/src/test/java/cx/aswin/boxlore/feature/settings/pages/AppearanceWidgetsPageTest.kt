@@ -189,7 +189,8 @@ class AppearanceWidgetsPageTest {
         // The confirmation opens after all, a little late.
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.mainClock.advanceTimeBy(100)
+        // Nothing is timed any more, so the page may draw the answer whenever it reaches it.
+        compose.mainClock.autoAdvance = true
         compose.onNodeWithText(text(ADD_WIDGET_UNANSWERED)).assertDoesNotExist()
     }
 

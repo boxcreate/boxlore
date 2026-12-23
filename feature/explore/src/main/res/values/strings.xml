@@ -35,13 +35,14 @@
     <string name="explore_video">Video podcast</string>
     <string name="lore_next_question">Next question</string>
     <string name="lore_previous_question">Previous question</string>
+    <string name="lore_back_to_question">Back to question</string>
+    <string name="lore_show_hint">Show hint</string>
     <string name="lore_action_details">Details</string>
     <string name="lore_action_add_to_queue">Add to queue</string>
     <string name="lore_play_episode">Play episode</string>
     <string name="lore_resume_episode">Resume episode</string>
     <string name="lore_pause_episode">Pause episode</string>
     <string name="lore_loading_episode">Loading episode</string>
-    <string name="lore_open_podcast">Open podcast: %1$s</string>
     <string name="lore_podcast_fallback">Podcast</string>
     <!-- Visible Play button labels in the Lore card's action bar; the button is announced with its full description. -->
     <string name="lore_button_play">Play</string>
@@ -108,8 +109,8 @@
     <!-- Listening time left in an episode, such as "9 min left". -->
     <string name="lore_time_left">%1$s left</string>
     <string name="lore_loading">Loading questions</string>
-    <string name="lore_history_title">Your Lore history</string>
-    <string name="lore_history_subtitle">Questions you skipped or queued, ready to rediscover.</string>
+    <string name="lore_history_title">History</string>
+    <string name="lore_history_subtitle">Questions you skipped or queued.</string>
     <string name="lore_history_empty_title">No Lore to revisit yet</string>
     <string name="lore_history_empty_body">Questions you skip or queue will wait here, ready for another look.</string>
     <string name="lore_history_clear">Clear history</string>

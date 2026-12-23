@@ -35,13 +35,14 @@
     <string name="explore_video">Videopodcast</string>
     <string name="lore_next_question">Siguiente pregunta</string>
     <string name="lore_previous_question">Pregunta anterior</string>
+    <string name="lore_back_to_question">Volver a la pregunta</string>
+    <string name="lore_show_hint">Mostrar pista</string>
     <string name="lore_action_details">Detalles</string>
     <string name="lore_action_add_to_queue">Añadir a la cola</string>
     <string name="lore_play_episode">Reproducir episodio</string>
     <string name="lore_resume_episode">Reanudar episodio</string>
     <string name="lore_pause_episode">Pausar episodio</string>
     <string name="lore_loading_episode">Cargando episodio</string>
-    <string name="lore_open_podcast">Abrir podcast: %1$s</string>
     <string name="lore_podcast_fallback">Podcast</string>
     <!-- Visible Play button labels in the Lore card's action bar; the button is announced with its full description. -->
     <string name="lore_button_play">Reproducir</string>
@@ -103,8 +104,8 @@
     <string name="lore_unknown_artist">Desconocido</string>
     <string name="lore_time_left">Tiempo restante: %1$s</string>
     <string name="lore_loading">Cargando preguntas</string>
-    <string name="lore_history_title">Tu historial de Lore</string>
-    <string name="lore_history_subtitle">Preguntas que omitiste o pusiste en cola, listas para redescubrir.</string>
+    <string name="lore_history_title">Historial</string>
+    <string name="lore_history_subtitle">Preguntas que omitiste o pusiste en cola.</string>
     <string name="lore_history_empty_title">Aún no hay Lore para revisitar</string>
     <string name="lore_history_empty_body">Las preguntas que omitas o pongas en cola te esperarán aquí para echarles otro vistazo.</string>
     <string name="lore_history_clear">Borrar historial</string>

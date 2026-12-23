@@ -50,7 +50,7 @@ internal fun LoreRevealStage(next: LoreScene, button: Color, reveal: LoreReveal,
                 topLeft = Offset(-reveal.margin, -reveal.margin),
                 size = Size(size.width + 2 * reveal.margin, size.height + 2 * reveal.margin),
             )
-            drawLoreStage(next, null, LoreFrameState(0f, 0f, null, 0f, 0f), shape)
+            drawLoreStage(next, null, LoreFrameState(0f, 0f, 0f, 0f), shape)
         }
     }
 }

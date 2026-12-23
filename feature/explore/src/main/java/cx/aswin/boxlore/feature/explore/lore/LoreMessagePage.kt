@@ -81,7 +81,7 @@ internal fun LoreMessagePage(
     LoreLayout(surroundings, area.scrollable(rememberScrollableState { 0f }, Orientation.Vertical), { palette.ground }, buttons) { frame ->
         val scene = rememberLoreScene(remember(message, look) { LoreSlide.of(message, message, look) }, palette, frame, scale, type)
         val scroll = rememberLoreScroll(message)
-        LoreStage(scene, { null }, { LoreFrameState(0f, 0f, null, 0f, scene.scrolledBy(scroll), frame.pageTop * density) })
+        LoreStage(scene, { null }, { LoreFrameState(0f, 0f, 0f, scene.scrolledBy(scroll), frame.pageTop * density) })
         val explained = @Composable { place: Modifier, align: TextAlign ->
             if (note != null) Text(note, color = palette.ink, style = loreText(16, 23, 450), textAlign = align, modifier = place)
         }

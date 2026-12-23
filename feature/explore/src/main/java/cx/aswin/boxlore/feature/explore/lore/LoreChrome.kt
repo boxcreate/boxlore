@@ -16,7 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Pause
@@ -26,7 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,14 +119,14 @@ private fun RowScope.LorePlayButton(palette: LorePalette, episode: LoreEpisodeSt
 
 /** A button's words, as large as fits on one line. */
 @Composable
-internal fun LoreButtonLabel(text: String, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) {
+internal fun LoreButtonLabel(text: String, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1, size: Int = LABEL_SIZE) {
     BasicText(
         text = text,
         modifier = modifier,
-        style = TextStyle(color = color, fontFamily = rememberGoogleSansFamily(weight = 600, opticalSize = 20f), fontSize = LABEL_SIZE.sp, lineHeight = 1.15.em, textAlign = TextAlign.Center),
+        style = TextStyle(color = color, fontFamily = rememberGoogleSansFamily(weight = 600, opticalSize = 20f), fontSize = size.sp, lineHeight = 1.15.em, textAlign = TextAlign.Center),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = LABEL_SIZE.sp, stepSize = 0.5.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = size.sp, stepSize = 0.5.sp),
     )
 }
 
@@ -152,7 +156,7 @@ private fun LoreQueueButton(palette: LorePalette, episode: LoreEpisodeState, siz
 private fun LoreNextButton(next: LoreSlide?, from: LoreLook, type: LoreType, size: Float, onClick: () -> Unit) {
     val look = next?.look ?: LoreLook.Other
     val colors = look.button(from)
-    val word = remember(next, type, size) { next?.let { type.fitter.inButton(it, size, largest = size * NEXT_WORD_SHARE) } }
+    val word = remember(next, type, size) { next?.let { type.words.inButton(it, size, largest = size * NEXT_WORD_SHARE) } }
     val description = stringResource(R.string.lore_next_question)
     Column(
         Modifier.size(size.dp)
@@ -168,23 +172,64 @@ private fun LoreNextButton(next: LoreSlide?, from: LoreLook, type: LoreType, siz
     }
 }
 
-/** The show behind the question: its cover, its name, and the episode's length and name. */
+/** Turns a question back from its hint. */
 @Composable
-internal fun LoreSource(card: LearnCuriosityCard, palette: LorePalette, minutesLeft: Long?, metaLines: Int, onPodcast: () -> Unit, modifier: Modifier = Modifier) {
-    val show = card.podcastTitle ?: stringResource(R.string.lore_podcast_fallback)
-    val open = stringResource(R.string.lore_open_podcast, show)
+internal fun LoreBackButton(palette: LorePalette, height: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.testTag(LORE_BACK_TAG)
+            .height(height.dp)
+            .loreControlClickable(enabled = true, shape = CircleShape, onClick = onClick)
+            .background(palette.shape)
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, tint = palette.onShape, modifier = Modifier.size(22.dp))
+        LoreButtonLabel(stringResource(R.string.lore_back_to_question), palette.onShape, Modifier.weight(1f, fill = false), size = BACK_LABEL_SIZE)
+    }
+}
+
+/**
+ * The episode behind the question: its cover, its name, and its length and show. Opens the episode.
+ * The second line has [metaLines], and what a short name leaves over.
+ */
+@Composable
+internal fun LoreSource(
+    card: LearnCuriosityCard,
+    palette: LorePalette,
+    minutesLeft: Long?,
+    metaLines: Int,
+    onEpisode: () -> Unit,
+    modifier: Modifier = Modifier,
+    showsCover: Boolean = true,
+) {
     Row(
         modifier.fillMaxWidth()
             .testTag(LORE_SOURCE_TAG)
-            .loreControlClickable(enabled = true, shape = RoundedCornerShape(12.dp), onClickLabel = open, onClick = onPodcast),
+            .loreControlClickable(enabled = true, shape = RoundedCornerShape(12.dp), onClickLabel = stringResource(R.string.lore_action_details), onClick = onEpisode),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LoreCover(card, palette, Modifier.size(LoreFrame.COVER.dp), corner = 8.dp, proxyWidth = 160)
+        if (showsCover) LoreCover(card, palette, Modifier.size(LoreFrame.COVER.dp), corner = 8.dp, proxyWidth = 160)
+        var titleLines by remember(card.episodeTitle) { mutableIntStateOf(LoreFrame.TITLE_LINES) }
         Column(Modifier.weight(1f)) {
-            Text(show, color = palette.ink, style = loreText(18, 24, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(loreEpisodeLine(card, minutesLeft), color = palette.ink, style = loreText(15, 21, 450), maxLines = metaLines, overflow = TextOverflow.Ellipsis)
+            Text(
+                card.episodeTitle,
+                color = palette.ink,
+                style = loreText(18, 24, 600),
+                maxLines = LoreFrame.TITLE_LINES,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { titleLines = it.lineCount },
+            )
+            Text(
+                loreShowLine(card, minutesLeft),
+                color = palette.ink,
+                style = loreText(15, 21, 450),
+                maxLines = metaLines + (LoreFrame.TITLE_LINES - titleLines).coerceAtLeast(0),
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.ink)
     }
 }
 
@@ -204,13 +249,19 @@ internal fun LoreCover(card: LearnCuriosityCard, palette: LorePalette, modifier:
 
 /** "15 min · Episode name", or what is left of it while it plays. */
 @Composable
-internal fun loreEpisodeLine(card: LearnCuriosityCard, minutesLeft: Long?): String {
-    val length = if (minutesLeft != null) {
-        stringResource(R.string.lore_time_left, LocaleFormats.duration(minutesLeft * SECONDS_PER_MINUTE, currentLocale()))
-    } else {
-        loreDurationMinutes(card.duration)?.let { stringResource(R.string.explore_duration_minutes, it) }
-    }
-    return listOfNotNull(length, card.episodeTitle.takeIf { it.isNotBlank() }).joinToString(" · ")
+internal fun loreEpisodeLine(card: LearnCuriosityCard, minutesLeft: Long?): String =
+    listOfNotNull(loreLength(card, minutesLeft), card.episodeTitle.takeIf { it.isNotBlank() }).joinToString(" · ")
+
+/** "15 min · Show name", or what is left of the episode while it plays. */
+@Composable
+internal fun loreShowLine(card: LearnCuriosityCard, minutesLeft: Long?): String =
+    listOfNotNull(loreLength(card, minutesLeft), card.podcastTitle ?: stringResource(R.string.lore_podcast_fallback)).joinToString(" · ")
+
+@Composable
+private fun loreLength(card: LearnCuriosityCard, minutesLeft: Long?): String? = if (minutesLeft != null) {
+    stringResource(R.string.lore_time_left, LocaleFormats.duration(minutesLeft * SECONDS_PER_MINUTE, currentLocale()))
+} else {
+    loreDurationMinutes(card.duration)?.let { stringResource(R.string.explore_duration_minutes, it) }
 }
 
 /** Lore's smaller text. Sizes are in sp, so it follows the phone's text size. */
@@ -220,12 +271,14 @@ internal fun loreText(size: Int, line: Int, weight: Int, lineBreak: LineBreak = 
 
 internal const val LORE_NEXT_TAG = "lore_next"
 internal const val LORE_SOURCE_TAG = "lore_source"
+internal const val LORE_BACK_TAG = "lore_back"
 
 private const val NOTHING_TO_ADD = 0.38f
 private const val TALL_ROW = 80f
 private const val BUTTON = 68f
 private const val COMPACT_BUTTON = 56f
 private const val LABEL_SIZE = 20
+private const val BACK_LABEL_SIZE = 17
 private const val NEXT_WORD_SHARE = 0.23f
 private const val NEXT_ARROW_SHARE = 0.2f
 private const val SECONDS_PER_MINUTE = 60L

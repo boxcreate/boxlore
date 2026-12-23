@@ -2,30 +2,23 @@ package cx.aswin.boxlore.feature.explore
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,10 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
+import cx.aswin.boxlore.core.designsystem.components.BoxLoreLoader
 import cx.aswin.boxlore.core.designsystem.components.BoxloreAlertDialog
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialogConfirmButton
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialogDismissButton
@@ -52,7 +45,6 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeContentPad
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreReadingColumn
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
-import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.model.Episode
 import java.time.Instant
 import java.time.LocalDate
@@ -110,83 +102,74 @@ fun LearnHistoryScreen(
         )
     }
 
-    LoreHaloBackground(accentColor = MaterialTheme.colorScheme.primary) {
-        Scaffold(
-            topBar = {
+    val palette = learnHistoryPalette()
+    val hasEntries = (uiState as? LearnHistoryUiState.Success)?.entries?.isNotEmpty() == true
+    Scaffold(
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .boxloreHorizontalSafePadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                LoreRoundIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    label = stringResource(R.string.explore_back),
+                    container = palette.soft,
+                    ink = palette.ink,
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+                if (hasEntries) {
+                    LoreRoundIconButton(
+                        icon = Icons.Rounded.ClearAll,
+                        label = stringResource(R.string.lore_history_clear),
+                        container = palette.soft,
+                        ink = palette.ink,
+                        onClick = { showClearDialog = true },
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+            }
+        },
+        containerColor = palette.ground,
+        contentColor = palette.ink,
+    ) { innerPadding ->
+        when (val state = uiState) {
+            is LearnHistoryUiState.Loading -> {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .boxloreHorizontalSafePadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(bottom = bottomContentPadding),
+                    contentAlignment = Alignment.Center
                 ) {
-                    LoreRoundIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        label = stringResource(R.string.explore_back),
-                        onClick = onBack,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(
-                            id = cx.aswin.boxlore.core.designsystem.R.drawable.logo_lore
-                        ),
-                        contentDescription = stringResource(R.string.lore_name),
-                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-                            MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier
-                            .height(32.dp)
-                            .align(Alignment.Center)
-                    )
-                    if (uiState is LearnHistoryUiState.Success &&
-                        (uiState as LearnHistoryUiState.Success).entries.isNotEmpty()
-                    ) {
-                        LoreRoundIconButton(
-                            icon = Icons.Rounded.ClearAll,
-                            label = stringResource(R.string.lore_history_clear),
-                            onClick = { showClearDialog = true },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
-                    }
+                    BoxLoreLoader.Expressive(size = 64.dp)
                 }
-            },
-            containerColor = androidx.compose.ui.graphics.Color.Transparent
-        ) { innerPadding ->
-            when (val state = uiState) {
-                is LearnHistoryUiState.Loading -> {
-                    Box(
+            }
+            is LearnHistoryUiState.Success -> {
+                if (state.entries.isEmpty()) {
+                    LearnHistoryEmptyState(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .padding(bottom = bottomContentPadding),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        cx.aswin.boxlore.core.designsystem.components.BoxLoreLoader.Expressive(size = 64.dp)
-                    }
-                }
-                is LearnHistoryUiState.Success -> {
-                    if (state.entries.isEmpty()) {
-                        LearnHistoryEmptyState(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                                .padding(bottom = bottomContentPadding)
-                                .boxloreHorizontalSafePadding()
-                        )
-                    } else {
-                        LearnHistoryList(
-                            entries = state.entries,
-                            filter = filter,
-                            onFilter = { filter = it },
-                            listState = listState,
-                            contentPadding = boxloreHorizontalSafeContentPadding(
-                                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomContentPadding + 16.dp),
-                            ),
-                            onEpisodeClick = { entry -> onEpisodeClick(entry.toLearnCuriosityCard().toEpisode()) },
-                            onRestore = { entry -> viewModel.restoreEntry(entry.episodeId) },
-                            modifier = Modifier.fillMaxSize().padding(innerPadding),
-                        )
-                    }
+                            .padding(bottom = bottomContentPadding)
+                            .boxloreHorizontalSafePadding()
+                    )
+                } else {
+                    LearnHistoryList(
+                        entries = state.entries,
+                        filter = filter,
+                        onFilter = { filter = it },
+                        listState = listState,
+                        contentPadding = boxloreHorizontalSafeContentPadding(
+                            PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomContentPadding + 16.dp),
+                        ),
+                        onEpisodeClick = { entry -> onEpisodeClick(entry.toLearnCuriosityCard().toEpisode()) },
+                        onRestore = { entry -> viewModel.restoreEntry(entry.episodeId) },
+                        modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    )
                 }
             }
         }
@@ -239,22 +222,10 @@ private fun LearnHistoryList(
         state = listState,
         modifier = modifier,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "history_title") {
-            Column(Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp).padding(start = 4.dp, end = 4.dp, bottom = 12.dp)) {
-                Text(
-                    text = stringResource(R.string.lore_history_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = GoogleSansWeight.bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.lore_history_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            LearnHistoryTitle(Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp))
         }
         item(key = "history_filters") {
             LearnHistoryFilterRow(selected = filter, onSelect = onFilter, modifier = Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp))
@@ -268,10 +239,9 @@ private fun LearnHistoryList(
             item(key = "history_group_${group.period.key()}") {
                 LearnHistoryGroupHeader(group.period, Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp))
             }
-            itemsIndexed(group.entries, key = { _, entry -> entry.episodeId }) { index, entry ->
+            items(group.entries, key = { it.episodeId }) { entry ->
                 LearnHistoryRow(
                     entry = entry,
-                    shape = learnHistoryRowShape(index, group.entries.size),
                     onClick = { onEpisodeClick(entry) },
                     onRestore = { onRestore(entry) },
                     modifier = Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp).testTag(LEARN_HISTORY_ROW_TAG),
@@ -286,57 +256,7 @@ private fun LearnHistoryPeriod.key(): String = when (this) {
     else -> toString()
 }
 
-/** Lore history's list, title and empty card stay this wide at most on every window. */
+/** Lore history's list and title stay this wide at most on every window. */
 private const val LearnHistoryMaxWidthDp = 720f
 
 internal const val LEARN_HISTORY_ROW_TAG = "learn_history_row"
-
-@Composable
-private fun LearnHistoryEmptyState(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 4.dp,
-            modifier = Modifier.boxloreReadingColumn(LearnHistoryMaxWidthDp)
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    shape = cx.aswin.boxlore.core.designsystem.theme.ExpressiveShapes.Cookie6,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.History,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .size(36.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = stringResource(R.string.lore_history_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = GoogleSansWeight.bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.lore_history_empty_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}

@@ -13,7 +13,7 @@ Used by `:app` navigation:
 - `ExploreScreen` / `ExploreViewModel`: the `explore` route. The ViewModel takes the initial `category` and `tab` route arguments.
 - `ExploreScreen.searchRequested` / `onSearchRequestHandled`: set by the shell when the Explore tab is tapped again on Explore. Search opens focused (closing an open topic first; an open search keeps its query and mode), and the request is handled once.
 - `LearnScreen` / `LearnViewModel`: the Lore deck on the `learn` route. The screen receives the app's shared `PlaybackRepository` and an `onQueueEpisode` callback; it never creates playback objects.
-- `LearnHistoryScreen` / `LearnHistoryViewModel`: Lore history on `learn/history`, grouped by day (`LearnHistoryGrouping`) with All, Queued and Skipped filters, and restore, remove and clear all.
+- `LearnHistoryScreen` / `LearnHistoryViewModel`: Lore history on `learn/history`, each question in its own look (`LoreLook`), grouped by day (`LearnHistoryGrouping`) with All, Queued and Skipped filters, and restore, remove and clear all.
 - `LearnCuriosityHistoryStore`: Lore history and dismissed IDs, stored through `BoxcastPrefs`. The app creates it per route and passes it to `LearnViewModel`.
 - `LearnCuriosityCard`: the curiosity card UI model, mapped from network DTOs and history entries.
 
@@ -41,8 +41,8 @@ Used by `:app` navigation:
 - Each question fills the page, its first word large inside a Material shape. That word picks the shape and the page's colours (`LoreLook`), and `spreadRepeats` keeps two alike apart in the deck.
 - Swiping up, or the next question's button, moves on; swiping down goes back to the ones passed since the last refresh. Moving on records `LearnHistoryAction.DISMISS`, going back takes it out again, and Add to queue records `QUEUE` without leaving the question. Arrows show the ways a swipe can go; screen readers get the same turns as actions on the question.
 - Ranking feedback records each card shown, every queue, and a skip only after the card stayed on screen long enough to be read.
-- Tapping a question opens it in place to its cover and hint, or opens the episode where the window already shows those beside it (`LoreFrame.opens`). Play starts the episode with the `LEARN` entry point, or toggles it when it is already playing; a ring around the shape follows its progress.
-- `LoreFitter` measures the question against the shape's outline. It stays inside while it can be read there; otherwise only the first word does, and the rest is set on the page, scrolling if it must, so text never touches an edge or loses words.
+- Tapping a question turns its shape over to a hint of the answer, and swiping turns the page from either side. Where the window already shows the hint beside the shape (`LoreFrame.opens`), or there is none, a tap opens the episode instead; so does the episode's row. Play starts the episode with the `LEARN` entry point, or toggles it when it is already playing; a ring around the shape follows its progress.
+- `LoreFitter` measures the question against the shape's outline. It stays inside while it can be read there; otherwise only the first word does, and the rest is set on the page, scrolling if it must, so text never touches an edge or loses words. A hint follows the same rule, clear of its **Back to question** button, and gives up the episode's row before it scrolls.
 - Restoring a history entry puts the card back into the deck the next time Lore resumes.
 
 ## Internal structure
@@ -55,9 +55,9 @@ src/main/java/cx/aswin/boxlore/feature/explore/
   LearnScreen.kt, LearnViewModel.kt, LearnPagination.kt
   LearnHistory*.kt                        Lore history: screen, rows, day groups, ViewModel
   LearnCuriosityCard.kt, LearnCuriosityHistoryStore.kt
-  Lore*.kt      parts Lore shares with its history: header, control feedback, background, player clearance
+  Lore*.kt      parts Lore shares with its history: header, control feedback, player clearance
   lore/         the Lore page: looks and outlines, text fitting, window layout, turning, drawing the
-                shape, the opened question, loading and message pages
+                shape and its hint side, loading and message pages
   components/   browse headers, cards, genre and tab selectors, search results and
                 suggestions, topic results and transition, skeletons, empty states
   logic/        pure decisions: browse, tab pager, header scroll, shared recommendations,
@@ -84,7 +84,7 @@ src/main/res/values/strings.xml
 - This module owns no storage files. Through `:core:prefs` it uses `BoxcastPrefs` keys `cached_recommendations` (shared with Home), `learn_curiosity_history` and `dismissed_curiosities`, and DataStore keys `explore_default_tab` and `discovery_picked_for_you`.
 - Network DTOs map to feature UI models before entering UI state; episode and show IDs come from core modules.
 - Pager tab IDs `0` (Top) and `1` (For You) and the route's `tab` values are stable.
-- Compose test tags used by JVM tests: `explore_browse_pager`, `explore_feed_<tab>`, `explore_header_container`, `explore_search_switcher`, `explore_search_loading`, `explore_topic_toolbar`, `explore_topic_back`, `explore_topic_search`, `explore_rank_badge`, `explore_taste_badge`, `lore_deck_header`, `lore_question`, `lore_next`, `lore_source`, `lore_episode`, `lore_opened`, `lore_loading`, `lore_arrow_up`, `lore_arrow_down`, `learn_history_row`.
+- Compose test tags used by JVM tests: `explore_browse_pager`, `explore_feed_<tab>`, `explore_header_container`, `explore_search_switcher`, `explore_search_loading`, `explore_topic_toolbar`, `explore_topic_back`, `explore_topic_search`, `explore_rank_badge`, `explore_taste_badge`, `lore_deck_header`, `lore_question`, `lore_next`, `lore_source`, `lore_opened`, `lore_back`, `lore_loading`, `lore_arrow_up`, `lore_arrow_down`, `learn_history_row`.
 - Page views (`TrackScreenView`): `explore` and `learn`, then `explore_top`, `explore_for_you`, `explore_search_shows`, `explore_search_episodes`, `explore_topic`, `learn_history` and `learn_history_clear_confirmation`. For You impressions and taps are separate events. See [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).
 
 ## Testing notes

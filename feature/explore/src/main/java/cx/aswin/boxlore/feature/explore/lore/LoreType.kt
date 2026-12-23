@@ -41,7 +41,9 @@ internal class LoreType(
     private val families = HashMap<Int, FontFamily>()
     private val wordWidths = HashMap<Pair<String, Int>, Float>()
 
-    val fitter = LoreFitter(this)
+    val words = LoreWordFitter(this)
+    val fitter = LoreFitter(this, words)
+    val answers = LoreAnswerFitter(this, fitter)
 
     override fun wordWidth(word: String, stretch: Int): Float = wordWidths.getOrPut(word to stretch) {
         val width = wordLayout(word, PROBE_SIZE, stretch).size.width / density / PROBE_SIZE
@@ -49,12 +51,12 @@ internal class LoreType(
         width - WORD_SPACING
     }
 
-    override fun lines(text: String, size: Float, maxWidth: Float): LoreLines {
-        val layout = questionLayout(text, size, maxWidth, TextAlign.Center)
+    override fun lines(text: String, size: Float, maxWidth: Float, leading: Float): LoreLines {
+        val layout = questionLayout(text, size, maxWidth, TextAlign.Center, leading)
         val widths = List(layout.lineCount) { line -> (layout.getLineRight(line) - layout.getLineLeft(line)) / density }
         val splits = (0 until layout.lineCount - 1).any { line -> !endsBetweenWords(text, layout.getLineEnd(line)) } ||
             widths.any { it > maxWidth + 1f }
-        return LoreLines(widths, size, splits)
+        return LoreLines(widths, size, splits, leading)
     }
 
     fun wordLayout(word: String, size: Float, stretch: Int): TextLayoutResult = measurer.measure(
@@ -69,21 +71,21 @@ internal class LoreType(
         density = Density(density, 1f),
     )
 
-    fun questionLayout(text: String, size: Float, maxWidth: Float, align: TextAlign): TextLayoutResult {
+    fun questionLayout(text: String, size: Float, maxWidth: Float, align: TextAlign, leading: Float = LORE_LINE_HEIGHT): TextLayoutResult {
         val width = max(1, ceil(maxWidth * density).toInt())
         return measurer.measure(
             text = text,
-            style = questionStyle(size, align),
+            style = questionStyle(size, align, leading),
             constraints = Constraints(minWidth = width, maxWidth = width),
             density = Density(density, 1f),
         )
     }
 
-    /** The question's look at [size]; every line takes exactly [LORE_LINE_HEIGHT] of it. */
-    fun questionStyle(size: Float, align: TextAlign): TextStyle = TextStyle(
+    /** The question's look at [size]; every line takes exactly [leading] of it. */
+    fun questionStyle(size: Float, align: TextAlign, leading: Float = LORE_LINE_HEIGHT): TextStyle = TextStyle(
         fontFamily = questionFamily,
         fontSize = size.sp,
-        lineHeight = (size * LORE_LINE_HEIGHT).sp,
+        lineHeight = (size * leading).sp,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         lineBreak = LineBreak.Heading,
         textAlign = align,

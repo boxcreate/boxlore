@@ -110,7 +110,7 @@ class ScreenViewsTest {
         AnalyticsHelper.trackLibraryLikedSession(4f, 1, 0)
         AnalyticsHelper.trackLibraryDownloadsSession(4f, 1, 0)
         AnalyticsHelper.trackLibraryHistorySession(4f, 1, 0)
-        AnalyticsHelper.trackLearnScreenSession(6f, 1, 1, 1, 1, 1)
+        AnalyticsHelper.trackLearnScreenSession(6f, 1, 1, 1, 1)
 
         assertEquals(setOf("screen_left"), recorder.map { it.first }.toSet())
         assertEquals(

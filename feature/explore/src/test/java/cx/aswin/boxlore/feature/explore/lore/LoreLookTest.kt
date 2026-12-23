@@ -20,6 +20,7 @@ class LoreLookTest {
                 assertTrue(contrast(colors.ink, colors.soft) >= 4.5f, "$look quiet buttons")
                 assertTrue(contrast(colors.onShape, colors.shape) >= 4.5f, "$look question")
                 assertTrue(contrast(colors.word, colors.shape) >= 3f, "$look big word")
+                assertTrue(contrast(colors.onAnswer, colors.answer) >= 4.5f, "$look hint")
             }
         }
     }
@@ -37,13 +38,10 @@ class LoreLookTest {
     }
 
     @Test
-    fun `every shape covers the top of the opened page and has room for words`() {
+    fun `every shape has room for words`() {
         for (look in LoreLook.entries) {
             val outline = look.outline
             assertTrue(outline.holds(0.5f, -0.35f, 0.35f), "$look holds a block of text")
-            assertTrue(outline.reachToCover(1f) in 1f..3.2f, "$look covers at ${outline.reachToCover(1f)}")
-            val edge = outline.bottomEdge(0.5f)
-            assertTrue(edge.start > 0.4f && edge.endInclusive <= 1.001f, "$look bottom edge $edge")
         }
     }
 }

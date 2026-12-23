@@ -36,13 +36,14 @@
     <string name="explore_video">Videocast</string>
     <string name="lore_next_question">Próxima pergunta</string>
     <string name="lore_previous_question">Pergunta anterior</string>
+    <string name="lore_back_to_question">Voltar à pergunta</string>
+    <string name="lore_show_hint">Mostrar dica</string>
     <string name="lore_action_details">Detalhes</string>
     <string name="lore_action_add_to_queue">Adicionar à fila</string>
     <string name="lore_play_episode">Tocar episódio</string>
     <string name="lore_resume_episode">Continuar episódio</string>
     <string name="lore_pause_episode">Pausar episódio</string>
     <string name="lore_loading_episode">Carregando episódio</string>
-    <string name="lore_open_podcast">Abrir podcast: %1$s</string>
     <string name="lore_podcast_fallback">Podcast</string>
     <!-- Visible Play button labels in the Lore card's action bar; the button is announced with its full description. -->
     <string name="lore_button_play">Tocar</string>
@@ -104,8 +105,8 @@
     <string name="lore_unknown_artist">Desconhecido</string>
     <string name="lore_time_left">Tempo restante: %1$s</string>
     <string name="lore_loading">Carregando perguntas</string>
-    <string name="lore_history_title">Seu histórico do Lore</string>
-    <string name="lore_history_subtitle">Perguntas que você pulou ou pôs na fila, prontas para redescobrir.</string>
+    <string name="lore_history_title">Histórico</string>
+    <string name="lore_history_subtitle">Perguntas que você pulou ou pôs na fila.</string>
     <string name="lore_history_empty_title">Nada do Lore para rever ainda</string>
     <string name="lore_history_empty_body">Perguntas que você pular ou puser na fila ficam aqui, prontas para outra olhada.</string>
     <string name="lore_history_clear">Limpar histórico</string>

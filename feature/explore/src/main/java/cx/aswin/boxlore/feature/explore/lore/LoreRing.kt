@@ -13,13 +13,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.max
 
-/** The edge of the shape filling up as its episode plays, from the top middle and clockwise. */
+/** The edge of the shape filling up as its episode plays, from the top middle and clockwise. It turns [over] with the shape. */
 @Composable
-internal fun LoreRing(scene: LoreScene, alpha: () -> Float, played: () -> Float, modifier: Modifier = Modifier) {
+internal fun LoreRing(scene: LoreScene, alpha: () -> Float, over: () -> Float, played: () -> Float, modifier: Modifier = Modifier) {
     val measured = remember(scene) {
         val stroke = scene.side * RING_STROKE
         val reach = scene.side / 2f - stroke / 2f
@@ -34,7 +35,13 @@ internal fun LoreRing(scene: LoreScene, alpha: () -> Float, played: () -> Float,
         PathMeasure().apply { setPath(outline, forceClosed = true) } to stroke
     }
     val part = remember { Path() }
-    Canvas(modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
+    Canvas(
+        modifier.fillMaxSize().graphicsLayer {
+            this.alpha = alpha()
+            scaleY = loreTilt(over())
+            if (size.height > 0f) transformOrigin = TransformOrigin(0.5f, scene.centre.y / size.height)
+        },
+    ) {
         val (outline, stroke) = measured
         val style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val share = played().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }

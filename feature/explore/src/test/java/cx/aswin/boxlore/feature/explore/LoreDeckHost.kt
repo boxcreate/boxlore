@@ -53,15 +53,21 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
     var historyOpened = 0
         private set
 
+    /** What moving on does to the deck; a test can have a new one arrive at that moment instead. */
+    var moveOn: () -> Unit = ::toNext
+
+    fun toNext() {
+        val deck = state.value as LearnUiState.Success
+        state.value = deck.copy(questionsStack = deck.questionsStack.drop(1), passed = deck.passed + deck.questionsStack.first())
+    }
+
     fun render(miniPlayer: Boolean = false) {
         `when`(viewModel.uiState).thenReturn(state)
+        doAnswer { moveOn() }.`when`(viewModel).nextCuriosity(any() ?: cards().first())
         doAnswer {
             val deck = state.value as LearnUiState.Success
-            state.value = deck.copy(questionsStack = deck.questionsStack.drop(1), passed = deck.passed + deck.questionsStack.first())
-        }.`when`(viewModel).nextCuriosity(any() ?: cards().first())
-        doAnswer {
-            val deck = state.value as LearnUiState.Success
-            state.value = deck.copy(questionsStack = listOf(deck.passed.last()) + deck.questionsStack, passed = deck.passed.dropLast(1))
+            // Nothing to go back to leaves the deck as it is, like the real one.
+            deck.passed.lastOrNull()?.let { state.value = deck.copy(questionsStack = listOf(it) + deck.questionsStack, passed = deck.passed.dropLast(1)) }
         }.`when`(viewModel).previousCuriosity()
         val playback = mock(PlaybackRepository::class.java)
         `when`(playback.playerState).thenReturn(playerState)
@@ -87,7 +93,6 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
                             bottomContentPadding = appBottomChromeContentPadding(isMiniPlayerVisible = miniPlayer),
                             onEpisodeClick = { openedEpisodes += it.id },
                             onQueueEpisode = { queuedEpisodes += it.id },
-                            onPodcastClick = { _, _, _, _ -> },
                             onNavigateToHistory = { historyOpened++ },
                         )
                     }
@@ -134,6 +139,9 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
     fun node(tag: String): SemanticsNodeInteraction = fixture.compose.onNode(hasTestTag(tag))
 
     fun exists(tag: String): Boolean = fixture.compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** Whether [tag] is on the page now, not only kept ready behind it. */
+    fun shows(tag: String): Boolean = fixture.compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
 
     fun question(): SemanticsNodeInteraction = fixture.compose.onNode(hasTestTag(LORE_QUESTION_TAG))
 

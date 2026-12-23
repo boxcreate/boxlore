@@ -32,20 +32,8 @@ internal class LoreOutline(source: RoundedPolygon) {
     /** At each height, how far the shape runs both left and right of its middle; negative outside it. */
     private val reach = FloatArray(ROWS + 1) { row -> reachAt(-1f + 2f * row / ROWS) }
 
-    /** How high and how low the bottom edge runs within [halfWidth] of the middle line. */
-    fun bottomEdge(halfWidth: Float): ClosedFloatingPointRange<Float> {
-        val below = edge.filter { it.y > 0f && abs(it.x) <= halfWidth }.map { it.y }
-        return below.min()..below.max()
-    }
-
     /** The largest circle around the middle that stays inside the shape. */
     val inner: Float = edge.minOf { it.getDistance() }
-
-    /** How large the shape must be drawn for its top half to cover a page [halfWidth] each way. */
-    fun reachToCover(halfWidth: Float): Float {
-        val middle = (ROWS * COVER_FROM).toInt()..(ROWS * COVER_TO).toInt()
-        return halfWidth / middle.minOf { reach[it] }
-    }
 
     /**
      * Whether a box centred on the shape's middle line, [halfWidth] wide each way and running from
@@ -83,10 +71,6 @@ internal class LoreOutline(source: RoundedPolygon) {
         /** Rows across the shape: about one every 1.6dp on a phone. */
         private const val ROWS = 240
         private const val STEPS = 16
-
-        /** The part of the shape that lies over the page's top, down to where its bottom edge starts to curve in. */
-        private const val COVER_FROM = 0.36f
-        private const val COVER_TO = 0.66f
 
         fun centred(source: RoundedPolygon): RoundedPolygon {
             val bounds = source.calculateBounds(approximate = false)

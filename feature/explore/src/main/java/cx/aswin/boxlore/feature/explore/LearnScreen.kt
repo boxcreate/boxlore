@@ -73,7 +73,6 @@ fun LearnScreen(
     bottomContentPadding: Dp,
     onEpisodeClick: (Episode) -> Unit,
     onQueueEpisode: (Episode) -> Unit,
-    onPodcastClick: (feedId: Long?, itunesId: Long?, feedUrl: String, title: String) -> Unit,
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -107,11 +106,6 @@ fun LearnScreen(
             AnalyticsHelper.trackLearnCardQueued(card.episodeId, card.episodeTitle, card.podcastId, card.podcastTitle)
             viewModel.askToQueue(card)
             onQueueEpisode(card.toEpisode())
-        },
-        onPodcast = { card ->
-            viewModel.trackPodcastClicked(card)
-            AnalyticsHelper.trackLearnCardPodcastClicked(card.podcastId, card.podcastTitle)
-            onPodcastClick(card.podcastId?.toLongOrNull(), null, "", card.podcastTitle ?: podcastFallback)
         },
         onEpisode = { card -> onEpisodeClick(card.toEpisode()) },
         onDetails = { card ->

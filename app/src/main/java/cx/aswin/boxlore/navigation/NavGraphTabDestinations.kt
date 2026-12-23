@@ -199,10 +199,6 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
                     }
                 }
             },
-            onPodcastClick = { feedId, _, _, _ ->
-                val pId = feedId?.toString() ?: ""
-                w.navigate("podcast/${android.net.Uri.encode(pId)}?entryPoint=learn")
-            },
         )
     }
 

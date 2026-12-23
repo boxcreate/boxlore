@@ -994,8 +994,6 @@ object AnalyticsHelper : Analytics {
 
     fun trackLearnCardInfoClicked(episodeId: String, episodeTitle: String?, podcastId: String?, podcastTitle: String?,) = QueueContentAnalyticsTracks.trackLearnCardInfoClicked(episodeId, episodeTitle, podcastId, podcastTitle)
 
-    fun trackLearnCardPodcastClicked(podcastId: String?, podcastTitle: String?,) = QueueContentAnalyticsTracks.trackLearnCardPodcastClicked(podcastId, podcastTitle)
-
     fun trackLearnCardPlayClicked(episodeId: String, episodeTitle: String?, podcastId: String?, podcastTitle: String?,) = QueueContentAnalyticsTracks.trackLearnCardPlayClicked(episodeId, episodeTitle, podcastId, podcastTitle)
 
     fun trackLearnScreenSession(
@@ -1003,14 +1001,12 @@ object AnalyticsHelper : Analytics {
         cardsDismissedCount: Int,
         cardsQueuedCount: Int,
         playsCount: Int,
-        podcastsClickedCount: Int,
         infosClickedCount: Int,
     ) = QueueContentAnalyticsTracks.trackLearnScreenSession(
         timeSpentSeconds,
         cardsDismissedCount,
         cardsQueuedCount,
         playsCount,
-        podcastsClickedCount,
         infosClickedCount,
     )
 
