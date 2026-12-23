@@ -50,12 +50,16 @@ class StoryNamesTest {
         val themes = listOf(0xFF5145D8 to 0xFF397B6D, 0xFFB3261E to 0xFF7D5260, 0xFF386A20 to 0xFF386667, 0xFF8B5000 to 0xFF55633A, 0xFF006493 to 0xFF65587B)
         for ((primary, tertiary) in themes) {
             val palette = StoryPalette.forTheme(primary.toInt(), tertiary.toInt(), dark = false)
-            for (card in StoryCard.entries) {
-                // Headlines are large and bold: 3 to 1. Echo's bubble is small: 4.5 to 1.
-                val background = if (card == StoryCard.SHARE) palette.ink else card.colors(palette).first
-                assertTrue("$card headline", contrast(card.nameColor(palette), background) >= 3f)
-                val bubble = card.bubble(palette)
-                assertTrue("$card bubble", contrast(bubble.names, bubble.background) >= 4.5f)
+            for (tone in StoryTone.entries) {
+                // Headlines and big numbers are large and bold: 3 to 1. Echo's bubble and the small words are not: 4.5 to 1.
+                val colors = tone.of(palette)
+                val background = if (tone == StoryTone.PRIMARY) palette.ink else colors.background
+                assertTrue("$tone headline", contrast(colors.names, background) >= 3f)
+                assertTrue("$tone number", contrast(colors.onAccent, colors.accent) >= 3f)
+                assertTrue("$tone words", contrast(colors.text, colors.background) >= 4.5f)
+                assertTrue("$tone bubble", contrast(colors.bubble.names, colors.bubble.background) >= 4.5f)
+                // What counts stands out from what doesn't.
+                assertTrue("$tone accent", contrast(colors.accent, colors.track) >= 1.8f)
             }
         }
     }

@@ -94,7 +94,7 @@ private const val FOUND_MS = 3_400
 internal fun BoxScope.StoryChangedCard(story: MonthStory, change: StoryInsight.Changed, palette: StoryPalette, clock: StoryClock) {
     val locale = currentLocale()
     val fg = palette.onContainer
-    StoryTop(stringResource(R.string.history_story_changed_eyebrow), change.headline(story.month), StoryInk(fg, StoryCard.CHANGED.nameColor(palette)), clock, FOUND_MS)
+    StoryTop(stringResource(R.string.history_story_changed_eyebrow), change.headline(story.month), StoryInk(fg, palette.onGreen), clock, FOUND_MS)
     val months = listOf(story.month.minusMonths(1), story.month).map { StoryText.monthTitle(it, locale) }
     Row(Modifier.zIndex(StoryLayers.FRONT).at(20f, 226f).width(360.dp).storyRise(clock, 700), horizontalArrangement = Arrangement.SpaceBetween) {
         months.forEach { Text(it, style = StoryType.of(15f, 20f, GoogleSansWeight.semiBold), color = fg) }

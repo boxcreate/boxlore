@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -75,6 +77,7 @@ import cx.aswin.boxlore.feature.history.insights.PlayButton
 import cx.aswin.boxlore.feature.history.insights.Scallops
 import cx.aswin.boxlore.feature.history.insights.WavyProgress
 import cx.aswin.boxlore.feature.history.insights.joinedShape
+import cx.aswin.boxlore.feature.history.story.StoryText
 import cx.aswin.boxlore.feature.history.story.StoryType
 import cx.aswin.boxlore.feature.history.story.headline
 import cx.aswin.boxlore.feature.history.story.rememberStoryPalette
@@ -155,28 +158,34 @@ internal enum class RailSize(val width: Dp, val shape: Dp, val number: Float) {
     Narrow(54.dp, 50.dp, 22f),
 }
 
-/** A row of a day: the day itself at the side of the first one, and [content] in its place among the connected rows. */
+/**
+ * A row of a day: the first one makes room for the day itself at its side and is never shorter than
+ * it; the others take the whole width.
+ */
 @Composable
 internal fun DayRow(place: RowPlace, today: LocalDate, rail: RailSize, content: @Composable (RoundedCornerShape) -> Unit) {
-    val alone = place.first && place.last
+    val joined = joinedShape(place.first, place.last, large = OUTER_CORNER)
+    // Nothing is above this corner but the day: it is an outer one.
+    val shape = if (place.underDay) joined.copy(topStart = CornerSize(OUTER_CORNER.dp)) else joined
     Layout(
         content = {
             Box { place.day?.let { DayRail(it, place.look, today, rail) } }
-            Box { content(joinedShape(place.first, place.last, large = 28f)) }
+            Box(Modifier.testTag(DAY_ROW_TAG), propagateMinConstraints = true) { content(shape) }
         },
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = JoinGap),
     ) { (day, row), constraints ->
-        val side = rail.width.roundToPx() + RAIL_GAP.roundToPx()
-        val dayAt = day.measure(Constraints.fixedWidth(rail.width.roundToPx()))
-        val rowAt = row.measure(Constraints.fixedWidth(maxOf(0, constraints.maxWidth - side)))
-        // Beside more rows the day may run past the first one: only a day with a single row has to hold it.
-        layout(constraints.maxWidth, if (alone) maxOf(dayAt.height, rowAt.height) else rowAt.height) {
+        val side = if (place.day == null) 0 else rail.width.roundToPx() + RAIL_GAP.roundToPx()
+        val dayAt = day.measure(Constraints(maxWidth = rail.width.roundToPx()))
+        val width = maxOf(0, constraints.maxWidth - side)
+        val rowAt = row.measure(Constraints(minWidth = width, maxWidth = width, minHeight = dayAt.height))
+        layout(constraints.maxWidth, rowAt.height) {
             dayAt.placeRelative(0, 0)
             rowAt.placeRelative(side, 0)
         }
     }
 }
 
+private const val OUTER_CORNER = 28f
 private val RAIL_GAP = 10.dp
 
 /** A day at the list's side: its number in a shape, its weekday and its listening. */
@@ -202,21 +211,34 @@ private fun DayRail(day: TimelineDay, look: DayLook, today: LocalDate, rail: Rai
             BigNumber(day.date.dayOfMonth.toString(), rail.number, 14f, text)
         }
         Text(day.date.dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale), style = StoryType.of(14f, 18f, GoogleSansWeight.semiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-        if (listened != null) {
-            Text(
-                listened,
-                style = StoryType.of(13f, 17f),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp),
-            )
-        }
+        if (listened != null) DayListened(day.listenedMs)
     }
 }
 
-/** A day at the Timeline's side: its test tag. */
+/** From ten hours a day's minutes no longer fit under its date. */
+private const val WHOLE_HOURS_FROM_MS = 10 * 3_600_000L
+
+/** A day's listening on the one short line under its date. */
+@Composable
+internal fun DayListened(ms: Long) {
+    Text(
+        when {
+            TimelineTime.hoursMinutes(ms) == null -> stringResource(R.string.history_duration_under_minute_short)
+            ms >= WHOLE_HOURS_FROM_MS -> StoryText.hoursShort(ms)
+            else -> durationText(ms)
+        },
+        style = StoryType.of(13f, 17f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        // The column doesn't grow with large text, so the line may get as small as it does with usual text.
+        autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 9.dp.toSp() }, maxFontSize = 13.sp),
+    )
+}
+
+/** A day at the Timeline's side, and a row of a day: their test tags. */
 const val DAY_RAIL_TAG = "timeline_day"
+const val DAY_ROW_TAG = "timeline_day_row"
 
 /** An episode of a day: its cover (with a play disc while unfinished), title, show and how it stands, and a menu (go to show, remove). */
 @Composable

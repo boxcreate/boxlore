@@ -176,12 +176,9 @@ internal fun BoxScope.StoryOpeningCard(story: MonthStory, palette: StoryPalette,
             StoryFitText(insight.teaser(story.month) { clockTime(it) }, StoryRoom(spot.width - 2 * inset, TEASER_HEIGHT - 20f, 29f, 16f), StoryType.headline(), colors[index].second, Modifier.offset(x = inset.dp))
         }
     }
-    val totals = stringResource(
-        R.string.history_story_open_totals,
-        pluralStringResource(R.plurals.history_story_episodes, story.episodes, story.episodes),
-        pluralStringResource(R.plurals.history_story_shows, story.shows, story.shows),
-        StoryText.roughly(story.totalMs),
-    )
+    val episodes = pluralStringResource(R.plurals.history_story_episodes, story.episodes, story.episodes)
+    val shows = pluralStringResource(R.plurals.history_story_shows, story.shows, story.shows)
+    val totals = if (story.timed) stringResource(R.string.history_story_open_totals, episodes, shows, StoryText.roughly(story.totalMs)) else stringResource(R.string.history_story_open_counts, episodes, shows)
     Column(Modifier.zIndex(StoryLayers.FRONT).at(20f, 206f + teased.size * TEASER_STEP + 14f).width(360.dp).storyRise(clock, 1_100 + teased.size * 900)) {
         Text(totals, style = StoryType.of(17f, 24f).copy(lineBreak = LineBreak.Heading), color = fg)
         Text(stringResource(R.string.history_story_open_totals_done), style = StoryType.of(17f, 24f, GoogleSansWeight.bold), color = fg)

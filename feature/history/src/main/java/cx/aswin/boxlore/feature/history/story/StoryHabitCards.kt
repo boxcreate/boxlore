@@ -78,7 +78,7 @@ internal fun BoxScope.StoryBingeCard(story: MonthStory, insight: StoryInsight.Bi
     val fg = palette.onContainer
     val blocks = StoryBlocks.of(insight.episodes)
     val shownMs = 1_100 + blocks.size * BLOCK_STEP_MS
-    StoryTop(TimelineTime.shortWeekdayDate(insight.date, currentLocale()), insight.headline(story.month), StoryInk(fg, StoryCard.BINGE.nameColor(palette)), clock, shownMs + 200)
+    StoryTop(TimelineTime.shortWeekdayDate(insight.date, currentLocale()), insight.headline(story.month), StoryInk(fg, palette.onGreen), clock, shownMs + 200)
     val times = insight.times
     val end = NIGHT_TOP + blocks.sumOf { it.height.toDouble() }.toFloat() + (blocks.size - 1) * NIGHT_GAP
     if (times != null) {
@@ -130,7 +130,7 @@ internal fun StoryPalette.part(part: DayPart): Pair<Color, Color> = when (part) 
 /** Your day in shows: a panel for each of the two parts of the day, with the show that leads it. */
 @Composable
 internal fun BoxScope.StoryDayPartsCard(story: MonthStory, insight: StoryInsight.DayParts, palette: StoryPalette, clock: StoryClock) {
-    StoryTop(stringResource(R.string.history_story_parts_eyebrow), insight.headline(story.month), StoryInk(palette.onContainer, StoryCard.DAY_PARTS.nameColor(palette)), clock, PART_TWO_MS)
+    StoryTop(stringResource(R.string.history_story_parts_eyebrow), insight.headline(story.month), StoryInk(palette.onContainer, palette.onGreen), clock, PART_TWO_MS)
     PartPanel(insight.first, 226f, coverFirst = true, palette, Modifier.storySlide(clock, 800, -90f))
     PartPanel(insight.second, 470f, coverFirst = false, palette, Modifier.storySlide(clock, PART_TWO_MS, 90f))
 }
@@ -168,12 +168,19 @@ private const val WEEK_BASE = 660f
 @Composable
 internal fun BoxScope.StoryWeekCard(story: MonthStory, insight: StoryInsight.Week, palette: StoryPalette, clock: StoryClock) {
     val fg = palette.onSlate
-    StoryTop(stringResource(R.string.history_story_week_eyebrow), insight.headline(story.month), StoryInk(fg), clock, 0)
+    StoryTop(stringResource(R.string.history_story_week_eyebrow), insight.headline(story.month), StoryInk(fg, palette.onGreen), clock, 0)
     val (ms, total) = StoryText.ofTotal(insight.onThoseDaysMs, insight.totalMs)
     // Beside the weekend's tall bars, or above the weekdays' ones.
     val room = if (insight.weekend) StoryRoom(236f, 104f, 18f, 14f) else StoryRoom(360f, 54f, 18f, 14f)
-    val line = if (insight.weekend) R.string.history_story_week_weekend_line else R.string.history_story_week_weekday_line
-    StoryFitText(stringResource(line, ms, total), room, StoryType.of(18f, weight = GoogleSansWeight.semiBold), fg, Modifier.zIndex(StoryLayers.FRONT).at(20f, 230f).storyRise(clock, 700))
+    val all = ms == total || insight.onThoseDaysMs == insight.totalMs
+    val line = when {
+        all && insight.day != null -> stringResource(R.string.history_story_week_day_all, insight.dayName())
+        all -> stringResource(if (insight.weekend) R.string.history_story_week_weekend_all else R.string.history_story_week_weekday_all)
+        insight.day != null -> stringResource(R.string.history_story_week_day_line, ms, total, insight.dayName())
+        insight.weekend -> stringResource(R.string.history_story_week_weekend_line, ms, total)
+        else -> stringResource(R.string.history_story_week_weekday_line, ms, total)
+    }
+    StoryFitText(line, room, StoryType.of(18f, weight = GoogleSansWeight.semiBold), fg, Modifier.zIndex(StoryLayers.FRONT).at(20f, 230f).storyRise(clock, 700))
     StoryWeekBars(insight, if (insight.weekend) 390f else 340f, StoryWeekSpot(20f, WEEK_BASE, 360f), WeekColors(palette.onGreen, palette.slateBar, fg), clock)
 }
 
@@ -191,7 +198,7 @@ internal fun BoxScope.StoryWeekBars(insight: StoryInsight.Week, tallest: Float, 
     val width = step - 8f
     Box(Modifier.zIndex(StoryLayers.BACK).at(spot.x, spot.base - tallest).size(spot.width.dp, (tallest + 30f).dp).clearAndSetSemantics { }) {
         insight.perDay.forEachIndexed { day, ms ->
-            val those = (day >= StoryInsight.WEEKDAYS) == insight.weekend
+            val those = insight.isAbout(day)
             val height = (tallest * ms / most).coerceAtLeast(18f)
             Box(
                 Modifier.at(day * step + 4f, tallest - height).size(width.dp, height.dp).storyGrow(clock, if (those) 2_000 + day * 120 else 900 + day * 120)

@@ -25,9 +25,10 @@ enum class DayLook {
 }
 
 /**
- * Where a row stands in its day's connected rows; the first one carries the day itself ([day]) at its side.
+ * Where a row stands in its day's connected rows; the first one carries the day itself ([day]) at its
+ * side, and the others take the whole width, the next one ([underDay]) reaching out below the day.
  */
-data class RowPlace(val first: Boolean, val last: Boolean, val day: TimelineDay? = null, val look: DayLook = DayLook.PLAIN)
+data class RowPlace(val first: Boolean, val last: Boolean, val day: TimelineDay? = null, val look: DayLook = DayLook.PLAIN, val underDay: Boolean = false)
 
 /** Episodes of one show played one after another in a day, newest first, told as one block. */
 data class TimelineRun(val episodes: List<TimelineEpisode>) {
@@ -145,7 +146,7 @@ internal object TimelineDays {
             if (block != null) rows += { place -> TimelineEntry.Run(block, day.date, place, open = block.key in state.openRuns) }
             if (block == null || block.key in state.openRuns) run.forEach { episode -> rows += { place -> TimelineEntry.Episode(episode, day.date, place) } }
         }
-        return listOf(TimelineEntry.Day(day)) + rows.mapIndexed { index, row -> row(RowPlace(index == 0, index == rows.lastIndex, day.takeIf { index == 0 }, look)) }
+        return listOf(TimelineEntry.Day(day)) + rows.mapIndexed { index, row -> row(RowPlace(index == 0, index == rows.lastIndex, day.takeIf { index == 0 }, look, underDay = index == 1)) }
     }
 
     /** [episodes] split wherever the show changes. */

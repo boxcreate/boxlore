@@ -19,10 +19,15 @@ internal object InsightsParts {
     internal data class ShowMeta(val name: String, val imageUrl: String?)
 
     fun showInfo(history: List<ListeningHistoryItem>, played: List<ListeningPlayedShow>): Map<String, ShowMeta> {
-        val fromHistory = history.groupBy { it.podcastId }.mapValues { (_, rows) -> rows.maxBy { it.lastPlayedAt }.let { ShowMeta(it.podcastName, it.podcastImageUrl ?: it.episodeImageUrl) } }
-        val fromPlayed = played.associate { it.podcastId to ShowMeta(it.podcastName, it.imageUrl) }
-        return fromPlayed + fromHistory.mapValues { (id, meta) -> meta.copy(imageUrl = meta.imageUrl ?: fromPlayed[id]?.imageUrl) }
+        val fromHistory = history.groupBy { it.podcastId }.mapValues { (_, rows) -> rows.maxBy { it.lastPlayedAt }.let { ShowMeta(known(it.podcastName), it.podcastImageUrl ?: it.episodeImageUrl) } }
+        val fromPlayed = played.associate { it.podcastId to ShowMeta(known(it.podcastName), it.imageUrl) }
+        return fromPlayed + fromHistory.mapValues { (id, meta) -> meta.copy(name = meta.name.ifBlank { fromPlayed[id]?.name.orEmpty() }, imageUrl = meta.imageUrl ?: fromPlayed[id]?.imageUrl) }
     }
+
+    /** What a show is saved as while its name isn't known yet. */
+    private val PLACEHOLDER_NAMES = setOf("Loading...", "Unknown Podcast", "Unknown")
+
+    private fun known(name: String): String = if (name in PLACEHOLDER_NAMES) "" else name
 
     /** The streak up to today or yesterday, over all [days] with listening. */
     fun streak(days: Set<LocalDate>, today: LocalDate): Streak {

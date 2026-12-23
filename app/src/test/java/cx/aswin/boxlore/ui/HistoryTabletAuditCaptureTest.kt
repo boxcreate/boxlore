@@ -322,7 +322,7 @@ internal class BoardHistory(empty: Boolean, timedDays: Int = Int.MAX_VALUE, load
 
     /**
      * September (12 h 15 min, 2 h 05 min less than October), August (mostly history) and July (mostly science).
-     * September has a story: true crime took over from history, and Science Vs went quiet.
+     * Each has a story; September's: true crime took over from history, and Science Vs went quiet.
      */
     private val earlierMonths: List<ListeningDayEpisode> =
         (1..29 step 2).flatMap { day -> SHOW_SPLIT.map { (podcastId, share) -> boardDay(LocalDate.of(2026, 9, day), podcastId, (49 * 60_000L * share).toLong()) } } +

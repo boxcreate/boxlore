@@ -45,7 +45,9 @@ import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.history.R
 import cx.aswin.boxlore.feature.history.insights.InsightsWording
 import cx.aswin.boxlore.feature.history.insights.partName
+import cx.aswin.boxlore.feature.history.timeline.TimelineTime
 import cx.aswin.boxlore.feature.history.timeline.currentLocale
+import kotlin.math.roundToInt
 
 /** Where the share card sits on the frame: what gets shared is cut from here. */
 internal object StoryShareSpot {
@@ -110,16 +112,16 @@ internal fun StoryShareArt(story: MonthStory, palette: StoryPalette, clock: Stor
     val label = stringResource(R.string.history_story_share_card_label, mine, line.text)
     Box(modifier.size(StoryShareSpot.WIDTH.dp, StoryShareSpot.HEIGHT.dp).clip(RoundedCornerShape(StoryShareSpot.CORNER.dp)).background(palette.ink).clearAndSetSemantics { contentDescription = label }) {
         Text(mine, style = StoryType.of(16f, 22f, GoogleSansWeight.semiBold), color = palette.onInkQuiet, maxLines = 1, modifier = Modifier.at(ART_EDGE, 24f).width(ART_WIDTH.dp).storyRise(clock, 700))
-        StoryFitText(StoryNames.colored(line, StoryCard.SHARE.nameColor(palette)), StoryRoom(ART_WIDTH + 8f, 98f, 43f, 22f), StoryType.headline(), palette.paper, Modifier.at(ART_EDGE, 48f).storyRise(clock, 1_000))
+        StoryFitText(StoryNames.colored(line, palette.onGreen), StoryRoom(ART_WIDTH + 8f, 98f, 43f, 22f), StoryType.headline(), palette.paper, Modifier.at(ART_EDGE, 48f).storyRise(clock, 1_000))
         when (lead) {
             is StoryInsight.Changed -> ShareChanged(story, lead, palette, clock)
-            is StoryInsight.OneShow -> ShareOneShow(lead, palette, clock)
-            is StoryInsight.Finishes -> ShareFinishes(lead, palette, clock)
             is StoryInsight.Binge -> ShareBinge(lead, palette, clock)
             is StoryInsight.DayParts -> ShareDayParts(lead, palette, clock)
             is StoryInsight.Week -> StoryWeekBars(lead, ART_HEIGHT - 24f, StoryWeekSpot(ART_EDGE, ART_TOP + ART_HEIGHT - 20f, ART_WIDTH), WeekColors(palette.onGreen, palette.bands[1], palette.onInkQuiet), clock)
             is StoryInsight.Length -> ShareLength(lead, palette, clock)
-            is StoryInsight.WentQuiet -> Unit // Never leads (StoryLogic.lead).
+            is StoryInsight.Tried -> StoryCovers(lead.shows, lead.shows.size, SHARE_SPOT, StoryTone.INK.of(palette), clock, SHARE_MAIN_MS, SHARE_COVERS)
+            is StoryInsight.Compared -> if (lead.kind == ComparedKind.SHOW_COUNT) StoryCovers(lead.shows, lead.yours.roundToInt(), SHARE_SPOT, StoryTone.INK.of(palette), clock, SHARE_MAIN_MS, SHARE_COVERS) else ShareFact(lead.shows.first(), lead.shareStat(story), palette, clock)
+            else -> ShareFact(lead.shows.first(), lead.shareStat(story), palette, clock)
         }
         Row(Modifier.align(Alignment.BottomStart).padding(start = ART_EDGE.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val onWave = lead is StoryInsight.Changed
@@ -193,26 +195,32 @@ private fun BoxScope.ShareAmount(month: String, ms: Long, spot: ShareAmountSpot,
     }
 }
 
+private val SHARE_SPOT = StorySpot(ART_EDGE, ART_TOP, ART_WIDTH, ART_HEIGHT)
+private const val SHARE_COVERS = 8
+
+/** The number that says what the card is about, for the ones whose picture is a cover beside it; null when there is none. */
 @Composable
-private fun BoxScope.ShareOneShow(lead: StoryInsight.OneShow, palette: StoryPalette, clock: StoryClock) {
-    StoryArt(lead.top, 190f, 38f, Modifier.at(ART_EDGE, ART_TOP + 8f).storyPop(clock, SHARE_MAIN_MS))
-    Column(Modifier.at(ART_EDGE + 204f, ART_TOP + 8f).size(76.dp, 190.dp).storyRise(clock, SHARE_MAIN_MS + 600), verticalArrangement = Arrangement.Center) {
-        StoryFitText(stringResource(R.string.history_ins_percent, InsightsWording.percent(lead.top.ms.toFloat() / lead.totalMs)), StoryRoom(76f, 44f, 34f, 20f), StoryType.headline(), palette.onGreen)
-        StoryFitText(stringResource(R.string.history_story_share_one_part), StoryRoom(76f, 56f, 15f, 12f), StoryType.of(15f), palette.onInkQuiet)
-    }
+private fun StoryInsight.shareStat(story: MonthStory): StoryStat? = when (this) {
+    is StoryInsight.ShowIs -> stat()
+    is StoryInsight.Compared -> StoryStat(kind.amount(yours), stringResource(R.string.history_story_versus, stringResource(kind.against()), kind.amount(usual)))
+    is StoryInsight.OneShow -> partOfListening(story.timed)?.let { StoryStat(stringResource(R.string.history_ins_percent, InsightsWording.percent(it)), stringResource(R.string.history_story_share_one_part)) }
+    is StoryInsight.Holds -> StoryStat(held.finished.toString(), stringResource(R.string.history_story_fin_stat, held.episodes.size))
+    is StoryInsight.DayClock -> StoryStat(stringResource(R.string.history_ins_percent, InsightsWording.percent(parts[part.ordinal])), stringResource(partStat(part)))
+    is StoryInsight.BigDay -> StoryStat(StoryText.hoursShort(ms), TimelineTime.shortDate(date, currentLocale()))
+    is StoryInsight.Milestone -> StoryStat(number.toString(), stringResource(R.string.history_story_milestone_stat))
+    is StoryInsight.WentQuiet -> StoryStat(StoryText.hoursShort(show.ms), StoryText.monthTitle(story.month.minusMonths(1), currentLocale()))
+    else -> null
 }
 
+/** A show's cover, with the number beside it when there is one. */
 @Composable
-private fun BoxScope.ShareFinishes(lead: StoryInsight.Finishes, palette: StoryPalette, clock: StoryClock) {
-    val cover = if (lead.finishers.size == 1) 96f else 60f
-    Column(Modifier.at(ART_EDGE, ART_TOP + 8f).size(ART_WIDTH.dp, 196.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        lead.finishers.forEachIndexed { index, finisher ->
-            val delay = SHARE_MAIN_MS + index * 250
-            Row(Modifier.storyRise(clock, delay), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                StoryArt(finisher.show, cover, cover * 0.25f)
-                StoryEpisodePills(finisher.episodes, palette.onGreen, palette.greenTrack, 22f, clock, delay + 300, Modifier.weight(1f))
-            }
-        }
+private fun BoxScope.ShareFact(show: StoryShow, stat: StoryStat?, palette: StoryPalette, clock: StoryClock) {
+    StoryArt(show, 184f, 38f, Modifier.at(if (stat == null) (StoryShareSpot.WIDTH - 184f) / 2f else ART_EDGE, ART_TOP + 10f).storyPop(clock, SHARE_MAIN_MS))
+    if (stat == null) return
+    val width = ART_WIDTH - 184f - 14f
+    Column(Modifier.at(ART_EDGE + 198f, ART_TOP + 10f).size(width.dp, 184.dp).storyRise(clock, SHARE_MAIN_MS + 600), verticalArrangement = Arrangement.Center) {
+        StoryFitText(stat.number, StoryRoom(width, 50f, 40f, 17f), StoryType.headline(), palette.onGreen)
+        StoryFitText(stat.label, StoryRoom(width, 116f, 15f, 12f), StoryType.of(15f), palette.onInkQuiet)
     }
 }
 

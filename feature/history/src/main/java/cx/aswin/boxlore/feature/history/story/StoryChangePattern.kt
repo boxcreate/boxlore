@@ -18,9 +18,6 @@ internal object StoryChangePattern {
     private const val GROUPS = 3
     private const val GROUP_SHOWS = 2
 
-    /** Timing has to have started by this day of the month before, or it holds only part of that month. */
-    private const val PREVIOUS_FROM_DAY = 7
-
     fun find(data: StoryMonthData): StoryInsight.Changed? {
         if (!comparable(data)) return null
         val byGenre = genresKnown(data, data.rows) && genresKnown(data, data.previous)
@@ -58,7 +55,7 @@ internal object StoryChangePattern {
 
     /** Both months hold enough listening, and the one before was timed nearly from its start. */
     private fun comparable(data: StoryMonthData): Boolean =
-        data.previousMs >= PREVIOUS_MIN_MS && data.totalMs >= MONTH_MIN_MS && data.firstTimed <= data.month.minusMonths(1).atDay(PREVIOUS_FROM_DAY)
+        data.timed && data.previousMs >= PREVIOUS_MIN_MS && data.totalMs >= MONTH_MIN_MS && data.timedFromStart(data.month.minusMonths(1))
 
     private fun genresKnown(data: StoryMonthData, rows: List<ListeningDayEpisode>): Boolean =
         rows.filter { data.genre(it.podcastId) != null }.sumOf { it.consumedMs } >= rows.sumOf { it.consumedMs } * GENRES_KNOWN

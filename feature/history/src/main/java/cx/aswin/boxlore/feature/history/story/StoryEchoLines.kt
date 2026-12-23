@@ -5,8 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.text.AnnotatedString
 import cx.aswin.boxlore.feature.history.R
+import cx.aswin.boxlore.feature.history.insights.DayPart
 import cx.aswin.boxlore.feature.history.insights.InsightsWording
+import cx.aswin.boxlore.feature.history.timeline.TimelineTime
 import cx.aswin.boxlore.feature.history.timeline.currentLocale
+import cx.aswin.boxlore.feature.history.timeline.durationText
 
 /**
  * Echo's line on each story card. Each card has situations (`res/values/story_echo_lines.xml`, six to
@@ -20,6 +23,7 @@ internal object StoryEchoLines {
     private const val BIG_MS = 25 * HOUR_MS
     private const val DOMINANT_SHARE = 0.6f
     private const val FINISHER_RATE = 0.6f
+    private const val WIDE_MIX_SHARE = 0.35f
 
     /** Spreads one seed across a story's cards, so each card lands on a different line. */
     private const val CARD_STEP = 7
@@ -39,22 +43,63 @@ internal object StoryEchoLines {
     }
 
     /** The card's usual lines: they fit whatever else is true of the month. */
+    @Suppress("CyclomaticComplexMethod") // One line for each kind of insight.
     @ArrayRes
-    fun usual(card: StoryCard, story: MonthStory): Int = when (card) {
-        StoryCard.OPENING -> R.array.history_echo_hello_usual
-        StoryCard.CHANGED -> changeLines(story.insight<StoryInsight.Changed>()?.kind)
-        StoryCard.ONE_SHOW -> R.array.history_echo_top_dominant
-        StoryCard.FINISHES -> R.array.history_echo_finishes_usual
-        StoryCard.BINGE -> R.array.history_echo_records_binge
-        StoryCard.DAY_PARTS -> R.array.history_echo_parts_usual
-        StoryCard.WEEK -> if (story.insight<StoryInsight.Week>()?.weekend == false) R.array.history_echo_week_weekday else R.array.history_echo_week_weekend
-        StoryCard.LENGTH -> if (story.insight<StoryInsight.Length>()?.shortWins == false) R.array.history_echo_length_long else R.array.history_echo_length_short
-        StoryCard.WENT_QUIET -> R.array.history_echo_quiet_usual
-        StoryCard.SHARE -> R.array.history_echo_wrap_usual
+    fun usual(card: StoryCard, story: MonthStory): Int = when (val insight = story.insights.firstOrNull { it.card == card }) {
+        null -> if (card == StoryCard.SHARE) R.array.history_echo_wrap_usual else R.array.history_echo_hello_usual
+        is StoryInsight.ShowIs -> roleLines(insight)
+        is StoryInsight.Compared -> comparedLines(insight)
+        is StoryInsight.Changed -> changeLines(insight.kind)
+        is StoryInsight.OneShow -> R.array.history_echo_top_first
+        is StoryInsight.Binge -> R.array.history_echo_records_binge
+        is StoryInsight.DayParts -> R.array.history_echo_parts_usual
+        is StoryInsight.DayClock -> partLines(insight.part)
+        is StoryInsight.Week -> when {
+            insight.day != null -> R.array.history_echo_weekday
+            insight.weekend -> R.array.history_echo_week_weekend
+            else -> R.array.history_echo_week_weekday
+        }
+        is StoryInsight.Length -> if (insight.shortWins) R.array.history_echo_length_short else R.array.history_echo_length_long
+        is StoryInsight.Holds -> R.array.history_echo_holds
+        is StoryInsight.Tried -> R.array.history_echo_found
+        is StoryInsight.BigDay -> R.array.history_echo_time_big_day
+        is StoryInsight.Milestone -> R.array.history_echo_milestone
+        is StoryInsight.WentQuiet -> R.array.history_echo_quiet_usual
+        is StoryInsight.Nearly -> R.array.history_echo_top_resume
     }
 
     @ArrayRes
-    private fun changeLines(kind: ChangeKind?): Int = when (kind) {
+    private fun roleLines(insight: StoryInsight.ShowIs): Int = when (insight.role) {
+        ShowRole.HABIT -> R.array.history_echo_habit
+        ShowRole.ARCHIVE -> R.array.history_echo_how_catching_up
+        ShowRole.DAY_ONE -> R.array.history_echo_how_new_lead
+        ShowRole.CLOCK -> partLines(insight.month.part)
+        ShowRole.TO_THE_END -> R.array.history_echo_finishes_usual
+        ShowRole.DIP_IN -> R.array.history_echo_dip
+        ShowRole.FOUND -> R.array.history_echo_found
+        ShowRole.CAME_BACK -> R.array.history_echo_back
+    }
+
+    @ArrayRes
+    private fun comparedLines(insight: StoryInsight.Compared): Int = when (insight.kind) {
+        ComparedKind.FINISH_RATE -> if (insight.more) R.array.history_echo_type_finisher else R.array.history_echo_type_sampler
+        ComparedKind.GENRE -> R.array.history_echo_genre
+        ComparedKind.EPISODE_LENGTH -> if (insight.more) R.array.history_echo_length_long else R.array.history_echo_length_short
+        ComparedKind.FRESH -> if (insight.more) R.array.history_echo_how_new_lead else R.array.history_echo_how_catching_up
+        ComparedKind.SHOW_COUNT -> if (insight.more) R.array.history_echo_many else R.array.history_echo_few
+        ComparedKind.USUAL -> if (insight.more) R.array.history_echo_change_more else R.array.history_echo_change_less
+    }
+
+    @ArrayRes
+    private fun partLines(part: DayPart?): Int = when (part) {
+        DayPart.MORNING -> R.array.history_echo_type_morning
+        DayPart.AFTERNOON -> R.array.history_echo_type_daytime
+        DayPart.EVENING -> R.array.history_echo_type_evening
+        else -> R.array.history_echo_type_late_night
+    }
+
+    @ArrayRes
+    private fun changeLines(kind: ChangeKind): Int = when (kind) {
         ChangeKind.MORE -> R.array.history_echo_change_more
         ChangeKind.LESS -> R.array.history_echo_change_less
         else -> R.array.history_echo_change_usual
@@ -97,14 +142,16 @@ internal object StoryEchoLines {
         StoryCard.OPENING -> HELLO
         StoryCard.CHANGED -> CHANGED
         StoryCard.ONE_SHOW -> ONE_SHOW
-        StoryCard.FINISHES -> FINISHES
         StoryCard.BINGE -> BINGE
         StoryCard.WENT_QUIET -> WENT_QUIET
         StoryCard.SHARE -> WRAP
-        StoryCard.DAY_PARTS, StoryCard.WEEK, StoryCard.LENGTH -> emptyList()
+        StoryCard.TO_THE_END -> FINISHES
+        StoryCard.GENRE -> GENRE
+        StoryCard.SHOW_COUNT -> SHOW_COUNT
+        else -> emptyList()
     }
 
-    private val MonthStory.quiet get() = totalMs < QUIET_MS
+    private val MonthStory.quiet get() = timed && totalMs < QUIET_MS
     private val MonthStory.big get() = totalMs >= BIG_MS
 
     private val HELLO = listOf(
@@ -160,8 +207,22 @@ internal object StoryEchoLines {
         return LINE_GENRES.firstOrNull { (words, _) -> words.any { it in name } }?.second
     }
 
-    private val ONE_SHOW = GENRES.map { (outfit, lines) -> regular(lines) { story -> lineGenre(story.topShowGenre) == outfit } } +
+    private val ONE_SHOW = GENRES.map { (outfit, lines) -> regular(lines) { story -> story.leads(story.topShowGenre, outfit) } } +
         regular(R.array.history_echo_top_dominant) { story -> story.insight<StoryInsight.OneShow>()?.let { it.top.ms >= it.totalMs * DOMINANT_SHARE } == true }
+
+    /** The genre's own lines, when it has some, and the ones for any. */
+    private val GENRE = GENRES.map { (outfit, lines) -> regular(lines) { story -> story.leads(story.compared(ComparedKind.GENRE)?.genre, outfit) } } +
+        regular(R.array.history_echo_genre) { true }
+
+    /** Many shows with none far ahead. */
+    private val SHOW_COUNT = listOf(
+        regular(R.array.history_echo_top_wide_mix) { story ->
+            story.timed && story.compared(ComparedKind.SHOW_COUNT)?.let { it.more && it.shows.first().ms < story.totalMs * WIDE_MIX_SHARE } == true
+        },
+        regular(R.array.history_echo_many) { it.compared(ComparedKind.SHOW_COUNT)?.more == true },
+    )
+
+    private fun MonthStory.compared(kind: ComparedKind) = insights.filterIsInstance<StoryInsight.Compared>().firstOrNull { it.kind == kind }
 
     private val MonthStory.topShowGenre get() = insight<StoryInsight.OneShow>()?.let { echo.genreOf[it.top.podcastId] }
 
@@ -185,6 +246,9 @@ internal object StoryEchoLines {
     )
 }
 
+/** Whether [genre] is [outfit]'s and led the month, as its lines say: the genre a listener plays far more than most may still come second. */
+private fun MonthStory.leads(genre: String?, outfit: EchoOutfit) = genre != null && genre == echo.leadingGenre && StoryEchoLines.lineGenre(genre) == outfit
+
 /** What Echo says on [card]: a line of its situation's array, picked by [seed], with the month's facts filled in. */
 @Composable
 internal fun storyEchoLine(card: StoryCard, story: MonthStory, seed: Int): AnnotatedString {
@@ -204,17 +268,16 @@ private fun storyEchoValues(card: StoryCard, story: MonthStory): Map<String, Str
     val shown = story.insights.firstOrNull { it.card == card }
     return buildMap {
         put("month", StoryText.monthName(story.month, locale))
-        put("previous", StoryText.monthName(story.month.minusMonths(1), locale))
         putCount("days", story.listenedDays)
         StoryText.wholeHours(story.totalMs)?.let { putCount("hours", it) }
-        put("time", StoryText.roughly(story.totalMs))
-        if (previous != null && previous > 0L) put("diff", StoryText.roughlyApart(story.totalMs, previous))
+        if (story.timed) put("time", StoryText.roughly(story.totalMs))
+        // Beside the listener's usual month, the month before may well say the opposite.
+        if (card != StoryCard.USUAL) put("previous", StoryText.monthName(story.month.minusMonths(1), locale))
+        if (card != StoryCard.USUAL && previous != null && previous > 0L) put("diff", StoryText.roughlyApart(story.totalMs, previous))
         putCount("episodes", story.episodes)
         // A line naming a show has only one to mean.
-        shown?.shows?.let { shows -> if (shows.size == 1 || shown is StoryInsight.OneShow) put("show", StoryNames.mark(shows.first().name)) }
-        (shown as? StoryInsight.OneShow)?.let { put("share", InsightsWording.percent(it.top.ms.toFloat() / it.totalMs).toString()) }
-        (shown as? StoryInsight.Finishes)?.let { putCount("finished", it.finishers.sumOf { show -> show.finished }) }
-        (shown as? StoryInsight.Binge)?.let { putCount("count", it.episodes.size) }
+        shown?.shows?.let { shows -> if (shows.size == 1 || shown is StoryInsight.OneShow || card == StoryCard.SHOW_COUNT) put("show", StoryNames.mark(shows.first().name)) }
+        putAll(insightValues(shown, story))
         story.echo.leadingGenre?.let { put("genre", StoryText.genre(it)) }
         story.echo.previousLeadingGenre?.let { put("previousGenre", StoryText.genre(it)) }
     }
@@ -222,4 +285,22 @@ private fun storyEchoValues(card: StoryCard, story: MonthStory): Map<String, Str
 
 private fun MutableMap<String, String>.putCount(name: String, count: Int) {
     if (count >= 2) put(name, count.toString())
+}
+
+/** The facts of the one insight a card tells. */
+@Composable
+private fun insightValues(insight: StoryInsight?, story: MonthStory): Map<String, String> = when (insight) {
+    is StoryInsight.OneShow -> mapOf("share" to InsightsWording.percent(insight.top.ms.toFloat() / insight.totalMs).toString())
+    is StoryInsight.Binge -> buildMap { putCount("count", insight.episodes.size) }
+    is StoryInsight.ShowIs -> buildMap { if (insight.role == ShowRole.TO_THE_END) putCount("finished", insight.month.finished) }
+    is StoryInsight.BigDay -> mapOf("bigDay" to TimelineTime.shortWeekdayDate(insight.date, currentLocale()), "bigDayTime" to durationText(insight.ms))
+    is StoryInsight.Compared -> when (insight.kind) {
+        ComparedKind.SHOW_COUNT -> buildMap {
+            putCount("shows", story.shows)
+            if (story.timed) put("share", InsightsWording.percent(insight.shows.first().ms.toFloat() / story.totalMs).toString())
+        }
+        ComparedKind.FRESH -> mapOf("newShare" to InsightsWording.percent(insight.yours).toString())
+        else -> emptyMap()
+    }
+    else -> emptyMap()
 }

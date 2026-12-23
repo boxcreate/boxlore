@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOn
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.echo.LocalEchoMotion
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
@@ -29,6 +32,7 @@ import cx.aswin.boxlore.feature.history.HistoryTab
 import cx.aswin.boxlore.feature.history.HistoryViewModel
 import cx.aswin.boxlore.feature.history.TimelineUiState
 import cx.aswin.boxlore.feature.history.timeline.DAY_RAIL_TAG
+import cx.aswin.boxlore.feature.history.timeline.DAY_ROW_TAG
 import cx.aswin.boxlore.feature.history.timeline.TimelineFilter
 import cx.aswin.boxlore.feature.history.timeline.TimelineGrouping
 import java.time.ZoneId
@@ -52,6 +56,7 @@ import org.robolectric.annotation.GraphicsMode
 class HistoryTimelineGroupingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val window = mutableStateOf(BoxloreWindowLayout(400f, 890f))
+    private val fontScale = mutableFloatStateOf(1f)
     private lateinit var vm: HistoryViewModel
 
     @Test fun `switching Days and Shows on a phone slides the toggle instead of jumping`() {
@@ -101,6 +106,28 @@ class HistoryTimelineGroupingTest {
             val toggle = compose.onNodeWithText("Days").getUnclippedBoundsInRoot()
             assertEquals("the toggle under the month at $width", wraps, toggle.top >= month.bottom && toggle.left < month.right)
             compose.onNodeWithText("Days").assertIsOn()
+        }
+    }
+
+    @Config(qualifiers = "w1280dp-h2600dp-mdpi")
+    @Test
+    fun `only the episode beside the day makes room for it, at every width and text size`() {
+        render()
+        for ((width, scale) in listOf(360f to 1f, 400f to 1f, 400f to 2f, 1_280f to 1f, 600f to 1f, 400f to 1f)) {
+            compose.runOnIdle {
+                window.value = BoxloreWindowLayout(width, 2_600f)
+                fontScale.floatValue = scale
+            }
+            compose.waitForIdle()
+            val days = compose.onAllNodesWithTag(DAY_RAIL_TAG).fetchSemanticsNodes().map { it.boundsInRoot }
+            val rows = compose.onAllNodesWithTag(DAY_ROW_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            val (beside, others) = rows.partition { row -> days.any { it.top == row.top } }
+            val at = "at $width, text $scale"
+            assertTrue("$at: some days have more episodes", beside.isNotEmpty() && others.isNotEmpty())
+            assertTrue("$at: the first starts past its day", beside.all { it.left > days.first().right })
+            assertTrue("$at: the others start where the days do and end with the first", others.all { it.left == days.first().left && it.right == beside.first().right })
+            // A day at the edge is cut by the window; the rest never reach the next row.
+            assertTrue("$at: no episode lies over a day", rows.none { row -> days.any { day -> row !in beside && row.overlaps(day) } })
         }
     }
 
@@ -201,7 +228,8 @@ class HistoryTimelineGroupingTest {
         vm = HistoryViewModel(BoardHistory(empty = false), zoneId = { ZoneId.systemDefault() }, now = { HistoryTabletAuditCaptureTest.TODAY })
         compose.setContent {
             val size = window.value
-            CompositionLocalProvider(LocalEchoMotion provides false, LocalBoxloreWindowLayout provides size) {
+            val density = Density(LocalDensity.current.density, fontScale.floatValue)
+            CompositionLocalProvider(LocalEchoMotion provides false, LocalBoxloreWindowLayout provides size, LocalDensity provides density) {
                 BoxLoreTheme(darkTheme = true, dynamicColor = false) {
                     Box(Modifier.width(size.widthDp.dp).height(size.heightDp.dp)) { HistoryScreen(vm, {}, {}, {}) }
                 }

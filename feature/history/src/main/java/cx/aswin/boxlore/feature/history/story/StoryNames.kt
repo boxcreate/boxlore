@@ -43,10 +43,3 @@ internal object StoryNames {
 /** The group's name inside a sentence: a show's is marked, a genre's is not. */
 @Composable
 internal fun ChangeGroup.nameInSentence(): String = if (name != null && !isGenre) StoryNames.mark(name) else label()
-
-/** The colour of the show names in the card's sentences: mint on dark cards, violet on light ones and on the green one. */
-internal fun StoryCard.nameColor(palette: StoryPalette): Color = when (this) {
-    StoryCard.FINISHES -> palette.paleBar
-    StoryCard.WENT_QUIET -> palette.vivid
-    else -> palette.onGreen
-}
