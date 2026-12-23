@@ -51,11 +51,17 @@ val repositorySources =
         // A local checkout of the website, not part of this repository.
         exclude("docs/web/**")
     }
+val listenerAppSources =
+    fileTree(rootDir) { include("app/src/main/**/*.kt", "core/*/src/main/**/*.kt", "feature/*/src/main/**/*.kt") }
+val databaseSchemas = fileTree("core/database/schemas")
 val phoneAppDeclarations = files("app/build.gradle.kts", "app/src/main/AndroidManifest.xml")
 val filesTestsReadElsewhere =
     mapOf(
         ":core:testing" to repositorySources,
         ":core:analytics" to repositorySources,
+        ":app" to listenerAppSources,
+        ":core:database" to databaseSchemas,
+        ":core:catalog" to databaseSchemas,
         ":wear" to phoneAppDeclarations,
         ":tv" to phoneAppDeclarations,
     )

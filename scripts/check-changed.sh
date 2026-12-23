@@ -4,7 +4,7 @@
 # CI still runs everything on the pull request.
 #
 #   scripts/check-changed.sh                 changes since origin/master, uncommitted ones included
-#   scripts/check-changed.sh --users         also run the tests of modules that use a changed module
+#   scripts/check-changed.sh --users         also run the tests of modules that use a changed module directly
 #   scripts/check-changed.sh --base <ref>    compare with another branch or commit
 #   scripts/check-changed.sh --print         only show the Gradle command
 #
@@ -25,7 +25,9 @@ while [ $# -gt 0 ]; do
 done
 
 fork="$(git merge-base "$base" HEAD)"
-files="$({ git diff --name-only "$fork"; git ls-files --others --exclude-standard; } | sort -u)"
+# A moved file counts for the module it left too.
+files="$({ git -c core.quotePath=false diff --no-renames --name-only "$fork"
+  git -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u)"
 modules="$(grep -oE 'include\("[^"]+"\)' settings.gradle.kts | sed -E 's/include\("(.*)"\)/\1/')"
 
 # A module's folder is its path: :core:model lives in core/model.
@@ -33,7 +35,7 @@ folder() { local path="${1#:}"; echo "${path//://}"; }
 
 changed=()
 for module in $modules; do
-  if grep -qE "^$(folder "$module")/(src/|build\.gradle\.kts$)" <<< "$files"; then changed+=("$module"); fi
+  if grep -qE "^$(folder "$module")/(src/|schemas/|build\.gradle\.kts$)" <<< "$files"; then changed+=("$module"); fi
 done
 
 tests=(":core:testing")
@@ -42,7 +44,7 @@ for module in ${changed[@]+"${changed[@]}"}; do
   if $users; then
     accessor="projects${module//:/.}"
     for user in $modules; do
-      if grep -qF "($accessor)" "$(folder "$user")/build.gradle.kts"; then tests+=("$user"); fi
+      if grep -qF -e "($accessor)" -e "(\"$module\")" "$(folder "$user")/build.gradle.kts"; then tests+=("$user"); fi
     done
   fi
 done

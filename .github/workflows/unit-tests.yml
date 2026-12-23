@@ -37,9 +37,9 @@ env:
     app :app
     playback :core:catalog :core:downloads :core:playback
     home :feature:briefing :feature:home :feature:widgets
-    info :feature:history :feature:info :feature:library
+    info :feature:info :feature:library
     player :feature:player :feature:settings
-    explore :feature:explore :feature:onboarding
+    explore :feature:explore :feature:history :feature:onboarding
 
 jobs:
   changes:
@@ -74,9 +74,10 @@ jobs:
               skip=true
               echo "Skipped via [skip unit] in the PR title."
             else
-              files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename')"
-              # Documentation: Markdown outside source sets, docs/, screenshots/ and the license.
-              code="$(printf '%s\n' "$files" | awk 'NF && !((/\.md$/ && !/\/src\//) || /^docs\// || /^screenshots\// || /^LICENSE$/)')"
+              files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')"
+              # Documentation: Markdown outside source sets, docs/, screenshots/ and the license, except the
+              # files tests check: module READMEs, the analytics glossary and the hard-coded text baseline.
+              code="$(printf '%s\n' "$files" | awk 'NF && (/^(app|wear|tv|(core|feature)\/[^\/]+)\/README\.md$/ || /^docs\/(analytics\/|ANALYTICS_EVENT_GLOSSARY\.md$|i18n\/hardcoded-text-baseline\.txt$)/ || !((/\.md$/ && !/\/src\//) || /^docs\// || /^screenshots\// || /^LICENSE$/))')"
               if [ -n "$files" ] && [ -z "$code" ]; then
                 skip=true
                 echo "Only documentation changed; the Android jobs are skipped:"
@@ -116,7 +117,7 @@ jobs:
       - name: Detekt, dependency guards and the update test build
         run: ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard :app:compileUpdateTestKotlin --continue
       - uses: ./.github/actions/build-cache-share
-        if: github.ref == 'refs/heads/master'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
         with:
           mode: save
           name: static
@@ -243,7 +244,7 @@ jobs:
       - name: Lint debug
         run: ./gradlew lintDebug --continue
       - uses: ./.github/actions/build-cache-share
-        if: github.ref == 'refs/heads/master'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
         with:
           mode: save
           name: lint
