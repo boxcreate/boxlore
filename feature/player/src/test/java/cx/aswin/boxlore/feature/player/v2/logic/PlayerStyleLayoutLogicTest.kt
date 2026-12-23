@@ -81,7 +81,7 @@ class PlayerStyleLayoutLogicTest {
     fun `Stack shows the player and at least one queued episode, without either covering the other`() {
         listOf(360f to 640f, 411f to 891f, 448f to 998f).forEach { (width, height) ->
             listOf(1f, 1.3f, 2f).forEach { scale ->
-                val plan = stackPlan(StackFrame(width, height, topInset = 24f, bottomInset = 24f, fontScale = scale), queueSize = 8)
+                val plan = stackPlan(StackFrame(width, height, topInset = 24f, bottomInset = 24f, fontScale = scale), queueSize = 8, queueHeight = 900f)
                 assertTrue(plan.peeks >= 1)
                 listOf(plan.closed, plan.open).forEach { it.assertTidy("$width by $height at $scale") }
                 assertTrue(plan.open.height < plan.closed.height || plan.scrolls)
@@ -92,9 +92,26 @@ class PlayerStyleLayoutLogicTest {
     @Test
     fun `Stack peeks no more episodes than are queued, and scrolls when the window is too short`() {
         val phone = StackFrame(411f, 891f, topInset = 24f, bottomInset = 24f, fontScale = 1f)
-        assertEquals(1, stackPlan(phone, queueSize = 1).peeks)
-        assertFalse(stackPlan(phone, queueSize = 8).scrolls)
-        assertTrue(stackPlan(phone.copy(height = 360f), queueSize = 8).scrolls)
+        assertEquals(1, stackPlan(phone, queueSize = 1, queueHeight = 100f).peeks)
+        assertFalse(stackPlan(phone, queueSize = 8, queueHeight = 800f).scrolls)
+        assertTrue(stackPlan(phone.copy(height = 360f), queueSize = 8, queueHeight = 800f).scrolls)
+    }
+
+    @Test
+    fun `Stack's open player leaves a short queue only the room it needs, and shrinks fully for a long one`() {
+        listOf(360f to 640f, 411f to 891f, 448f to 998f).forEach { (width, height) ->
+            listOf(1f, 1.3f, 2f).forEach { scale ->
+                val frame = StackFrame(width, height, topInset = 24f, bottomInset = 24f, fontScale = scale)
+                val smallest = stackPlan(frame, queueSize = 8, queueHeight = 5_000f).takeUnless { it.scrolls }?.open ?: return@forEach
+                (1..8).forEach { size ->
+                    val queue = size * frame.row * 1.2f
+                    val plan = stackPlan(frame, size, queue)
+                    val window = "$width by $height at $scale with $size"
+                    plan.open.assertTidy(window)
+                    assertEquals(maxOf(smallest.height, minOf(plan.closed.height, height - 24f - queue)), plan.open.height, 0.5f, window)
+                }
+            }
+        }
     }
 
     private fun StackCard.assertTidy(window: String) {

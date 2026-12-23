@@ -31,8 +31,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -54,6 +57,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -101,9 +105,33 @@ internal data class StackQueueModel(
 internal data class StackPile(val peeks: Int, val rowHeight: Dp, val bottomInset: Dp, val beside: Boolean = false) {
     fun shows(index: Int, open: Boolean): Boolean = open || index < peeks
 
-    /** The last card in view runs on under the system bar while the queue is closed. */
-    fun lastInView(index: Int, open: Boolean): Boolean = !open && index == peeks - 1
+    /** The last card in view, or of the open queue's [size], runs on to the foot of the page. */
+    fun runsOn(index: Int, open: Boolean, size: Int): Boolean = !beside && index == (if (open) size else minOf(peeks, size)) - 1
 }
+
+/** What the open queue's items were found to take, in dp, so the player can leave a short queue only the room it needs. */
+@Stable
+internal class StackQueueHeights(private val row: Float) {
+    private val found = mutableStateMapOf<String, Float>()
+
+    /** Notes the height the item is heading for, not each step of its way there. */
+    fun of(key: String, density: Density): Modifier = Modifier.onSizeChanged { found[key] = it.height / density.density }
+
+    /** An episode that has not been on screen yet counts as one plain row. */
+    fun total(model: PlayerStyleModel, queue: StackQueueModel): Float {
+        val lead = (if (queue.showsBanner(model)) found[STACK_CONTINUATION] ?: 0f else 0f) + (if (model.upNext.isEmpty()) found[STACK_EMPTY] ?: row else 0f)
+        return lead + model.upNext.fold(0f) { sum, episode -> sum + (found[episode.id] ?: row) } + (found[STACK_AFTER] ?: AFTER_LEAST)
+    }
+}
+
+private const val STACK_CONTINUATION = "stack_continuation"
+private const val STACK_EMPTY = "stack_empty"
+private const val STACK_AFTER = "stack_after"
+
+/** The room round what follows the last card, there even when nothing does. */
+private const val AFTER_LEAST = 24f
+
+private fun StackQueueModel.showsBanner(model: PlayerStyleModel): Boolean = open && model.state.sameShowContinuation.isOffered
 
 /** How far each card reaches up behind the one above it, so its colour fills that card's round corners. */
 internal val STACK_CORNER = 44.dp
@@ -112,9 +140,10 @@ internal val STACK_CORNER = 44.dp
  * The queue as overlapping cards: the player covers the first one's top, and each card the next one's.
  */
 @Composable
-internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier) {
+internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier, heights: StackQueueHeights = remember(pile.rowHeight) { StackQueueHeights(pile.rowHeight.value) }) {
     val episodes = model.upNext
-    val showsBanner = queue.open && model.state.sameShowContinuation.isOffered
+    val showsBanner = queue.showsBanner(model)
+    val density = LocalDensity.current
     // The pile's name is an item even where it is left out, so a place in the list means the same in every layout.
     val headerItems = if (showsBanner) 2 else 1
     val listState = rememberPlacedListState(queue.place, headerItems, queue.open)
@@ -123,19 +152,24 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         if (episodes.isNotEmpty()) queue.actions.onMove(queueReorderIndex(from.index, headerItems, episodes.size), queueReorderIndex(to.index, headerItems, episodes.size))
     }
-    LazyColumn(modifier.fillMaxSize(), listState, PaddingValues(top = if (pile.beside) 0.dp else STACK_CORNER, bottom = pile.bottomInset + 24.dp), userScrollEnabled = queue.open) {
-        stackLead(model, queue, pile, showsBanner)
+    // While the last card is being moved, the one before it reaches the page's foot.
+    val lying = episodes.size - if (draggedId != null && episodes.lastOrNull()?.id == draggedId) 1 else 0
+    val padding = if (pile.beside) PaddingValues(bottom = pile.bottomInset + 24.dp) else PaddingValues(top = STACK_CORNER, bottom = pile.bottomInset)
+    LazyColumn(modifier.fillMaxSize(), listState, padding, userScrollEnabled = queue.open) {
+        stackLead(model, queue, pile, heights, density)
         itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
             val lifted = draggedId == episode.id
-            // The upper card covers the lower one, and a card being moved covers them all.
-            ReorderableItem(reorder, key = episode.id, modifier = Modifier.zIndex(if (lifted) LIFTED else -index.toFloat())) { isDragging ->
+            // The upper card covers the lower one, and a card being moved covers them all. A card is solid
+            // from the start: it comes out from under the others, and through a faint one the page would show.
+            ReorderableItem(reorder, key = episode.id, modifier = Modifier.zIndex(if (lifted) LIFTED else -index.toFloat()), animateItemModifier = Modifier.animateItem(fadeInSpec = null)) { isDragging ->
                 val look = StackRowLook(
                     colors = rememberQueueCardColors(episode, index, model),
                     height = pile.rowHeight,
                     open = queue.open,
                     lifted = isDragging,
                     reachesUp = index > 0 || !(pile.beside || showsBanner),
-                    runsOn = pile.lastInView(index, queue.open),
+                    runsOn = pile.runsOn(index, queue.open, lying),
+                    measured = if (queue.open) heights.of(episode.id, density) else Modifier,
                 )
                 val grip = Modifier.draggableHandle(
                     onDragStarted = {
@@ -153,27 +187,27 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
                 StackQueueRow(episode, look.copy(grip = grip), queue.actions, if (pile.shows(index, queue.open)) Modifier else Modifier.clearAndSetSemantics {})
             }
         }
-        if (queue.open) item(key = "stack_after") { Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) { queue.after() } }
+        if (queue.open) item(key = STACK_AFTER) { Box(heights.of(STACK_AFTER, density).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) { queue.after() } }
     }
 }
 
 /** What stands above the cards: the pile's name, the offer of more from this show, or word that nothing is queued. */
-private fun LazyListScope.stackLead(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, showsBanner: Boolean) {
+private fun LazyListScope.stackLead(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, heights: StackQueueHeights, density: Density) {
     item(key = "stack_title") {
         if (pile.beside) {
             Text(upNextLabel(model.upNext.size), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), color = model.colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = GoogleSansWeight.semiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (showsBanner) {
-        item(key = "stack_continuation") {
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+    if (queue.showsBanner(model)) {
+        item(key = STACK_CONTINUATION) {
+            Box(heights.of(STACK_CONTINUATION, density).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                 SameShowContinuationBanner(model.state.sameShowContinuation, queue.actions.onAddSameShowEpisodes, queue.actions.onDismissSameShowBanner, model.colors, Modifier.widthIn(max = PLAYER_STYLE_MAX_WIDTH.dp), queue.actions.onEpisodeInfoClick)
             }
         }
     }
     if (model.upNext.isEmpty()) {
-        item(key = "stack_empty") {
-            if (queue.open) QueueEmptyState(queue.smartQueueEnabled, model.colors, queue.actions.onEnableSmartQueue) else EmptyStackRow(model, pile.rowHeight) { queue.onOpenChange(true) }
+        item(key = STACK_EMPTY) {
+            if (queue.open) Box(heights.of(STACK_EMPTY, density)) { QueueEmptyState(queue.smartQueueEnabled, model.colors, queue.actions.onEnableSmartQueue) } else EmptyStackRow(model, pile.rowHeight) { queue.onOpenChange(true) }
         }
     }
 }
@@ -189,6 +223,8 @@ internal data class StackRowLook(
     val runsOn: Boolean = false,
     /** Makes the card's grip start a move. */
     val grip: Modifier = Modifier,
+    /** Finds the card's full height, before it has grown to it. */
+    val measured: Modifier = Modifier,
 )
 
 /** One queued episode in its cover's colour. A tap plays it; with the queue open it can also be moved or removed. */
@@ -196,7 +232,8 @@ internal data class StackRowLook(
 internal fun StackQueueRow(episode: Episode, look: StackRowLook, actions: QueueSheetActions, modifier: Modifier = Modifier) {
     val ground by animateColorAsState(look.colors.ground, tween(320), label = "stackGround")
     val ink by animateColorAsState(look.colors.ink, tween(320), label = "stackInk")
-    val foot by animateDpAsState(if (look.runsOn) RUN_ON else 0.dp, spring(0.9f, 300f), label = "stackFoot")
+    val runOn = if (look.open) OPEN_RUN_ON else RUN_ON
+    val foot by animateDpAsState(if (look.runsOn) runOn else 0.dp, if (look.open && look.runsOn) spring(1f, 2_000f) else spring(0.9f, 300f), label = "stackFoot")
     val title = episode.title.replace("+", " ")
     val play = stringResource(R.string.minimal_play)
     val large = LocalDensity.current.fontScale >= LARGE_TEXT
@@ -209,7 +246,8 @@ internal fun StackQueueRow(episode: Episode, look: StackRowLook, actions: QueueS
         modifier.fillMaxWidth().stackCard(ground, look, foot)
             .expressiveClickable(shape = RoundedCornerShape(bottomStart = STACK_CORNER, bottomEnd = STACK_CORNER)) { actions.onPlayEpisode(episode) }
             .semantics { onClick(play, null) }
-            .animateContentSize(spring(0.9f, 400f)),
+            .animateContentSize(spring(0.9f, 400f))
+            .then(look.measured),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -238,6 +276,9 @@ internal fun StackQueueRow(episode: Episode, look: StackRowLook, actions: QueueS
 }
 
 private val RUN_ON = 160.dp
+
+/** Also covers the room of the card below while that one is being moved. */
+private val OPEN_RUN_ON = 280.dp
 
 /** "27 min · CrowdScience": the length always shows whole, and the show's name shortens. */
 @Composable
