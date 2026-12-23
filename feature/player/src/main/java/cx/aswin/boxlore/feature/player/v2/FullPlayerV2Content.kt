@@ -66,6 +66,7 @@ import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
 import cx.aswin.boxlore.feature.player.ChaptersSheetContent
 import cx.aswin.boxlore.feature.player.QueueSheetActions
 import cx.aswin.boxlore.feature.player.QueueSheetContent
+import cx.aswin.boxlore.feature.player.rememberPlacedListState
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerMetadataStylingLogic
 import cx.aswin.boxlore.feature.player.v2.logic.resolveQueuePodcast
 import kotlinx.coroutines.CoroutineScope
@@ -451,6 +452,7 @@ internal fun PlayerQueueSheet(
             colorScheme = model.colorScheme,
             smartQueueEnabled = !sameShowQueueOnly,
             sameShowContinuation = model.state.sameShowContinuation,
+            lazyListState = rememberPlacedListState(ui.queuePlace),
             actions = queueSheetActions(
                 playbackRepository = playbackRepository,
                 podcast = model.podcast,

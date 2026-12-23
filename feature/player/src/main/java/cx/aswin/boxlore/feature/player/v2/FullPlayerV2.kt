@@ -77,7 +77,10 @@ import cx.aswin.boxlore.core.playback.skipBackward
 import cx.aswin.boxlore.core.playback.skipForward
 import cx.aswin.boxlore.core.playback.skipToNextEpisode
 import cx.aswin.boxlore.core.playback.stopCasting
+import cx.aswin.boxlore.feature.player.ListPlace
+import cx.aswin.boxlore.feature.player.LocalTranscriptLook
 import cx.aswin.boxlore.feature.player.R
+import cx.aswin.boxlore.feature.player.TranscriptLook
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerMetadataStylingLogic
 import cx.aswin.boxlore.feature.player.v2.logic.calculateResponsiveHeroLayout
@@ -171,6 +174,15 @@ internal class FullPlayerUiState {
 
     /** Where Stack's layout on screen keeps its queue; each layout reports its own. */
     var stackQueuePlace by mutableStateOf(StackQueuePlace.Page)
+
+    /** How far the queue and the transcript were read, whichever layout shows them. */
+    val queuePlace = ListPlace()
+    val transcriptPlace = ListPlace()
+
+    /** Some layout shows the queue: as a sheet, in or beside Stack's page, or as a tablet's tab. */
+    val showsQueue: Boolean
+        get() = showQueueSheet || stackQueueOpen || stackQueuePlace == StackQueuePlace.Beside ||
+            (supportingContentUsesTablet && supportingTab == PlayerSupportingTab.UpNext)
 
     /** The notes were an open sheet before a tablet layout moved them to its tab, so a phone layout opens them again. */
     var notesSheetMoved by mutableStateOf(false)
@@ -378,6 +390,7 @@ fun FullPlayerV2(
     val fullscreenRequest = LocalPlayerFullscreenRequest.current.takeIf { tablet }
     val playerActions = actions.withFullscreen(fullscreenRequest)
     SideEffect { ui.updateSupportingContent(tablet) }
+    ClosedQueuePlaceEffect(ui)
 
     val queueSnackbarHostState = remember { SnackbarHostState() }
     val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -408,7 +421,12 @@ fun FullPlayerV2(
     // answer survive a fold, unfold or resize that swaps the layout.
     val castPicker = rememberCastPickerState()
     // A server card hidden in the player offers Undo in the player's own snackbar.
-    CompositionLocalProvider(LocalCastPicker provides castPicker, LocalServerCardSnackbarHost provides queueSnackbarHostState) {
+    val transcriptLook = remember(ui) { TranscriptLook(place = ui.transcriptPlace) }
+    CompositionLocalProvider(
+        LocalCastPicker provides castPicker,
+        LocalServerCardSnackbarHost provides queueSnackbarHostState,
+        LocalTranscriptLook provides transcriptLook,
+    ) {
         val queueResources = PlayerQueueSheetResources(scope, queueSnackbarHostState, queueSheetState, playerQueueText())
         val expressive = look?.let {
             val source = PlayerStyleSource(state, episode, podcast, FullPlayerDownloadState(isDownloaded, isDownloading), PlayerProgressFlows(positionFlow, bufferedPositionFlow))

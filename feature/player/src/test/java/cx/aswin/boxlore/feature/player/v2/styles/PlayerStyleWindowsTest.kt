@@ -33,6 +33,9 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.playback.PlayerState
+import cx.aswin.boxlore.feature.player.LocalTranscriptLook
+import cx.aswin.boxlore.feature.player.TranscriptLook
+import cx.aswin.boxlore.feature.player.v2.ClosedQueuePlaceEffect
 import cx.aswin.boxlore.feature.player.v2.FullPlayerUiState
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
 import org.junit.Assert.assertEquals
@@ -73,12 +76,13 @@ class PlayerStyleWindowsTest {
     private var window by mutableStateOf(upright)
 
     private fun show() = compose.setContent {
-        CompositionLocalProvider(LocalBoxloreWindowLayout provides window) {
+        CompositionLocalProvider(LocalBoxloreWindowLayout provides window, LocalTranscriptLook provides TranscriptLook(place = ui.transcriptPlace)) {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
                 val model = styleModel(state).copy(showsTranscript = look == PlayerLook.HEADLINE, followsTranscript = false)
                 val actions = PlayerStyleActions(onSeek = { seeks += it }, onQueue = { ui.showQueueSheet = true })
-                val queue = StackQueueModel(open = ui.stackQueueOpen, onOpenChange = { ui.stackQueueOpen = it }, onPlace = { ui.stackQueuePlace = it })
+                val queue = StackQueueModel(open = ui.stackQueueOpen, onOpenChange = { ui.stackQueueOpen = it }, onPlace = { ui.stackQueuePlace = it }, place = ui.queuePlace)
                 FoldedSurfaceEffect(look, ui)
+                ClosedQueuePlaceEffect(ui)
                 Box(Modifier.requiredSize(window.widthDp.dp, window.heightDp.dp)) {
                     PhonePlayerStyle(PlayerStyleBindings(look, model, actions, queue = queue), object : NestedScrollConnection {})
                 }

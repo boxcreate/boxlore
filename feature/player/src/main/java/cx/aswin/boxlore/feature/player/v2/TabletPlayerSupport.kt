@@ -50,6 +50,8 @@ import cx.aswin.boxlore.feature.player.ChaptersSheetContent
 import cx.aswin.boxlore.feature.player.QueueSheetContent
 import cx.aswin.boxlore.feature.player.R
 import cx.aswin.boxlore.feature.player.TranscriptView
+import cx.aswin.boxlore.feature.player.isOffered
+import cx.aswin.boxlore.feature.player.rememberPlacedListState
 import kotlinx.coroutines.launch
 
 internal enum class PlayerSupportingTab(val label: Int, val icon: ImageVector) {
@@ -172,6 +174,7 @@ private fun TabletQueueContent(
         sameShowContinuation = model.state.sameShowContinuation,
         showHeader = false,
         scrollContinuation = true,
+        lazyListState = rememberPlacedListState(ui.queuePlace, above = if (model.state.sameShowContinuation.isOffered) 1 else 0),
         actions = queueSheetActions(
             dependencies.playbackRepository,
             model.podcast,

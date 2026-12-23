@@ -203,6 +203,7 @@ private fun stackQueue(source: PlayerStyleSource, hooks: PlayerStyleHooks): Stac
         smartQueueEnabled = !sameShowOnly,
         after = { ServerCardSlot(ServerCardPlace.PLAYER, Modifier) },
         onPlace = { hooks.ui.stackQueuePlace = it },
+        place = hooks.ui.queuePlace,
     )
 }
 

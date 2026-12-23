@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -9,6 +10,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.playback.PlaybackRepository
@@ -88,4 +90,10 @@ internal fun rememberInitialPlayerState(playbackRepository: PlaybackRepository):
     return remember(playbackRepository, tablet) {
         if (tablet) playbackRepository.playerState.value.copy(position = 0, bufferedPosition = 0) else PlayerState()
     }
+}
+
+/** Lets go of the place in the queue once nothing shows it, so it next opens at its first episode. */
+@Composable
+internal fun ClosedQueuePlaceEffect(ui: FullPlayerUiState) {
+    LaunchedEffect(ui) { snapshotFlow { ui.showsQueue }.collect { shows -> if (!shows) ui.queuePlace.reset() } }
 }

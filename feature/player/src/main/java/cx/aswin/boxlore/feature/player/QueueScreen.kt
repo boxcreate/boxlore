@@ -10,6 +10,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +70,9 @@ data class QueueSheetActions(
     val onEpisodeInfoClick: (Episode) -> Unit = {},
 )
 
+/** Whether the queue offers more episodes of the show above its rows. */
+internal val SameShowContinuationState.isOffered: Boolean get() = visible && availableCount > 0
+
 data class QueueItemDisplay(
     val episode: Episode,
     val podcast: Podcast?,
@@ -95,10 +99,10 @@ fun QueueSheetContent(
     sameShowContinuation: SameShowContinuationState = SameShowContinuationState.HIDDEN,
     showHeader: Boolean = true,
     scrollContinuation: Boolean = false,
+    lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    val lazyListState = rememberLazyListState()
     val dragStartIndex = remember { mutableIntStateOf(-1) }
-    val showContinuation = sameShowContinuation.visible && sameShowContinuation.availableCount > 0
+    val showContinuation = sameShowContinuation.isOffered
     val headerItems = if (scrollContinuation && showContinuation) 1 else 0
 
     Column(modifier = modifier.boxloreCardWidth(BoxloreCardFamily.Episode).fillMaxWidth()) {

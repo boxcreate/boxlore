@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +69,15 @@ import cx.aswin.boxlore.core.designsystem.theme.cachedArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.designsystem.theme.loadArtworkPalette
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.feature.player.ListPlace
 import cx.aswin.boxlore.feature.player.QueueEmptyState
 import cx.aswin.boxlore.feature.player.QueueSheetActions
 import cx.aswin.boxlore.feature.player.R
 import cx.aswin.boxlore.feature.player.SameShowContinuationBanner
 import cx.aswin.boxlore.feature.player.SameShowContinuationBannerDefaults
+import cx.aswin.boxlore.feature.player.isOffered
 import cx.aswin.boxlore.feature.player.queueReorderIndex
+import cx.aswin.boxlore.feature.player.rememberListStateAt
 import cx.aswin.boxlore.feature.player.v2.logic.PLAYER_STYLE_MAX_WIDTH
 import cx.aswin.boxlore.feature.player.v2.logic.queueSourceLabel
 import sh.calvin.reorderable.ReorderableItem
@@ -92,6 +96,8 @@ internal data class StackQueueModel(
     val after: @Composable () -> Unit = {},
     /** The layout on screen says where it keeps the queue. */
     val onPlace: (StackQueuePlace) -> Unit = {},
+    /** How far the queue was read, kept when another layout takes it over. */
+    val place: ListPlace? = null,
 )
 
 /** How the pile of cards lies: [peeks] cards of [rowHeight] show while it is closed; [beside] the player it stands on its own, under its name. */
@@ -109,17 +115,18 @@ internal val STACK_CORNER = 44.dp
  * The queue as overlapping cards: the player covers the first one's top, and each card the next one's.
  */
 @Composable
-internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier, listState: LazyListState) {
+internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier) {
     val episodes = model.upNext
-    val showsBanner = queue.open && model.state.sameShowContinuation.run { visible && availableCount > 0 }
+    val showsBanner = queue.open && model.state.sameShowContinuation.isOffered
     // The pile's name is an item even where it is left out, so a place in the list means the same in every layout.
     val headerItems = if (showsBanner) 2 else 1
+    val listState = rememberListStateAt(queue.place, headerItems)
     val dragStart = remember { mutableIntStateOf(-1) }
     var draggedId by remember { mutableStateOf<String?>(null) }
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         if (episodes.isNotEmpty()) queue.actions.onMove(queueReorderIndex(from.index, headerItems, episodes.size), queueReorderIndex(to.index, headerItems, episodes.size))
     }
-    ClosedQueueEffect(queue.open, listState)
+    StackQueuePlaceEffect(queue, headerItems, listState)
     LazyColumn(modifier.fillMaxSize(), listState, PaddingValues(top = if (pile.beside) 0.dp else STACK_CORNER, bottom = pile.bottomInset + 24.dp), userScrollEnabled = queue.open) {
         stackLead(model, queue, pile, showsBanner)
         itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
@@ -154,14 +161,22 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
     }
 }
 
-/** A closed queue shows its first cards: closing it rolls back to them, and a layout that starts closed starts there. */
+/**
+ * An open queue keeps its place. A closed one shows its first cards: it rolls back to them once its
+ * place is let go, so a queue that another layout is about to open here waits where it was.
+ */
 @Composable
-private fun ClosedQueueEffect(open: Boolean, listState: LazyListState) {
-    var wasOpen by remember { mutableStateOf(open) }
-    LaunchedEffect(open) {
-        if (!open && wasOpen) listState.animateScrollToItem(0)
-        if (!open && !wasOpen) listState.scrollToItem(0)
-        wasOpen = open
+private fun StackQueuePlaceEffect(queue: StackQueueModel, above: Int, list: LazyListState) {
+    val itemsAbove by rememberUpdatedState(above)
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(queue.open, queue.place, list) {
+        if (queue.open) {
+            wasOpen = true
+            queue.place?.follow(list) { itemsAbove }
+        } else {
+            queue.place?.awaitReset()
+            if (wasOpen) list.animateScrollToItem(0) else list.scrollToItem(0)
+        }
     }
 }
 

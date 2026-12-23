@@ -12,18 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -44,8 +40,6 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.layout.boxloreVisibleWindowSize
 import cx.aswin.boxlore.core.designsystem.theme.onStrongGround
-import cx.aswin.boxlore.feature.player.LocalTranscriptLook
-import cx.aswin.boxlore.feature.player.TranscriptLook
 import cx.aswin.boxlore.feature.player.v2.FullPlayerUiState
 import cx.aswin.boxlore.feature.player.v2.logic.PLAYER_STYLE_MAX_WIDTH
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
@@ -113,17 +107,12 @@ internal fun PlayerStyleFrame(style: PlayerStyleBindings, insets: PlayerStyleIns
     val scrub = rememberPlayerScrub(style.model)
     if (style.heldAtMs != null) LaunchedEffect(scrub, style.heldAtMs) { scrub.preview(style.heldAtMs) }
     val colors = style.page.colors
-    // Kept above the upright and sideways layouts, so turning the phone keeps the place in both lists.
-    val queueList = rememberLazyListState()
-    val transcriptList = key(style.model.episode.id) { rememberLazyListState() }
     MaterialTheme(colorScheme = colors) {
-        CompositionLocalProvider(LocalTranscriptLook provides TranscriptLook(listState = transcriptList)) {
-            Box(modifier.fillMaxSize().background(colors.surface).testTag("player_style_${style.look.name.lowercase()}")) {
-                when {
-                    sideways -> SidewaysPlayer(style, scrub, insets, queueList)
-                    style.look == PlayerLook.STACK -> UprightStack(style, scrub, insets, queueList)
-                    else -> UprightPlayer(style, scrub, insets, below)
-                }
+        Box(modifier.fillMaxSize().background(colors.surface).testTag("player_style_${style.look.name.lowercase()}")) {
+            when {
+                sideways -> SidewaysPlayer(style, scrub, insets)
+                style.look == PlayerLook.STACK -> UprightStack(style, scrub, insets)
+                else -> UprightPlayer(style, scrub, insets, below)
             }
         }
     }
@@ -162,20 +151,20 @@ private fun pageSpace(style: PlayerStyleBindings, width: Dp, height: Dp): Player
 private const val ROUNDING_PIXELS = 6
 
 @Composable
-private fun UprightStack(style: PlayerStyleBindings, scrub: PlayerScrub, insets: PlayerStyleInsets, queueList: LazyListState) {
+private fun UprightStack(style: PlayerStyleBindings, scrub: PlayerScrub, insets: PlayerStyleInsets) {
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize().boxloreHorizontalSafePadding()) {
         val frame = StackFrame(maxWidth.value, maxHeight.value, insets.top.value, insets.bottom.value, fontScale)
         val content = StackCardContent(style.model, style.actions, scrub) { model -> PlayerStyleTopBar(style.top, model.colors, Modifier.padding(top = insets.top)) }
-        StackPlayer(content, style.queue, frame, queueList)
+        StackPlayer(content, style.queue, frame)
     }
 }
 
 /** On its side the phone shows the cover and title on one half and the controls on the other. */
 @Composable
-private fun SidewaysPlayer(style: PlayerStyleBindings, scrub: PlayerScrub, insets: PlayerStyleInsets, queueList: LazyListState) {
+private fun SidewaysPlayer(style: PlayerStyleBindings, scrub: PlayerScrub, insets: PlayerStyleInsets) {
     val stack = style.look == PlayerLook.STACK
-    if (stack) SideEffect { style.queue.onPlace(StackQueuePlace.Beside) }
+    if (stack) BesideQueueEffect(style.queue)
     val swipe = if (stack) Modifier else Modifier.nestedScroll(rememberQueueGesture(style.top.isExpanded, style.actions.onQueue))
     Column(Modifier.fillMaxSize().padding(top = insets.top, bottom = if (stack) 0.dp else insets.bottom).boxloreHorizontalSafePadding()) {
         PlayerStyleTopBar(style.top, style.page.colors)
@@ -188,7 +177,7 @@ private fun SidewaysPlayer(style: PlayerStyleBindings, scrub: PlayerScrub, inset
                 if (stack) {
                     // The queue is simply always open beside the player.
                     val row = StackFrame(0f, 0f, 0f, 0f, LocalDensity.current.fontScale).row
-                    StackQueueList(style.model, style.queue.copy(open = true), StackPile(peeks = 0, row.dp, insets.bottom, beside = true), Modifier.widthIn(max = column), queueList)
+                    StackQueueList(style.model, style.queue.copy(open = true), StackPile(peeks = 0, row.dp, insets.bottom, beside = true), Modifier.widthIn(max = column))
                 } else {
                     SidewaysColumn(column, "player_style_end") { PlayerStyleBody(style, scrub, space, PlayerStyleSection.Transport) }
                 }
@@ -198,6 +187,16 @@ private fun SidewaysPlayer(style: PlayerStyleBindings, scrub: PlayerScrub, inset
 }
 
 private val SIDEWAYS_GAP = 24.dp
+
+/** The queue stands beside the player only while this layout shows. */
+@Composable
+private fun BesideQueueEffect(queue: StackQueueModel) {
+    val onPlace by rememberUpdatedState(queue.onPlace)
+    DisposableEffect(Unit) {
+        onPlace(StackQueuePlace.Beside)
+        onDispose { onPlace(StackQueuePlace.Page) }
+    }
+}
 
 @Composable
 private fun SidewaysColumn(width: Dp, tag: String, content: @Composable () -> Unit) {

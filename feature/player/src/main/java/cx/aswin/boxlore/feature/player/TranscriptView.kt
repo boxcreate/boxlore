@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -63,12 +62,12 @@ import kotlinx.coroutines.delay
 
 /**
  * How a player sets the lines of an inline transcript; without a [lineStyle] they are bold titles.
- * A player with several layouts keeps the [listState] itself, so the place outlives each of them.
+ * A player with several layouts keeps the [place] itself, so it outlives each of them.
  */
 internal data class TranscriptLook(
     val lineStyle: TextStyle? = null,
     val contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
-    val listState: LazyListState? = null,
+    val place: ListPlace? = null,
 )
 
 internal val LocalTranscriptLook = staticCompositionLocalOf { TranscriptLook() }
@@ -86,7 +85,7 @@ fun TranscriptView(
 ) {
     val look = LocalTranscriptLook.current
     val positionMs by positionFlow.collectAsState(initial = 0L)
-    val listState = look.listState ?: rememberLazyListState()
+    val listState = rememberPlacedListState(look.place)
     var clickedIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeIndex by remember(transcript, clickedIndex) {

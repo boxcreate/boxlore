@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,7 +79,7 @@ internal class StackCardContent(val model: PlayerStyleModel, val actions: Player
  * colour. Opening the queue shrinks the player to the top so the pile can be scrolled and reordered.
  */
 @Composable
-internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, frame: StackFrame, queueList: LazyListState, modifier: Modifier = Modifier) {
+internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, frame: StackFrame, modifier: Modifier = Modifier) {
     val model = content.model
     val plan = remember(frame, model.upNext.size) { stackPlan(frame, model.upNext.size) }
     SideEffect { queue.onPlace(if (plan.scrolls) StackQueuePlace.Sheet else StackQueuePlace.Page) }
@@ -95,7 +94,7 @@ internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, fram
             .nestedScroll(rememberStackGesture(queue))
             .scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
     ) {
-        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)), queueList)
+        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)))
         StackPlayerCard(content, StackMotion(plan.closed, plan.open, progress), CARD_SHAPE, Modifier.zIndex(1f)) {
             StackHandle(content, queue)
         }
