@@ -92,8 +92,8 @@ import cx.aswin.boxlore.feature.player.v2.styles.PhonePlayerStyle
 import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleHooks
 import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleSheets
 import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleSource
+import cx.aswin.boxlore.feature.player.v2.styles.StackQueuePlace
 import cx.aswin.boxlore.feature.player.v2.styles.playerStyleBindings
-import cx.aswin.boxlore.feature.player.v2.styles.playerStyleSurfaces
 import cx.aswin.boxlore.feature.player.v2.styles.rememberExpressivePlayerColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -169,6 +169,12 @@ internal class FullPlayerUiState {
     var showCastSheet by mutableStateOf(false)
     var stackQueueOpen by mutableStateOf(false)
 
+    /** Where Stack's layout on screen keeps its queue; each layout reports its own. */
+    var stackQueuePlace by mutableStateOf(StackQueuePlace.Page)
+
+    /** The notes were an open sheet before a tablet layout moved them to its tab, so a phone layout opens them again. */
+    var notesSheetMoved by mutableStateOf(false)
+
     /** Carries the Cast toggle into the next episode's state, so the listener's choice and route stay as they were. */
     fun inheritCastToggle(previous: FullPlayerUiState) {
         showCastControls = previous.showCastControls
@@ -188,28 +194,58 @@ internal class FullPlayerUiState {
         restoreSupportingContentOnCompact = restoreOnCompact
     }
 
-    fun updateSupportingContent(tablet: Boolean) {
-        if (tablet) {
-            val openSurface = when {
-                showInlineTranscript -> PlayerSupportingTab.Transcript
-                showChaptersSheet -> PlayerSupportingTab.Chapters
-                showNotesSheet -> PlayerSupportingTab.Notes
-                showQueueSheet || stackQueueOpen -> PlayerSupportingTab.UpNext
-                else -> null
-            }
-            openSurface?.let { selectSupportingTab(it) }
+    /**
+     * Moves what a folded, turned or resized window left open to the place [look] has for it: only
+     * Headline shows the transcript in its page, and only Stack its queue, where that has room.
+     */
+    fun settleSurfaces(look: PlayerLook) {
+        if (look != PlayerLook.HEADLINE && showInlineTranscript) {
             showInlineTranscript = false
-            showChaptersSheet = false
-            showQueueSheet = false
-            showNotesSheet = false
+            showFullscreenTranscript = true
+        }
+        if (look == PlayerLook.STACK) {
+            val open = showQueueSheet || stackQueueOpen
+            showQueueSheet = open && stackQueuePlace == StackQueuePlace.Sheet
+            stackQueueOpen = open && stackQueuePlace != StackQueuePlace.Sheet
+        } else {
             stackQueueOpen = false
-        } else if (supportingContentUsesTablet) {
-            showInlineTranscript = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.Transcript
-            showChaptersSheet = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.Chapters
-            showQueueSheet = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.UpNext
-            restoreSupportingContentOnCompact = false
+        }
+    }
+
+    fun updateSupportingContent(tablet: Boolean) {
+        when {
+            tablet -> moveToTablet()
+            supportingContentUsesTablet -> returnToPhone()
         }
         supportingContentUsesTablet = tablet
+    }
+
+    /** What is open becomes the supporting panel's tab. */
+    private fun moveToTablet() {
+        if (showNotesSheet) notesSheetMoved = true
+        val openSurface = when {
+            showInlineTranscript -> PlayerSupportingTab.Transcript
+            showChaptersSheet -> PlayerSupportingTab.Chapters
+            showNotesSheet -> PlayerSupportingTab.Notes
+            showQueueSheet || stackQueueOpen -> PlayerSupportingTab.UpNext
+            else -> null
+        }
+        openSurface?.let { selectSupportingTab(it) }
+        showInlineTranscript = false
+        showChaptersSheet = false
+        showQueueSheet = false
+        showNotesSheet = false
+        stackQueueOpen = false
+    }
+
+    private fun returnToPhone() {
+        val opens = supportingTab.takeIf { restoreSupportingContentOnCompact }
+        showInlineTranscript = opens == PlayerSupportingTab.Transcript
+        showChaptersSheet = opens == PlayerSupportingTab.Chapters
+        showQueueSheet = opens == PlayerSupportingTab.UpNext
+        showNotesSheet = opens == PlayerSupportingTab.Notes && notesSheetMoved
+        notesSheetMoved = false
+        restoreSupportingContentOnCompact = false
     }
 }
 
@@ -256,6 +292,7 @@ internal val FullPlayerUiStateSaver =
                 state.showNotesSheet,
                 state.showCastSheet,
                 state.stackQueueOpen,
+                state.notesSheetMoved,
             )
         },
         restore = { values ->
@@ -291,6 +328,7 @@ internal val FullPlayerUiStateSaver =
                 showNotesSheet = values.getOrElse(22) { false }
                 showCastSheet = values.getOrElse(23) { false }
                 stackQueueOpen = values.getOrElse(24) { false }
+                notesSheetMoved = values.getOrElse(25) { false }
             }
         },
     )
@@ -489,8 +527,8 @@ private fun PhoneFullPlayerBody(
         return
     }
     if (style != null) {
-        BackHandler(enabled = ui.stackQueueOpen && display.isExpanded) { ui.stackQueueOpen = false }
-        FoldedSurfaceEffect(style.look, playerStyleSurfaces(ui))
+        BackHandler(enabled = ui.stackQueueOpen && ui.stackQueuePlace == StackQueuePlace.Page && display.isExpanded) { ui.stackQueueOpen = false }
+        FoldedSurfaceEffect(style.look, ui)
         PhonePlayerStyle(style, display.sheetNestedScrollConnection, body.modifier) { ServerCardSlot(ServerCardPlace.PLAYER, Modifier.padding(vertical = 12.dp)) }
     } else {
         MinimalPlayerContent(model.state, display, PlayerProgressFlows(flows.position, flows.bufferedPosition), resources.minimalActions, body.modifier)

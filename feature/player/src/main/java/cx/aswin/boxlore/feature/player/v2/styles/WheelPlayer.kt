@@ -222,16 +222,20 @@ private fun Modifier.wheelGesture(model: PlayerStyleModel, scrub: PlayerScrub, p
             // Counted from where the finger went down, so a dot it lands on stays under it.
             val turn = WheelTurn(scrub.position.value, durationMs, touchAngle(touch.x, touch.y))
             turn.moveTo(touchAngle(at.x, at.y))
-            scrub.preview(turn.targetMs)
-            val finished = drag(begin.id) { change ->
-                if (change.positionChange() == Offset.Zero) return@drag
-                val point = fromMiddle(change.position)
-                if (turn.moveTo(touchAngle(point.x, point.y))) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            try {
                 scrub.preview(turn.targetMs)
-                change.consume()
+                val finished = drag(begin.id) { change ->
+                    if (change.positionChange() == Offset.Zero) return@drag
+                    val point = fromMiddle(change.position)
+                    if (turn.moveTo(touchAngle(point.x, point.y))) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    scrub.preview(turn.targetMs)
+                    change.consume()
+                }
+                if (finished) seek(turn.targetMs)
+            } finally {
+                // Turning the phone mid-drag takes this wheel away; the next one shows the real position.
+                scrub.preview(null)
             }
-            if (finished) seek(turn.targetMs)
-            scrub.preview(null)
         }
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -80,6 +79,9 @@ import cx.aswin.boxlore.feature.player.v2.logic.queueSourceLabel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/** Where a layout of Stack keeps the queue: in its page, always open beside the player, or, too short for either, on a sheet. */
+internal enum class StackQueuePlace { Page, Beside, Sheet }
+
 /** The queue under the Stack player, and what can be done with it. */
 internal data class StackQueueModel(
     val open: Boolean = false,
@@ -88,6 +90,8 @@ internal data class StackQueueModel(
     val smartQueueEnabled: Boolean = true,
     /** Shown after the last card, such as a message from boxlore. */
     val after: @Composable () -> Unit = {},
+    /** The layout on screen says where it keeps the queue. */
+    val onPlace: (StackQueuePlace) -> Unit = {},
 )
 
 /** How the pile of cards lies: [peeks] cards of [rowHeight] show while it is closed; [beside] the player it stands on its own, under its name. */
@@ -105,16 +109,17 @@ internal val STACK_CORNER = 44.dp
  * The queue as overlapping cards: the player covers the first one's top, and each card the next one's.
  */
 @Composable
-internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier = Modifier, listState: LazyListState = rememberLazyListState()) {
+internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, modifier: Modifier, listState: LazyListState) {
     val episodes = model.upNext
     val showsBanner = queue.open && model.state.sameShowContinuation.run { visible && availableCount > 0 }
-    val headerItems = listOf(pile.beside, showsBanner).count { it }
+    // The pile's name is an item even where it is left out, so a place in the list means the same in every layout.
+    val headerItems = if (showsBanner) 2 else 1
     val dragStart = remember { mutableIntStateOf(-1) }
     var draggedId by remember { mutableStateOf<String?>(null) }
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         if (episodes.isNotEmpty()) queue.actions.onMove(queueReorderIndex(from.index, headerItems, episodes.size), queueReorderIndex(to.index, headerItems, episodes.size))
     }
-    LaunchedEffect(queue.open) { if (!queue.open) listState.animateScrollToItem(0) }
+    ClosedQueueEffect(queue.open, listState)
     LazyColumn(modifier.fillMaxSize(), listState, PaddingValues(top = if (pile.beside) 0.dp else STACK_CORNER, bottom = pile.bottomInset + 24.dp), userScrollEnabled = queue.open) {
         stackLead(model, queue, pile, showsBanner)
         itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
@@ -126,7 +131,7 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
                     height = pile.rowHeight,
                     open = queue.open,
                     lifted = isDragging,
-                    reachesUp = index > 0 || headerItems == 0,
+                    reachesUp = index > 0 || !(pile.beside || showsBanner),
                     runsOn = pile.lastInView(index, queue.open),
                 )
                 val grip = Modifier.draggableHandle(
@@ -149,10 +154,21 @@ internal fun StackQueueList(model: PlayerStyleModel, queue: StackQueueModel, pil
     }
 }
 
+/** A closed queue shows its first cards: closing it rolls back to them, and a layout that starts closed starts there. */
+@Composable
+private fun ClosedQueueEffect(open: Boolean, listState: LazyListState) {
+    var wasOpen by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (!open && wasOpen) listState.animateScrollToItem(0)
+        if (!open && !wasOpen) listState.scrollToItem(0)
+        wasOpen = open
+    }
+}
+
 /** What stands above the cards: the pile's name, the offer of more from this show, or word that nothing is queued. */
 private fun LazyListScope.stackLead(model: PlayerStyleModel, queue: StackQueueModel, pile: StackPile, showsBanner: Boolean) {
-    if (pile.beside) {
-        item(key = "stack_title") {
+    item(key = "stack_title") {
+        if (pile.beside) {
             Text(upNextLabel(model.upNext.size), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), color = model.colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = GoogleSansWeight.semiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

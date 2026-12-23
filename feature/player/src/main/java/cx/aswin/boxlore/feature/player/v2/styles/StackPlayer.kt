@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -45,6 +47,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -77,9 +80,10 @@ internal class StackCardContent(val model: PlayerStyleModel, val actions: Player
  * colour. Opening the queue shrinks the player to the top so the pile can be scrolled and reordered.
  */
 @Composable
-internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, frame: StackFrame, modifier: Modifier = Modifier) {
+internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, frame: StackFrame, queueList: LazyListState, modifier: Modifier = Modifier) {
     val model = content.model
     val plan = remember(frame, model.upNext.size) { stackPlan(frame, model.upNext.size) }
+    SideEffect { queue.onPlace(if (plan.scrolls) StackQueuePlace.Sheet else StackQueuePlace.Page) }
     if (plan.scrolls) {
         ScrollingStack(content, queue, plan.closed, plan.peeks, frame, modifier)
         return
@@ -91,7 +95,7 @@ internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, fram
             .nestedScroll(rememberStackGesture(queue))
             .scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
     ) {
-        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)))
+        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)), queueList)
         StackPlayerCard(content, StackMotion(plan.closed, plan.open, progress), CARD_SHAPE, Modifier.zIndex(1f)) {
             StackHandle(content, queue)
         }
@@ -211,13 +215,18 @@ private fun StackHandle(content: StackCardContent, queue: StackQueueModel) {
 @Composable
 private fun ScrollingStack(content: StackCardContent, queue: StackQueueModel, card: StackCard, peeks: Int, frame: StackFrame, modifier: Modifier) {
     val model = content.model
-    Column(modifier.fillMaxSize().background(model.colors.surface).verticalScroll(rememberScrollState())) {
-        StackPlayerCard(content, StackMotion(card), CARD_SHAPE, Modifier.zIndex(1f)) { StackHandle(content, StackQueueModel(onOpenChange = { content.actions.onQueue() })) }
-        if (model.upNext.isEmpty()) EmptyStackRow(model, frame.row.dp, content.actions.onQueue)
-        model.upNext.take(peeks).forEachIndexed { index, episode ->
-            StackQueueRow(episode, StackRowLook(rememberQueueCardColors(episode, index, model), frame.row.dp, open = false), queue.actions, Modifier.zIndex(-index.toFloat()))
+    val sheet = StackQueueModel(onOpenChange = { content.actions.onQueue() })
+    Box(modifier.fillMaxSize().background(model.colors.surface).nestedScroll(rememberStackGesture(sheet))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("stack_page")) {
+            StackPlayerCard(content, StackMotion(card), CARD_SHAPE, Modifier.zIndex(1f)) { StackHandle(content, sheet) }
+            if (model.upNext.isEmpty()) EmptyStackRow(model, frame.row.dp, content.actions.onQueue)
+            model.upNext.take(peeks).forEachIndexed { index, episode ->
+                StackQueueRow(episode, StackRowLook(rememberQueueCardColors(episode, index, model), frame.row.dp, open = false), queue.actions, Modifier.zIndex(-index.toFloat()))
+            }
+            Spacer(Modifier.height(frame.bottomInset.dp + 16.dp))
         }
-        Spacer(Modifier.height(frame.bottomInset.dp + 16.dp))
+        // The page scrolls beneath the status bar, which stays readable on the card's own colour.
+        Spacer(Modifier.fillMaxWidth().height(frame.topInset.dp).background(model.colors.onPrimaryContainerGround().surface))
     }
 }
 

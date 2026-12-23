@@ -99,7 +99,8 @@ const val PLAYER_STYLE_PREVIEW_ASPECT = PREVIEW_WIDTH / PREVIEW_HEIGHT
 @Composable
 fun PlayerStylePreview(style: String, playing: PlayerState?, special: Boolean, moves: Boolean, modifier: Modifier = Modifier) {
     val packageName = LocalContext.current.packageName
-    val subject = remember(playing?.currentEpisode, playing?.currentPodcast, playing?.queue, packageName) { previewSubject(playing, packageName) }
+    val shown = remember(playing) { playing?.previewed() }
+    val subject = remember(shown, packageName) { previewSubject(shown, packageName) }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val scale = minOf(maxWidth.value / PREVIEW_WIDTH, maxHeight.value / PREVIEW_HEIGHT)
         // Laid out at the phone's own size in smaller dp, so text and shapes stay sharp.
@@ -125,6 +126,16 @@ fun PlayerStylePreview(style: String, playing: PlayerState?, special: Boolean, m
         }
     }
 }
+
+/** Only what a preview shows, so nothing else that changes while playing redraws it. */
+private fun PlayerState.previewed() = PlayerState(
+    currentEpisode = currentEpisode,
+    currentPodcast = currentPodcast,
+    queue = queue,
+    currentChapters = currentChapters,
+    seekBackwardMs = seekBackwardMs,
+    seekForwardMs = seekForwardMs,
+)
 
 /** The episode a preview shows. */
 internal data class PreviewSubject(val state: PlayerState, val episode: Episode, val podcast: Podcast) {

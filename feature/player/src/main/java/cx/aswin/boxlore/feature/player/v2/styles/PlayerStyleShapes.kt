@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +37,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 
 /** Material's own shapes, as the expressive players use them. */
@@ -130,12 +132,17 @@ internal fun rememberTurn(running: Boolean, periodMillis: Int, settles: Boolean 
             val level = (angle.floatValue / QUARTER_TURN).roundToInt() * QUARTER_TURN
             animate(angle.floatValue, level, animationSpec = spring(dampingRatio = 0.8f, stiffness = 160f)) { value, _ -> angle.floatValue = value }
         }
-        if (!turning || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        var last = withInfiniteAnimationFrameNanos { it }
-        while (currentCoroutineContext().isActive) {
-            withInfiniteAnimationFrameNanos { now ->
-                angle.floatValue = (angle.floatValue + (now - last) / 1_000_000f * 360f / periodMillis) % 360f
-                last = now
+        if (!turning) return@LaunchedEffect
+        val scale = currentCoroutineContext()[MotionDurationScale]
+        // The system's animations can be switched off and on again while this turns.
+        snapshotFlow { scale?.scaleFactor != 0f }.collectLatest { animated ->
+            if (!animated) return@collectLatest
+            var last = withInfiniteAnimationFrameNanos { it }
+            while (currentCoroutineContext().isActive) {
+                withInfiniteAnimationFrameNanos { now ->
+                    angle.floatValue = (angle.floatValue + (now - last) / 1_000_000f * 360f / periodMillis) % 360f
+                    last = now
+                }
             }
         }
     }

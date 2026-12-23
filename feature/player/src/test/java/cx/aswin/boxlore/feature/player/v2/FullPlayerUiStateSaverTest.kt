@@ -1,6 +1,8 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.runtime.saveable.SaverScope
+import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
+import cx.aswin.boxlore.feature.player.v2.styles.StackQueuePlace
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -89,11 +91,12 @@ class FullPlayerUiStateSaverTest {
 
     @Test
     fun `each compact supporting surface survives repeated tablet round trips`() {
-        listOf(PlayerSupportingTab.Transcript, PlayerSupportingTab.Chapters, PlayerSupportingTab.UpNext).forEach { tab ->
+        PlayerSupportingTab.entries.forEach { tab ->
             val state = FullPlayerUiState().apply {
                 showInlineTranscript = tab == PlayerSupportingTab.Transcript
                 showChaptersSheet = tab == PlayerSupportingTab.Chapters
                 showQueueSheet = tab == PlayerSupportingTab.UpNext
+                showNotesSheet = tab == PlayerSupportingTab.Notes
                 showSleepSheet = true
                 isSyncEnabled = false
             }
@@ -219,6 +222,25 @@ class FullPlayerUiStateSaverTest {
         assertEquals(expected == PlayerSupportingTab.Transcript, state.showInlineTranscript)
         assertEquals(expected == PlayerSupportingTab.Chapters, state.showChaptersSheet)
         assertEquals(expected == PlayerSupportingTab.UpNext, state.showQueueSheet)
+        assertEquals(expected == PlayerSupportingTab.Notes, state.showNotesSheet)
+    }
+
+    @Test
+    fun `Stack's open queue comes back from a tablet to the place its layout has for it`() {
+        val state = FullPlayerUiState().apply { stackQueueOpen = true }
+        listOf(StackQueuePlace.Page, StackQueuePlace.Sheet, StackQueuePlace.Beside, StackQueuePlace.Page).forEach { place ->
+            state.updateSupportingContent(true)
+            assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
+            assertFalse(state.stackQueueOpen || state.showQueueSheet)
+            state.updateSupportingContent(false)
+            state.stackQueuePlace = place
+            state.settleSurfaces(PlayerLook.STACK)
+            assertEquals(place == StackQueuePlace.Sheet, state.showQueueSheet, "$place")
+            assertEquals(place != StackQueuePlace.Sheet, state.stackQueueOpen, "$place")
+        }
+        // Another look has no queue in its page, so nothing unseen is left to take a press of Back.
+        state.settleSurfaces(PlayerLook.STAGE)
+        assertFalse(state.stackQueueOpen)
     }
 
     @Test

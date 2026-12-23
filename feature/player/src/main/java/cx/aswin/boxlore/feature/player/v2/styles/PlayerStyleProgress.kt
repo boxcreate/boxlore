@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -232,6 +233,8 @@ internal fun Modifier.playerSeekBar(durationMs: Long, scrub: PlayerScrub, onSeek
     // The gesture outlives an episode change; these always reach the episode on screen.
     val shown by rememberUpdatedState(scrub)
     val seek by rememberUpdatedState(onSeek)
+    // Turning the phone mid-drag takes this bar away; the next one shows the real position.
+    DisposableEffect(Unit) { onDispose { shown.preview(null) } }
     return playerPosition(durationMs, scrub, onSeek).seekbarGestures(durationMs, haptics, { shown.previewFraction(it) }, { seek(it) })
 }
 

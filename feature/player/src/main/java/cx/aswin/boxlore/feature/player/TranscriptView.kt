@@ -61,8 +61,15 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import kotlinx.coroutines.delay
 
-/** How a player sets the lines of an inline transcript; without a [lineStyle] they are bold titles. */
-internal data class TranscriptLook(val lineStyle: TextStyle? = null, val contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 32.dp))
+/**
+ * How a player sets the lines of an inline transcript; without a [lineStyle] they are bold titles.
+ * A player with several layouts keeps the [listState] itself, so the place outlives each of them.
+ */
+internal data class TranscriptLook(
+    val lineStyle: TextStyle? = null,
+    val contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+    val listState: LazyListState? = null,
+)
 
 internal val LocalTranscriptLook = staticCompositionLocalOf { TranscriptLook() }
 
@@ -79,7 +86,7 @@ fun TranscriptView(
 ) {
     val look = LocalTranscriptLook.current
     val positionMs by positionFlow.collectAsState(initial = 0L)
-    val listState = rememberLazyListState()
+    val listState = look.listState ?: rememberLazyListState()
     var clickedIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeIndex by remember(transcript, clickedIndex) {

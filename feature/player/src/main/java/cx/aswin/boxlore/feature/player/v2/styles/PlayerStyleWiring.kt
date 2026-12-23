@@ -202,21 +202,9 @@ private fun stackQueue(source: PlayerStyleSource, hooks: PlayerStyleHooks): Stac
         actions = queueSheetActions(hooks.repository, source.podcast, hooks.queue, hooks.ui, hooks.actions, callbacks),
         smartQueueEnabled = !sameShowOnly,
         after = { ServerCardSlot(ServerCardPlace.PLAYER, Modifier) },
+        onPlace = { hooks.ui.stackQueuePlace = it },
     )
 }
-
-internal fun playerStyleSurfaces(ui: FullPlayerUiState) = PlayerStyleSurfaces(
-    inlineTranscript = ui.showInlineTranscript,
-    queueSheet = ui.showQueueSheet,
-    openFullscreenTranscript = {
-        ui.showInlineTranscript = false
-        ui.showFullscreenTranscript = true
-    },
-    openStackQueue = {
-        ui.showQueueSheet = false
-        ui.stackQueueOpen = true
-    },
-)
 
 /** The looks' own sheets: speed, sleep or all tools, the notes, and the Cast device's controls. */
 @Composable

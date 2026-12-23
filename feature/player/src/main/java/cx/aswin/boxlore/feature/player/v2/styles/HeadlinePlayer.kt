@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.em
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.feature.player.LocalTranscriptLook
 import cx.aswin.boxlore.feature.player.R
-import cx.aswin.boxlore.feature.player.TranscriptLook
 import cx.aswin.boxlore.feature.player.TranscriptView
 import cx.aswin.boxlore.feature.player.v2.logic.HeadlineMetrics
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerStyleSection
@@ -123,7 +122,10 @@ private fun TitleOrTranscript(model: PlayerStyleModel, actions: PlayerStyleActio
     ) { transcript ->
         if (transcript) {
             // The line being spoken grows a little; the wider end keeps it inside the page's margin.
-            val look = TranscriptLook(MaterialTheme.typography.headlineMedium.copy(fontWeight = GoogleSansWeight.semiBold, lineHeight = 1.2.em, letterSpacing = (-0.015).em), PaddingValues(start = edge.dp, end = (edge + 16).dp, top = 32.dp, bottom = 32.dp))
+            val look = LocalTranscriptLook.current.copy(
+                lineStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = GoogleSansWeight.semiBold, lineHeight = 1.2.em, letterSpacing = (-0.015).em),
+                contentPadding = PaddingValues(start = edge.dp, end = (edge + 16).dp, top = 32.dp, bottom = 32.dp),
+            )
             CompositionLocalProvider(LocalTranscriptLook provides look) {
                 TranscriptView(
                     transcript = model.state.currentTranscript,
