@@ -87,6 +87,9 @@ class StoryPatternsTest {
 
     @Test
     fun theMostPlayedShowSaysHowLongItHasLed() {
+        val twoShows = StoryInsight.OneShow(1f, StoryShow("ct", "ct", null, 3L), emptyList(), otherCount = 1, totalMs = 4L)
+        // Without timing, three of four episodes aren't "75% of my listening".
+        assertEquals(listOf(0.75f, null), listOf(true, false).map(twoShows::partOfListening))
         fun top(listening: List<ListeningDayEpisode>) = StoryFacts.mostPlayed(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input(listening))!!)
         val october = days(10, 1..5, "ct", 60)
         val november = days(11, 1..5, "ct", 60)
@@ -203,6 +206,11 @@ class StoryPatternsTest {
         // Only months timed from their start make a usual one; a bigger difference is a change, told by itself.
         assertEquals(500 * MINUTE.toFloat(), compared(days(11, 1..9, "ct", 50) + days(11, 1..1, "vc", 50) + crime, ComparedKind.USUAL)!!.usual)
         assertNull(compared(days(11, 20..25, "ct", 60) + crime, ComparedKind.USUAL))
+        // Less new than most people's, but more than half of it is: older episodes didn't lead.
+        fun fresh(new: Int) = compared(days(12, 1..20, "ct", 30).mapIndexed { index, row -> row.copy(releaseKnownMs = row.consumedMs, newReleaseMs = if (index < new) row.consumedMs else 0L) }, ComparedKind.FRESH)
+        assertNull(fresh(11))
+        assertFalse(fresh(4)!!.more)
+        assertTrue(fresh(20)!!.more)
     }
 
     @Test
@@ -224,6 +232,11 @@ class StoryPatternsTest {
         assertNull(binge.times)
         // Three short clips in a day are no binge.
         assertTrue(patterns((0..2).map { day(12, 5, "ct", 10, episode = "clip-$it") } + days(12, 6..9, "dc", 30)).none { it is StoryInsight.Binge })
+        // Three of ten episodes in a day are no binge either, when the others were heard in bits of half a minute.
+        val bits = (0..6).flatMap { bit -> listOf(8, 9).map { day(12, it, "ct", 0, episode = "bit-$bit").copy(consumedMs = MINUTE / 2) } }
+        val three = (0..2).map { day(12, 5, "ct", 20, episode = "whole-$it") }
+        assertTrue(patterns(three).any { it is StoryInsight.Binge })
+        assertTrue(patterns(three + bits).none { it is StoryInsight.Binge })
     }
 
     @Test

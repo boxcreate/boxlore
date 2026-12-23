@@ -151,8 +151,7 @@ internal class StoryListening(input: StoryInput) {
     /** The episodes the history knows were played, each on the last day it was. */
     private val played: Map<YearMonth, List<ListeningDayEpisode>> by lazy {
         reallyPlayed(input.history).map { item ->
-            val day = Instant.ofEpochMilli(item.lastPlayedAt).atZone(input.zoneId).toLocalDate()
-            ListeningDayEpisode(day.toEpochDay(), item.episodeId, item.podcastId, consumedMs = EPISODE_MS, sessionCount = 1, lastListenedAt = item.lastPlayedAt)
+            countedOnce(Instant.ofEpochMilli(item.lastPlayedAt).atZone(input.zoneId).toLocalDate().toEpochDay(), item.episodeId, item.podcastId, item.lastPlayedAt)
         }.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.localDay)) }
     }
 
@@ -162,9 +161,10 @@ internal class StoryListening(input: StoryInput) {
     fun month(month: YearMonth): StoryMonthData? {
         val timed = past.counted(past.byMonth[month].orEmpty())
         val fromHistory = past.counted(played[month].orEmpty())
-        // Timing that began late in a month holds only its end: the history then knows the month better.
-        val isTimed = timed.isNotEmpty() && (past.timedFromStart(month) || timed.episodeCount() >= fromHistory.episodeCount())
-        val rows = if (isTimed) timed else fromHistory
+        // Timing that began late in a month holds only its end, unless the history knows of nothing else played in it.
+        val timedIds = timed.mapTo(HashSet()) { it.episodeId }
+        val isTimed = timed.isNotEmpty() && (past.timedFromStart(month) || fromHistory.all { it.episodeId in timedIds })
+        val rows = if (isTimed) timed else withTimed(fromHistory, timed)
         if (rows.isEmpty()) return null
         val before = month.minusMonths(1)
         return StoryMonthData(month, rows, past.counted((if (isTimed) past.byMonth else played)[before].orEmpty()), past, isTimed)
@@ -177,7 +177,15 @@ internal class StoryListening(input: StoryInput) {
         return StoryMonthData(YearMonth.from(range.endInclusive), within(range), before?.let(within).orEmpty(), past)
     }
 
-    private fun List<ListeningDayEpisode>.episodeCount(): Int = distinctBy { it.episodeId }.size
+    /** [fromHistory] with the episodes only [timed] knows were played that month: the history has them on a later day. */
+    private fun withTimed(fromHistory: List<ListeningDayEpisode>, timed: List<ListeningDayEpisode>): List<ListeningDayEpisode> {
+        val known = fromHistory.mapTo(HashSet()) { it.episodeId }
+        return fromHistory + timed.filterNot { it.episodeId in known }.groupBy { it.episodeId }.values.map { rows -> rows.maxBy { it.localDay }.let { countedOnce(it.localDay, it.episodeId, it.podcastId, it.lastListenedAt) } }
+    }
+
+    /** An episode of a month that wasn't timed: only that it was played, and when last. */
+    private fun countedOnce(day: Long, episodeId: String, podcastId: String, at: Long) =
+        ListeningDayEpisode(day, episodeId, podcastId, consumedMs = EPISODE_MS, sessionCount = 1, lastListenedAt = at)
 
     internal companion object {
         /** Listeners play at most this many times faster than an episode was recorded. */
@@ -186,16 +194,20 @@ internal class StoryListening(input: StoryInput) {
         /**
          * [history] without the episodes that were only marked as played, which old months hold many of: marked
          * many at once, they carry times no listening could, within a minute of each other or sooner after
-         * another episode than they take to hear.
+         * another episode than they take to hear. An episode whose first play is known too was really played,
+         * however soon after another it ended.
          */
         fun reallyPlayed(history: List<ListeningHistoryItem>): List<ListeningHistoryItem> {
             val items = history.filter { it.lastPlayedAt > 0L && heard(it) }.sortedBy { it.lastPlayedAt }
             return items.filterIndexed { index, item ->
                 val since = items.getOrNull(index - 1)?.let { item.lastPlayedAt - it.lastPlayedAt } ?: Long.MAX_VALUE
                 val until = items.getOrNull(index + 1)?.let { it.lastPlayedAt - item.lastPlayedAt } ?: Long.MAX_VALUE
-                !item.isCompleted || minOf(since, until) >= EPISODE_MS && since >= item.durationMs / FASTEST
+                !item.isCompleted || playedSinceBefore(item) || minOf(since, until) >= EPISODE_MS && since >= item.durationMs / FASTEST
             }
         }
+
+        /** Whether [item] was first played a while before it was last; marking an episode as played sets no first play. */
+        private fun playedSinceBefore(item: ListeningHistoryItem): Boolean = item.firstPlayedAt.let { it != null && it > 0L && item.lastPlayedAt - it >= EPISODE_MS }
 
         /** An episode counts from a minute on; in a month that wasn't timed, each weighs exactly that. */
         const val EPISODE_MS = 60_000L

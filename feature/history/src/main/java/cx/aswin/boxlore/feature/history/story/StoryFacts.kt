@@ -118,7 +118,10 @@ internal object StoryFacts {
     private fun fresh(data: StoryMonthData): StoryInsight? {
         val known = data.rows.sumOf { it.releaseKnownMs }
         if (known * 2 < data.totalMs || known <= 0L || data.episodes.size < MANY_EPISODES) return null
-        return compared(ComparedKind.FRESH, data.rows.sumOf { it.newOfReleaseKnownMs }.toFloat() / known, StoryTypical.FRESH, data.episodes.size, data.shows.take(1))
+        val share = data.rows.sumOf { it.newOfReleaseKnownMs }.toFloat() / known
+        // Less new than most, but still mostly new: neither "new episodes led" nor "older ones did" is worth saying.
+        if (share in 0.5f..StoryTypical.FRESH.median) return null
+        return compared(ComparedKind.FRESH, share, StoryTypical.FRESH, data.episodes.size, data.shows.take(1))
     }
 
     private fun compared(kind: ComparedKind, yours: Float, typical: StoryTypical, count: Int, shows: List<StoryShow>) =

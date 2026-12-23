@@ -64,6 +64,9 @@ sealed interface StoryInsight {
         override val card get() = StoryCard.ONE_SHOW
         override val shows get() = listOf(top) + others
         val overHalf: Boolean get() = otherCount > 0 && top.ms * 2 > totalMs
+
+        /** The top show's part of the listening; null when it is the only one, or when the month holds episodes instead of time. */
+        fun partOfListening(timed: Boolean): Float? = if (timed && otherCount > 0) top.ms.toFloat() / totalMs else null
     }
 
     /** A number of the listener's beside most people's, or beside their own usual. */

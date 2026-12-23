@@ -56,6 +56,16 @@ class StoryEchoLinesTest {
     }
 
     @Test
+    fun aGenreOnlyLeadsInTheLinesWhenItLedTheMonth() {
+        val fiction = StoryInsight.Compared(1f, ComparedKind.GENRE, 0.45f, 0.07f, listOf(StoryShow("sh", "sh", null, 1L)), "Fiction")
+        fun lines(leading: String) = (0 until 120).map { StoryEchoLines.lines(StoryCard.GENRE, december.copy(insights = listOf(fiction), echo = december.echo.copy(leadingGenre = leading)), it) }.toSet()
+
+        assertEquals(setOf(R.array.history_echo_top_genre_fiction, R.array.history_echo_genre), lines("Fiction"))
+        // Far more fiction than most people, but still less than comedy.
+        assertEquals(setOf(R.array.history_echo_genre), lines("Comedy"))
+    }
+
+    @Test
     fun aLineWhoseFactIsMissingOrThatRunsLongGivesWay() {
         val lines = listOf("{days} days.", "A {show} line.", "Plain line.")
         val usual = listOf("Usual line.")

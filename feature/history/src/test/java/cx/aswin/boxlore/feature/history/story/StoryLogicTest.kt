@@ -9,6 +9,7 @@ import cx.aswin.boxlore.core.designsystem.echo.EchoFace
 import cx.aswin.boxlore.core.designsystem.echo.EchoMotionClip
 import cx.aswin.boxlore.core.designsystem.echo.EchoReach
 import cx.aswin.boxlore.core.designsystem.echo.EchoScreenTrack
+import cx.aswin.boxlore.core.model.ListeningHistoryItem
 import cx.aswin.boxlore.feature.history.story.StoryFixtures.MINUTE
 import cx.aswin.boxlore.feature.history.story.StoryFixtures.day
 import cx.aswin.boxlore.feature.history.story.StoryFixtures.days
@@ -66,6 +67,32 @@ class StoryLogicTest {
         assertTrue(story.insights.none { it.card in needTiming }, story.insights.map { it.card }.toString())
         // The timed months keep their hours, and the first of all months is no longer November.
         assertFalse(StoryLogic.build(YearMonth.of(2026, 11), StoryFixtures.input(StoryFixtures.listening, StoryFixtures.history + history))!!.isFirst)
+    }
+
+    @Test
+    fun aMonthTimedOnlyAtItsEndKeepsTheEpisodesFromBeforeAndAfterTimingBegan() {
+        // Regression: one episode timed and one in the history looked like the same one.
+        val timed = day(9, 20, "ct", 30)
+        val before = item(day(9, 5, "vc", 30), finished = true, progress = 0, duration = 30)
+        val playedAgain = item(timed, finished = false, progress = 20, duration = 60).copy(lastPlayedAt = LocalDate.of(2026, 10, 2).toEpochDay() * 24 * 60 * MINUTE)
+        val story = StoryLogic.build(YearMonth.of(2026, 9), StoryFixtures.input(listOf(timed), listOf(before, playedAgain)))!!
+
+        assertFalse(story.timed)
+        assertEquals(2 to 2, story.episodes to story.shows)
+        // With nothing else played, the timed end is the whole month.
+        assertTrue(StoryLogic.build(YearMonth.of(2026, 9), StoryFixtures.input(listOf(timed), listOf(playedAgain)))!!.timed)
+    }
+
+    @Test
+    fun twoEpisodesFinishedRightAfterEachOtherBothCount() {
+        val noon = LocalDate.of(2026, 9, 20).toEpochDay() * 24 * 60 * MINUTE + 12 * 60 * MINUTE
+        fun finished(id: String, firstPlayed: Long?, at: Long) = item(day(9, 20, "ct", 0, episode = id), finished = true, progress = 0, duration = 60).copy(firstPlayedAt = firstPlayed, lastPlayedAt = at)
+        fun kept(vararg items: ListeningHistoryItem) = StoryListening.reallyPlayed(items.toList()).map { it.episodeId }
+
+        // The second was resumed for its last half minute.
+        assertEquals(listOf("a", "b"), kept(finished("a", noon - 60 * MINUTE, noon), finished("b", noon - 24 * 60 * MINUTE, noon + MINUTE / 2)))
+        // Nothing says when these were first played: they were marked together.
+        assertEquals(emptyList<String>(), kept(finished("a", null, noon), finished("b", 0L, noon + MINUTE / 2)))
     }
 
     @Test

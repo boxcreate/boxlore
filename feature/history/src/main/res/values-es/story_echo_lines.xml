@@ -206,7 +206,7 @@
         <item>Cabeza de cartel: {show}.</item>
         <item>La comedia llegó primero. Yo aún ensayo mi rutina.</item>
         <item>Toc, toc. ¿Quién es? La comedia, en lo más alto.</item>
-        <item>{show} hizo el número más largo.</item>
+        <item>El bis fue para {show}.</item>
         <item>Primer puesto para la comedia. Que suene el ba-dum-tss.</item>
         <item>La comedia encabezó el cartel. Yo no abucheo.</item>
         <item>Comedia arriba. Yo me quedo de público.</item>
@@ -259,7 +259,7 @@
         <item>Casi todo el mes tuvo la misma portada.</item>
         <item>{share} %. No es un podcast estrella, es una residencia.</item>
         <item>El mes tuvo un cabeza de cartel y algunos cameos.</item>
-        <item>Un podcast, casi todo el tiempo al aire. Rotación intensa.</item>
+        <item>Un podcast, la mayor parte del mes. Rotación intensa.</item>
         <item>{show} se adueñó de la cola este mes.</item>
         <item>{share} % en un solo feed. Victoria aplastante.</item>
         <item>Los demás podcasts se quedaron con la cara B.</item>
@@ -611,14 +611,14 @@
         <item>Y el podcast estrella es… {show}.</item>
         <item>La portada que más vi este mes.</item>
         <item>{show}: lo más alto de mis gráficos diminutos.</item>
-        <item>Este podcast tuvo más tiempo al aire. Al aire y arriba.</item>
+        <item>Este podcast quedó primero. Al aire y arriba.</item>
         <item>{share} % del mes. El horario estelar.</item>
         <item>Podcast estrella. El volumen más alto. No literalmente.</item>
         <item>Lo más escuchado del feed: {show}.</item>
         <item>Líder de la manada: {show}.</item>
         <item>El primer puesto, sintonizado y a todo volumen.</item>
         <item>{show} se lleva los auriculares de oro.</item>
-        <item>Más minutos, portada más grande, mejor sitio en mi pantalla.</item>
+        <item>La portada más grande y el mejor sitio de mi pantalla.</item>
     </string-array>
     <string-array name="history_echo_habit">
         <item>Mismo podcast, otro día. Me gusta la rutina.</item>

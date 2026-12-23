@@ -50,9 +50,10 @@ internal object StoryPatterns {
 
     /** The most episodes of [podcastId] in a day, the longest of those when several days tie. */
     fun binge(data: StoryMonthData, podcastId: String): StoryInsight.Binge? {
-        val own = data.rows.filter { it.podcastId == podcastId && it.consumedMs >= MINUTE_MS }
+        val own = data.rows.filter { it.podcastId == podcastId }
+        // All of them, also the ones heard in bits of under a minute a day.
         val inMonth = own.distinctBy { it.episodeId }.size
-        val (day, rows) = own.groupBy { it.localDay }.entries
+        val (day, rows) = own.filter { it.consumedMs >= MINUTE_MS }.groupBy { it.localDay }.entries
             .filter { (_, rows) -> rows.size >= BINGE_EPISODES && rows.size >= inMonth * BINGE_SHARE && rows.sumOf { heardMs(it, data) } >= BINGE_MIN_MS }
             .maxWithOrNull(compareBy({ it.value.size }, { it.value.sumOf { row -> row.consumedMs } }, { it.key })) ?: return null
         return StoryInsight.Binge(

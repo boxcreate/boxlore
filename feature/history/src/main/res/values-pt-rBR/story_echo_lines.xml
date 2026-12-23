@@ -206,7 +206,7 @@
         <item>Atração principal: {show}.</item>
         <item>Comédia em primeiro. Eu ainda tô ensaiando meu stand-up.</item>
         <item>Toc, toc. Quem é? A comédia, no topo.</item>
-        <item>{show} fez a apresentação mais longa.</item>
+        <item>O bis ficou com {show}.</item>
         <item>Primeiro lugar para a comédia. Ba-dum-tss.</item>
         <item>A comédia encabeçou o cartaz. Nenhuma vaia daqui.</item>
         <item>Comédia no topo. Dessa vez eu fico só na plateia.</item>
@@ -259,7 +259,7 @@
         <item>Quase o mês todo com a mesma capa.</item>
         <item>{share}%. Isso não é top podcast, é residência fixa.</item>
         <item>O mês teve uma atração principal e umas pontas rápidas.</item>
-        <item>Um podcast, quase todo o tempo no ar. Tocou sem parar.</item>
+        <item>Um podcast, a maior parte do mês. Tocou sem parar.</item>
         <item>{show} mandou na fila este mês.</item>
         <item>{share}% num feed só. Vitória de lavada.</item>
         <item>Os outros podcasts ficaram com o lado B.</item>
@@ -611,14 +611,14 @@
         <item>E o top podcast é... {show}.</item>
         <item>A capa que mais vi este mês.</item>
         <item>{show}: topo dos meus mini gráficos.</item>
-        <item>Esse podcast teve mais tempo no ar. No ar e no topo.</item>
+        <item>Esse podcast ficou em primeiro. No ar e no topo.</item>
         <item>{share}% do mês. O horário nobre.</item>
         <item>Top podcast. Volume mais alto. Não literalmente.</item>
         <item>O mais tocado do feed: {show}.</item>
         <item>Líder da turma: {show}.</item>
         <item>O primeiro lugar, sintonizado e no último volume.</item>
         <item>{show} leva os fones de ouro.</item>
-        <item>Mais minutos, maior capa, melhor lugar na minha tela.</item>
+        <item>Maior capa, melhor lugar na minha tela.</item>
     </string-array>
     <string-array name="history_echo_habit">
         <item>Mesmo podcast, outro dia. Gosto de rotina.</item>

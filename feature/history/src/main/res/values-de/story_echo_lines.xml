@@ -206,7 +206,7 @@
         <item>Hauptact: {show}.</item>
         <item>Comedy vorn. Ich feile noch an meinem Programm.</item>
         <item>Klopf, klopf. Wer ist da? Comedy, ganz oben.</item>
-        <item>Das längste Programm hatte {show}.</item>
+        <item>Die Zugabe ging an {show}.</item>
         <item>Platz eins für Comedy. Tusch, bitte.</item>
         <item>Comedy oben auf dem Plakat. Kein Zwischenruf von mir.</item>
         <item>Comedy vorn. Ich bleib heute im Publikum.</item>
@@ -259,7 +259,7 @@
         <item>Den Großteil des Monats sah ich dasselbe Cover.</item>
         <item>{share} %. Das ist kein Top-Podcast, das ist ein Dauerengagement.</item>
         <item>Der Monat hatte einen Headliner und ein paar Kurzauftritte.</item>
-        <item>Ein Podcast, fast die ganze Sendezeit. Heavy Rotation.</item>
+        <item>Ein Podcast, der Großteil des Monats. Heavy Rotation.</item>
         <item>Die Warteschlange gehörte diesen Monat {show}.</item>
         <item>{share} % auf einem Feed. Ein Erdrutschsieg.</item>
         <item>Die anderen Podcasts bekamen die B-Seite.</item>
@@ -611,14 +611,14 @@
         <item>Und der Top-Podcast ist … {show}.</item>
         <item>Das Cover, das ich diesen Monat am häufigsten sah.</item>
         <item>{show}: Platz eins in meinen Mini-Charts.</item>
-        <item>Meiste Sendezeit für diesen Podcast. Auf Sendung, auf eins.</item>
+        <item>Dieser Podcast liegt vorn. Auf Sendung, auf eins.</item>
         <item>{share} % des Monats. Der Primetime-Sendeplatz.</item>
         <item>Top-Podcast. Höchste Lautstärke. Nicht wörtlich.</item>
         <item>Am meisten gespielt im Feed: {show}.</item>
         <item>Leitwolf im Podcast-Rudel: {show}.</item>
         <item>Platz eins, eingeschaltet und aufgedreht.</item>
         <item>Die goldenen Kopfhörer gehen an {show}.</item>
-        <item>Meiste Minuten, größtes Cover, bester Platz auf meinem Display.</item>
+        <item>Größtes Cover, bester Platz auf meinem Display.</item>
     </string-array>
     <string-array name="history_echo_habit">
         <item>Gleicher Podcast, anderer Tag. Ich mag Routine.</item>

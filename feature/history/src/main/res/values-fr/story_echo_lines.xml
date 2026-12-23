@@ -206,7 +206,7 @@
         <item>Tête d’affiche : {show}.</item>
         <item>Comédie au sommet. Moi, je rode encore mon one-man-show.</item>
         <item>Toc toc. Qui est là ? La comédie, en tête.</item>
-        <item>{show} a fait le plus long spectacle.</item>
+        <item>Le rappel est pour {show}.</item>
         <item>Première place pour la comédie. Ba-dum-tss.</item>
         <item>La comédie en haut de l’affiche. Aucun chahut de ma part.</item>
         <item>Le rire en tête. Je reste sagement dans le public.</item>
@@ -259,7 +259,7 @@
         <item>La même pochette a occupé presque tout le mois.</item>
         <item>{share} %. Ce n’est plus un favori, c’est une résidence.</item>
         <item>Le mois avait une tête d’affiche et quelques caméos.</item>
-        <item>Un podcast, presque tout le temps d’antenne. Rotation intensive.</item>
+        <item>Un podcast, la majeure partie du mois. Rotation intensive.</item>
         <item>{show} a régné sur la file ce mois-ci.</item>
         <item>{share} % sur un seul flux. Un raz-de-marée.</item>
         <item>Les autres podcasts ont eu droit à la face B.</item>
@@ -611,14 +611,14 @@
         <item>Et le podcast préféré est… {show}.</item>
         <item>La pochette que j’ai le plus vue ce mois-ci.</item>
         <item>{show} : en tête de mes petits classements.</item>
-        <item>Ce podcast a eu le plus d’antenne. À l’antenne et au sommet.</item>
+        <item>Ce podcast prend la première place. À l’antenne et au sommet.</item>
         <item>{share} % du mois. Le créneau du prime time.</item>
         <item>Premier podcast. Plus gros volume. Pas au sens propre.</item>
         <item>Le plus écouté du flux : {show}.</item>
         <item>Chef de file : {show}.</item>
         <item>La première place, bien réglée et volume monté.</item>
         <item>{show} remporte le casque d’or.</item>
-        <item>Le plus de minutes, la plus grande pochette, la meilleure place.</item>
+        <item>La plus grande pochette, la meilleure place.</item>
     </string-array>
     <string-array name="history_echo_habit">
         <item>Même podcast, autre jour. J’aime la routine.</item>

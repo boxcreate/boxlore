@@ -206,7 +206,7 @@
         <item>Headliner: {show}.</item>
         <item>Comedy came first. I\'m still working on my set.</item>
         <item>Knock knock. Who\'s there? Comedy, on top.</item>
-        <item>{show} did the longest set.</item>
+        <item>{show} got the encore.</item>
         <item>Top spot goes to comedy. Cue the rimshot.</item>
         <item>Comedy topped the bill. No heckling from me.</item>
         <item>Comedy on top. I\'m sitting this one out.</item>
@@ -259,7 +259,7 @@
         <item>Most of the month had the same cover art.</item>
         <item>{share}%. That\'s not a top show, that\'s a residency.</item>
         <item>The month had a headliner and some brief cameos.</item>
-        <item>One show, most of the airtime. Heavy rotation.</item>
+        <item>One show, most of the month. Heavy rotation.</item>
         <item>{show} owned the queue this month.</item>
         <item>{share}% on one feed. Call it a landslide.</item>
         <item>The other shows got the B-side.</item>
@@ -611,14 +611,14 @@
         <item>And the top show is... {show}.</item>
         <item>The cover art I saw most this month.</item>
         <item>{show}: top of my tiny charts.</item>
-        <item>This show got the most airtime. On air, on top.</item>
+        <item>This show took the top spot. On air, on top.</item>
         <item>{share}% of the month. The prime-time slot.</item>
         <item>Top show. Highest volume. Not literally.</item>
         <item>Most played in the feed: {show}.</item>
         <item>Leader of the pod: {show}.</item>
         <item>The top spot, tuned in and turned up.</item>
         <item>{show} gets the gold headphones.</item>
-        <item>Most minutes, biggest cover, best spot on my screen.</item>
+        <item>Biggest cover, best spot on my screen.</item>
     </string-array>
     <string-array name="history_echo_habit">
         <item>Same show, different day. I like a routine.</item>

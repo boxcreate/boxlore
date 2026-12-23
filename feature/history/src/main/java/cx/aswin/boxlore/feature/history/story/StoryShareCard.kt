@@ -47,7 +47,6 @@ import cx.aswin.boxlore.feature.history.insights.InsightsWording
 import cx.aswin.boxlore.feature.history.insights.partName
 import cx.aswin.boxlore.feature.history.timeline.TimelineTime
 import cx.aswin.boxlore.feature.history.timeline.currentLocale
-import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /** Where the share card sits on the frame: what gets shared is cut from here. */
@@ -121,8 +120,8 @@ internal fun StoryShareArt(story: MonthStory, palette: StoryPalette, clock: Stor
             is StoryInsight.Week -> StoryWeekBars(lead, ART_HEIGHT - 24f, StoryWeekSpot(ART_EDGE, ART_TOP + ART_HEIGHT - 20f, ART_WIDTH), WeekColors(palette.onGreen, palette.bands[1], palette.onInkQuiet), clock)
             is StoryInsight.Length -> ShareLength(lead, palette, clock)
             is StoryInsight.Tried -> StoryCovers(lead.shows, lead.shows.size, SHARE_SPOT, StoryTone.INK.of(palette), clock, SHARE_MAIN_MS, SHARE_COVERS)
-            is StoryInsight.Compared -> if (lead.kind == ComparedKind.SHOW_COUNT) StoryCovers(lead.shows, lead.yours.roundToInt(), SHARE_SPOT, StoryTone.INK.of(palette), clock, SHARE_MAIN_MS, SHARE_COVERS) else ShareFact(lead.shows.first(), lead.shareStat(story.month), palette, clock)
-            else -> ShareFact(lead.shows.first(), lead.shareStat(story.month), palette, clock)
+            is StoryInsight.Compared -> if (lead.kind == ComparedKind.SHOW_COUNT) StoryCovers(lead.shows, lead.yours.roundToInt(), SHARE_SPOT, StoryTone.INK.of(palette), clock, SHARE_MAIN_MS, SHARE_COVERS) else ShareFact(lead.shows.first(), lead.shareStat(story), palette, clock)
+            else -> ShareFact(lead.shows.first(), lead.shareStat(story), palette, clock)
         }
         Row(Modifier.align(Alignment.BottomStart).padding(start = ART_EDGE.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val onWave = lead is StoryInsight.Changed
@@ -201,15 +200,15 @@ private const val SHARE_COVERS = 8
 
 /** The number that says what the card is about, for the ones whose picture is a cover beside it; null when there is none. */
 @Composable
-private fun StoryInsight.shareStat(month: YearMonth): StoryStat? = when (this) {
+private fun StoryInsight.shareStat(story: MonthStory): StoryStat? = when (this) {
     is StoryInsight.ShowIs -> stat()
     is StoryInsight.Compared -> StoryStat(kind.amount(yours), stringResource(R.string.history_story_versus, stringResource(kind.against()), kind.amount(usual)))
-    is StoryInsight.OneShow -> if (otherCount == 0) null else StoryStat(stringResource(R.string.history_ins_percent, InsightsWording.percent(top.ms.toFloat() / totalMs)), stringResource(R.string.history_story_share_one_part))
+    is StoryInsight.OneShow -> partOfListening(story.timed)?.let { StoryStat(stringResource(R.string.history_ins_percent, InsightsWording.percent(it)), stringResource(R.string.history_story_share_one_part)) }
     is StoryInsight.Holds -> StoryStat(held.finished.toString(), stringResource(R.string.history_story_fin_stat, held.episodes.size))
     is StoryInsight.DayClock -> StoryStat(stringResource(R.string.history_ins_percent, InsightsWording.percent(parts[part.ordinal])), stringResource(partStat(part)))
     is StoryInsight.BigDay -> StoryStat(StoryText.hoursShort(ms), TimelineTime.shortDate(date, currentLocale()))
     is StoryInsight.Milestone -> StoryStat(number.toString(), stringResource(R.string.history_story_milestone_stat))
-    is StoryInsight.WentQuiet -> StoryStat(StoryText.hoursShort(show.ms), StoryText.monthTitle(month.minusMonths(1), currentLocale()))
+    is StoryInsight.WentQuiet -> StoryStat(StoryText.hoursShort(show.ms), StoryText.monthTitle(story.month.minusMonths(1), currentLocale()))
     else -> null
 }
 

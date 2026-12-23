@@ -207,11 +207,11 @@ internal object StoryEchoLines {
         return LINE_GENRES.firstOrNull { (words, _) -> words.any { it in name } }?.second
     }
 
-    private val ONE_SHOW = GENRES.map { (outfit, lines) -> regular(lines) { story -> lineGenre(story.topShowGenre) == outfit } } +
+    private val ONE_SHOW = GENRES.map { (outfit, lines) -> regular(lines) { story -> story.leads(story.topShowGenre, outfit) } } +
         regular(R.array.history_echo_top_dominant) { story -> story.insight<StoryInsight.OneShow>()?.let { it.top.ms >= it.totalMs * DOMINANT_SHARE } == true }
 
     /** The genre's own lines, when it has some, and the ones for any. */
-    private val GENRE = GENRES.map { (outfit, lines) -> regular(lines) { story -> lineGenre(story.compared(ComparedKind.GENRE)?.genre) == outfit } } +
+    private val GENRE = GENRES.map { (outfit, lines) -> regular(lines) { story -> story.leads(story.compared(ComparedKind.GENRE)?.genre, outfit) } } +
         regular(R.array.history_echo_genre) { true }
 
     /** Many shows with none far ahead. */
@@ -223,6 +223,9 @@ internal object StoryEchoLines {
     )
 
     private fun MonthStory.compared(kind: ComparedKind) = insights.filterIsInstance<StoryInsight.Compared>().firstOrNull { it.kind == kind }
+
+    /** Whether [genre] is [outfit]'s and led the month, as its lines say: the genre a listener plays far more than most may still come second. */
+    private fun MonthStory.leads(genre: String?, outfit: EchoOutfit) = genre != null && genre == echo.leadingGenre && lineGenre(genre) == outfit
 
     private val MonthStory.topShowGenre get() = insight<StoryInsight.OneShow>()?.let { echo.genreOf[it.top.podcastId] }
 
