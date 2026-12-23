@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -57,8 +56,8 @@ internal fun ShapeBoardPlayer(model: PlayerStyleModel, actions: PlayerStyleActio
             EpisodeHeading(
                 model,
                 actions,
-                Modifier.fillMaxWidth().height(metrics.title.dp).background(model.colors.surfaceContainerLow, RoundedCornerShape(30.dp)).padding(horizontal = 22.dp, vertical = 6.dp),
-                HeadingLook(centered = false, maxSize = 22.sp),
+                Modifier.fillMaxWidth().height(metrics.title.dp).padding(horizontal = 6.dp),
+                HeadingLook(centered = false, maxSize = 28.sp, show = model.colors.primary),
             )
         }
         if (section != PlayerStyleSection.Heading) {

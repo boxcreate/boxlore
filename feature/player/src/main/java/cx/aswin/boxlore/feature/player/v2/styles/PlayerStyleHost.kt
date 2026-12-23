@@ -64,14 +64,14 @@ internal data class PlayerStyleBindings(
     val page: PlayerStyleModel = if (look == PlayerLook.HEADLINE) model.copy(colors = model.colors.onStrongGround(model.isDark)) else model
 }
 
-/** The page's side margin; Headline keeps its own, since its wave runs to the edge. */
+/** The page's side margin; Headline keeps its own, since its transcript scrolls under it. */
 private fun PlayerLook.edge(): Dp = when (this) {
     PlayerLook.SHAPES -> 16.dp
     PlayerLook.STAGE, PlayerLook.WHEEL -> 20.dp
     PlayerLook.HEADLINE, PlayerLook.STACK -> 0.dp
 }
 
-private const val HEADLINE_EDGE = 24
+private const val HEADLINE_EDGE = 16
 
 /** Draws [section] of a look in the [space] it has. */
 @Composable

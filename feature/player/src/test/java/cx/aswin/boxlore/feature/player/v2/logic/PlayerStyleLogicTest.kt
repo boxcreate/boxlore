@@ -56,7 +56,27 @@ class PlayerStyleLogicTest {
         assertFalse(swipe.drag(consumedY = -5f, availableY = -80f))
         swipe.reset()
         assertFalse(swipe.drag(consumedY = 0f, availableY = 80f))
-        assertTrue(PlayerSwipe(threshold = 50f, upward = false).drag(consumedY = 0f, availableY = 80f))
+        val down = PlayerSwipe(threshold = 50f, upward = false)
+        assertTrue(down.drag(consumedY = 0f, availableY = 80f))
+        assertFalse(down.flick(velocityY = 900f, least = 300f))
+        down.reset()
+        down.drag(consumedY = 0f, availableY = 20f)
+        assertFalse(down.flick(velocityY = 100f, least = 300f))
+        assertFalse(down.flick(velocityY = -900f, least = 300f))
+        assertTrue(down.flick(velocityY = 900f, least = 300f))
+    }
+
+    @Test
+    fun `a title parts into a headline and its explanation, only after real words`() {
+        assertEquals(HeadlineWords("The 2027 Reset", "7 Questions to Ask"), headlineWords("The 2027 Reset: 7 Questions to Ask"))
+        assertEquals(HeadlineWords("Are we alone?", "The search for life"), headlineWords("Are we alone? The search for life"))
+        assertEquals(HeadlineWords("#482 | Dr. Andrew Huberman", "The Science of Sleep"), headlineWords("#482 | Dr. Andrew Huberman: The Science of Sleep"))
+        assertEquals(HeadlineWords("Planet Money", "The price of eggs"), headlineWords(keepDashesWithWords("Planet Money - The price of eggs")))
+        // A number is no headline, "9:30" and "Long-form" are one word, a long first part leaves no room, and a stub explains nothing.
+        listOf(
+            "Ep. 12: Rain", "Episode 45 - The missing ledger", "Up at 9:30 with Long-form talk", "Freedom from the known", "Why now?", "Rain", "",
+            "What the ocean floor sounds like when nobody is there: a story", "The $9 million typo | NPR",
+        ).forEach { assertEquals(HeadlineWords(it), headlineWords(it)) }
     }
 
     @Test

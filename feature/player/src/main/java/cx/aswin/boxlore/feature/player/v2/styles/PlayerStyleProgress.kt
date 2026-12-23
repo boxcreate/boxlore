@@ -121,9 +121,9 @@ internal fun waveColors(colors: ColorScheme) = WaveColors(
 )
 
 /**
- * The played part waves while the episode plays and lies flat otherwise; gaps mark the chapters. Tap
- * or drag anywhere on it to move. With an unknown length it stays empty and takes no touches. The
- * episode starts [lead] in, and the played part runs up to there from the bar's own edge.
+ * The played part waves while the episode plays and lies flat otherwise. Chapters are dots inside the
+ * played line and gaps in the rest. Tap or drag anywhere on it to move. With an unknown length it
+ * stays empty and takes no touches.
  */
 @Composable
 internal fun WaveProgress(
@@ -133,7 +133,6 @@ internal fun WaveProgress(
     modifier: Modifier = Modifier,
     spec: WaveSpec = WaveSpec.Regular,
     colors: WaveColors = waveColors(model.colors),
-    lead: Dp = 0.dp,
 ) {
     val durationMs = model.state.duration
     val dragging = scrub.previewMs != null
@@ -145,10 +144,9 @@ internal fun WaveProgress(
     MediaDirection {
         Box(modifier.fillMaxWidth().height(spec.height)) {
             Canvas(Modifier.fillMaxSize()) {
-                if (size.width <= lead.toPx()) return@Canvas
-                drawWaveBar(WaveBar(spec, colors, scrub.fraction, scrub.bufferedFraction, amplitude, turn.floatValue, handleStretch, chapters, lead), wave)
+                drawWaveBar(WaveBar(spec, colors, scrub.fraction, scrub.bufferedFraction, amplitude, turn.floatValue, handleStretch, chapters), wave)
             }
-            Box(Modifier.fillMaxSize().padding(start = lead).playerSeekBar(durationMs, scrub, onSeek))
+            Box(Modifier.fillMaxSize().playerSeekBar(durationMs, scrub, onSeek))
         }
     }
 }
@@ -164,38 +162,38 @@ private class WaveBar(
     val turnDegrees: Float,
     val handleStretch: Float,
     val chapters: List<Float>,
-    val lead: Dp,
-)
-
-/** Where a share of the episode falls along the bar. */
-private fun DrawScope.along(bar: WaveBar, fraction: Float): Float = bar.lead.toPx().let { it + (size.width - it) * fraction }
+) {
+    /** A crowd of chapters would chop the bar to bits; there the chapter's name says enough. */
+    val marks: List<Float> = chapters.takeIf { it.size <= MAX_CHAPTER_MARKS }.orEmpty()
+}
 
 private fun DrawScope.drawWaveBar(bar: WaveBar, wave: Path) {
     val spec = bar.spec
     val stroke = spec.stroke.toPx()
     val middle = size.height / 2f
     val handleWidth = spec.handleWidth.toPx()
-    val first = along(bar, 0f) + handleWidth / 2f
-    val handleX = along(bar, bar.fraction).coerceIn(first, (size.width - handleWidth / 2f).coerceAtLeast(first))
+    val first = handleWidth / 2f
+    val handleX = (size.width * bar.fraction).coerceIn(first, (size.width - handleWidth / 2f).coerceAtLeast(first))
     val gap = handleWidth / 2f + HANDLE_GAP.toPx()
     drawRest(bar, handleX + gap, middle, stroke)
     val end = handleX - gap
-    // With a lead the wave comes in from beyond the edge; without one it starts inside the bar.
-    val start = if (bar.lead > 0.dp) -stroke / 2f else stroke / 2f
+    val start = stroke / 2f
     if (end > start) {
         val wavelength = spec.wavelength.toPx()
         // Early in an episode the played part is too short to show a wave: it lies flat, and rises as it grows.
-        val swing = spec.amplitude.toPx() * bar.amplitude * ((end - along(bar, 0f)) / wavelength).coerceIn(0f, 1f)
+        val swing = spec.amplitude.toPx() * bar.amplitude * (end / wavelength).coerceIn(0f, 1f)
         val phase = -bar.turnDegrees / 180f * PI.toFloat()
+        fun waveY(x: Float) = middle + swing * sin(phase + (x - start) / wavelength * 2f * PI.toFloat())
         wave.rewind()
         var x = start
-        wave.moveTo(x, middle + swing * sin(phase))
+        wave.moveTo(x, waveY(x))
         while (x < end) {
             x = (x + WAVE_STEP).coerceAtMost(end)
-            wave.lineTo(x, middle + swing * sin(phase + (x - start) / wavelength * 2f * PI.toFloat()))
+            wave.lineTo(x, waveY(x))
         }
         drawPath(wave, bar.colors.played, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawChapterGaps(bar, 0f, end, middle, stroke + spec.amplitude.toPx() * 2f + 2f)
+        val dot = maxOf(stroke * CHAPTER_DOT, CHAPTER_DOT_LEAST.toPx())
+        bar.marks.map { size.width * it }.filter { it - dot >= start && it + dot <= end }.forEach { drawCircle(bar.colors.ground, dot, Offset(it, waveY(it))) }
     }
     val handleHeight = (spec.handleHeight.toPx() * bar.handleStretch).coerceAtMost(size.height)
     drawRoundRect(bar.colors.played, Offset(handleX - handleWidth / 2f, middle - handleHeight / 2f), Size(handleWidth, handleHeight), CornerRadius(handleWidth / 2f))
@@ -206,23 +204,23 @@ private fun DrawScope.drawRest(bar: WaveBar, from: Float, middle: Float, stroke:
     val end = size.width - stroke / 2f
     if (start >= end) return
     drawLine(bar.colors.rest, Offset(start, middle), Offset(end, middle), stroke, StrokeCap.Round)
-    val loaded = along(bar, bar.buffered).coerceAtMost(end)
-    if (loaded > start) drawLine(bar.colors.buffered, Offset(start, middle), Offset(loaded, middle), stroke, StrokeCap.Round)
-    drawChapterGaps(bar, from, size.width, middle, stroke + 2f)
-}
-
-private fun DrawScope.drawChapterGaps(bar: WaveBar, from: Float, to: Float, middle: Float, height: Float) {
+    val loaded = (size.width * bar.buffered).coerceAtMost(end)
+    // The few seconds loaded ahead while streaming would only look like a stain on the line.
+    if (loaded - start > stroke * LOADED_LEAST) drawLine(bar.colors.buffered, Offset(start, middle), Offset(loaded, middle), stroke, StrokeCap.Round)
     val width = CHAPTER_GAP.toPx()
-    // A crowd of chapters would chop the bar to bits; there the chapter's name says enough.
-    if (bar.chapters.size > MAX_CHAPTER_MARKS) return
-    bar.chapters.forEach { fraction ->
-        val x = along(bar, fraction)
-        if (x - width > from && x + width < to) drawRect(bar.colors.ground, Offset(x - width / 2f, middle - height / 2f), Size(width, height))
+    val height = stroke + 2f
+    bar.marks.map { size.width * it }.filter { it - width > from && it + width < size.width }.forEach { x ->
+        drawRect(bar.colors.ground, Offset(x - width / 2f, middle - height / 2f), Size(width, height))
     }
 }
 
 private val HANDLE_GAP = 5.dp
 private val CHAPTER_GAP = 4.dp
+
+/** A chapter dot's radius as a share of the line it sits in. */
+private const val CHAPTER_DOT = 0.27f
+private const val LOADED_LEAST = 3f
+private val CHAPTER_DOT_LEAST = 2.dp
 private const val WAVE_STEP = 3f
 internal const val MAX_CHAPTER_MARKS = 24
 

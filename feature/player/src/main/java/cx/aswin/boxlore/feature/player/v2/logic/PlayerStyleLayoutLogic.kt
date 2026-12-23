@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.player.v2.logic
 
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** Which part of an expressive player to draw: all of it, or one half beside the other. */
 internal enum class PlayerStyleSection { Full, Heading, Transport }
@@ -145,7 +146,15 @@ private fun upNextText(space: PlayerStyleSpace): Float = 1f + (space.textScale -
 
 // ---- Headline
 
-internal data class HeadlineMetrics(val header: Float, val title: Float, val progress: Float, val cluster: Float, val gap: Float, val total: Float)
+internal data class HeadlineMetrics(val header: Float, val title: Float, val progress: Float, val cluster: Float, val gap: Float, val total: Float) {
+    /** The cover, the show and the title together, or the transcript under its header. */
+    val poster: Float get() = header + gap + title
+
+    /** Too short for a cover of its own size over the title. */
+    val compact: Boolean get() = poster < POSTER_LEAST
+}
+
+private const val POSTER_LEAST = 270f
 
 internal fun headlineMetrics(space: PlayerStyleSpace, section: PlayerStyleSection): HeadlineMetrics {
     val heading = section != PlayerStyleSection.Transport
@@ -210,16 +219,46 @@ internal fun wheelMetrics(space: PlayerStyleSpace, section: PlayerStyleSection):
     return WheelMetrics(if (compact) besideCover(sizes[1], space.width) else sizes[0], sizes[1], compact, sizes[2], sizes[3], column.gap, column.total)
 }
 
-internal data class WheelGeometry(val diameter: Float, val corner: Float)
+/** A wheel in the middle of a [width] by [height] board, with a button in each corner that curves round it. */
+internal data class WheelGeometry(val width: Float, val height: Float, val diameter: Float) {
+    /** The radius of the round the corners leave for the wheel. */
+    val hollow: Float get() = diameter / 2f + CORNER_GAP
 
-/** The biggest wheel that leaves a round button of comfortable size in each corner, with [CORNER_GAP] between them. */
+    /** The biggest circle that fits in a corner, where its icon goes. */
+    val target: Float get() {
+        val sum = width / 2f + height / 2f + hollow
+        return 2f * (sum - sqrt(sum * sum - (width * width + height * height) / 4f + hollow * hollow))
+    }
+
+    /** How far a corner reaches along both its edges: until the first of its two arms would be too thin. */
+    val cornerSide: Float get() = min(armLength(width / 2f, height / 2f), armLength(height / 2f, width / 2f))
+
+    private fun armLength(along: Float, across: Float): Float {
+        val thin = across - ARM_LEAST
+        val reach = if (thin < hollow) along - sqrt(hollow * hollow - thin * thin) else along
+        return min(reach, along - CORNER_GAP / 2f)
+    }
+}
+
+private const val ARM_LEAST = 15f
+
+/**
+ * The biggest wheel that leaves room for a round target of comfortable size in each corner, on a
+ * board no larger than those corners need, so they hug the wheel in every window.
+ */
 internal fun wheelGeometry(width: Float, height: Float): WheelGeometry {
     val corner = if (min(width, height) >= 360f) 64f else 54f
     val reach = hypot(width / 2f - corner / 2f, height / 2f - corner / 2f)
-    return WheelGeometry(minOf(width, height, 2f * (reach - corner / 2f - CORNER_GAP)), corner)
+    val diameter = minOf(width, height, 2f * (reach - corner / 2f - CORNER_GAP))
+    val apart = diameter / 2f + CORNER_GAP + corner / 2f
+    fun board(side: Float, other: Float): Float {
+        val near = other / 2f - corner / 2f
+        return min(side, maxOf(diameter, corner + 2f * sqrt((apart * apart - near * near).coerceAtLeast(0f))))
+    }
+    return WheelGeometry(board(width, height), board(height, width), diameter)
 }
 
-private const val CORNER_GAP = 5f
+private const val CORNER_GAP = 6f
 
 /** Puts [column]'s sizes back at the places of [parts], with zero for the parts that are not shown. */
 private fun spread(parts: List<FlexPart?>, column: FlexColumn): List<Float> {
