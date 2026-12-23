@@ -15,6 +15,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.database.episodeListenerStore
 import cx.aswin.boxlore.core.playback.CarSignals
+import cx.aswin.boxlore.core.playback.QueueMath
+import cx.aswin.boxlore.core.playback.addQueuedMediaItem
 import cx.aswin.boxlore.core.playback.service.CarConnectionState
 import cx.aswin.boxlore.core.playback.service.playbackButtonPreferences
 import kotlinx.coroutines.Dispatchers
@@ -447,12 +449,18 @@ internal class AutoBrowseLibraryCallback(
         // The queue holds 50 episodes on the phone; the car keeps to the same limit.
         if (queuedEpisode == null && existingQueue.size >= cx.aswin.boxlore.core.playback.PlaybackRepository.QUEUE_LIMIT) return false
         val episode = queuedEpisode ?: mediaResolver.resolveDomainEpisode(episodeId) ?: return false
+        val insertAt =
+            if (queuedEpisode != null) {
+                existingQueue.indexOf(queuedEpisode)
+            } else {
+                QueueMath.handAddedIndex(existingQueue, player.currentMediaItem?.mediaId?.stripEpisodePrefix())
+            }
         val playerHasEpisode =
             (0 until player.mediaItemCount).any { index ->
                 player.getMediaItemAt(index).mediaId.stripEpisodePrefix() == episodeId
             }
         if (!playerHasEpisode) {
-            player.addMediaItem(
+            player.addQueuedMediaItem(
                 AutoMediaItemFactory.fromEpisode(
                     resources = host.asContext().resources,
                     episode = episode,
@@ -464,9 +472,13 @@ internal class AutoBrowseLibraryCallback(
                     ),
                     row = AutoEpisodeRow(mediaIdPrefix = AutoBrowseContract.QUEUE_PREFIX),
                 ),
+                existingQueue,
+                insertAt,
             )
         }
-        if (queuedEpisode == null) host.queueRepository.replaceQueue(existingQueue + episode)
+        if (queuedEpisode == null) {
+            host.queueRepository.replaceQueue(existingQueue.toMutableList().apply { add(insertAt, episode) })
+        }
         notifyListsChanged(AutoBrowseContract.HOME_QUEUE_ID)
         host.requestAutoCollageRefresh(force = true)
         return true
@@ -826,6 +838,8 @@ internal class AutoBrowseLibraryCallback(
                     kotlinx.coroutines.delay(250)
                     attempts++
                 }
+                // Never became the current item: it was added to the queue, not played.
+                if (attempts == 20) return@launch
                 if (host.isRefilling) {
                     android.util.Log.d("AutoBrowse", "Refill already in flight; skipping Auto queue build")
                     return@launch

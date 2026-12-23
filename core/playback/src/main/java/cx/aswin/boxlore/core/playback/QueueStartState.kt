@@ -33,15 +33,13 @@ internal object QueueStartState {
         controllerSpeed = controllerSpeed,
     )
 
-    /** Labels how the start episode begins (a resume seek, or a pending start from zero) and records the start request. */
+    /**
+     * Records the start request, and a pending start from zero. Sets no seek source: the player
+     * starts at the position without a seek, so the listener's next seek would take the label.
+     */
     fun markStartSignals(startEpisodeId: String?, startPosMs: Long, initialPositionMs: Long?) {
-        if (startPosMs > 0L) {
-            cx.aswin.boxlore.core.analytics.AnalyticsHelper
-                .setSeekSource("resume")
-        } else if (startEpisodeId != null) {
-            PlaybackLifecycleSignals.markPendingZeroStart(startEpisodeId)
-        }
         if (startEpisodeId != null) {
+            if (startPosMs <= 0L) PlaybackLifecycleSignals.markPendingZeroStart(startEpisodeId)
             PlaybackActivationRequest.set(
                 startEpisodeId,
                 startPosMs,

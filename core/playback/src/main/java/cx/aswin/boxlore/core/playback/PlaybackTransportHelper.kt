@@ -50,6 +50,35 @@ internal class PlaybackTransportHelper(
     /** IDs whose episode's completed download is held by another of its IDs, mapped to that ID. */
     private val downloadHolders: suspend (List<String>) -> Map<String, String> = { emptyMap() },
 ) {
+    /** The episode and place the listener last moved to while the player held nothing ([seekBeforeLoadMs]). */
+    private var seekBeforeLoad: Pair<String?, Long>? = null
+
+    /** Moves the playhead to [positionMs] and shows it there; with nothing loaded yet, [resume] starts there. */
+    fun seekTo(positionMs: Long, play: Boolean = false) {
+        val controller = mediaHandle.controller
+        if (controller == null || controller.mediaItemCount == 0) {
+            seekBeforeLoad = playerStateFlow.value.currentEpisode?.id to positionMs
+        }
+        controller?.seekTo(positionMs)
+        playerStateFlow.value = playerStateFlow.value.copy(position = positionMs)
+        if (play) controller?.play()
+    }
+
+    /** Skips [deltaMs] within the episode, from the shown position while the player holds nothing. */
+    fun skipBy(deltaMs: Long) {
+        val controller = mediaHandle.controller ?: return
+        val isLoaded = controller.mediaItemCount > 0
+        val fromMs = if (isLoaded) controller.currentPosition else playerStateFlow.value.position
+        val durationMs = if (isLoaded) controller.duration else playerStateFlow.value.duration
+        val targetMs = (fromMs.coerceAtLeast(0L) + deltaMs).coerceAtLeast(0L)
+        seekTo(if (durationMs > 0L) targetMs.coerceAtMost(durationMs) else targetMs)
+    }
+
+    /** Where the listener moved [episodeId] before it was loaded, while the screen still shows that place. */
+    private fun seekBeforeLoadMs(episodeId: String): Long? = seekBeforeLoad
+        ?.takeIf { (id, positionMs) -> id == episodeId && positionMs == playerStateFlow.value.position }
+        ?.second
+
     fun resume(entryPointContext: android.os.Bundle? = null) {
         val controller = mediaHandle.controller ?: return
 
@@ -93,13 +122,20 @@ internal class PlaybackTransportHelper(
                             ?.position
                             ?: 0L,
                     )
-                cx.aswin.boxlore.core.analytics.AnalyticsHelper
-                    .setSeekSource("resume")
                 val cacheIds = downloadHolders((queue.map { it.id } + currentEpisode.id).distinct())
+                // Read last: the listener may move the playhead while the queue is still being read.
+                val pickedPosition = seekBeforeLoadMs(currentEpisode.id)
+                val startPosition = pickedPosition ?: savedPosition
+                PlaybackActivationRequest.set(
+                    currentEpisode.id,
+                    startPosition,
+                    applyIntroTrim = pickedPosition == null && startPosition == 0L,
+                    resumesSavedProgress = pickedPosition == null && startPosition > 0L,
+                )
                 if (queue.isNotEmpty() && podcast != null) {
                     // Find current episode in queue and reload from that point
                     val (reloaded, startIndex) = ResumeQueuePolicy.plan(queue, currentEpisode)
-                    Log.d("PlaybackRepo", "resume(): Reloading queue from index $startIndex with position=$savedPosition")
+                    Log.d("PlaybackRepo", "resume(): Reloading queue from index $startIndex with position=$startPosition")
 
                     val mediaItems =
                         reloaded.map { episode ->
@@ -131,8 +167,7 @@ internal class PlaybackTransportHelper(
                                 ).build()
                         }
 
-                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L, resumesSavedProgress = savedPosition > 0L)
-                    controller.setMediaItems(mediaItems, startIndex, savedPosition.coerceAtLeast(0L))
+                    controller.setMediaItems(mediaItems, startIndex, startPosition.coerceAtLeast(0L))
                     controller.prepare()
                     applyResumeSource("resume_restore")
                     controller.play()
@@ -140,8 +175,7 @@ internal class PlaybackTransportHelper(
                     // Fallback: single episode resume (no queue available)
                     Log.d("PlaybackRepo", "resume(): No queue, loading single episode")
                     val mediaItem = singleEpisodeItem(currentEpisode, podcast, entryPointContext, cacheIds[currentEpisode.id])
-                    PlaybackActivationRequest.set(currentEpisode.id, savedPosition, applyIntroTrim = savedPosition == 0L, resumesSavedProgress = savedPosition > 0L)
-                    controller.setMediaItem(mediaItem, savedPosition.coerceAtLeast(0L))
+                    controller.setMediaItem(mediaItem, startPosition.coerceAtLeast(0L))
                     controller.prepare()
                     applyResumeSource("resume_restore")
                     controller.play()

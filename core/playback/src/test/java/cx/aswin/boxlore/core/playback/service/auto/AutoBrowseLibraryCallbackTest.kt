@@ -15,10 +15,14 @@ import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.database.BoxLoreDatabase
 import cx.aswin.boxlore.core.database.PodcastDao
 import cx.aswin.boxlore.core.database.PodcastEntity
+import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.playback.CarSignals
+import cx.aswin.boxlore.core.playback.QueueRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -476,6 +480,50 @@ class AutoBrowseLibraryCallbackTest {
         val played = callback.onAddMediaItems(session, phone, mutableListOf(MediaItem.Builder().setMediaId("episode:2").build())).get()
 
         assertEquals(listOf("episode:2"), played.map { it.mediaId })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an episode the phone adds to the queue never refills it`() = runTest {
+        // Regression (4 December 2026): each Add to queue refilled the queue 5 seconds later, though 22 episodes waited.
+        `when`(host.serviceScope).thenReturn(this)
+        val player = mock(Player::class.java)
+        val session = mock(MediaLibrarySession::class.java)
+        `when`(session.player).thenReturn(player)
+        `when`(player.currentMediaItem).thenReturn(episodeItem("playing"))
+        `when`(mediaResolver.resolveMediaItem(mockAny())).thenAnswer { it.arguments[0] }
+
+        callback.onAddMediaItems(session, controllerFrom("cx.aswin.boxlore"), mutableListOf(MediaItem.Builder().setMediaId("added").build()))
+        advanceUntilIdle()
+
+        verify(host, Mockito.never()).refillQueue(mockAny())
+    }
+
+    @Test
+    fun `an episode added to the queue in the car plays before autoplay's picks`() = runBlocking {
+        fun episode(id: String, contextType: String? = null) =
+            Episode(id = id, title = id, description = "", audioUrl = "https://example.com/$id.mp3", contextType = contextType)
+        val queue = listOf(episode("playing"), episode("mine", "MANUAL"), episode("picked", "AUTO_FILL"))
+        val added = episode("added")
+        val queueRepository = mock(QueueRepository::class.java)
+        `when`(host.queueRepository).thenReturn(queueRepository)
+        `when`(queueRepository.getQueueEpisodeSnapshot()).thenReturn(queue)
+        `when`(mediaResolver.resolveDomainEpisode("added")).thenReturn(added)
+        val player = mock(Player::class.java)
+        `when`(player.mediaItemCount).thenReturn(queue.size)
+        queue.forEachIndexed { index, queued -> `when`(player.getMediaItemAt(index)).thenReturn(episodeItem(queued.id)) }
+        `when`(player.currentMediaItem).thenReturn(episodeItem("playing"))
+        val args = Bundle().apply { putString(androidx.media3.session.MediaConstants.EXTRA_KEY_MEDIA_ID, "episode:added") }
+
+        callback.onCustomCommand(
+            carSessionWith(player),
+            controllerFrom("com.google.android.projection.gearhead"),
+            SessionCommand(AutoBrowseContract.COMMAND_ADD_TO_QUEUE, Bundle.EMPTY),
+            args,
+        ).get()
+
+        verify(player).addMediaItem(Mockito.eq(2), mockAny())
+        verify(queueRepository).replaceQueue(listOf(queue[0], queue[1], added, queue[2]))
     }
 
     @Test

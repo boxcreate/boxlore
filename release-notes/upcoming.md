@@ -39,6 +39,8 @@ Announcement title:
 
 ## Fixed
 - Moving the Brief page's progress bar no longer skips around in another episode that's playing.
+- If you move to another spot while an episode is still loading, it now starts from there instead of jumping back.
+- Episodes you add to the queue now play before the ones boxlore picks for you, so they no longer land in the middle of a story.
 - The mini player no longer covers the buttons on the welcome screen.
 - When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
 - In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.

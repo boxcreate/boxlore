@@ -133,6 +133,49 @@ class PlaybackTransportHelperTest {
         assertEquals(listOf("first", "second", "third"), items.map { it.mediaId })
     }
 
+    /** Where [resume][PlaybackTransportHelper.resume] starts "shown", saved at 50 s, after [seek] on a player holding nothing. */
+    private fun TestScope.resumedAfter(seek: PlaybackTransportHelper.() -> Unit): Pair<Long, PlaybackActivationRequest.Position?> {
+        val controller = mock(MediaController::class.java)
+        var startMs = -1L
+        doAnswer { startMs = it.getArgument(2) }.`when`(controller).setMediaItems(anyList(), anyInt(), anyLong())
+        val state = PlayerState(currentEpisode = episode("shown"), currentPodcast = Podcast("1", "Show", "", ""), position = 50_000L, queue = listOf(episode("shown")))
+        val helper = PlaybackTransportHelper(
+            scope = this,
+            playerStateFlow = MutableStateFlow(state),
+            mediaHandle = PlaybackMediaControllerHandle().apply { this.controller = controller },
+            storePendingEntryPoint = {},
+            resolveInitialSeekMs = { _, _ -> 0L },
+            resolvePersistedResumePositionMs = { _, _ -> 50_000L },
+            playQueue = { _, _, _, _, _, _ -> error("Resume must not go through playQueue") },
+        )
+        helper.seek()
+        advanceUntilIdle()
+        return startMs to PlaybackActivationRequest.consume("shown")
+    }
+
+    @Test fun `a seek before anything is loaded is where playback starts`() = runTest {
+        // Regression: resume went back to the saved place, before or after play was pressed.
+        val picked = PlaybackActivationRequest.Position(80_000L, applyIntroTrim = false, resumesSavedProgress = false)
+
+        val playedAfterSeek = resumedAfter {
+            seekTo(80_000L)
+            resume()
+        }
+        val soughtWhileLoading = resumedAfter {
+            resume()
+            seekTo(80_000L)
+        }
+        val skippedForward = resumedAfter {
+            skipBy(30_000L)
+            resume()
+        }
+        assertEquals(80_000L to picked, playedAfterSeek)
+        assertEquals("the queue was still being read", 80_000L to picked, soughtWhileLoading)
+        assertEquals("a skip counts from the shown place", 80_000L to picked, skippedForward)
+        val untouched = PlaybackActivationRequest.Position(50_000L, applyIntroTrim = false, resumesSavedProgress = true)
+        assertEquals("not sought", 50_000L to untouched, resumedAfter { resume() })
+    }
+
     @Test fun `seeking the current item clears stale activation without recording a new request`() = runTest {
         val controller = mock(MediaController::class.java)
         `when`(controller.currentMediaItemIndex).thenReturn(0)
