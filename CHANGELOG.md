@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refined the Headline, Shape board and Wheel player looks, with chapter dots inside the played line of every wavy progress bar. ([#1390](https://github.com/boxcreate/boxlore/pull/1390)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Monthly story: insights ranked by how unusual they are for the listener (`StoryShowRoles`, `StoryFacts`, `StoryTimeFacts`, `StoryPicks`), available for any month with something played ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Listening history Timeline: only the first row of a day makes room for its date ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Headline player: a small cover beside the show's name, and a title of up to 72sp above the progress bar. ([#1395](https://github.com/boxcreate/boxlore/pull/1395)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home's campaign strip has a smaller close button, and two strips share one swiping row ([#1378](https://github.com/boxcreate/boxlore/pull/1378)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Campaign logos can leave out `tapHint`: `CampaignSpec`/`ActiveCampaign` hold it as nullable, the presenter skips the hint (and its count) without one, and `CampaignLogo` draws no tooltip. ([#1371](https://github.com/boxcreate/boxlore/pull/1371)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Fixed
@@ -73,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing Stack's queue with a swipe no longer closes the player. ([#1390](https://github.com/boxcreate/boxlore/pull/1390)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Monthly story no longer counts skipped or hand-marked episodes as finished ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Listening time under a Timeline date is no longer cut off ([#1393](https://github.com/boxcreate/boxlore/pull/1393)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Stack player: opening a short queue no longer leaves blank space; the player takes the room the queue does not need. ([#1395](https://github.com/boxcreate/boxlore/pull/1395)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Lore's colours stay on the navigation bar and rail instead of carrying into pages opened from it (`PageNavigationColors`). ([#1391](https://github.com/boxcreate/boxlore/pull/1391)) <!-- impact:user-impact-low --> <!-- copy:locked -->
