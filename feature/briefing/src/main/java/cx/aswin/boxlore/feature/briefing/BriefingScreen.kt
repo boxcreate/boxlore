@@ -9,11 +9,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Tune
@@ -61,8 +64,12 @@ import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingEditorialTheme
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingNavigationBarColors
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingPageSystemBars
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingRegionMenu
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingRingWidth
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingRoundButton
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingSheetTheme
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowWidth
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
@@ -75,6 +82,7 @@ import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.QueueManager
 import cx.aswin.boxlore.core.prefs.BriefingEdition
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository
+import java.time.LocalDate
 
 @Suppress("LongParameterList") // Stable app-shell callback wiring.
 @Composable
@@ -173,12 +181,17 @@ fun BriefingScreen(
                     val actions = BriefingPageActions(onRegionSelect, onPlayClick, onPauseClick, onSeekTo, onEpisodeClick, onFeedbackClick, onSources = { showSources = true })
                     AnimatedContent(uiState, contentKey = { it.presentationKey() }, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "briefingState") { shown ->
                         when (shown) {
-                            is BriefingUiState.Loading -> BriefingLoadingContent(shown.selectedRegion, layout, onRegionSelect)
-                            is BriefingUiState.Error -> BriefingErrorContent(shown, layout.top, layout.bottom, onRegionSelect)
+                            is BriefingUiState.Loading -> BriefingLoadingContent(shown.selectedRegion, layout)
+                            is BriefingUiState.Error -> BriefingErrorContent(shown, layout, onRegionSelect)
                             is BriefingUiState.Success -> BriefingEditionContent(shown, stories, layout, actions)
                         }
                     }
-                    BriefingTopBar(layout, headHeight, onBackClick) { showPreferences = true }
+                    BriefingTopBar(layout, headHeight, onBackClick, onPreferences = { showPreferences = true }) { place ->
+                        BriefingRegionMenu(uiState.chosenRegion(), onSelect = { choice ->
+                            uiState.trackEditionChange(choice)
+                            onRegionSelect(choice)
+                        }, modifier = place)
+                    }
                 }
             }
         }
@@ -191,6 +204,13 @@ fun BriefingScreen(
             }
         }
     }
+}
+
+/** Choosing another edition after one failed to load is a retry, not counted as a change. */
+private fun BriefingUiState.trackEditionChange(choice: String) {
+    if (this is BriefingUiState.Error) return
+    val date = (this as? BriefingUiState.Success)?.briefing?.date ?: LocalDate.now().toString()
+    AnalyticsHelper.trackDailyBriefingRegionChanged(chosenRegion(), choice, date)
 }
 
 /** The scrolls of the one-column page, and of the two panes. */
@@ -226,32 +246,32 @@ private fun BoxWithConstraintsScope.rememberPageLayout(
         pageScroll = if (mode == BriefingLayoutMode.TwoPane) scrolls.start else scrolls.page,
         storyScroll = scrolls.stories,
         padding = PaddingValues(top = top, bottom = bottom),
+        bleeds = mode == BriefingLayoutMode.Column && !short && BoxloreWindowLayout(maxWidth.value, maxHeight.value).widthClass == BoxloreWindowWidth.Compact,
         onHeadMeasured = onHeadMeasured,
     )
 }
 
 /**
- * Back at the start and Preferences on the arch's shoulder, clear of a sideways phone's cutout and side
- * buttons. Once the head has scrolled away, text passes under a band of page colour, not under bare buttons.
+ * Back and the edition at the start and Preferences at the end, on the picture, clear of a sideways
+ * phone's cutout and side buttons. They stay while the page scrolls; once the head has scrolled away,
+ * text passes under a band of page colour, not under bare buttons.
  */
 @Composable
-private fun BoxScope.BriefingTopBar(layout: BriefingPageLayout, headHeight: Int, onBack: () -> Unit, onPreferences: () -> Unit) {
-    val bandHeight = layout.top + BRIEFING_TOP_BAND_HEIGHT
-    val bandPx = with(LocalDensity.current) { bandHeight.roundToPx() }
+private fun BoxScope.BriefingTopBar(layout: BriefingPageLayout, headHeight: Int, onBack: () -> Unit, onPreferences: () -> Unit, edition: @Composable (Modifier) -> Unit) {
+    val bandPx = with(LocalDensity.current) { layout.bandHeight.roundToPx() }
     val covered by remember(layout.pageScroll, headHeight, bandPx) { derivedStateOf { headHeight > 0 && layout.pageScroll.value >= headHeight - bandPx } }
     val split = layout.split
     val pane = Modifier.boxloreHorizontalSafePadding().then(if (split != null) Modifier.width(split.start) else Modifier.boxloreReadingColumn())
     AnimatedVisibility(covered, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
         val width = if (split != null) Modifier.boxloreHorizontalSafePadding().width(split.start) else Modifier.fillMaxWidth()
-        Box(width.height(bandHeight).background(MaterialTheme.colorScheme.surface).testTag(BRIEFING_TOP_BAND_TAG))
+        Box(width.height(layout.bandHeight).background(MaterialTheme.colorScheme.surface).testTag(BRIEFING_TOP_BAND_TAG))
     }
-    Box(pane.padding(start = 16.dp, top = layout.top + 1.dp, end = 7.dp)) {
-        Box(Modifier.align(Alignment.TopStart).padding(top = 5.dp)) {
-            BriefingRoundButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.briefing_back), onBack, Modifier.testTag("briefingBack"))
-        }
-        Box(Modifier.align(Alignment.TopEnd)) {
-            BriefingRoundButton(Icons.Rounded.Tune, stringResource(R.string.briefing_preferences), onPreferences, ringed = true)
-        }
+    val side = if (layout.bleeds) 11.dp else FRAME_MARGIN + BUTTON_INSET
+    Row(pane.padding(start = side, top = layout.barTop, end = side), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        BriefingRoundButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.briefing_back), onBack, Modifier.testTag("briefingBack"), ringed = true)
+        // A long name keeps clear of Preferences.
+        Box(Modifier.weight(1f)) { edition(Modifier.background(MaterialTheme.colorScheme.surface, CircleShape).padding(BriefingRingWidth)) }
+        BriefingRoundButton(Icons.Rounded.Tune, stringResource(R.string.briefing_preferences), onPreferences, ringed = true)
     }
 }
 
@@ -266,6 +286,9 @@ private fun BriefingUiState.region(): String = when (this) {
     is BriefingUiState.Error -> selectedRegion
     is BriefingUiState.Success -> briefing.region
 }
+
+/** The edition the listener chose, also when another one came. */
+private fun BriefingUiState.chosenRegion(): String = if (this is BriefingUiState.Success) selectedRegion else region()
 
 private fun BriefingUiState.presentationKey(): String = when (this) {
     is BriefingUiState.Loading -> "loading"

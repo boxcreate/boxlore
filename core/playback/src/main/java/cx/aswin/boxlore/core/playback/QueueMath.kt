@@ -1,5 +1,7 @@
 package cx.aswin.boxlore.core.playback
 
+import cx.aswin.boxlore.core.model.Episode
+
 /**
  * Pure index-mapping and queue-type helpers shared by the player repository, the
  * playback service, and the queue UI. Kept free of Android dependencies so the
@@ -11,6 +13,7 @@ object QueueMath {
     const val EPISODE_PREFIX = "episode:"
     const val QUEUE_PREFIX = "queue:"
     const val CONTEXT_TYPE_LORE = "LORE"
+    const val CONTEXT_TYPE_AUTO_FILL = "AUTO_FILL"
 
     /** Strips any media-id prefix so ids can be compared against raw episode ids. */
     fun stripMediaIdPrefixes(mediaId: String): String = mediaId.removePrefix(LEARN_PREFIX).removePrefix(EPISODE_PREFIX).removePrefix(QUEUE_PREFIX)
@@ -48,6 +51,13 @@ object QueueMath {
         val insertAt = if (currentIndex >= 0) currentIndex + 1 else 1
         return without.toMutableList().apply { add(insertAt.coerceAtMost(size), item) }
     }
+
+    /**
+     * Where an episode added by hand goes in [queue]: after the playing one and everything else the
+     * listener queued, before the episodes Smart Queue filled in behind them.
+     */
+    fun handAddedIndex(queue: List<Episode>, currentId: String?): Int =
+        maxOf(queue.indexOfLast { it.contextType != CONTEXT_TYPE_AUTO_FILL }, queue.indexOfFirst { it.id == currentId }) + 1
 
     /** Final index for moving the item at [fromIndex] to just after [currentIndex] in a player. */
     fun playNextTargetIndex(fromIndex: Int, currentIndex: Int): Int = if (fromIndex > currentIndex) currentIndex + 1 else currentIndex

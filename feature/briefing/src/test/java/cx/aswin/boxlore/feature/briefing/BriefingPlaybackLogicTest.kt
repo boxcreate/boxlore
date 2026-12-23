@@ -1,5 +1,7 @@
 package cx.aswin.boxlore.feature.briefing
 
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingTimeline
+import cx.aswin.boxlore.core.model.Chapter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -71,5 +73,15 @@ class BriefingPlaybackLogicTest {
         hold.following = false
         hold.onScrolling(false, 20_500L)
         assertTrue(hold.mayFollow(20_600L))
+    }
+
+    @Test
+    fun `the heard line has a dot at each next story it has reached`() {
+        val timeline = BriefingTimeline((0 until 4).map { Chapter(it * 100.0, "Story $it") }, 400_000)
+        assertEquals(emptyList<Float>(), timeline.startsHeardBy(0f))
+        assertEquals(emptyList<Float>(), timeline.startsHeardBy(0.24f))
+        assertEquals(listOf(0.25f, 0.5f), timeline.startsHeardBy(0.6f))
+        assertEquals(listOf(0.25f, 0.5f, 0.75f), timeline.startsHeardBy(1f))
+        assertEquals(emptyList<Float>(), BriefingTimeline(emptyList(), 400_000).startsHeardBy(1f))
     }
 }

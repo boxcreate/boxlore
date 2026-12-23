@@ -3,6 +3,7 @@ package cx.aswin.boxlore.core.playback
 import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import cx.aswin.boxlore.core.analytics.AnalyticsHelper
 import cx.aswin.boxlore.core.database.BoxLoreDatabase
 import cx.aswin.boxlore.core.database.EpisodeIdentityDao
 import cx.aswin.boxlore.core.database.ListeningHistoryDao
@@ -253,6 +254,22 @@ class PlaybackIntroOutroControllerTest {
         controller.onSeekDiscontinuity(20_000L, 100_000L, "user")
         advanceUntilIdle()
         verify(player, never()).seekTo(50_000L)
+    }
+
+    @Test fun `a seek while an episode resumed from saved progress is loading is kept`() = runTest {
+        // Regression: starting at the saved place left a "resume" label behind, the listener's seek
+        // took it, and playback went back to the saved place once loaded.
+        AnalyticsHelper.consumeSeekSource()
+        QueueStartState.markStartSignals("123", 50_000L, initialPositionMs = null)
+        val (controller, player) = fixture(positionMs = 50_000L, saved = history(System.currentTimeMillis() - 3_600_000L), rewindOnResumeMs = 30_000L)
+        `when`(player.playbackState).thenReturn(Player.STATE_BUFFERING)
+        advanceUntilIdle()
+
+        controller.onSeekDiscontinuity(80_000L, 100_000L, AnalyticsHelper.consumeSeekSource())
+        `when`(player.playbackState).thenReturn(Player.STATE_READY)
+        controller.onReadyOrPlaying(player)
+
+        verify(player, never()).seekTo(anyLong())
     }
 
     @Test fun `listen time update waits for the old resume policy to resolve`() = runTest {

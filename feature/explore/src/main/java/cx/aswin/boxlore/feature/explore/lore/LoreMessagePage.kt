@@ -77,7 +77,7 @@ internal fun LoreMessagePage(
     val density = LocalDensity.current.density
     // Large text can wrap a button onto a second line, and the shape makes room for it.
     var buttons by remember { mutableFloatStateOf(BUTTONS_HEIGHT) }
-    LoreHeaderColors(surroundings, { palette.ink }, { palette.soft })
+    LorePageColors(surroundings, palette)
     LoreLayout(surroundings, area.scrollable(rememberScrollableState { 0f }, Orientation.Vertical), { palette.ground }, buttons) { frame ->
         val scene = rememberLoreScene(remember(message, look) { LoreSlide.of(message, message, look) }, palette, frame, scale, type)
         val scroll = rememberLoreScroll(message)
@@ -136,7 +136,7 @@ internal fun LoreLoadingPage(surroundings: LoreSurroundings, area: Modifier) {
     val label = stringResource(R.string.lore_loading)
     val loop by rememberInfiniteTransition(label = "LoreLoading")
         .animateFloat(0f, LoreLoadingShapes.count.toFloat(), infiniteRepeatable(tween(LoreLoadingShapes.count * SHAPE_MS, easing = LinearEasing)), label = "LoreLoadingShape")
-    LoreHeaderColors(surroundings, { palette.ink }, { palette.soft })
+    LorePageColors(surroundings, palette)
     LoreLayout(surroundings, area, { palette.ground }) { frame ->
         val path = remember { Path() }
         val side = maxOf(frame.side(scale.smallest), SMALLEST_LOADING)

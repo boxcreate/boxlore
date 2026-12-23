@@ -246,7 +246,7 @@ class PhoneChromeInsetsTest {
                     haze,
                     NavigationBlurLevel.SOFT,
                     FloatingNavigationBlur.barChrome(NavigationStyle.Floating, systemNavigationBar),
-                    pageColor = androidx.compose.ui.graphics.Color.White,
+                    pageColor = { androidx.compose.ui.graphics.Color.White },
                     modifier = Modifier.align(Alignment.BottomCenter).absolutePadding(left = leftInset, right = rightInset).testTag(BLUR_STRIP),
                 )
             }

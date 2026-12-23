@@ -30,9 +30,9 @@ internal data class LoreFrame(val width: Float, val height: Float, val top: Floa
     /** Windows this short have no room above and below the shape, so the arrows go beside it. */
     val arrowsBeside: Boolean = sideBySide && height - 2 * ARROW_ROOM < ARROWS_BESIDE_UNDER
 
-    /** The episode's row: up to two lines of its name, then its length and show. */
-    fun sourceHeight(textScale: Float): Float =
-        max(COVER, (TITLE_LINE * TITLE_LINES + META_LINE * loreMetaLines(textScale)) * textScale)
+    /** The episode's row: up to two lines of its name, then its length and show in [metaLines]. */
+    fun sourceHeight(textScale: Float, metaLines: Int = loreMetaLines(textScale)): Float =
+        max(COVER, (TITLE_LINE * TITLE_LINES + META_LINE * metaLines) * textScale)
 
     fun sourceTop(textScale: Float): Float = actionsTop - sourceGap - sourceHeight(textScale)
 

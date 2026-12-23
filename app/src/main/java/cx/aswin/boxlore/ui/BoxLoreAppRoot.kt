@@ -731,6 +731,8 @@ fun BoxLoreAppRoot(
             }
             val activeTab = resolveBottomNavTab(currentRoute, remember(navBackStackEntry) { snapshotNavBackStack(navController) })
             cx.aswin.boxlore.feature.player.v2.RetainedPlayerPresentation(windowLayout.usesTabletLayout) {
+            // Lore lends the bar or rail its colours, except while Back shows the page under it.
+            val movingColors = artworkNavigation.movingColorsFor(navBackStackEntry?.id).takeIf { artworkNavigation.appThemePreviewEntryId == null }
             TabletAppShell(
                 navigation = tabletNavigation,
                 navigationVisible = showBottomNav,
@@ -739,6 +741,7 @@ fun BoxLoreAppRoot(
                 activeTab = activeTab,
                 onNavigateTab = { tab, revealedPrimary -> navController.selectBottomNavTab(tab, activeTab, revealedPrimary) },
                 overlayOverPrimary = showFeatureDialog,
+                railColors = movingColors,
                 content = TabletShellContent(
                     keyboardActions = PlaybackKeyboardActions(playbackRepository::togglePlayPause, playbackRepository::skipBackward, playbackRepository::skipForward),
                     details = { navigationContent(tabletNavigation.detail, true) },
@@ -771,6 +774,7 @@ fun BoxLoreAppRoot(
                 } else {
                     null
                 }
+                val navigationPageColors = movingColors.takeIf { !windowLayout.usesTabletLayout }
                 val navigationBackground = navigationColors?.background ?: MaterialTheme.colorScheme.surface
                 val showNavigationBlur = showsFloatingNavigationBlur(navigationStyle, showBottomNav, navigationBlurLevel, windowLayout.usesTabletLayout, maxWidth)
                 val navigationBlur = remember { HazeState() }
@@ -829,7 +833,7 @@ fun BoxLoreAppRoot(
                         state = navigationBlur,
                         level = navigationBlurLevel,
                         bottomChrome = FloatingNavigationBlur.barChrome(navigationStyle, systemNavigationInset = systemNavBarHeight),
-                        pageColor = navigationBackground,
+                        pageColor = { navigationPageColors?.invoke()?.background ?: navigationBackground },
                         modifier = Modifier.align(Alignment.BottomCenter).absolutePadding(left = chromeLeftInset, right = chromeRightInset),
                     )
                 }
@@ -845,6 +849,7 @@ fun BoxLoreAppRoot(
                         isInitialHomeContentReady,
                         adaptivePlayer.progress,
                         chromeLeftInset to chromeRightInset,
+                        navigationPageColors,
                     )
                 }
 

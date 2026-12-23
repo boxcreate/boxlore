@@ -787,14 +787,7 @@ class PlaybackRepository internal constructor(
     }
 
     fun seekTo(positionMs: Long, play: Boolean = false,) {
-        runOnMainThread {
-            mediaHandle.controller?.seekTo(positionMs)
-            playerStateFlow.value = playerStateFlow.value.copy(position = positionMs)
-
-            if (play) {
-                mediaHandle.controller?.play()
-            }
-        }
+        runOnMainThread { transportHelper.seekTo(positionMs, play) }
     }
 }
 

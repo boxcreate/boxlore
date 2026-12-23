@@ -1,7 +1,9 @@
 package cx.aswin.boxlore.feature.explore
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +24,10 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneWidth
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationColors
+import cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.designsystem.theme.LocalArtworkNavigationColors
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.PlayerState
@@ -47,6 +52,9 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
     val fontScale = mutableFloatStateOf(1f)
     val state = MutableStateFlow<LearnUiState>(LearnUiState.Success(cards()))
     val playerState = MutableStateFlow(PlayerState())
+
+    /** The colours the page lends the app's navigation bar. */
+    val navigation = ArtworkNavigationColors()
     val viewModel: LearnViewModel = mock(LearnViewModel::class.java)
     val openedEpisodes = mutableListOf<String>()
     val queuedEpisodes = mutableListOf<String>()
@@ -61,7 +69,8 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
         state.value = deck.copy(questionsStack = deck.questionsStack.drop(1), passed = deck.passed + deck.questionsStack.first())
     }
 
-    fun render(miniPlayer: Boolean = false) {
+    /** [chrome] goes over the page, where the app has its navigation bar. */
+    fun render(miniPlayer: Boolean = false, dark: Boolean = false, chrome: @Composable BoxScope.() -> Unit = {}) {
         `when`(viewModel.uiState).thenReturn(state)
         doAnswer { moveOn() }.`when`(viewModel).nextCuriosity(any() ?: cards().first())
         doAnswer {
@@ -84,17 +93,21 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
                 LocalBoxlorePaneWidth provides width,
                 LocalBoxlorePaneBounds provides bounds,
                 LocalDensity provides Density(LocalDensity.current.density, fontScale.floatValue),
+                LocalArtworkNavigationColors provides navigation,
             ) {
-                BoxLoreTheme(dynamicColor = false) {
+                BoxLoreTheme(darkTheme = dark, dynamicColor = false) {
                     Box(Modifier.requiredSize(width.dp, height.dp).testTag(ROOT)) {
-                        LearnScreen(
-                            viewModel = viewModel,
-                            playbackRepository = playback,
-                            bottomContentPadding = appBottomChromeContentPadding(isMiniPlayerVisible = miniPlayer),
-                            onEpisodeClick = { openedEpisodes += it.id },
-                            onQueueEpisode = { queuedEpisodes += it.id },
-                            onNavigateToHistory = { historyOpened++ },
-                        )
+                        ArtworkNavigationEntry(ENTRY) {
+                            LearnScreen(
+                                viewModel = viewModel,
+                                playbackRepository = playback,
+                                bottomContentPadding = appBottomChromeContentPadding(isMiniPlayerVisible = miniPlayer),
+                                onEpisodeClick = { openedEpisodes += it.id },
+                                onQueueEpisode = { queuedEpisodes += it.id },
+                                onNavigateToHistory = { historyOpened++ },
+                            )
+                        }
+                        chrome()
                     }
                 }
             }
@@ -165,6 +178,7 @@ internal class LoreDeckHost(private val fixture: PhoneGoldenRule) {
 
     companion object {
         const val ROOT = "lore_test_root"
+        const val ENTRY = "lore_test_entry"
         private const val SETTLE_MS = 800L
         private val Words = listOf("Why", "How", "Who", "What")
 

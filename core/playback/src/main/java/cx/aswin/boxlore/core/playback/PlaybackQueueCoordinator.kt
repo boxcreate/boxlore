@@ -469,13 +469,13 @@ internal class PlaybackQueueCoordinator(
                     ) // Match DownloadRequest custom key
                     .build()
 
-            controller.addMediaItem(mediaItem)
-            Log.d("PlaybackRepo", "addToQueue: Added to Media3, new mediaItemCount=${controller.mediaItemCount}")
-
-            // Update local state; the entry keeps its own show for when it becomes current
+            // Smart Queue's picks stay last, so an added episode never waits behind them or splits a story they run through.
             val currentQueue = playerStateFlow.value.queue
-            playerStateFlow.value = playerStateFlow.value.copy(queue = currentQueue + QueueShowPolicy.withShow(episode, podcast))
-            Log.d("PlaybackRepo", "addToQueue: Updated local state, queue size=${playerStateFlow.value.queue.size}")
+            val insertAt = QueueMath.handAddedIndex(currentQueue, playerStateFlow.value.currentEpisode?.id)
+            controller.addQueuedMediaItem(mediaItem, currentQueue, insertAt)
+            // The entry keeps its own show for when it becomes current
+            val newQueue = currentQueue.toMutableList().apply { add(insertAt, QueueShowPolicy.withShow(episode, podcast)) }
+            playerStateFlow.value = playerStateFlow.value.copy(queue = newQueue)
             syncQueueToDb()
             rankingFeedbackRepository.recordAction(
                 target =

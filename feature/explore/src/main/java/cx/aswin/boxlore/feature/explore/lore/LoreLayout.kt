@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,6 +43,10 @@ internal class LoreSurroundings {
     /** The colours of the header's text and of its round button, read while drawing. */
     var headerInk: () -> Color by mutableStateOf({ LoreLook.Other.palette(dark = false).ink })
     var headerSoft: () -> Color by mutableStateOf({ LoreLook.Other.palette(dark = false).soft })
+
+    /** The page's colours at rest, null until it has some, and as they are now, mid-turn. */
+    var settled: LorePalette? by mutableStateOf(null)
+    var now: () -> LorePalette by mutableStateOf({ LoreLook.Other.palette(dark = false) })
 }
 
 /** Lore's colours for the theme on screen. */
@@ -88,16 +93,25 @@ internal fun LoreTop(surroundings: LoreSurroundings, area: Modifier, content: @C
     }
 }
 
-/** Tells the header which colours to wear while this page is up. */
+/** Tells the header and the app's navigation bar which colours to wear while this page is up. */
 @Composable
-internal fun LoreHeaderColors(surroundings: LoreSurroundings, ink: () -> Color, soft: () -> Color) {
+internal fun LorePageColors(
+    surroundings: LoreSurroundings,
+    settled: LorePalette,
+    ink: () -> Color = { settled.ink },
+    soft: () -> Color = { settled.soft },
+    now: () -> LorePalette = { settled },
+) {
     val latestInk by rememberUpdatedState(ink)
     val latestSoft by rememberUpdatedState(soft)
+    val latestNow by rememberUpdatedState(now)
     DisposableEffect(surroundings) {
         surroundings.headerInk = { latestInk() }
         surroundings.headerSoft = { latestSoft() }
+        surroundings.now = { latestNow() }
         onDispose { }
     }
+    SideEffect { surroundings.settled = settled }
 }
 
 /** Lays [slide] out for [frame], again only when something it depends on changes. */
