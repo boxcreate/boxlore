@@ -40,12 +40,44 @@ fun Project.configureKtlint() {
 
 configureKtlint()
 
+// Files outside their own module that tests read from disk. They are test inputs, so a cached pass is never
+// reused after one of them changes: the repository-wide guards run whenever the code they guard does.
+val repositorySources =
+    fileTree(rootDir) {
+        include("*.gradle.kts", "docs/**")
+        listOf("app", "wear", "tv", "core/*", "feature/*").forEach { module ->
+            include("$module/build.gradle.kts", "$module/README.md", "$module/src/**")
+        }
+    }
+val phoneAppDeclarations = files("app/build.gradle.kts", "app/src/main/AndroidManifest.xml")
+val filesTestsReadElsewhere =
+    mapOf(
+        ":core:testing" to repositorySources,
+        ":core:analytics" to repositorySources,
+        ":wear" to phoneAppDeclarations,
+        ":tv" to phoneAppDeclarations,
+    )
+
 subprojects {
     if (buildFile.isFile) {
         apply(plugin = "org.jlleitschuh.gradle.ktlint")
         configureKtlint()
     }
     tasks.withType<Test>().configureEach {
+        // Robolectric downloads its Android runtimes itself, by default from Maven Central, which refuses
+        // busy CI runners; use the mirror the build uses.
+        systemProperty("robolectric.dependency.repo.id", "MavenCentralMirror")
+        systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        // Some tests read the module's own manifest, resources or sources from disk.
+        inputs
+            .files(this@subprojects.fileTree("src/main"))
+            .withPropertyName("moduleFiles")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs
+            .files(listOfNotNull(filesTestsReadElsewhere[this@subprojects.path]))
+            .withPropertyName("repositoryFiles")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+
         val phoneGoldens = providers.gradleProperty("phoneGoldens")
         val tabletCaptures = providers.gradleProperty("tabletCaptures")
         require(!phoneGoldens.isPresent || !tabletCaptures.isPresent) { "Select phone verification or tablet captures, not both" }

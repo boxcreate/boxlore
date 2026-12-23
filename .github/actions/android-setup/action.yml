@@ -11,6 +11,11 @@ inputs:
       Space-separated sdkmanager packages to install, such as "build-tools;36.0.0 platforms;android-37.0".
       None by default. Retried, because sdkmanager downloads fail now and then.
     default: ""
+  save-cache:
+    description: >
+      On `master`, save the Gradle cache when the job ends. "false" for a job whose results a later job
+      of the same run saves.
+    default: "true"
   google-services-stub:
     description: Write the CI stub google-services.json; release builds write the real one instead.
     default: "true"
@@ -27,7 +32,7 @@ runs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v5
       with:
-        cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+        cache-read-only: ${{ github.ref != 'refs/heads/master' || inputs.save-cache != 'true' }}
 
     - name: Set up Android SDK
       if: inputs.sdk-packages != ''
