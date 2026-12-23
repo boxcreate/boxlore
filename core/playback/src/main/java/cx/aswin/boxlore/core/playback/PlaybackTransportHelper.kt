@@ -248,10 +248,14 @@ internal class PlaybackTransportHelper(
         )
 
         if (controller == null) {
-            // Still connecting, as when a link has just opened the app: skip once the player answers.
+            // Still connecting, as when a link has just opened the app: skip once the player answers, to
+            // wherever the episode is by then, since the queue can change meanwhile.
+            val episodeId = playerStateFlow.value.queue.getOrNull(index)?.id ?: return
             scope.launch {
                 withContext(PlaybackThreadPolicy.mainDispatcher) {
-                    if (mediaHandle.awaitController() != null) skipToEpisode(index, entryPoint, sourceContext, initialPositionMs)
+                    if (mediaHandle.awaitController() == null) return@withContext
+                    val indexNow = playerStateFlow.value.queue.indexOfFirst { it.id == episodeId }
+                    if (indexNow >= 0) skipToEpisode(indexNow, entryPoint, sourceContext, initialPositionMs)
                 }
             }
             return

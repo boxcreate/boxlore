@@ -1,12 +1,18 @@
 package cx.aswin.boxlore.navigation
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.media3.session.MediaController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
 import cx.aswin.boxlore.core.domain.ports.LocalCatalogPort
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.playback.PlaybackRepository
@@ -87,6 +93,49 @@ class DeepLinkAutoplayEffectTest {
 
         assertEquals(listOf<Any?>(90_000L), plays)
         assertEquals(emptyList<Any?>(), seeks)
+    }
+
+    @Test fun `tapping the same link again runs it again on the page it opened, but a cold start runs it once`() {
+        lateinit var navigation: TabletDetailNavigation
+        var runs = 0
+        restoration.setContent {
+            navigation = rememberTabletDetailNavigation(rememberNavController())
+            NavHost(navigation.primary, startDestination = "home") {
+                composable("home") {}
+                composable("episode/{id}", deepLinks = listOf(navDeepLink { uriPattern = "boxlore://episode/{id}?t={t}" })) { entry ->
+                    DeepLinkAutoplayEffect(loaded, entry.linkRepeats()) {
+                        runs++
+                        true
+                    }
+                }
+            }
+        }
+        val link = Uri.parse("boxlore://episode/5001?t=90")
+        fun tapLink() {
+            compose.runOnUiThread { navigation.handleDeepLink(Intent(Intent.ACTION_VIEW, link)) }
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+
+        tapLink()
+        assertEquals(1, runs)
+        tapLink()
+        assertEquals("tapped again", 2, runs)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals("the screen was rebuilt", 2, runs)
+
+        // On a cold start Navigation opens the link's page itself, and the router then hands it the same link.
+        compose.runOnUiThread {
+            navigation.primary.popBackStack("home", inclusive = false)
+            navigation.primary.handleDeepLink(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }
+        compose.waitForIdle()
+        tapLink()
+        assertEquals("cold start", 3, runs)
+        tapLink()
+        assertEquals("tapped again after a cold start", 4, runs)
+        assertEquals(listOf("home", "episode/{id}"), navigation.primary.currentBackStack.value.mapNotNull { it.destination.route })
     }
 
     private fun playerHolds(items: Int, shown: Episode) {

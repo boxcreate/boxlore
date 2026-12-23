@@ -73,6 +73,22 @@ class EpisodeStartTimeTest {
     @Test fun `the queue was restored and the player is still connecting, as when a link opens the app`() =
         assertStartsAtLinkTime(shown = listOf(episode("1"), linked), loaded = false, connected = false)
 
+    @Test fun `a queue that changes while the player connects still starts the asked episode`() = runTest(testDispatcher) {
+        val connection = SettableFuture.create<MediaController>()
+        mediaHandle.future = connection
+        state.value = listOf(episode("1"), linked).shownState()
+        manager().playEpisode(linked, show, initialPositionMs = LINK_MS)
+        advanceUntilIdle()
+
+        // Another device's queue arrives.
+        state.value = state.value.copy(queue = listOf(episode("1"), episode("2"), linked))
+        val player = FakePlayer(emptyList())
+        connection.set(player.controller)
+        advanceUntilIdle()
+
+        assertEquals("5" to LINK_MS, player.playing)
+    }
+
     @Test fun `without a start time the episode still starts from its saved place`() = runTest(testDispatcher) {
         listOf(listOf(episode("1"), linked), listOf(episode("1"))).forEach { shown ->
             val player = FakePlayer(shown)
