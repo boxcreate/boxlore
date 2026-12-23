@@ -104,6 +104,14 @@ class DeepLinkAutoplayEffectTest {
         assertEquals(emptyList<Any?>(), plays)
     }
 
+    @Test fun `a link that does not play moves its own episode, shown but not loaded, without starting it`() {
+        playerHolds(items = 0, shown = episode)
+        openLink(autoplay = "false")
+
+        assertEquals(listOf(listOf<Any?>(90_000L, false)), seeks)
+        assertEquals(emptyList<Any?>(), plays)
+    }
+
     @Test fun `tapping the same link again runs it again on the page it opened, but a cold start runs it once`() {
         lateinit var navigation: TabletDetailNavigation
         var runs = 0

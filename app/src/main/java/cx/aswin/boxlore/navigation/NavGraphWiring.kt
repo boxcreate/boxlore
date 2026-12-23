@@ -511,7 +511,8 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
     success: cx.aswin.boxlore.feature.info.EpisodeInfoUiState.Success,
     entryPoint: String? = null,
 ): Boolean {
-    // After a restart the last episode is shown before the player holds it; a seek alone would then move nothing.
+    // After a restart the last episode is shown before the player holds it. A link that plays has to start it then;
+    // one that does not only moves its place, which the player keeps for the next play.
     val isLoaded = (playbackRepository.controller?.mediaItemCount ?: 0) > 0
     val plan = deepLinkAutoplayPlan(
         episodeId = episodeId,
@@ -519,7 +520,7 @@ internal suspend fun autoplayDeepLinkEpisodeIfNeeded(
         t = t,
         start = start,
         success = success,
-        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id?.takeIf { isLoaded },
+        currentEpisodeId = playbackRepository.playerState.value.currentEpisode?.id?.takeIf { isLoaded || autoplay != "true" },
         entryPoint = entryPoint,
     ) ?: return false
     if (plan.startEpisode) {
@@ -563,7 +564,7 @@ internal fun deepLinkAutoplayPlan(
     val play = autoplay == "true"
     val isCurrent = currentEpisodeId == success.episode.id
     val seekToMs = when {
-        // The time is for the page's episode; without a start, a seek would move whatever else is loaded.
+        // The time is for the page's episode; without a start, a seek would move whatever else the player has.
         !play && !isCurrent -> null
         t != null && t > 0L -> t * 1000L
         start != null && start > 0L -> start * 1000L
