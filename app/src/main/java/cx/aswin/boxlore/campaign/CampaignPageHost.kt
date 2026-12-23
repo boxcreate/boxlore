@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import cx.aswin.boxlore.BuildConfig
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreLayoutBounds
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneBounds
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
@@ -94,6 +96,9 @@ internal fun CampaignPageHost(
     val density = LocalDensity.current
     val surface = MaterialTheme.colorScheme.surface
 
+    val showing = CampaignPageShowing(environment.look(), LocalBoxlorePaneBounds.current)
+    SideEffect { if (resumed) session.showing = showing }
+
     LaunchedEffect(session, environment) { session.updateEnvironment(environment.toJson()) }
     DisposableEffect(session, resumed) {
         session.bindHost(if (resumed) currentHost else null)
@@ -132,7 +137,7 @@ internal fun CampaignPageHost(
                         }
                         .testTag(CAMPAIGN_PAGE_TAG),
                 )
-                CampaignPageAsLeft(session)
+                CampaignPageAsLeft(session, showing, atRest = resumed)
             }
             LaunchedEffect(session) { session.start(currentOnline()) }
         }

@@ -1,7 +1,6 @@
 package cx.aswin.boxlore.campaign
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
@@ -115,12 +114,15 @@ internal class CampaignPageSession(
     /** Goes up when a crashed page is replaced by a new view, so the host attaches the new one. */
     val pageGeneration: StateFlow<Int> = generation.asStateFlow()
 
+    /** How the host shows the page while it rests; what a picture of it is kept with. */
+    var showing: CampaignPageShowing? = null
+
     /**
      * The page as it was when it last opened a screen on top of itself. Its view leaves the window under
      * that screen and comes back empty, so the host shows this until the page has drawn again. Null
      * before that, and once the page is back.
      */
-    var leftAs: Bitmap? = null
+    var left: CampaignPageLeft? = null
         private set
 
     /** The page view, created on first use and moved to [context]; null when the web view can't be built. */
@@ -164,7 +166,7 @@ internal class CampaignPageSession(
 
     fun bindHost(next: CampaignHost?) {
         host = next
-        if (next != null) leftAs = null
+        if (next != null) left = null
         watchPageColor()
     }
 
@@ -181,7 +183,7 @@ internal class CampaignPageSession(
         colorWatch?.cancel()
         host = null
         sendEvent = null
-        leftAs = null
+        left = null
         page?.destroy()
         page = null
     }
@@ -250,8 +252,9 @@ internal class CampaignPageSession(
     /** Asked for before the other screen opens, while the page is still whole and at rest. */
     private fun keepPicture() {
         val current = page ?: return
+        val shown = showing ?: return
         val load = loads
-        current.takePicture { picture -> if (page === current && load == loads) leftAs = picture }
+        current.takePicture { picture -> if (page === current && load == loads) left = picture?.let { CampaignPageLeft(it, shown) } }
     }
 
     private fun reveal() {
