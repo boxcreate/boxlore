@@ -318,11 +318,11 @@ internal val FullPlayerUiStateSaver =
                 state.showCastSheet,
                 state.stackQueueOpen,
                 state.notesSheetMoved,
-            ) + listOf(state.queuePlace.spot, state.transcriptPlace.spot).flatMap { listOf(it.row, it.offset) }
+            ) + listOf(state.queuePlace.spot, state.transcriptPlace.spot).flatMap { listOf(it.row.toFloat(), it.share) }
         },
         restore = { saved ->
             val values = saved.filterIsInstance<Boolean>()
-            val spots = saved.filterIsInstance<Int>().chunked(2) { (row, offset) -> ListSpot(row, offset) }
+            val spots = saved.filterIsInstance<Float>().chunked(2) { (row, share) -> ListSpot(row.toInt(), share) }
             FullPlayerUiState().apply {
                 spots.getOrNull(0)?.let(queuePlace::moveTo)
                 spots.getOrNull(1)?.let(transcriptPlace::moveTo)

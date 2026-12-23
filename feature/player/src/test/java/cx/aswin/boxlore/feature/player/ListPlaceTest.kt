@@ -1,14 +1,14 @@
 package cx.aswin.boxlore.feature.player
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -22,23 +22,27 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** One place in a list of 40-pixel rows while layouts, with other items above the rows, take it over. */
+/** One place in a list while layouts, with other items above rows of another height, take it over. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w400dp-h400dp-mdpi")
 class ListPlaceTest {
+    private data class Layout(val above: Int, val rowHeight: Int)
+
     @get:Rule val compose = createComposeRule()
 
     private val place = ListPlace()
-    private var above by mutableIntStateOf(0)
+    private var layout by mutableStateOf(Layout(above = 0, rowHeight = 40))
     private var open by mutableStateOf(true)
     private lateinit var list: LazyListState
 
+    /** As in the app, a layout that comes back is given what it had saved. */
     private fun show() = compose.setContent {
-        key(above) {
+        val (above, rowHeight) = layout
+        rememberSaveableStateHolder().SaveableStateProvider(above) {
             list = rememberPlacedListState(place, above, open)
-            LazyColumn(Modifier.height(200.dp), list) {
-                items(above) { Box(Modifier.size(10.dp)) }
-                items(60) { Box(Modifier.size(40.dp)) }
+            LazyColumn(Modifier.height(200.dp), list, PaddingValues(top = 20.dp)) {
+                items(above) { Box(Modifier.size(0.dp)) }
+                items(60) { Box(Modifier.size(rowHeight.dp)) }
             }
         }
     }
@@ -52,11 +56,16 @@ class ListPlaceTest {
     @Test
     fun `another layout starts at the same point of the same row`() {
         show()
-        scrollBy(20 * 40f + 15f)
-        assertPlace(ListSpot(20, 15))
-        above = 2
-        assertList(row = 22, offset = 15)
-        assertPlace(ListSpot(20, 15))
+        scrollBy(20 * 40f + 30f)
+        assertPlace(ListSpot(20, 0.75f))
+        listOf(Layout(2, 20), Layout(0, 80), Layout(1, 40)).forEach { next ->
+            layout = next
+            assertList(row = 20 + next.above, offset = next.rowHeight * 3 / 4)
+            assertPlace(ListSpot(20, 0.75f))
+        }
+        scrollBy(-20 * 40f)
+        layout = Layout(2, 20)
+        assertList(row = 2, offset = 15)
     }
 
     @Test
