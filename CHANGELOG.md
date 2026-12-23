@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Campaign pages: a slide no longer rebuilds the page's environment on every frame, and the web view keeps its off-screen part drawn. ([#1389](https://github.com/boxcreate/boxlore/pull/1389)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Lore's colours stay on the navigation bar and rail instead of carrying into pages opened from it (`PageNavigationColors`). ([#1391](https://github.com/boxcreate/boxlore/pull/1391)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Lore no longer draws two episodes at once when swiping from a large-text hint or a scrolled details column. ([#1391](https://github.com/boxcreate/boxlore/pull/1391)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Removed
 - Insights cards for listening type, places, weekdays and milestones ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
