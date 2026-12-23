@@ -1,10 +1,12 @@
 package cx.aswin.boxlore.campaign
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignPageSignal
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonObject
 
 /** What the campaign route shows over (or instead of) the page. */
@@ -112,6 +115,14 @@ internal class CampaignPageSession(
     /** Goes up when a crashed page is replaced by a new view, so the host attaches the new one. */
     val pageGeneration: StateFlow<Int> = generation.asStateFlow()
 
+    /**
+     * The page as it was when it last opened a screen on top of itself. Its view leaves the window under
+     * that screen and comes back empty, so the host shows this until the page has drawn again. Null
+     * before that, and once the page is back.
+     */
+    var leftAs: Bitmap? = null
+        private set
+
     /** The page view, created on first use and moved to [context]; null when the web view can't be built. */
     fun attach(context: Context, visible: Boolean = true): View? {
         if (released) return null
@@ -153,7 +164,14 @@ internal class CampaignPageSession(
 
     fun bindHost(next: CampaignHost?) {
         host = next
+        if (next != null) leftAs = null
         watchPageColor()
+    }
+
+    /** Returns once the page, back on screen, is ready to draw itself; at once when there is no page. */
+    suspend fun awaitReadyToDraw() {
+        val current = page ?: return
+        suspendCancellableCoroutine { waiting -> current.whenReadyToDraw { if (waiting.isActive) waiting.resume(Unit) } }
     }
 
     /** Destroys the page; the session is done. */
@@ -163,6 +181,7 @@ internal class CampaignPageSession(
         colorWatch?.cancel()
         host = null
         sendEvent = null
+        leftAs = null
         page?.destroy()
         page = null
     }
@@ -219,8 +238,20 @@ internal class CampaignPageSession(
         when (effect) {
             is CampaignEffect.Hello -> hello(effect.kind)
             CampaignEffect.Ready -> reveal()
-            else -> host?.perform(effect)
+            else -> host?.let { perform(effect, it) }
         }
+    }
+
+    private fun perform(effect: CampaignEffect, target: CampaignHost) {
+        if (effect is CampaignEffect.Navigate) keepPicture()
+        target.perform(effect)
+    }
+
+    /** Asked for before the other screen opens, while the page is still whole and at rest. */
+    private fun keepPicture() {
+        val current = page ?: return
+        val load = loads
+        current.takePicture { picture -> if (page === current && load == loads) leftAs = picture }
     }
 
     private fun reveal() {
@@ -286,7 +317,7 @@ internal class CampaignPageSession(
                     CampaignNavigation.Block -> true
                     is CampaignNavigation.Gated -> {
                         val target = host
-                        if (target != null && bridge.allowGatedNavigation()) target.perform(decision.effect)
+                        if (target != null && bridge.allowGatedNavigation()) perform(decision.effect, target)
                         true
                     }
                 }

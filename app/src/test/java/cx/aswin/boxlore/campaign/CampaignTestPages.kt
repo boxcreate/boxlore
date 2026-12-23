@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.campaign
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.View
 import cx.aswin.boxlore.core.catalog.campaign.ActiveCampaign
 import cx.aswin.boxlore.core.catalog.campaign.CampaignOpensIn
@@ -67,6 +68,19 @@ internal class FakeCampaignPage(override val view: View, val listener: CampaignP
     override fun readPageColor(onResult: (Int?) -> Unit) = onResult(pageColor)
 
     override fun canScrollUp(): Boolean = scrollsUp
+
+    /** What [takePicture] answers. */
+    var picture: Bitmap? = null
+    private val waiting = mutableListOf<() -> Unit>()
+
+    override fun takePicture(onResult: (Bitmap?) -> Unit) = onResult(picture)
+
+    override fun whenReadyToDraw(onReady: () -> Unit) {
+        waiting += onReady
+    }
+
+    /** The page is ready to draw itself again. */
+    fun draws() = waiting.toList().also { waiting.clear() }.forEach { it() }
 
     override fun allowImages() {
         imagesAllowed = true

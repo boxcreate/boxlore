@@ -1,7 +1,10 @@
 package cx.aswin.boxlore.campaign
 
 import android.app.Application
+import android.graphics.drawable.ColorDrawable
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -57,7 +61,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * In the app's NavHost, the campaign page survives opening a show on top, resizes and folds while it is open, and
- * Back: the same page view returns, loaded once, and Back closes it once. A route restored before
+ * Back: the same page view returns, loaded once, and Back closes it once. Swiped back to, it never flashes: its own
+ * colour and the picture of how it was left stand in until it draws. A route restored before
  * the first presentation boundary waits behind the placeholder, through resizes, for that boundary.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -144,6 +149,80 @@ class CampaignTransitionTest {
         compose.onNodeWithText("home").assertExists()
         assertTrue(page.destroyed)
         assertEquals("home", nav.currentDestination?.route)
+    }
+
+    @Test
+    fun `swiping back from a show brings the page in its own colour, as it was left, until it draws again`() {
+        val page = openPlainPage()
+        openShowFromPlainPage(page)
+        assertFalse(page.view.isAttachedToWindow)
+
+        swipeTo(0.3f)
+        assertTrue(page.view.isAttachedToWindow)
+        assertEquals("never boxlore's surface", PAGE_COLOR, (page.view.background as ColorDrawable).color)
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertExists()
+        compose.runOnIdle { page.draws() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertDoesNotExist()
+
+        // A swipe let go too early covers the page again; the next one starts the same way.
+        dispatcher { dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertFalse(page.view.isAttachedToWindow)
+        swipeTo(0.3f)
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertExists()
+
+        // Even a page that never says it is ready is uncovered.
+        dispatcher { onBackPressed() }
+        compose.mainClock.advanceTimeBy(AS_LEFT_TIMEOUT_MS + 100)
+        compose.waitForIdle()
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(CAMPAIGN_PAGE_TAG).assertExists()
+        assertEquals(1, page.loads.size)
+    }
+
+    @Test
+    fun `a page whose window changed size under the show comes back without its old picture, in either direction`() {
+        val page = openPlainPage()
+        listOf(BoxloreWindowLayout(840f, 600f), BoxloreWindowLayout(673f, 841f, listOf(TABLETOP)), BoxloreWindowLayout(360f, 740f)).forEach { layout ->
+            now += CampaignRateLimits.ACTION_SPACING_MS
+            openShowFromPlainPage(page)
+            window.value = layout
+            compose.waitForIdle()
+            swipeTo(0.3f)
+            compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertDoesNotExist()
+            assertEquals(PAGE_COLOR, (page.view.background as ColorDrawable).color)
+            dispatcher { onBackPressed() }
+            compose.waitForIdle()
+            assertTrue(page.view.isAttachedToWindow)
+        }
+        assertEquals(1, page.loads.size)
+    }
+
+    @Test
+    fun `a page that slides under a finger is not told of a new environment on the way`() {
+        render()
+        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle { page.handshake() }
+        compose.waitForIdle()
+        val before = page.sent.size
+
+        swipeTo(0.2f)
+        listOf(0.5f, 0.8f, 0.4f).forEach { progress ->
+            dispatcher { dispatchOnBackProgressed(backEvent(progress)) }
+            compose.waitForIdle()
+        }
+        assertEquals(before, page.sent.size)
+        dispatcher { dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(before, page.sent.size)
+
+        // At rest again, a resize still reaches the page.
+        window.value = BoxloreWindowLayout(840f, 600f)
+        compose.waitForIdle()
+        assertTrue(page.sent.size > before)
     }
 
     @Test
@@ -239,6 +318,44 @@ class CampaignTransitionTest {
         assertEquals("home", nav.currentDestination?.route)
     }
 
+    /** Opens a page with no bridge, loaded and shown in its own colour. */
+    private fun openPlainPage(): FakeCampaignPage {
+        presented = { testCampaign(pageUrl = PLAIN_PAGE) }
+        render()
+        compose.runOnIdle { nav.navigate(campaignRoute) }
+        compose.waitForIdle()
+        val page = pages.created.single()
+        compose.runOnIdle {
+            page.declaredUrl = PLAIN_PAGE
+            page.pageColor = PAGE_COLOR
+            page.listener.onMainFrameFinished()
+        }
+        compose.waitForIdle()
+        return page
+    }
+
+    /** Taps a show's share link on the page, which opens the show on top. */
+    private fun openShowFromPlainPage(page: FakeCampaignPage) {
+        compose.runOnIdle {
+            page.picture = createBitmap(page.view.width, page.view.height)
+            page.listener.onActivation()
+            assertTrue(page.listener.shouldCancelNavigation("https://boxlore.in/share?type=podcast&id=42", isMainFrame = true))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("show 42").assertExists()
+    }
+
+    private fun swipeTo(progress: Float) {
+        dispatcher { dispatchOnBackStarted(backEvent(0f)) }
+        compose.waitForIdle()
+        dispatcher { dispatchOnBackProgressed(backEvent(progress)) }
+        compose.waitForIdle()
+    }
+
+    private fun backEvent(progress: Float) = BackEventCompat(0f, 400f, progress, BackEventCompat.EDGE_LEFT)
+
+    private fun dispatcher(action: OnBackPressedDispatcher.() -> Unit) = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.action() }
+
     private fun render() {
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
@@ -283,6 +400,8 @@ class CampaignTransitionTest {
     }
 
     private companion object {
+        const val PLAIN_PAGE = "https://boxlore.in/showcase/"
+        const val PAGE_COLOR = 0xFF573DF5.toInt()
         const val PODCAST = "podcast/{podcastId}?entryPoint={entryPoint}"
         val TABLETOP = BoxloreFold(BoxloreFoldState.HalfOpened, BoxloreFoldOrientation.Horizontal, BoxloreLayoutBounds(0f, 410f, 673f, 431f), true, true)
     }

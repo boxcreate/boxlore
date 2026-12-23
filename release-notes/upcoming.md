@@ -47,3 +47,4 @@ Announcement title:
 - On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.
 - In Explore, search results no longer move down while you're reading them when more shows are found.
 - When you open a link to a moment in an episode, it now starts there and keeps playing. Before, it could start somewhere else, keep jumping back, or move the episode you were already playing.
+- Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.

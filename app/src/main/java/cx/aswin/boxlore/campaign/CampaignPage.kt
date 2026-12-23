@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.campaign
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.View
 
 /** Why a campaign page couldn't show; [wire] is `campaign_action`'s `reason`. */
@@ -37,6 +38,12 @@ internal interface CampaignPage {
 
     /** Whether the document can still scroll up, so a downward drag is the page's own. */
     fun canScrollUp(): Boolean
+
+    /** Answers with a picture of the page as it is on screen now, or null when there is none to take. */
+    fun takePicture(onResult: (Bitmap?) -> Unit)
+
+    /** Calls [onReady] once a page put back on screen has its content ready for its next frame. */
+    fun whenReadyToDraw(onReady: () -> Unit)
 
     /** Lets publishers' images load; a preloaded page keeps them blocked until it is opened. */
     fun allowImages()
