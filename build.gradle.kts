@@ -45,8 +45,9 @@ configureKtlint()
 val repositorySources =
     fileTree(rootDir) {
         include("*.gradle.kts", "docs/**")
-        listOf("app", "wear", "tv", "core/*", "feature/*").forEach { module ->
-            include("$module/build.gradle.kts", "$module/README.md", "$module/src/**")
+        subprojects.filter { it.buildFile.isFile }.forEach { module ->
+            val folder = module.projectDir.toRelativeString(rootDir)
+            include("$folder/build.gradle.kts", "$folder/README.md", "$folder/src/**")
         }
         // A local checkout of the website, not part of this repository.
         exclude("docs/web/**")

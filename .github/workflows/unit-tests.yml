@@ -8,6 +8,7 @@ name: Unit Tests
 # module, and merged coverage, which loads the groups' test results through the build cache instead of
 # testing or compiling again. `testDebugUnitTest`, the check the master ruleset requires, passes only when
 # every one of them passed.
+# Passing results on never decides a check: whatever fails to arrive is done again.
 # Put `[skip unit]` in the PR title to no-op (still reports green as `testDebugUnitTest`); a PR that
 # changes only documentation skips the Android jobs on its own. Use these only with no logic risk.
 # Bot pushes to master use boxlore-master-pusher (ruleset Integration bypass).
@@ -117,6 +118,7 @@ jobs:
       - name: Detekt, dependency guards and the update test build
         run: ./gradlew detekt :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard :app:compileUpdateTestKotlin --continue
       - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
         if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
         with:
           mode: save
@@ -173,6 +175,7 @@ jobs:
           ./gradlew $tasks --continue
 
       - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
         if: success() || github.ref == 'refs/heads/master'
         with:
           mode: save
@@ -187,7 +190,8 @@ jobs:
           VERSION: ${{ steps.robolectric.outputs.version }}
         run: |
           set -euo pipefail
-          jars="$(find ~/.m2/repository/org/robolectric -name '*.jar' -printf '%f\n' 2>/dev/null | LC_ALL=C sort)"
+          mkdir -p ~/.m2/repository/org/robolectric
+          jars="$(find ~/.m2/repository/org/robolectric -name '*.jar' -printf '%f\n' | LC_ALL=C sort)"
           [ -z "$jars" ] || echo "key=robolectric-runtimes-$VERSION-$(sha256sum <<< "$jars" | cut -c1-12)" >> "$GITHUB_OUTPUT"
       - name: Save Robolectric runtimes
         if: >-
@@ -213,6 +217,7 @@ jobs:
         with:
           save-cache: "false"
       - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
         with:
           mode: load
           name: tests-*
@@ -244,6 +249,7 @@ jobs:
       - name: Lint debug
         run: ./gradlew lintDebug --continue
       - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
         if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
         with:
           mode: save
@@ -264,6 +270,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/android-setup
       - uses: ./.github/actions/build-cache-share
+        continue-on-error: true
         with:
           mode: load
           name: "*"

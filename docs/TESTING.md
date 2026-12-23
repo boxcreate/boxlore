@@ -48,7 +48,7 @@ Run commands from the repository root. Start with the affected behavior and broa
 | Changelog or release tooling | Run `python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v` |
 | Documentation only | Review local links and instruction destinations; run `git diff --check` |
 
-Before pushing, `scripts/check-changed.sh` runs the checks for what the branch changed: the changed modules' tests, lint and ktlint, detekt, and the repository-wide guards in `:core:testing`. Add `--users` when shared code changed, to run the tests of the modules that use it directly too; `--help` lists the options. CI still runs everything.
+Before pushing, `scripts/check-changed.sh` runs the checks for what the branch changed: the changed modules' tests, lint and ktlint, detekt, and the repository-wide guards in `:core:testing` and `:core:analytics`. Add `--users` when shared code changed, to run the tests of the modules that use it directly too; `--help` lists the options. CI still runs everything.
 
 For Android code changes, CI runs the same gate as `./gradlew detekt testDebugUnitTest :koverVerifyMerged :app:dependencyGuard :core:catalog:dependencyGuard :core:playback:dependencyGuard :app:compileUpdateTestKotlin lintDebug --continue`, split into parallel jobs (`.github/workflows/unit-tests.yml`):
 

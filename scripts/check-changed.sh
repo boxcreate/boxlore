@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks only what this branch changed, instead of the whole suite: the changed modules' JVM tests,
-# lint and ktlint, plus detekt, the architecture guards and the repo-wide guards in :core:testing.
+# lint and ktlint, plus detekt, the architecture guards and the repo-wide guards in :core:testing and
+# :core:analytics.
 # CI still runs everything on the pull request.
 #
 #   scripts/check-changed.sh                 changes since origin/master, uncommitted ones included
@@ -38,7 +39,7 @@ for module in $modules; do
   if grep -qE "^$(folder "$module")/(src/|schemas/|build\.gradle\.kts$)" <<< "$files"; then changed+=("$module"); fi
 done
 
-tests=(":core:testing")
+tests=(":core:testing" ":core:analytics")
 for module in ${changed[@]+"${changed[@]}"}; do
   tests+=("$module")
   if $users; then
