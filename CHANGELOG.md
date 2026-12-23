@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Lore's colours stay on the navigation bar and rail instead of carrying into pages opened from it (`PageNavigationColors`). ([#1391](https://github.com/boxcreate/boxlore/pull/1391)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Lore no longer draws two episodes at once when swiping from a large-text hint or a scrolled details column. ([#1391](https://github.com/boxcreate/boxlore/pull/1391)) <!-- impact:user-impact-low --> <!-- copy:locked -->
+- Campaign pages: on wide windows the picture over a returning page keeps its size and place while the shell still shows the other screen's panes, is dropped when the theme, text size, language or window changed, and a failed allocation no longer crashes the app. ([#1392](https://github.com/boxcreate/boxlore/pull/1392)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Removed
 - Insights cards for listening type, places, weekdays and milestones ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 ## [v0.0.36] - 2026-12-13
