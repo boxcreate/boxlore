@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         (application as BoxLoreApplication).startupWorkGate.onUiCreated()
-        launchCover = installSplashScreen().holdBriefly(coldStart = savedInstanceState == null)
+        launchCover = installSplashScreen().holdBriefly(this, coldStart = savedInstanceState == null)
         super.onCreate(savedInstanceState)
         // A presentation boundary: the campaign shown changes only here and after a long time away.
         (application as BoxLoreApplication).campaignStartup.onActivityCreated(restoredState = savedInstanceState != null)

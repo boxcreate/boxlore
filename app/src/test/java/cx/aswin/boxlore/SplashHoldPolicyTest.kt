@@ -26,6 +26,10 @@ class SplashHoldPolicyTest {
     /** Whether the app may draw now; the splash stays up until it first does. */
     private fun appMayDraw() = !activity.findViewById<View>(android.R.id.content).viewTreeObserver.dispatchOnPreDraw()
 
+    /** Runs what waits for the frame to be rendered, as the window does once it is. */
+    private fun firstFrameIsRendered() =
+        ReflectionHelpers.callInstanceMethod<List<Runnable>>(activity.window.decorView.viewTreeObserver, "captureFrameCommitCallbacks").forEach(Runnable::run)
+
     private fun letPass(millis: Long) = ShadowLooper.idleMainLooper(millis, TimeUnit.MILLISECONDS)
 
     @Test
@@ -56,7 +60,7 @@ class SplashHoldPolicyTest {
         }
         ReflectionHelpers.setField(ShadowActivity::class.java, shadowOf(activity), "splashScreen", splash)
 
-        activity.installSplashScreen().holdBriefly(coldStart = true)
+        activity.installSplashScreen().holdBriefly(activity, coldStart = true)
 
         assertSame(splash, activity.splashScreen)
         assertFalse(listening)
@@ -64,13 +68,15 @@ class SplashHoldPolicyTest {
 
     @Test
     fun aColdLaunchCoversHomeUntilTheSplashIsGone() {
-        val cover = activity.installSplashScreen().holdBriefly(coldStart = true)
+        val cover = activity.installSplashScreen().holdBriefly(activity, coldStart = true)
 
         assertFalse(appMayDraw())
-        // However late the first frame is, the cover outlasts it by the splash's exit.
-        letPass(SplashHoldPolicy.MIN_VISIBLE_MILLIS + 5_000L)
-        assertTrue(cover.covered)
+        letPass(SplashHoldPolicy.MIN_VISIBLE_MILLIS)
         assertTrue(appMayDraw())
+        // A slow phone renders the first frame long after it was allowed to: the splash is still up.
+        letPass(SplashHoldPolicy.SYSTEM_EXIT_MILLIS + 300L)
+        assertTrue(cover.covered)
+        firstFrameIsRendered()
         letPass(SplashHoldPolicy.SYSTEM_EXIT_MILLIS - 1L)
         assertTrue(cover.covered)
         letPass(1L)
@@ -78,8 +84,19 @@ class SplashHoldPolicyTest {
     }
 
     @Test
+    fun homeIsNeverCoveredForEver() {
+        val cover = activity.installSplashScreen().holdBriefly(activity, coldStart = true)
+        letPass(SplashHoldPolicy.MIN_VISIBLE_MILLIS)
+        assertTrue(appMayDraw())
+
+        letPass(SplashHoldPolicy.COVER_FALLBACK_MILLIS)
+
+        assertFalse(cover.covered)
+    }
+
+    @Test
     fun recreationNeverHoldsTheSplashOrCoversHome() {
-        val cover = activity.installSplashScreen().holdBriefly(coldStart = false)
+        val cover = activity.installSplashScreen().holdBriefly(activity, coldStart = false)
 
         assertFalse(cover.covered)
         assertTrue(appMayDraw())

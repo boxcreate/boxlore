@@ -1,5 +1,6 @@
 package cx.aswin.boxlore
 
+import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -17,8 +18,14 @@ internal object SplashHoldPolicy {
     /** Minimum time the splash stays up after the Activity is created. */
     const val MIN_VISIBLE_MILLIS = 350L
 
-    /** How long Android's own exit animation covers the app once the hold ends, with a little to spare. */
-    const val SYSTEM_EXIT_MILLIS = 400L
+    /** How long Android's own exit animation covers the app's first frame, with some to spare. */
+    const val SYSTEM_EXIT_MILLIS = 500L
+
+    /**
+     * The longest Home counts as covered after the hold ([LaunchCover]) when the first frame is never
+     * reported, so campaign motion can't wait for ever.
+     */
+    const val COVER_FALLBACK_MILLIS = 2_000L
 
     fun keepOnScreen(createdAtMillis: Long, nowMillis: Long, coldStart: Boolean): Boolean =
         coldStart && nowMillis - createdAtMillis < MIN_VISIBLE_MILLIS
@@ -45,13 +52,20 @@ internal class LaunchCover(coldStart: Boolean) {
  * Never set an exit animation listener here. With one, Android swaps its splash window for a copy
  * inside the app, and on some phones the app shows for a frame during the swap: splash, app, splash.
  */
-internal fun SplashScreen.holdBriefly(coldStart: Boolean): LaunchCover {
+internal fun SplashScreen.holdBriefly(activity: Activity, coldStart: Boolean): LaunchCover {
     val cover = LaunchCover(coldStart)
+    val main = Handler(Looper.getMainLooper())
     val createdAt = SystemClock.uptimeMillis()
     setKeepOnScreenCondition {
         val held = SplashHoldPolicy.keepOnScreen(createdAt, SystemClock.uptimeMillis(), coldStart)
-        // Asked until it first says no, right before the app's first frame: Android's exit starts there.
-        if (!held) Handler(Looper.getMainLooper()).postDelayed(cover::gone, SplashHoldPolicy.SYSTEM_EXIT_MILLIS)
+        // Asked until it first says no, right before the app's first frame.
+        if (!held && coldStart) {
+            // Android's exit starts once that frame is rendered, which can take a while on a slow phone.
+            activity.window.decorView.viewTreeObserver.registerFrameCommitCallback {
+                main.postDelayed(cover::gone, SplashHoldPolicy.SYSTEM_EXIT_MILLIS)
+            }
+            main.postDelayed(cover::gone, SplashHoldPolicy.COVER_FALLBACK_MILLIS)
+        }
         held
     }
     return cover
