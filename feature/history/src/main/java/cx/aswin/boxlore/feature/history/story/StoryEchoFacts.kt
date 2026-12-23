@@ -1,7 +1,6 @@
 package cx.aswin.boxlore.feature.history.story
 
 import cx.aswin.boxlore.core.model.ListeningDayEpisode
-import cx.aswin.boxlore.feature.history.insights.InsightsLogic
 
 /** What Echo's lines check beyond what the cards show ([StoryEchoLines]): the month's genres, against the month before's. */
 data class StoryEchoFacts(
@@ -15,12 +14,12 @@ data class StoryEchoFacts(
 ) {
     internal companion object {
         fun of(data: StoryMonthData): StoryEchoFacts {
-            val items = data.episodes.mapNotNull { data.history[it] }
+            val items = data.known(data.episodes).orEmpty()
             return StoryEchoFacts(
                 leadingGenre = leading(data, data.rows),
                 previousLeadingGenre = leading(data, data.previous),
                 genreOf = (data.shows + data.shows(data.previous)).mapNotNull { show -> data.genre(show.podcastId)?.let { show.podcastId to it } }.toMap(),
-                finishRate = if (items.isEmpty()) 0f else items.count { InsightsLogic.finished(it) }.toFloat() / items.size,
+                finishRate = if (items.isEmpty()) 0f else items.count(data::finished).toFloat() / items.size,
             )
         }
 

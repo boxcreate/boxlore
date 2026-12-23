@@ -150,7 +150,7 @@ internal data class HeadlineMetrics(val header: Float, val title: Float, val pro
     /** The cover, the show and the title together, or the transcript under its header. */
     val poster: Float get() = header + gap + title
 
-    /** Too short for a cover of its own size over the title. */
+    /** Too short to leave air above the cover. */
     val compact: Boolean get() = poster < POSTER_LEAST
 }
 

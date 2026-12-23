@@ -1,6 +1,6 @@
 package cx.aswin.boxlore.feature.history.insights
 
-import cx.aswin.boxlore.feature.history.story.StoryInsight
+import cx.aswin.boxlore.feature.history.story.ShowFinishes
 import cx.aswin.boxlore.feature.history.story.StoryShow
 import cx.aswin.boxlore.feature.history.timeline.TimelineEpisode
 import java.time.LocalDate
@@ -130,7 +130,7 @@ data class InsightsContent(
     val topShows: List<StoryShow>,
     val month: MonthDays,
     val records: Records,
-    val finishes: StoryInsight.Finishes?,
+    val finishes: ShowFinishes?,
     val leftHanging: LeftHanging,
 ) {
     /** Nothing played yet: no timing, nothing finished or in progress, no shows. Insights then shows History's empty page. */

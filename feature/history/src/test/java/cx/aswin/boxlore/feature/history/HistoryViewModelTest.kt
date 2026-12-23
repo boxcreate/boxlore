@@ -177,8 +177,8 @@ class HistoryViewModelTest {
         val shelf = (vm.insightsState.first { it is InsightsUiState.Ready } as InsightsUiState.Ready).stories
         assertEquals(YearMonth.of(2026, 12), shelf.latest!!.month)
         assertTrue(shelf.latestIsNew)
-        // November has nothing clear to tell, so it has no story.
-        assertEquals(emptyList<YearMonth>(), shelf.earlier.map { it.month })
+        // Regression: a month that wasn't compared with one before it had no story, though much was played.
+        assertEquals(listOf(YearMonth.of(2026, 11)), shelf.earlier.map { it.month })
 
         vm.openStory(YearMonth.of(2026, 12))
 

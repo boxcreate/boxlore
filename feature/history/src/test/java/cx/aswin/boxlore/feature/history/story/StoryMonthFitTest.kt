@@ -59,7 +59,7 @@ class StoryMonthFitTest {
         assertNoneCut(months = listOf(12), tag = STORY_TEASER_TAG)
     }
 
-    private fun storyMonth(month: YearMonth) = StoryMonth(month, totalMs = 45_240_000L, EchoOutfit.TROPHY, lead)
+    private fun storyMonth(month: YearMonth) = StoryMonth(month, EchoOutfit.TROPHY, lead)
 
     /** The longest teaser there is: a genre's hours went to another. */
     private val lead = run {

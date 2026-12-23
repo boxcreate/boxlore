@@ -35,9 +35,11 @@ internal data class StackFrame(val width: Float, val height: Float, val topInset
     val row: Float get() = 72f * (1f + (textScale - 1f) * 0.7f)
 }
 
-/** Splits an upright window between the player and the queue under it, which holds [queueSize] episodes. */
-internal fun stackPlan(frame: StackFrame, queueSize: Int): StackPlan {
-    val open = stackBesideCard(frame.width, frame.topInset + STACK_TOP_BAR, frame.textScale, withProgress = false, foot = STACK_HANDLE)
+/**
+ * Splits an upright window between the player and the queue under it, which holds [queueSize] episodes
+ * and takes [queueHeight] once it is open.
+ */
+internal fun stackPlan(frame: StackFrame, queueSize: Int, queueHeight: Float): StackPlan {
     val parts = stackCardParts(frame.width, frame.textScale)
     val chrome = frame.topInset + STACK_TOP_BAR + STACK_HANDLE
     val least = parts.sumOf { it.min.toDouble() }.toFloat() + (parts.size - 1) * STACK_GAP + chrome
@@ -48,9 +50,23 @@ internal fun stackPlan(frame: StackFrame, queueSize: Int): StackPlan {
     val peeks = (most downTo 1).firstOrNull { closed(it).cover.height >= STACK_COVER_GOOD } ?: 1
     if (fits < 1) {
         val card = stackBesideCard(frame.width, frame.topInset + STACK_TOP_BAR, frame.textScale, withProgress = true, foot = STACK_HANDLE)
-        return StackPlan(card, open, queueSize.coerceIn(1, STACK_MAX_PEEKS), scrolls = true)
+        return StackPlan(card, card, queueSize.coerceIn(1, STACK_MAX_PEEKS), scrolls = true)
     }
-    return StackPlan(closed(peeks), open, peeks, scrolls = false)
+    val room = (frame.height - frame.bottomInset - queueHeight).coerceAtMost(closed(peeks).height)
+    return StackPlan(closed(peeks), stackOpenCard(frame, room, stackTallCard(frame.width, room, chrome, parts).takeIf { room >= least }), peeks, scrolls = false)
+}
+
+/**
+ * The player over an open queue that leaves it [room]: at its smallest over a long one, and only as
+ * much smaller as a short one needs, so the two always fill the window. [tall] is the card with the title under the cover, where that fits.
+ */
+private fun stackOpenCard(frame: StackFrame, room: Float, tall: StackCard?): StackCard {
+    if (tall != null && tall.cover.height >= STACK_COVER_GOOD) return tall
+    val top = frame.topInset + STACK_TOP_BAR
+    val most = min(frame.width, PLAYER_STYLE_MAX_WIDTH) * STACK_BESIDE_COVER
+    fun beside(withProgress: Boolean, height: Float?) = stackBesideCard(frame.width, top, frame.textScale, withProgress, STACK_HANDLE, height, most)
+    val withBar = beside(withProgress = true, height = null).height <= room
+    return beside(withBar, height = maxOf(room, beside(withBar, height = null).height))
 }
 
 /** The player's card alone in [width] by [height], as on a tablet or beside the queue: tall when it fits, otherwise side by side. */
@@ -91,7 +107,7 @@ private fun stackTallCard(width: Float, height: Float, chrome: Float, parts: Lis
     )
 }
 
-private fun stackBesideCard(width: Float, top: Float, textScale: Float, withProgress: Boolean, foot: Float, height: Float? = null): StackCard {
+private fun stackBesideCard(width: Float, top: Float, textScale: Float, withProgress: Boolean, foot: Float, height: Float? = null, coverMost: Float = 0f): StackCard {
     val content = min(width, PLAYER_STYLE_MAX_WIDTH)
     val side = (width - content) / 2f + STACK_EDGE
     val inner = content - STACK_EDGE * 2f
@@ -99,13 +115,14 @@ private fun stackBesideCard(width: Float, top: Float, textScale: Float, withProg
     val rest = top + STACK_GAP + (if (withProgress) progress + STACK_GAP else 0f) + STACK_OPEN_TRANSPORT + foot
     val best = 92f * (1f + (textScale - 1f) * 0.6f)
     // In a very low window the cover gives way first, so the buttons stay on screen.
-    val cover = if (height == null) best else (height - rest).coerceIn(min(best, 66f * textScale), best)
+    val cover = if (height == null) best else (height - rest).coerceIn(min(best, 66f * textScale), maxOf(best, coverMost))
     val natural = rest + cover
     val total = maxOf(natural, height ?: 0f)
-    val spare = (total - natural) / 2f
-    val coverTop = top + spare
-    val progressTop = coverTop + cover + STACK_GAP
-    val transportTop = if (withProgress) progressTop + progress + STACK_GAP else progressTop
+    // Room to spare goes evenly between the parts, and above and below them.
+    val gap = STACK_GAP + (total - natural) / (if (withProgress) 4f else 3f)
+    val coverTop = top + gap - STACK_GAP
+    val progressTop = coverTop + cover + gap
+    val transportTop = if (withProgress) progressTop + progress + gap else progressTop
     return StackCard(
         height = total,
         cover = CardSpot(side, coverTop, cover, cover),
@@ -135,3 +152,6 @@ private const val STACK_EDGE = 20f
 private const val STACK_GAP = 6f
 private const val STACK_MAX_PEEKS = 3
 private const val STACK_COVER_GOOD = 132f
+
+/** The most of the width a cover beside the title may take. */
+private const val STACK_BESIDE_COVER = 0.36f

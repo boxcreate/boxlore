@@ -29,7 +29,7 @@ Announcement title:
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
-- Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
+- Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.
 - The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.

@@ -42,9 +42,9 @@ internal object StoryFixtures {
         }
     }
 
-    val input = StoryInput(history, listening, played)
+    val input = StoryInput(history, listening, played, java.time.ZoneOffset.UTC)
 
-    fun input(listening: List<ListeningDayEpisode>, history: List<ListeningHistoryItem> = emptyList()) = StoryInput(history, listening, played)
+    fun input(listening: List<ListeningDayEpisode>, history: List<ListeningHistoryItem> = emptyList()) = StoryInput(history, listening, played, java.time.ZoneOffset.UTC)
 
     fun show(id: String, name: String, genre: String?) = ListeningPlayedShow(id, name, "https://art.example/$id.jpg", genre, 0L, 0L)
 

@@ -1,5 +1,6 @@
 package cx.aswin.boxlore.feature.player.v2.styles
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -32,10 +33,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -72,6 +78,8 @@ import cx.aswin.boxlore.feature.player.v2.logic.StackCard
 import cx.aswin.boxlore.feature.player.v2.logic.StackFrame
 import cx.aswin.boxlore.feature.player.v2.logic.stackHalfMetrics
 import cx.aswin.boxlore.feature.player.v2.logic.stackPlan
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** What the Stack player draws on its card: the player in the card's own colours, and the row above it. */
 internal class StackCardContent(val model: PlayerStyleModel, val actions: PlayerStyleActions, val scrub: PlayerScrub, val topBar: @Composable (PlayerStyleModel) -> Unit)
@@ -83,21 +91,22 @@ internal class StackCardContent(val model: PlayerStyleModel, val actions: Player
 @Composable
 internal fun StackPlayer(content: StackCardContent, queue: StackQueueModel, frame: StackFrame, modifier: Modifier = Modifier) {
     val model = content.model
-    val plan = remember(frame, model.upNext.size) { stackPlan(frame, model.upNext.size) }
+    val heights = remember(frame.width, frame.fontScale) { StackQueueHeights(frame.row) }
+    val queueHeight = heights.total(model, queue)
+    val plan = remember(frame, model.upNext.size, queueHeight) { stackPlan(frame, model.upNext.size, queueHeight) }
     SideEffect { queue.onPlace(if (plan.scrolls) StackQueuePlace.Sheet else StackQueuePlace.Page) }
     if (plan.scrolls) {
         ScrollingStack(content, queue, plan.closed, plan.peeks, frame, modifier)
         return
     }
-    val progress by animateFloatAsState(if (queue.open) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = 260f), label = "stackOpen")
-    val height = mix(plan.closed.height, plan.open.height, progress)
+    val motion = rememberStackMotion(if (queue.open) plan.open else plan.closed, frame)
     Box(
         modifier.fillMaxSize().background(model.colors.surface)
             .stackGesture(queue)
             .scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
     ) {
-        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (height.dp - STACK_CORNER).coerceAtLeast(0.dp)))
-        StackPlayerCard(content, StackMotion(plan.closed, plan.open, progress), CARD_SHAPE, Modifier.zIndex(1f)) {
+        StackQueueList(model, queue, StackPile(plan.peeks, frame.row.dp, frame.bottomInset.dp), Modifier.padding(top = (motion.height.dp - STACK_CORNER).coerceAtLeast(0.dp)), heights)
+        StackPlayerCard(content, motion, CARD_SHAPE, Modifier.zIndex(1f)) {
             StackHandle(content, queue)
         }
     }
@@ -109,22 +118,84 @@ internal fun mix(from: Float, to: Float, progress: Float): Float = from + (to - 
 
 private fun mix(from: CardSpot, to: CardSpot, progress: Float) = CardSpot(mix(from.left, to.left, progress), mix(from.top, to.top, progress), mix(from.width, to.width, progress), mix(from.height, to.height, progress))
 
-/** A card on its way from one arrangement to another. */
-internal class StackMotion(private val from: StackCard, private val to: StackCard, private val progress: Float) {
-    constructor(still: StackCard) : this(still, still, 0f)
+/** Moves the card on from wherever it is whenever it gets a new place; a new window lays it out at once. */
+@Composable
+private fun rememberStackMotion(card: StackCard, frame: StackFrame): StackMotion {
+    val move = remember(frame) { StackMove(card) }
+    val place by rememberUpdatedState(card)
+    // Each move starts while the last one still runs, which hands on its speed and its clock. Cancelled
+    // first, a card that gets a new place on every frame would stand still until the last of them.
+    LaunchedEffect(move) { snapshotFlow { place }.collect { launch { move.to(it) } } }
+    return move.now
+}
 
-    val height = mix(from.height, to.height, progress)
-    val cover = mix(from.cover, to.cover, progress)
-    val title = mix(from.title, to.title, progress)
-    val transport = mix(from.transport, to.transport, progress)
+private class StackMove(first: StackCard) {
+    /** Every new place is one step further on, so a move never has to start its clock again. */
+    private val steps = Animatable(1f)
+    private var start by mutableFloatStateOf(0f)
+    private var from by mutableStateOf(StackMotion(first))
+    private var to by mutableStateOf(first)
 
-    /** The bar leaves in the first half of the way. */
-    val bar: CardSpot? = from.progress?.takeIf { barAlpha > 0f }
-    val barAlpha: Float get() = if (to.progress != null) 1f else (1f - progress * 2f).coerceIn(0f, 1f)
+    val now: StackMotion get() = from.towards(to, steps.value - start)
 
-    /** The title fades through as it moves from under the cover to beside it. */
-    val titleBeside: Boolean = if (progress < 0.5f) from.titleBeside else to.titleBeside
-    val titleAlpha: Float = if (from.titleBeside == to.titleBeside) 1f else kotlin.math.abs(progress * 2f - 1f).coerceIn(0f, 1f)
+    suspend fun to(card: StackCard) {
+        if (card == to) return
+        val here = now
+        val speed = steps.velocity * (to.height - from.height)
+        val way = card.height - here.height
+        from = here
+        to = card
+        start = steps.value
+        steps.animateTo(start + 1f, spring(dampingRatio = 0.86f, stiffness = 260f), if (abs(way) < 1f) 0f else (speed / way).coerceIn(-MOST_SPEED, MOST_SPEED))
+    }
+
+    private companion object {
+        const val MOST_SPEED = 12f
+    }
+}
+
+/** The card as it is drawn: at rest, or somewhere on its way to another arrangement. */
+internal class StackMotion private constructor(
+    val height: Float,
+    val cover: CardSpot,
+    val title: CardSpot,
+    val transport: CardSpot,
+    val bar: CardSpot?,
+    val barAlpha: Float,
+    val titleBeside: Boolean,
+    val titleAlpha: Float,
+) {
+    constructor(still: StackCard) : this(still.height, still.cover, still.title, still.transport, still.progress, 1f, still.titleBeside, 1f)
+
+    /** A part the two arrangements do not share leaves in the first half of the way and comes in the second. */
+    fun towards(to: StackCard, progress: Float): StackMotion {
+        val leaves = (1f - progress * 2f).coerceIn(0f, 1f)
+        val comes = (progress * 2f - 1f).coerceIn(0f, 1f)
+        val first = progress < 0.5f
+        val newBar = to.progress
+        return StackMotion(
+            height = mix(height, to.height, progress),
+            cover = mix(cover, to.cover, progress),
+            title = mix(title, to.title, progress),
+            transport = mix(transport, to.transport, progress),
+            bar = when {
+                bar != null && newBar != null -> mix(bar, newBar, progress)
+                first -> bar
+                else -> newBar
+            },
+            barAlpha = when {
+                bar != null && newBar != null -> mix(barAlpha, 1f, progress).coerceIn(0f, 1f)
+                first -> barAlpha * leaves
+                else -> comes
+            },
+            titleBeside = if (first) titleBeside else to.titleBeside,
+            titleAlpha = when {
+                titleBeside == to.titleBeside -> mix(titleAlpha, 1f, progress).coerceIn(0f, 1f)
+                first -> titleAlpha * leaves
+                else -> comes
+            },
+        )
+    }
 }
 
 private fun Modifier.at(spot: CardSpot): Modifier = offset(spot.left.dp, spot.top.dp).size(spot.width.coerceAtLeast(0f).dp, spot.height.coerceAtLeast(0f).dp)
@@ -222,7 +293,7 @@ private fun ScrollingStack(content: StackCardContent, queue: StackQueueModel, ca
             StackPlayerCard(content, StackMotion(card), CARD_SHAPE, Modifier.zIndex(1f)) { StackHandle(content, sheet) }
             if (model.upNext.isEmpty()) EmptyStackRow(model, frame.row.dp, content.actions.onQueue)
             model.upNext.take(peeks).forEachIndexed { index, episode ->
-                StackQueueRow(episode, StackRowLook(rememberQueueCardColors(episode, index, model), frame.row.dp, open = false), queue.actions, Modifier.zIndex(-index.toFloat()))
+                StackQueueRow(episode, StackRowLook(rememberQueueCardColors(episode, index, model), frame.row.dp, open = false, runsOn = index == minOf(peeks, model.upNext.size) - 1), queue.actions, Modifier.zIndex(-index.toFloat()))
             }
             Spacer(Modifier.height(frame.bottomInset.dp + 16.dp))
         }
