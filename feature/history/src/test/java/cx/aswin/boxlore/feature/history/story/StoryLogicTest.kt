@@ -91,7 +91,7 @@ class StoryLogicTest {
 
         // The second was resumed for its last half minute.
         assertEquals(listOf("a", "b"), kept(finished("a", noon - 60 * MINUTE, noon), finished("b", noon - 24 * 60 * MINUTE, noon + MINUTE / 2)))
-        // Nothing says when these were first played: they were marked together.
+        // Without a first play, as in the history of older versions, they may just as well have been marked: neither is told of.
         assertEquals(emptyList<String>(), kept(finished("a", null, noon), finished("b", 0L, noon + MINUTE / 2)))
     }
 

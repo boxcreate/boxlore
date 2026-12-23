@@ -71,12 +71,12 @@ internal class StoryMonthData(
     /** Whether [item] was finished, by what was heard of it. */
     fun finished(item: ListeningHistoryItem): Boolean = past.finished(item)
 
-    /** The share of an episode that was played: all of it once finished. */
+    /** The share of an episode that was played: all of it only once [finished], also when its position was moved to the end. */
     fun played(item: ListeningHistoryItem): Float = when {
         finished(item) -> 1f
         item.durationMs <= 0L -> 0f
         // A finished episode's position is back at its start: what was heard of it is known by its listening.
-        else -> (maxOf(item.progressMs, if (item.isCompleted) past.heardMs(item) else 0L).toFloat() / item.durationMs).coerceIn(0f, 1f)
+        else -> (maxOf(item.progressMs, if (item.isCompleted) past.heardMs(item) else 0L).toFloat() / item.durationMs).coerceIn(0f, UNFINISHED_MOST)
     }
 
     fun isInMonth(at: Long): Boolean = YearMonth.from(Instant.ofEpochMilli(at).atZone(past.zoneId)) == month
@@ -93,6 +93,9 @@ internal class StoryMonthData(
 
     private companion object {
         const val KNOWN_SHARE = 0.9f
+
+        /** The most of an episode that wasn't finished. */
+        const val UNFINISHED_MOST = 0.99f
     }
 }
 
@@ -195,7 +198,9 @@ internal class StoryListening(input: StoryInput) {
          * [history] without the episodes that were only marked as played, which old months hold many of: marked
          * many at once, they carry times no listening could, within a minute of each other or sooner after
          * another episode than they take to hear. An episode whose first play is known too was really played,
-         * however soon after another it ended.
+         * however soon after another it ended. The history of older versions knows no first play, so two episodes
+         * finished within a minute can't be told from two that were marked: both are left out, as a story had
+         * better miss an episode than tell of one that was never heard.
          */
         fun reallyPlayed(history: List<ListeningHistoryItem>): List<ListeningHistoryItem> {
             val items = history.filter { it.lastPlayedAt > 0L && heard(it) }.sortedBy { it.lastPlayedAt }

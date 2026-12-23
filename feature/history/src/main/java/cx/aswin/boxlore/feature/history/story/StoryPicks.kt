@@ -52,7 +52,7 @@ internal object StoryPicks {
         else -> shows.firstOrNull()?.podcastId
     }
 
-    /** What a card is about: a story tells each topic once. */
+    /** What a card is about. A fact never repeats a topic; cards about shows differ in show and role only. */
     private enum class Topic { TIME, GENRE, SHOWS, NEW_SHOWS, FINISHING, DAY_HOURS, WHEN, DAY, RELEASE, LENGTH, LEFT }
 
     @Suppress("CyclomaticComplexMethod") // One line for each kind of insight.

@@ -21,7 +21,7 @@ internal data class StoryColors(
     val echo: EchoAccents,
 )
 
-/** The colours a card can come in. A story gives its cards theirs, so no two in a row look alike. */
+/** The colours a card can come in: some cards have their own, the others take one that neither neighbour has. */
 internal enum class StoryTone {
     CONTAINER,
     DUSK,

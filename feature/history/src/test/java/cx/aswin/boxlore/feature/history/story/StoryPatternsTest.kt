@@ -114,10 +114,12 @@ class StoryPatternsTest {
     fun anEpisodeSkippedToItsEndIsNotFinished() {
         // Regression: episodes marked as completed after a few minutes made "you finish what you start".
         val rows = days(12, 1..5, "ct", 60) + days(12, 6..10, "ct", 6)
-        fun rate(firstPlayed: LocalDate) = everything(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input(rows, rows.map { item(it, finished = true, progress = 0, duration = 60).copy(firstPlayedAt = firstPlayed.atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()) }))!!)
+        fun rate(firstPlayed: LocalDate, progress: Long = 0) = everything(StoryLogic.monthData(StoryFixtures.december, StoryFixtures.input(rows, rows.map { item(it, finished = true, progress = progress, duration = 60).copy(firstPlayedAt = firstPlayed.atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()) }))!!)
             .let { all -> all.filterIsInstance<StoryInsight.Compared>().single { it.kind == ComparedKind.FINISH_RATE }.yours to all.any { it is StoryInsight.ShowIs && it.role == ShowRole.TO_THE_END } }
 
         assertEquals(0.5f to false, rate(LocalDate.of(2026, 12, 1)))
+        // Nor when its position stayed at the end.
+        assertEquals(0.5f to false, rate(LocalDate.of(2026, 12, 1), progress = 60))
         // Started before listening was timed, how much was heard isn't known: the history's word counts.
         assertEquals(1f to true, rate(LocalDate.of(2026, 10, 1)))
         // Episodes marked as played by hand aren't in the history: with two of ten unknown, there is no rate to tell.
