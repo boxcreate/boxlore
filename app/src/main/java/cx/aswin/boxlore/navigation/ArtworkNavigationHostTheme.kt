@@ -100,12 +100,15 @@ private fun rememberAppThemePreviewEntry(navController: NavHostController, entry
     }?.id
 }
 
-/** Pages that give the navigation bar their own colours: show and episode pages, and the Brief. */
-internal fun hasOwnNavigationColors(route: String?): Boolean = isArtworkDetailRoute(route) || isBriefRoute(route)
+/** Pages that give the navigation bar their own colours: show and episode pages, the Brief, and Lore with its history. */
+internal fun hasOwnNavigationColors(route: String?): Boolean = isArtworkDetailRoute(route) || isBriefRoute(route) || isLoreRoute(route)
 
-/** Whether the bar takes [route]'s colours. The Brief's are its edition's, so the artwork colours switch leaves them on. */
-internal fun tintsNavigationBar(route: String?, artworkColorsEnabled: Boolean): Boolean = isBriefRoute(route) || (artworkColorsEnabled && isArtworkDetailRoute(route))
+/** Whether the bar takes [route]'s colours. The Brief's and Lore's don't come from artwork, so the artwork colours switch leaves them on. */
+internal fun tintsNavigationBar(route: String?, artworkColorsEnabled: Boolean): Boolean =
+    isBriefRoute(route) || isLoreRoute(route) || (artworkColorsEnabled && isArtworkDetailRoute(route))
 
 private fun isBriefRoute(route: String?): Boolean = route?.substringBefore('?') == "briefing"
+
+private fun isLoreRoute(route: String?): Boolean = route == "learn" || route == "learn/history"
 
 internal fun isArtworkDetailRoute(route: String?): Boolean = route?.let { it.startsWith("podcast/") || it.startsWith("episode/") } == true

@@ -146,7 +146,7 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
     // -----------------------------------------------------------------------
     // Learn
     // -----------------------------------------------------------------------
-    page("learn") {
+    page("learn") { backStackEntry ->
         val learnHistoryStore =
             remember {
                 cx.aswin.boxlore.feature.explore
@@ -166,43 +166,45 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
                     ) as T
                 },
             )
+        cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry(backStackEntry.id) {
         cx.aswin.boxlore.feature.explore.LearnScreen(
-            viewModel = viewModel,
-            playbackRepository = playbackRepository,
-            bottomContentPadding = miniPlayerPadding,
-            onNavigateToHistory = { w.navigate("learn/history") },
-            onEpisodeClick = { episode ->
-                fun encode(s: String?) = encodeNavArg(s)
-                val route =
-                    "episode/${episode.id}/${encode(episode.title)}/" +
-                        "${encode(episode.description.take(500))}/" +
-                        "${encode(episode.imageUrl)}/" +
-                        "${encode(episode.audioUrl)}/" +
-                        "${episode.duration}/${encode(episode.podcastId ?: "learn")}/" +
-                        "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=learn"
-                w.navigate(route)
-            },
-            onQueueEpisode = { episode ->
-                scope.launchCoroutine {
-                    try {
-                        if (playbackRepository.hasNonLoreQueue()) {
-                            cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackLoreQueueConflictShown(
-                                episodeId = episode.id,
-                                normalQueueSize = playbackRepository.playerState.value.queue.size,
-                            )
-                            w.actions.onLoreQueueConflictEpisode(episode)
-                        } else {
-                            w.actions.queueLoreEpisode(episode)
+                viewModel = viewModel,
+                playbackRepository = playbackRepository,
+                bottomContentPadding = miniPlayerPadding,
+                onNavigateToHistory = { w.navigate("learn/history") },
+                onEpisodeClick = { episode ->
+                    fun encode(s: String?) = encodeNavArg(s)
+                    val route =
+                        "episode/${episode.id}/${encode(episode.title)}/" +
+                            "${encode(episode.description.take(500))}/" +
+                            "${encode(episode.imageUrl)}/" +
+                            "${encode(episode.audioUrl)}/" +
+                            "${episode.duration}/${encode(episode.podcastId ?: "learn")}/" +
+                            "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=learn"
+                    w.navigate(route)
+                },
+                onQueueEpisode = { episode ->
+                    scope.launchCoroutine {
+                        try {
+                            if (playbackRepository.hasNonLoreQueue()) {
+                                cx.aswin.boxlore.core.analytics.AnalyticsHelper.trackLoreQueueConflictShown(
+                                    episodeId = episode.id,
+                                    normalQueueSize = playbackRepository.playerState.value.queue.size,
+                                )
+                                w.actions.onLoreQueueConflictEpisode(episode)
+                            } else {
+                                w.actions.queueLoreEpisode(episode)
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.e("BoxLoreNavHost", "Failed to queue Lore episode", e)
                         }
-                    } catch (e: Exception) {
-                        android.util.Log.e("BoxLoreNavHost", "Failed to queue Lore episode", e)
                     }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 
-    page("learn/history") {
+    page("learn/history") { backStackEntry ->
         val learnHistoryStore =
             remember {
                 cx.aswin.boxlore.feature.explore
@@ -219,22 +221,24 @@ internal fun androidx.navigation.NavGraphBuilder.addLearnDestinations(w: NavGrap
                     ) as T
                 },
             )
+        cx.aswin.boxlore.core.designsystem.theme.ArtworkNavigationEntry(backStackEntry.id) {
         cx.aswin.boxlore.feature.explore.LearnHistoryScreen(
-            viewModel = historyViewModel,
-            bottomContentPadding = miniPlayerPadding,
-            onBack = { navController.popBackStack() },
-            onEpisodeClick = { episode ->
-                fun encode(s: String?) = encodeNavArg(s)
-                val route =
-                    "episode/${episode.id}/${encode(episode.title)}/" +
-                        "${encode(episode.description.take(500))}/" +
-                        "${encode(episode.imageUrl)}/" +
-                        "${encode(episode.audioUrl)}/" +
-                        "${episode.duration}/${encode(episode.podcastId ?: "learn")}/" +
-                        "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=learn"
-                w.navigate(route)
-            },
-        )
+                viewModel = historyViewModel,
+                bottomContentPadding = miniPlayerPadding,
+                onBack = { navController.popBackStack() },
+                onEpisodeClick = { episode ->
+                    fun encode(s: String?) = encodeNavArg(s)
+                    val route =
+                        "episode/${episode.id}/${encode(episode.title)}/" +
+                            "${encode(episode.description.take(500))}/" +
+                            "${encode(episode.imageUrl)}/" +
+                            "${encode(episode.audioUrl)}/" +
+                            "${episode.duration}/${encode(episode.podcastId ?: "learn")}/" +
+                            "${encode(episode.podcastTitle ?: w.podcastTitleFallback)}?entryPoint=learn"
+                    w.navigate(route)
+                },
+            )
+        }
     }
 }
 

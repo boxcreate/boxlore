@@ -92,7 +92,10 @@ internal class LoreType(
         letterSpacing = QUESTION_SPACING.em,
     )
 
-    /** The next question's word in its button. */
+    /** The next question's word in its button, laid out. */
+    fun labelLayout(text: String, word: LoreWord): TextLayoutResult =
+        measurer.measure(text = text, style = labelStyle(word), softWrap = false, maxLines = 1, density = Density(density, 1f))
+
     fun labelStyle(word: LoreWord): TextStyle = TextStyle(
         fontFamily = families.getOrPut(word.stretch) { wordFamily(word.stretch) },
         fontSize = word.size.sp,

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +46,9 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafeContentPad
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.layout.boxloreReadingColumn
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
+import cx.aswin.boxlore.core.designsystem.theme.PageNavigationColors
 import cx.aswin.boxlore.core.model.Episode
+import cx.aswin.boxlore.feature.explore.lore.navigationColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -103,6 +106,8 @@ fun LearnHistoryScreen(
     }
 
     val palette = learnHistoryPalette()
+    val appColors = MaterialTheme.colorScheme
+    PageNavigationColors(remember(palette, appColors) { palette.navigationColors(appColors) })
     val hasEntries = (uiState as? LearnHistoryUiState.Success)?.entries?.isNotEmpty() == true
     Scaffold(
         topBar = {

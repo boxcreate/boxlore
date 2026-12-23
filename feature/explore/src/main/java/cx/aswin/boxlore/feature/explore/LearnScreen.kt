@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +37,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreConfigurationWindowSize
 import cx.aswin.boxlore.core.designsystem.layout.boxloreHorizontalSafePadding
 import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.text.asString
+import cx.aswin.boxlore.core.designsystem.theme.PageNavigationColors
 import cx.aswin.boxlore.core.designsystem.theme.TrackScreenSession
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.ServerCardPlace
@@ -55,6 +57,7 @@ import cx.aswin.boxlore.feature.explore.lore.LoreMessageAction
 import cx.aswin.boxlore.feature.explore.lore.LoreMessagePage
 import cx.aswin.boxlore.feature.explore.lore.LoreSurroundings
 import cx.aswin.boxlore.feature.explore.lore.LoreTop
+import cx.aswin.boxlore.feature.explore.lore.navigationColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -118,6 +121,10 @@ fun LearnScreen(
     LaunchedEffect(held) { viewModel.onPlayerHolds(held) }
 
     val surroundings = remember { LoreSurroundings() }
+    val appColors = MaterialTheme.colorScheme
+    surroundings.settled?.let { settled ->
+        PageNavigationColors(remember(settled, appColors) { settled.navigationColors(appColors) }, content = uiState.page) { surroundings.now().navigationColors(appColors) }
+    }
     // Colour runs edge to edge; everything on it stays clear of the app's bars and a sideways phone's camera.
     val area = Modifier.navigationBarsPadding()
         .lorePlayerClearance(bottomContentPadding + 16.dp, playerState.currentEpisode != null)

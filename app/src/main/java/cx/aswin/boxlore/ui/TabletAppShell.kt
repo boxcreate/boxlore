@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,7 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneSpec
 import cx.aswin.boxlore.core.designsystem.layout.consumeInsetsOutside
 import cx.aswin.boxlore.core.designsystem.layout.foldSafeBrowsingRegion
 import cx.aswin.boxlore.core.designsystem.layout.foldSafeRegions
+import cx.aswin.boxlore.core.designsystem.theme.PageNavigationTheme
 import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
 import cx.aswin.boxlore.navigation.LocalTabletDetailNavigation
 import cx.aswin.boxlore.navigation.TabletDetailNavigation
@@ -129,6 +131,7 @@ private fun playerCanvasBounds(window: BoxloreWindowLayout, primary: BoxloreLayo
  * [hiddenNavFullWindow] lets a route without navigation use the whole window of a half-open fold.
  * [overlayOverPrimary] is an in-window overlay (a feature announcement) drawn over every pane; with
  * a detail over the primary pane or the player filling the window, it tells Home it is covered.
+ * [railColors] are the page's own, on a page that lends them to the rail beside it.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -142,6 +145,7 @@ internal fun TabletAppShell(
     content: TabletShellContent,
     hiddenNavFullWindow: Boolean = false,
     overlayOverPrimary: Boolean = false,
+    railColors: (() -> ColorScheme)? = null,
 ) {
     val window = LocalBoxloreWindowLayout.current
     val initialGeometry = tabletShellGeometry(
@@ -188,11 +192,13 @@ internal fun TabletAppShell(
             },
             rail = {
                 if (geometry.railVisible) {
-                    BoxLoreNavigationRail(
-                        activeTab,
-                        { tab -> onNavigateTab(tab, navigation.revealPrimary()) },
-                        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                    )
+                    PageNavigationTheme(railColors) {
+                        BoxLoreNavigationRail(
+                            activeTab,
+                            { tab -> onNavigateTab(tab, navigation.revealPrimary()) },
+                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.safeDrawing),
+                        )
+                    }
                 }
             },
             details = { TabletShellDetails(navigation, geometry.detailVisible, content.details) },
