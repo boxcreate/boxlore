@@ -247,6 +247,20 @@ class ExpressivePlayersTest {
         compose.runOnIdle { assertTrue(!queueOpen) }
     }
 
+    @Test
+    fun `Stack's open queue fills the page however few episodes it holds, with every one in view`() {
+        look = PlayerLook.STACK
+        queueOpen = true
+        show()
+        (3 downTo 1).forEach { count ->
+            state = paused.copy(queue = queue.take(count + 1))
+            compose.waitForIdle()
+            val last = compose.onNodeWithText("Next episode $count").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("$count episodes end at ${last.bottom} of 892", last.bottom in 800f..868f)
+            compose.onNodeWithText("Next episode 1").assertIsDisplayed()
+        }
+    }
+
     /** One swipe does one thing: what is left of it once the queue has closed must not close the player too. */
     @Test
     fun `the swipe that closes Stack's queue never moves the player, wherever it starts`() {

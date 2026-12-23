@@ -1,7 +1,6 @@
 package cx.aswin.boxlore.feature.player.v2.styles
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,9 +68,9 @@ import cx.aswin.boxlore.feature.player.v2.logic.headlineWords
 import cx.aswin.boxlore.feature.player.v2.logic.largestFittingSize
 
 /**
- * Headline: the episode's title as a poster, on the cover's own colour. The title takes the size its
- * words ask for, and the cover grows into the room it leaves. One tap swaps them for the words being
- * spoken. [model] carries the strong-ground colours; [edge] is the page's side margin.
+ * Headline: the episode's title as a poster, on the cover's own colour, with the cover small beside the
+ * show's name. The title takes the size its words ask for. One tap swaps it for the words being spoken.
+ * [model] carries the strong-ground colours; [edge] is the page's side margin.
  */
 @Composable
 internal fun HeadlinePlayer(model: PlayerStyleModel, actions: PlayerStyleActions, scrub: PlayerScrub, space: PlayerStyleSpace, section: PlayerStyleSection, edge: Int) {
@@ -91,17 +89,12 @@ internal fun HeadlinePlayer(model: PlayerStyleModel, actions: PlayerStyleActions
     }
 }
 
-/** The cover over the show's name and the title, or, small, over the transcript. */
+/** The small cover and the show's name over the title, or over the transcript. */
 @Composable
 private fun Poster(model: PlayerStyleModel, actions: PlayerStyleActions, scrub: PlayerScrub, metrics: HeadlineMetrics, edge: Int) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(metrics.poster.dp).padding(top = if (metrics.compact) 0.dp else POSTER_TOP)) {
-        val header = minOf(metrics.header, SMALL_COVER).dp
-        val showLine = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.lineHeight.toDp() } + SHOW_GAP
-        // Too short for a cover of its own: the show stands beside a small one, over the title.
-        val above = if (metrics.compact) header + SHOW_GAP else header + COVER_GAP + showLine
-        val title = rememberHeadlineTitle(model.title, maxWidth - edge.dp * 2, maxHeight - above, model.colors.onSurfaceVariant)
-        val big = (maxHeight - title.height - showLine - COVER_GAP).coerceIn(header, maxOf(header, maxWidth * BIG_COVER))
-        val cover by animateDpAsState(if (metrics.compact || model.showsTranscript) header else big, spring(0.86f, 320f), label = "headlineCover")
+        val header = minOf(metrics.header, COVER).dp
+        val title = rememberHeadlineTitle(model.title, maxWidth - edge.dp * 2, maxHeight - header - HEADER_GAP, model.colors.onSurfaceVariant)
         AnimatedContent(
             model.showsTranscript,
             Modifier.fillMaxSize().clipToBounds(),
@@ -111,19 +104,15 @@ private fun Poster(model: PlayerStyleModel, actions: PlayerStyleActions, scrub: 
             },
             label = "headlineTranscript",
         ) { transcript ->
-            Column(Modifier.fillMaxSize(), if (transcript) Arrangement.Top else Arrangement.Bottom) {
+            Column(Modifier.fillMaxSize()) {
                 val beside = Modifier.height(header).padding(start = edge.dp + header + 14.dp, end = edge.dp)
                 if (transcript) {
                     TranscriptHeader(model, actions, beside)
-                    Spacer(Modifier.height(SHOW_GAP))
+                    Spacer(Modifier.height(HEADER_GAP))
                     HeadlineTranscript(model, actions, edge)
                 } else {
-                    if (metrics.compact) {
-                        Row(beside, verticalAlignment = Alignment.CenterVertically) { ShowName(model, actions, 2) }
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        ShowName(model, actions, 1, Modifier.padding(horizontal = edge.dp).padding(bottom = SHOW_GAP))
-                    }
+                    Row(beside, verticalAlignment = Alignment.CenterVertically) { ShowName(model, actions) }
+                    Spacer(Modifier.weight(1f))
                     Text(
                         title.text,
                         Modifier.fillMaxWidth().padding(horizontal = edge.dp).semantics { contentDescription = model.title }
@@ -135,27 +124,25 @@ private fun Poster(model: PlayerStyleModel, actions: PlayerStyleActions, scrub: 
                 }
             }
         }
-        // One cover all along, so it shrinks to its corner and grows back instead of blinking.
-        PlayerCover(model, scrub, Modifier.padding(start = edge.dp).size(cover), coverShape(cover))
+        // One cover all along, so it stays put while the words below it change.
+        PlayerCover(model, scrub, Modifier.padding(start = edge.dp).size(header), coverShape(header))
     }
 }
 
 /** Air between the cover and the button above it. */
 private val POSTER_TOP = 8.dp
-private const val SMALL_COVER = 60f
-private const val BIG_COVER = 0.74f
-private val COVER_GAP = 16.dp
-private val SHOW_GAP = 6.dp
+private const val COVER = 60f
+private val HEADER_GAP = 6.dp
 
 @Composable
-private fun ShowName(model: PlayerStyleModel, actions: PlayerStyleActions, lines: Int, modifier: Modifier = Modifier) {
+private fun ShowName(model: PlayerStyleModel, actions: PlayerStyleActions) {
     Text(
         model.show,
-        modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = actions.onShow),
+        Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = actions.onShow),
         color = model.colors.primary,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = GoogleSansWeight.semiBold,
-        maxLines = lines,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -193,8 +180,8 @@ private fun HeadlineTranscript(model: PlayerStyleModel, actions: PlayerStyleActi
     }
 }
 
-/** The title ready to draw, and the [height] it takes. */
-private class HeadlineTitle(val text: AnnotatedString, val style: TextStyle, val height: Dp)
+/** The title ready to draw. */
+private class HeadlineTitle(val text: AnnotatedString, val style: TextStyle)
 
 /**
  * The title at the largest size that keeps it whole, unbroken and a few lines long; the part after a
@@ -227,23 +214,25 @@ private fun rememberHeadlineTitle(title: String, width: Dp, room: Dp, quiet: Col
                 }
             }
             val size = largestFittingSize(TITLE_LEAST, TITLE_MOST) { measurer.fits(parted(it), base.copy(fontSize = it.dp.toSp()), page, words.lead.length) }
-            if (size != null) {
-                val style = base.copy(fontSize = size.dp.toSp())
-                return@remember HeadlineTitle(parted(size), style, measurer.measure(parted(size), style, TextOverflow.Ellipsis, constraints = page).size.height.toDp())
-            }
+            if (size != null && size >= TITLE_GOOD) return@remember HeadlineTitle(parted(size), base.copy(fontSize = size.dp.toSp()))
             // Only a word too wide for the page, or a title too long for it, may hyphenate, and in the end shorten.
             val whole = AnnotatedString(title)
             val broken = base.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph, lineHeight = 1.14.em)
             val largest = largestFittingSize(TITLE_LEAST, BROKEN_TITLE_MOST) { measurer.fits(whole, broken.copy(fontSize = it.dp.toSp()), page, wholeWords = false) }
-            val style = broken.copy(fontSize = (largest ?: TITLE_LEAST).dp.toSp())
-            HeadlineTitle(whole, style, measurer.measure(whole, style, TextOverflow.Ellipsis, constraints = page).size.height.toDp())
+            // One long word would make the whole title tiny; in a low window all titles are small, and stay unbroken.
+            if (size != null && (largest ?: 0f) < size * BREAKING_PAYS) return@remember HeadlineTitle(parted(size), base.copy(fontSize = size.dp.toSp()))
+            HeadlineTitle(whole, broken.copy(fontSize = (largest ?: TITLE_LEAST).dp.toSp()))
         }
     }
 }
 
 private const val TITLE_LEAST = 16f
-private const val TITLE_MOST = 60f
+private const val TITLE_GOOD = 32f
+private const val TITLE_MOST = 72f
 private const val BROKEN_TITLE_MOST = 44f
+
+/** How much larger the letters must get for a word to be broken. */
+private const val BREAKING_PAYS = 1.5f
 
 /** Past this many lines big letters stop reading as a headline and look like a wall. */
 private const val HEADLINE_LINES = 5
