@@ -93,6 +93,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.</li>
 <li>On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.</li>
 <li>In Explore, search results no longer move down while you're reading them when more shows are found.</li>
+<li>Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.</li>
 </ul>
 <!-- release-upcoming:end -->
 

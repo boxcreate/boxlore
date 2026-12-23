@@ -55,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Episodes badge skips played and archived episodes (`newEpisodesBadgeCount`) ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Leftover black background in Darknet Diaries' header picture ([#1379](https://github.com/boxcreate/boxlore/pull/1379)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Lore covers no longer load again each time a swipe lands. ([#1387](https://github.com/boxcreate/boxlore/pull/1387)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Campaign pages: returning from a screen opened on top shows the page as it was left (`CampaignPageAsLeft`) until its web view has drawn, and paints a plain page in its own colour instead of the theme's surface. ([#1389](https://github.com/boxcreate/boxlore/pull/1389)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+- Campaign pages: a slide no longer rebuilds the page's environment on every frame, and the web view keeps its off-screen part drawn. ([#1389](https://github.com/boxcreate/boxlore/pull/1389)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
 - Home retries its time-of-day rows within minutes, not a day, when the API session isn't verified yet. ([#1374](https://github.com/boxcreate/boxlore/pull/1374)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 - Explore show search: the matching shows no longer shift down when Also found arrives; the late Matches heading is removed. ([#1384](https://github.com/boxcreate/boxlore/pull/1384)) <!-- impact:user-impact-low --> <!-- copy:locked -->
 ### Removed
