@@ -25,8 +25,8 @@ import cx.aswin.boxlore.core.testing.applyFakeSystemInsets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.mockito.ArgumentMatchers.anyString
-import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 
 /**
  * Renders the full player in [style] in a box exactly [window]'s size (inside a root at least as big),

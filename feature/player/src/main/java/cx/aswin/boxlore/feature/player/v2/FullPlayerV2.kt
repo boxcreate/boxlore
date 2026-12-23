@@ -181,8 +181,10 @@ internal class FullPlayerUiState {
 
     /** Some layout shows the queue: as a sheet, in or beside Stack's page, or as a tablet's tab. */
     val showsQueue: Boolean
-        get() = showQueueSheet || stackQueueOpen || stackQueuePlace == StackQueuePlace.Beside ||
-            (supportingContentUsesTablet && supportingTab == PlayerSupportingTab.UpNext)
+        get() {
+            val onTab = supportingContentUsesTablet && supportingTab == PlayerSupportingTab.UpNext
+            return showQueueSheet || stackQueueOpen || onTab || stackQueuePlace == StackQueuePlace.Beside
+        }
 
     /** The notes were an open sheet before a tablet layout moved them to its tab, so a phone layout opens them again. */
     var notesSheetMoved by mutableStateOf(false)

@@ -188,11 +188,11 @@ private fun SidewaysPlayer(style: PlayerStyleBindings, scrub: PlayerScrub, inset
 
 private val SIDEWAYS_GAP = 24.dp
 
-/** The queue stands beside the player only while this layout shows. */
+/** The queue stands beside the player only while this layout shows; each episode keeps its own place in it. */
 @Composable
 private fun BesideQueueEffect(queue: StackQueueModel) {
     val onPlace by rememberUpdatedState(queue.onPlace)
-    DisposableEffect(Unit) {
+    DisposableEffect(queue.place) {
         onPlace(StackQueuePlace.Beside)
         onDispose { onPlace(StackQueuePlace.Page) }
     }

@@ -70,7 +70,7 @@ class PlayerStyleWindowsTest {
         queue = listOf(StyleEpisode) + (1..40).map { StyleEpisode.copy(id = "next$it", title = "Next episode $it") },
         currentTranscript = (1..60).map { TranscriptSegment(it * 1_000L, it * 1_000L + 900L, "Spoken line $it") },
     )
-    private val ui = FullPlayerUiState()
+    private var ui by mutableStateOf(FullPlayerUiState())
     private val seeks = mutableListOf<Long>()
     private var look by mutableStateOf(PlayerLook.STACK)
     private var window by mutableStateOf(upright)
@@ -118,6 +118,16 @@ class PlayerStyleWindowsTest {
         ui.stackQueueOpen = false
         turnTo(upright)
         compose.onNodeWithText("Next episode 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `on its side, Stack shows its queue for every episode that plays`() {
+        turnTo(sideways)
+        show()
+        repeat(2) {
+            compose.runOnIdle { assertTrue(ui.showsQueue) }
+            ui = FullPlayerUiState()
+        }
     }
 
     @Test
