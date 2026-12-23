@@ -57,7 +57,8 @@ import cx.aswin.boxlore.core.designsystem.briefing.BriefingHeadSpec
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingPlayControls
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingPlayIntent
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingProgress
-import cx.aswin.boxlore.core.designsystem.briefing.BriefingRegionMenu
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingRingWidth
+import cx.aswin.boxlore.core.designsystem.briefing.BriefingRoundButtonSize
 import cx.aswin.boxlore.core.designsystem.briefing.BriefingTimeline
 import cx.aswin.boxlore.core.designsystem.briefing.briefingHeadlineStyle
 import cx.aswin.boxlore.core.designsystem.briefing.briefingTextStyle
@@ -95,12 +96,37 @@ internal class BriefingPageLayout(
     val pageScroll: ScrollState,
     val storyScroll: ScrollState,
     val padding: PaddingValues,
+    /** The picture runs off the top and sides of a phone's screen; elsewhere it is framed. */
+    val bleeds: Boolean,
     /** The head's height, for the band that covers the page's top once it has scrolled away. */
     val onHeadMeasured: (Int) -> Unit,
 ) {
     val top: Dp get() = padding.calculateTopPadding()
     val bottom: Dp get() = padding.calculateBottomPadding()
+
+    val head: BriefingHeadSpec
+        get() = when {
+            short -> BriefingHeadSpec.ShortPage
+            bleeds -> BriefingHeadSpec.Page
+            else -> BriefingHeadSpec.FramedPage
+        }
+
+    /** Where the top buttons' row starts, on the picture. */
+    val barTop: Dp get() = top + if (bleeds) 1.dp else FRAME_TOP + BUTTON_INSET
+
+    /** The band that covers the buttons' row once the head has scrolled away. */
+    val bandHeight: Dp get() = barTop + BriefingRoundButtonSize + BriefingRingWidth * 2 + BUTTON_INSET
+
+    /** Lines the headline up with the logo. */
+    val textMargin: Dp get() = if (bleeds) 20.dp else FRAME_MARGIN + 12.dp
 }
+
+/** A framed picture's space from the pane's sides and from the status bar. */
+internal val FRAME_MARGIN = 16.dp
+private val FRAME_TOP = 8.dp
+
+/** The space between a framed picture's edges and the buttons on it. */
+internal val BUTTON_INSET = 8.dp
 
 /** What the listener is hearing, and what the page's buttons do about it. */
 private class BriefingListening(val progress: BriefingProgress, val intent: BriefingPlayIntent, val play: (Long?) -> Unit, val seek: (Long) -> Unit)
@@ -114,8 +140,8 @@ internal fun BriefingEditionContent(state: BriefingUiState.Success, stories: Bri
     StoriesFollowPlayback(stories, listening, scroll)
     KeepPlaceAcrossLayouts(stories, layout, scroll)
     val header: @Composable ColumnScope.() -> Unit = {
-        BriefingHeadBlock(state.selectedRegion, briefing.date, layout, actions.onRegion)
-        BriefingHeadline(briefing.title, layout.short)
+        BriefingHeadBlock(state.selectedRegion, briefing.date, layout)
+        BriefingHeadline(briefing.title, layout)
         BriefingButtons(state, listening, actions)
         BriefingSeekBar(
             listening.progress,
@@ -205,11 +231,11 @@ private fun rememberListening(state: BriefingUiState.Success, stories: BriefingS
 private fun rememberStoryScroll(layout: BriefingPageLayout): BriefingStoryScroll {
     val density = LocalDensity.current
     val twoPane = layout.mode == BriefingLayoutMode.TwoPane
-    return remember(layout.mode, layout.top, layout.bottom, density) {
+    return remember(layout.mode, layout.top, layout.bandHeight, layout.bottom, density) {
         with(density) {
             BriefingStoryScroll(
                 state = if (twoPane) layout.storyScroll else layout.pageScroll,
-                topInset = (layout.top + if (twoPane) 8.dp else BRIEFING_TOP_BAND_HEIGHT + 4.dp).roundToPx(),
+                topInset = (if (twoPane) layout.top + 8.dp else layout.bandHeight + 4.dp).roundToPx(),
                 bottomInset = layout.bottom.roundToPx(),
                 minimumShown = MINIMUM_STORY_SHOWN.roundToPx(),
                 storiesOnly = twoPane,
@@ -266,29 +292,26 @@ private fun KeepPlaceAcrossLayouts(stories: BriefingStoriesState, layout: Briefi
     }
 }
 
-/** The logo, the cover in its arch, the date and the edition menu, below the page's top buttons. */
+/** The edition's cover with the logo and the date, behind the page's top buttons. */
 @Composable
-internal fun BriefingHeadBlock(region: String, date: String, layout: BriefingPageLayout, onRegion: (String) -> Unit) {
+internal fun BriefingHeadBlock(region: String, date: String, layout: BriefingPageLayout) {
+    val frame = if (layout.bleeds) Modifier else Modifier.padding(start = FRAME_MARGIN, top = layout.top + FRAME_TOP, end = FRAME_MARGIN)
     BriefingHead(
         region = region,
         editionDate = date,
-        spec = if (layout.short) BriefingHeadSpec.ShortPage else BriefingHeadSpec.Page,
-        modifier = Modifier.onSizeChanged { layout.onHeadMeasured(it.height) }.padding(start = 16.dp, top = layout.top + if (layout.short) 10.dp else 6.dp, end = 16.dp),
+        spec = layout.head,
+        modifier = Modifier.onSizeChanged { layout.onHeadMeasured(it.height) }.then(frame),
         coverModifier = Modifier.testTag("briefingPageCover"),
-    ) { place, textRoom ->
-        BriefingRegionMenu(region, onSelect = { choice ->
-            AnalyticsHelper.trackDailyBriefingRegionChanged(region, choice, date)
-            onRegion(choice)
-        }, modifier = place, textRoom = textRoom)
-    }
+        topInset = if (layout.bleeds) layout.top else 0.dp,
+    )
 }
 
 @Composable
-private fun BriefingHeadline(title: String, short: Boolean) {
+private fun BriefingHeadline(title: String, layout: BriefingPageLayout) {
     Text(
         title,
-        Modifier.padding(start = 20.dp, top = 24.dp, end = 20.dp).testTag(BRIEFING_HEADLINE_TAG),
-        style = if (short) briefingHeadlineStyle(25, 30) else briefingHeadlineStyle(30, 36),
+        Modifier.padding(start = layout.textMargin, top = if (layout.short) 14.dp else 22.dp, end = layout.textMargin).testTag(BRIEFING_HEADLINE_TAG),
+        style = if (layout.short) briefingHeadlineStyle(24, 29) else briefingHeadlineStyle(30, 36),
     )
 }
 
@@ -422,9 +445,6 @@ private fun Briefing.track(action: String, extra: Map<String, Any> = emptyMap())
 
 /** The edition headline's test tag. */
 internal const val BRIEFING_HEADLINE_TAG = "briefing_headline"
-
-/** The top buttons' row below the status bar, and the band that covers it once the head has scrolled away. */
-internal val BRIEFING_TOP_BAND_HEIGHT = 64.dp
 
 /** How much of an opened story shows before the page scrolls to show more. */
 private val MINIMUM_STORY_SHOWN = 220.dp

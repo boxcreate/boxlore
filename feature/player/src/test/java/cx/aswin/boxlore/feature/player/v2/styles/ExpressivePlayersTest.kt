@@ -10,6 +10,9 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -33,6 +36,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.playback.PlayerState
@@ -65,6 +69,20 @@ class ExpressivePlayersTest {
     private var queueOpen by mutableStateOf(false)
     private var pageWidth by mutableStateOf(412.dp)
 
+    /** Stands for the open sheet the player is on: what a swipe down leaves over would close it. */
+    private var sheetMoved = 0f
+    private val sheet = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            sheetMoved += available.y.coerceAtLeast(0f)
+            return Offset.Zero
+        }
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            sheetMoved += available.y.coerceAtLeast(0f)
+            return Velocity.Zero
+        }
+    }
+
     private fun show(width: Int = 412, height: Int = 892, fontScale: Float = 1f, density: Float = 1f, rtl: Boolean = false, dark: Boolean = false, sideways: Boolean = false) {
         fun call(name: String): () -> Unit = { calls += name }
         pageWidth = width.dp
@@ -80,7 +98,7 @@ class ExpressivePlayersTest {
                 BoxLoreTheme(darkTheme = dark, dynamicColor = false) {
                     val top = PlayerStyleTop(onCollapse = call("minimize"), onShare = call("share"))
                     val stack = StackQueueModel(open = queueOpen, onOpenChange = { queueOpen = it })
-                    Box(Modifier.requiredSize(pageWidth, height.dp)) {
+                    Box(Modifier.requiredSize(pageWidth, height.dp).nestedScroll(sheet)) {
                         PlayerStyleFrame(PlayerStyleBindings(look, styleModel(state), actions, top, stack), PlayerStyleInsets(24.dp, 24.dp), sideways = sideways)
                     }
                 }
@@ -101,7 +119,8 @@ class ExpressivePlayersTest {
         show()
         eachLook { look ->
             val buttons = listOf("Play" to "play", "Seek back 10 seconds" to "back", "Seek forward 30 seconds" to "forward", "Minimize player" to "minimize", "Share" to "share", "More options" to "more")
-            buttons.forEach { (label, _) -> compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick() }
+            // On the icon itself: the middle of a Wheel corner's box is already the wheel.
+            buttons.forEach { (label, _) -> compose.onNodeWithContentDescription(label, useUnmergedTree = true).assertIsDisplayed().performClick() }
             compose.runOnIdle { assertEquals("$look", buttons.map { it.second }, calls) }
         }
     }
@@ -226,5 +245,51 @@ class ExpressivePlayersTest {
         compose.onAllNodesWithContentDescription("Remove from queue").assertCountEquals(5)
         compose.onNodeWithText("Up next · 5 episodes").performClick()
         compose.runOnIdle { assertTrue(!queueOpen) }
+    }
+
+    /** One swipe does one thing: what is left of it once the queue has closed must not close the player too. */
+    @Test
+    fun `the swipe that closes Stack's queue never moves the player, wherever it starts`() {
+        look = PlayerLook.STACK
+        show()
+        listOf("Next episode 2", "Up next · 5 episodes").forEach { start ->
+            queueOpen = true
+            compose.waitForIdle()
+            sheetMoved = 0f
+            compose.onNodeWithText(start).performTouchInput {
+                down(center)
+                repeat(40) { moveBy(Offset(0f, 12f), delayMillis = 16) }
+                up()
+            }
+            compose.runOnIdle {
+                assertTrue("a swipe down from $start closes the queue", !queueOpen)
+                assertEquals("left over for the player from $start", 0f, sheetMoved, 0.5f)
+            }
+        }
+        // Up and back down in one go only opens it, and a short quick flick closes it too.
+        sheetMoved = 0f
+        compose.onNodeWithText("Up next · 5 episodes").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -12f), delayMillis = 16) }
+            repeat(20) { moveBy(Offset(0f, 12f), delayMillis = 16) }
+            up()
+        }
+        compose.runOnIdle { assertTrue("a swipe that turns back leaves the queue open", queueOpen) }
+        compose.onNodeWithText("Next episode 2").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(0f, 14f), delayMillis = 8) }
+            up()
+        }
+        compose.runOnIdle {
+            assertTrue("a flick down closes the queue", !queueOpen)
+            assertEquals("left over for the player", 0f, sheetMoved, 0.5f)
+        }
+        // With the queue closed, the next swipe is the player's own again.
+        compose.onNodeWithText("Up next · 5 episodes").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 12f), delayMillis = 16) }
+            up()
+        }
+        compose.runOnIdle { assertTrue("the next swipe moves the player: $sheetMoved", sheetMoved > 50f) }
     }
 }

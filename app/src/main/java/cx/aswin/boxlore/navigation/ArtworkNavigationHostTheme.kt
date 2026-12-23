@@ -47,7 +47,7 @@ internal fun ArtworkNavigationHostTheme(navController: NavHostController, conten
     val visibleEntries by navController.visibleEntries.collectAsState()
     val transitioning = visibleEntries.count { it.destination is ComposeNavigator.Destination } > 1
     val previewAppEntry = rememberAppThemePreviewEntry(navController, entry, transitioning)
-    val isDetail = hasOwnNavigationColors(entry?.destination?.route)
+    val isDetail = startsInDepartingColors(entry?.destination?.route)
     // Only these pages inherit the departing colours. Going back to a regular page shows the
     // app's own colours from the first frame, rather than the detail page's lingering on.
     val initial = if (enabled && isDetail) palettes?.initialColorsFor(entry?.id) ?: base else base
@@ -101,14 +101,14 @@ private fun rememberAppThemePreviewEntry(navController: NavHostController, entry
 }
 
 /** Pages that give the navigation bar their own colours: show and episode pages, the Brief, and Lore with its history. */
-internal fun hasOwnNavigationColors(route: String?): Boolean = isArtworkDetailRoute(route) || isBriefRoute(route) || isLoreRoute(route)
+internal fun hasOwnNavigationColors(route: String?): Boolean = startsInDepartingColors(route) || route == "learn" || route == "learn/history"
 
-/** Whether the bar takes [route]'s colours. The Brief's and Lore's don't come from artwork, so the artwork colours switch leaves them on. */
-internal fun tintsNavigationBar(route: String?, artworkColorsEnabled: Boolean): Boolean =
-    isBriefRoute(route) || isLoreRoute(route) || (artworkColorsEnabled && isArtworkDetailRoute(route))
+/** Pages coloured by their artwork or edition, which start in the departing page's colours. Lore only lends its own to the bar. */
+internal fun startsInDepartingColors(route: String?): Boolean = isArtworkDetailRoute(route) || isBriefRoute(route)
+
+/** Whether the bar takes [route]'s colours. The Brief's are its edition's, so the artwork colours switch leaves them on. */
+internal fun tintsNavigationBar(route: String?, artworkColorsEnabled: Boolean): Boolean = isBriefRoute(route) || (artworkColorsEnabled && isArtworkDetailRoute(route))
 
 private fun isBriefRoute(route: String?): Boolean = route?.substringBefore('?') == "briefing"
-
-private fun isLoreRoute(route: String?): Boolean = route == "learn" || route == "learn/history"
 
 internal fun isArtworkDetailRoute(route: String?): Boolean = route?.let { it.startsWith("podcast/") || it.startsWith("episode/") } == true

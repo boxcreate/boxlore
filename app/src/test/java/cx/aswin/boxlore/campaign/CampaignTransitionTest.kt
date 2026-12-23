@@ -8,6 +8,7 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cx.aswin.boxlore.R
@@ -40,8 +42,12 @@ import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.navigation.PageNavHost
+import cx.aswin.boxlore.navigation.isFullWindowRoute
 import cx.aswin.boxlore.navigation.page
+import cx.aswin.boxlore.navigation.rememberTabletDetailNavigation
 import cx.aswin.boxlore.navigation.resolveBottomNavTab
+import cx.aswin.boxlore.ui.TabletAppShell
+import cx.aswin.boxlore.ui.TabletShellContent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +79,7 @@ class CampaignTransitionTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val pages = FakeCampaignPages()
     private val window = mutableStateOf(BoxloreWindowLayout(360f, 740f))
+    private val dark = mutableStateOf(false)
     private lateinit var nav: NavHostController
     private val campaignRoute = CampaignRoute.of("ipl-2027", CampaignOpen(CampaignEntry.LOGO.wire))
     private val events = mutableListOf<Pair<String, Map<String, Any>>>()
@@ -182,6 +189,48 @@ class CampaignTransitionTest {
     }
 
     @Test
+    fun `beside a show's rail the picture keeps its size and place until the page has the whole window again`() {
+        listOf(BoxloreWindowLayout(1280f, 800f), BoxloreWindowLayout(673f, 841f)).forEachIndexed { index, layout ->
+            window.value = layout
+            val page = if (index == 0) openPlainPage() else pages.created.single()
+            compose.waitForIdle()
+            now += CampaignRateLimits.ACTION_SPACING_MS
+            openShowFromPlainPage(page)
+
+            swipeTo(0.3f)
+            val rail = layout.widthDp - page.view.width
+            assertTrue("the rail is there while the show is the current screen, at $layout", rail > 0f)
+            val left = compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).fetchSemanticsNode()
+            assertEquals(layout.widthDp.toInt(), left.size.width)
+            assertEquals(-rail, left.positionInRoot.x - compose.onNodeWithTag(CAMPAIGN_PAGE_TAG).fetchSemanticsNode().positionInRoot.x, 1f)
+            // Drawn for the narrower pane, the page would jump as it gets its own back.
+            compose.runOnIdle { page.draws() }
+            compose.waitForIdle()
+            compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertExists()
+
+            dispatcher { onBackPressed() }
+            compose.waitForIdle()
+            assertEquals(layout.widthDp.toInt(), page.view.width)
+            compose.runOnIdle { page.draws() }
+            compose.waitForIdle()
+            compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertDoesNotExist()
+        }
+        assertEquals(1, pages.created.single().loads.size)
+    }
+
+    @Test
+    fun `a page whose look changed under the show comes back without its old picture`() {
+        val page = openPlainPage()
+        openShowFromPlainPage(page)
+        dark.value = true
+        compose.waitForIdle()
+
+        swipeTo(0.3f)
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertDoesNotExist()
+        assertEquals(PAGE_COLOR, (page.view.background as ColorDrawable).color)
+    }
+
+    @Test
     fun `a page whose window changed size under the show comes back without its old picture, in either direction`() {
         val page = openPlainPage()
         listOf(BoxloreWindowLayout(840f, 600f), BoxloreWindowLayout(673f, 841f, listOf(TABLETOP)), BoxloreWindowLayout(360f, 740f)).forEach { layout ->
@@ -219,10 +268,24 @@ class CampaignTransitionTest {
         compose.waitForIdle()
         assertEquals(before, page.sent.size)
 
+        // Nor on the way back from a show, which it returns from as it was left.
+        compose.runOnIdle {
+            page.picture = createBitmap(page.view.width, page.view.height)
+            page.listener.onActivation()
+            page.post("""{"v":1,"id":"o1","type":"openScreen","args":{"screen":"podcast","id":"42"}}""")
+        }
+        compose.waitForIdle()
+        val left = page.sent.size
+        swipeTo(0.3f)
+        compose.onNodeWithTag(CAMPAIGN_AS_LEFT_TAG).assertExists()
+        dispatcher { onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(left, page.sent.size)
+
         // At rest again, a resize still reaches the page.
         window.value = BoxloreWindowLayout(840f, 600f)
         compose.waitForIdle()
-        assertTrue(page.sent.size > before)
+        assertTrue(page.sent.size > left)
     }
 
     @Test
@@ -358,45 +421,63 @@ class CampaignTransitionTest {
 
     private fun render() {
         compose.setContent {
-            BoxLoreTheme(darkTheme = false, dynamicColor = false) {
+            BoxLoreTheme(darkTheme = dark.value, dynamicColor = false) {
                 val layout = window.value
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides layout) {
                     Box(Modifier.requiredSize(layout.widthDp.dp, layout.heightDp.dp)) {
                         nav = rememberNavController()
-                        PageNavHost(
-                            navController = nav,
-                            startDestination = "home",
-                        ) {
-                            page("home") { Text("home") }
-                            page(CampaignRoute.PATTERN, arguments = campaignRouteArguments) { entry ->
-                                val model = viewModel {
-                                    CampaignPageViewModel(entry.arguments?.getString("campaignId").orEmpty(), presented) { campaign ->
-                                        CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
+                        InShell {
+                            PageNavHost(
+                                navController = nav,
+                                startDestination = "home",
+                            ) {
+                                page("home") { Text("home") }
+                                page(CampaignRoute.PATTERN, arguments = campaignRouteArguments) { entry ->
+                                    val model = viewModel {
+                                        CampaignPageViewModel(entry.arguments?.getString("campaignId").orEmpty(), presented) { campaign ->
+                                            CampaignPageSession(campaign, pages, scope, RecordingCampaignEvents()) { now }
+                                        }
+                                    }
+                                    val close = { nav.closeCampaignPage(entry) }
+                                    val state by model.state.collectAsState()
+                                    CampaignRouteBody(state, onClose = { close() }) { session ->
+                                        TrackCampaignPageOpened(session.campaign, CampaignOpen.from(entry.arguments))
+                                        val host = CampaignRouteHost(session.campaign, navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
+                                        CampaignPageHost(session, host, isOnline = { true }, onClose = { close() })
                                     }
                                 }
-                                val close = { nav.closeCampaignPage(entry) }
-                                val state by model.state.collectAsState()
-                                CampaignRouteBody(state, onClose = { close() }) { session ->
-                                    TrackCampaignPageOpened(session.campaign, CampaignOpen.from(entry.arguments))
-                                    val host = CampaignRouteHost(session.campaign, navigate = { nav.navigate(it) }, close = { close() }, switchTab = {}, startActivity = {})
-                                    CampaignPageHost(session, host, isOnline = { true }, onClose = { close() })
-                                }
+                                page(
+                                    PODCAST,
+                                    arguments = listOf(
+                                        navArgument("entryPoint") {
+                                            type = NavType.StringType
+                                            nullable = true
+                                            defaultValue = null
+                                        },
+                                    ),
+                                ) { entry -> Text("show ${entry.arguments?.getString("podcastId")}") }
                             }
-                            page(
-                                PODCAST,
-                                arguments = listOf(
-                                    navArgument("entryPoint") {
-                                        type = NavType.StringType
-                                        nullable = true
-                                        defaultValue = null
-                                    },
-                                ),
-                            ) { entry -> Text("show ${entry.arguments?.getString("podcastId")}") }
                         }
                     }
                 }
             }
         }
+    }
+
+    /** The app's own panes: a wide window has the rail beside a show, and none beside the campaign page. */
+    @Composable
+    private fun InShell(pages: @Composable () -> Unit) {
+        val top by nav.currentBackStackEntryAsState()
+        val fullWindow = isFullWindowRoute(top?.destination?.route)
+        TabletAppShell(
+            navigation = rememberTabletDetailNavigation(nav),
+            navigationVisible = !fullWindow,
+            playerAllowed = !fullWindow,
+            hasEpisode = false,
+            activeTab = "home",
+            onNavigateTab = { _, _ -> },
+            content = TabletShellContent(primary = pages, details = {}, player = {}),
+        )
     }
 
     private companion object {

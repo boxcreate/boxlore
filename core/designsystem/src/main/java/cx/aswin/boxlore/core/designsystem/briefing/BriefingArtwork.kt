@@ -70,3 +70,20 @@ private val usaCovers = intArrayOf(
     R.drawable.briefing_cover_usa_06,
     R.drawable.briefing_cover_usa_07,
 )
+
+/** Where across a cover its region's map stands, as a share of the picture's width. */
+internal fun briefingCoverMap(region: String, editionDate: String): Float {
+    val maps = when (BriefingArtwork.forRegion(region)) {
+        BriefingArtwork.INDIA -> indiaMaps
+        BriefingArtwork.UK -> ukMaps
+        BriefingArtwork.USA -> usaMaps
+        BriefingArtwork.GLOBAL -> globalMaps
+    }
+    return maps[briefingWeekdayIndex(editionDate)]
+}
+
+// One for each weekday's cover, Monday first.
+private val globalMaps = listOf(0.73f, 0.58f, 0.62f, 0.68f, 0.66f, 0.62f, 0.66f)
+private val indiaMaps = listOf(0.75f, 0.75f, 0.49f, 0.6f, 0.69f, 0.7f, 0.73f)
+private val ukMaps = listOf(0.85f, 0.87f, 0.88f, 0.86f, 0.92f, 0.84f, 0.87f)
+private val usaMaps = listOf(0.82f, 0.86f, 0.88f, 0.82f, 0.78f, 0.89f, 0.82f)

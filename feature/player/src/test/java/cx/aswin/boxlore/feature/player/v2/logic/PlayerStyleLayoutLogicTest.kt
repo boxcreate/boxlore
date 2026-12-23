@@ -65,11 +65,15 @@ class PlayerStyleLayoutLogicTest {
 
     @Test
     fun `the wheel leaves its corner buttons free`() {
-        listOf(328f to 280f, 380f to 400f, 192f to 192f).forEach { (width, height) ->
+        listOf(328f to 280f, 380f to 400f, 192f to 192f, 372f to 256f, 320f to 200f).forEach { (width, height) ->
             val wheel = wheelGeometry(width, height)
-            val corner = kotlin.math.hypot(width / 2f - wheel.corner / 2f, height / 2f - wheel.corner / 2f)
-            assertTrue(corner - wheel.corner / 2f > wheel.diameter / 2f, "$width by $height")
-            assertTrue(wheel.corner >= MIN_TOUCH)
+            val icon = wheel.target / 2f
+            val fromMiddle = kotlin.math.hypot(wheel.width / 2f - icon, wheel.height / 2f - icon)
+            assertTrue(fromMiddle - icon > wheel.diameter / 2f, "$width by $height")
+            assertTrue(wheel.target >= MIN_TOUCH, "$width by $height")
+            assertTrue(wheel.width <= width && wheel.height <= height, "$width by $height")
+            // Each corner holds its icon, and neighbours never touch.
+            assertTrue(wheel.cornerSide >= wheel.target && wheel.cornerSide * 2f < minOf(wheel.width, wheel.height), "$width by $height")
         }
     }
 

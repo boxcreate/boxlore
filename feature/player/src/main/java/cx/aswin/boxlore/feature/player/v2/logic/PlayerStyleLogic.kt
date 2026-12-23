@@ -47,6 +47,38 @@ internal fun stageShapeStep(chapters: List<Chapter>, positionMs: Long, durationM
 
 private const val SHAPES_PER_EPISODE = 6
 
+/** A title as a headline and, where it has one, the line that explains it. */
+internal data class HeadlineWords(val lead: String, val rest: String? = null)
+
+/**
+ * "The 2027 Reset: 7 Questions to Ask" reads as a headline and a line below it. A title is parted only
+ * after a few real words, so "Ep. 12: Rain" stays whole, and never when the headline would be long itself.
+ */
+internal fun headlineWords(title: String): HeadlineWords {
+    val whole = title.trim()
+    // The title may hold its dashes with spaces that do not break ([keepDashesWithWords]).
+    TITLE_BREAK.findAll(whole.replace('\u00A0', ' ')).forEach { mark ->
+        val lead = whole.substring(0, mark.range.first).trimEnd() + mark.value.filter { it in "?!？！" }
+        val rest = whole.substring(mark.range.last + 1).trim()
+        if (lead.length > LONGEST_LEAD || rest.count(Char::isLetter) < FEWEST_REST) return HeadlineWords(whole)
+        if (realLetters(lead) >= FEWEST_LEAD) return HeadlineWords(lead, rest)
+    }
+    return HeadlineWords(whole)
+}
+
+/** The letters of [text] that aren't part of its numbering, like "Season 2, Ep. 12" or "S2E12". */
+private fun realLetters(text: String): Int = WORD.findAll(text).map { it.value }
+    .filterNot { it.lowercase() in NUMBERING || EPISODE_NUMBER.matches(it) }
+    .sumOf { it.length }
+
+private val TITLE_BREAK = Regex(": |：| [-–|—] |[?!] |[？！]+")
+private val WORD = Regex("""[\p{L}\p{N}]+""")
+private val NUMBERING = setOf("episode", "ep", "season", "part", "chapter", "no")
+private val EPISODE_NUMBER = Regex("""(?i)(s\d+)?(e\d+)?|\d+""")
+private const val LONGEST_LEAD = 46
+private const val FEWEST_LEAD = 4
+private const val FEWEST_REST = 6
+
 /**
  * Notices one deliberate swipe, up or down ([upward]), that nothing else used. A swipe that scrolled
  * the page, a fling, and a drag the other way never count, and one swipe counts once.
@@ -70,6 +102,9 @@ internal class PlayerSwipe(private val threshold: Float, private val upward: Boo
         spent = true
         return true
     }
+
+    /** A short swipe this way that ends faster than [least] was meant too. */
+    fun flick(velocityY: Float, least: Float): Boolean = !spent && isActive && (if (upward) -velocityY else velocityY) >= least
 
     fun reset() {
         distance = 0f

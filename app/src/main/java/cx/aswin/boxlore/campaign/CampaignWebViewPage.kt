@@ -255,9 +255,9 @@ internal class WebViewCampaignPage(
         if (window == null || !onScreen) return onResult(null)
         val corner = IntArray(2).also(view::getLocationInWindow)
         val area = Rect(corner[0], corner[1], corner[0] + view.width, corner[1] + view.height)
-        val picture = createBitmap(view.width, view.height)
-        // A window that isn't drawn right now refuses the copy.
+        // No room for the picture, or a window that isn't drawn right now, must not stop the page from opening the other screen.
         runCatching {
+            val picture = createBitmap(view.width, view.height)
             PixelCopy.request(window, area, picture, { result -> onResult(picture.takeIf { result == PixelCopy.SUCCESS }) }, Handler(Looper.getMainLooper()))
         }.onFailure { onResult(null) }
     }

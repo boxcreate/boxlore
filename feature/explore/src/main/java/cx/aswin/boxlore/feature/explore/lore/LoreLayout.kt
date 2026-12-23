@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,9 +43,8 @@ internal class LoreSurroundings {
     var headerInk: () -> Color by mutableStateOf({ LoreLook.Other.palette(dark = false).ink })
     var headerSoft: () -> Color by mutableStateOf({ LoreLook.Other.palette(dark = false).soft })
 
-    /** The page's colours at rest, null until it has some, and as they are now, mid-turn. */
-    var settled: LorePalette? by mutableStateOf(null)
-    var now: () -> LorePalette by mutableStateOf({ LoreLook.Other.palette(dark = false) })
+    /** The page's colours as they are now, mid-turn included, for the app's navigation bar. Null until it has some. */
+    var now: (() -> LorePalette)? by mutableStateOf(null)
 }
 
 /** Lore's colours for the theme on screen. */
@@ -97,10 +95,9 @@ internal fun LoreTop(surroundings: LoreSurroundings, area: Modifier, content: @C
 @Composable
 internal fun LorePageColors(
     surroundings: LoreSurroundings,
-    settled: LorePalette,
-    ink: () -> Color = { settled.ink },
-    soft: () -> Color = { settled.soft },
-    now: () -> LorePalette = { settled },
+    now: () -> LorePalette,
+    ink: () -> Color = { now().ink },
+    soft: () -> Color = { now().soft },
 ) {
     val latestInk by rememberUpdatedState(ink)
     val latestSoft by rememberUpdatedState(soft)
@@ -111,7 +108,6 @@ internal fun LorePageColors(
         surroundings.now = { latestNow() }
         onDispose { }
     }
-    SideEffect { surroundings.settled = settled }
 }
 
 /** Lays [slide] out for [frame], again only when something it depends on changes. */

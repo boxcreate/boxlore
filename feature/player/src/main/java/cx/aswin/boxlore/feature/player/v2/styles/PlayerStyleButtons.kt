@@ -132,7 +132,6 @@ internal fun ColorScheme.plainButton(iconSize: Dp = 26.dp) = ButtonLook(surfaceC
 /** Back or Forward by the listener's own number of seconds, in a [shape] of the look's choosing. */
 @Composable
 internal fun SeekButton(model: PlayerStyleModel, forward: Boolean, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = model.colors.plainButton(36.dp)) {
-    val seconds = ((if (forward) model.state.seekForwardMs else model.state.seekBackwardMs) / 1_000L).toInt()
     val haptics = LocalHapticFeedback.current
     Box(
         modifier.expressiveClickable(shape = shape, feedback = ExpressivePressFeedback.Control) {
@@ -140,10 +139,15 @@ internal fun SeekButton(model: PlayerStyleModel, forward: Boolean, shape: Shape,
             onClick()
         }.background(look.container, shape).semantics(mergeDescendants = true) { role = Role.Button },
         contentAlignment = Alignment.Center,
-    ) {
-        // The number is part of the drawing, so it stays inside its arrow at every text size.
-        CappedText(1f) { SeekDurationIcon(seconds, forward, seekDurationContentDescription(seconds, forward), look.content, Modifier.size(look.iconSize)) }
-    }
+    ) { SeekGlyph(model, forward, look) }
+}
+
+/** The turned arrow around the listener's own number of seconds. */
+@Composable
+internal fun SeekGlyph(model: PlayerStyleModel, forward: Boolean, look: ButtonLook) {
+    val seconds = ((if (forward) model.state.seekForwardMs else model.state.seekBackwardMs) / 1_000L).toInt()
+    // The number is part of the drawing, so it stays inside its arrow at every text size.
+    CappedText(1f) { SeekDurationIcon(seconds, forward, seekDurationContentDescription(seconds, forward), look.content, Modifier.size(look.iconSize)) }
 }
 
 /** One icon on its own button, round unless it joins a neighbour. */

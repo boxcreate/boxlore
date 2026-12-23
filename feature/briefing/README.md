@@ -44,7 +44,7 @@ src/main/java/cx/aswin/boxlore/feature/briefing/
   BriefingUiState.kt
   BriefingIdentity.kt            # episode ID and cover mapping
   BriefingPlaybackLogic.kt
-  BriefingSeekBar.kt             # one piece per story
+  BriefingSeekBar.kt             # heard part in one line with a dot per story, the rest in pieces
   BriefingStories.kt, BriefingStoriesState.kt, BriefingStoryText.kt, BriefingRelatedEpisodes.kt
   BriefingWideLayout.kt          # one column or two panes
 ```
