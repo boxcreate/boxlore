@@ -224,9 +224,6 @@ internal object StoryEchoLines {
 
     private fun MonthStory.compared(kind: ComparedKind) = insights.filterIsInstance<StoryInsight.Compared>().firstOrNull { it.kind == kind }
 
-    /** Whether [genre] is [outfit]'s and led the month, as its lines say: the genre a listener plays far more than most may still come second. */
-    private fun MonthStory.leads(genre: String?, outfit: EchoOutfit) = genre != null && genre == echo.leadingGenre && lineGenre(genre) == outfit
-
     private val MonthStory.topShowGenre get() = insight<StoryInsight.OneShow>()?.let { echo.genreOf[it.top.podcastId] }
 
     private val FINISHES = listOf(
@@ -248,6 +245,9 @@ internal object StoryEchoLines {
         special(R.array.history_echo_wrap_first) { it.isFirst },
     )
 }
+
+/** Whether [genre] is [outfit]'s and led the month, as its lines say: the genre a listener plays far more than most may still come second. */
+private fun MonthStory.leads(genre: String?, outfit: EchoOutfit) = genre != null && genre == echo.leadingGenre && StoryEchoLines.lineGenre(genre) == outfit
 
 /** What Echo says on [card]: a line of its situation's array, picked by [seed], with the month's facts filled in. */
 @Composable
