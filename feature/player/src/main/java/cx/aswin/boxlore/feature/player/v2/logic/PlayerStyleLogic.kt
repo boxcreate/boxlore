@@ -56,18 +56,25 @@ internal data class HeadlineWords(val lead: String, val rest: String? = null)
  */
 internal fun headlineWords(title: String): HeadlineWords {
     val whole = title.trim()
-    TITLE_BREAK.findAll(whole).forEach { mark ->
-        val lead = whole.substring(0, mark.range.first) + mark.value.filter { it in "?!？！" }
+    // The title may hold its dashes with spaces that do not break ([keepDashesWithWords]).
+    TITLE_BREAK.findAll(whole.replace('\u00A0', ' ')).forEach { mark ->
+        val lead = whole.substring(0, mark.range.first).trimEnd() + mark.value.filter { it in "?!？！" }
         val rest = whole.substring(mark.range.last + 1).trim()
         if (lead.length > LONGEST_LEAD || rest.count(Char::isLetter) < FEWEST_REST) return HeadlineWords(whole)
-        if (NUMBERING.replace(lead, "").count(Char::isLetterOrDigit) >= FEWEST_LEAD) return HeadlineWords(lead, rest)
+        if (realLetters(lead) >= FEWEST_LEAD) return HeadlineWords(lead, rest)
     }
     return HeadlineWords(whole)
 }
 
-// The title may hold its dashes with spaces that do not break ([keepDashesWithWords]).
-private val TITLE_BREAK = Regex("""[\s\u00A0]*:[\s\u00A0]+|\s*：\s*|[\s\u00A0]+[-–—|•][\s\u00A0]+|[?!]+[\s\u00A0]+|[？！]+""")
-private val NUMBERING = Regex("""(?i)\b(episode|ep|season|part|chapter|no|s\d+e\d+|s\d+|e\d+)\b\.?|#?\b\d+\b""")
+/** The letters of [text] that aren't part of its numbering, like "Season 2, Ep. 12" or "S2E12". */
+private fun realLetters(text: String): Int = WORD.findAll(text).map { it.value }
+    .filterNot { it.lowercase() in NUMBERING || EPISODE_NUMBER.matches(it) }
+    .sumOf { it.length }
+
+private val TITLE_BREAK = Regex(": |：| [-–|—] |[?!] |[？！]+")
+private val WORD = Regex("""[\p{L}\p{N}]+""")
+private val NUMBERING = setOf("episode", "ep", "season", "part", "chapter", "no")
+private val EPISODE_NUMBER = Regex("""(?i)(s\d+)?(e\d+)?|\d+""")
 private const val LONGEST_LEAD = 46
 private const val FEWEST_LEAD = 4
 private const val FEWEST_REST = 6

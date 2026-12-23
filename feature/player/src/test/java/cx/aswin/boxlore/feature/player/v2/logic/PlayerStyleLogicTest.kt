@@ -72,6 +72,9 @@ class PlayerStyleLogicTest {
         assertEquals(HeadlineWords("Are we alone?", "The search for life"), headlineWords("Are we alone? The search for life"))
         assertEquals(HeadlineWords("#482 | Dr. Andrew Huberman", "The Science of Sleep"), headlineWords("#482 | Dr. Andrew Huberman: The Science of Sleep"))
         assertEquals(HeadlineWords("Planet Money", "The price of eggs"), headlineWords(keepDashesWithWords("Planet Money - The price of eggs")))
+        assertEquals(HeadlineWords("S2E4: Radiolab", "The living room"), headlineWords("S2E4: Radiolab : The living room"))
+        assertEquals(HeadlineWords("Is it real?!", "What we found"), headlineWords("Is it real?! What we found"))
+        assertEquals(HeadlineWords("深夜の科学", "宇宙はどこまで続く"), headlineWords("深夜の科学：宇宙はどこまで続く"))
         // A number is no headline, "9:30" and "Long-form" are one word, a long first part leaves no room, and a stub explains nothing.
         listOf(
             "Ep. 12: Rain", "Episode 45 - The missing ledger", "Up at 9:30 with Long-form talk", "Freedom from the known", "Why now?", "Rain", "",
