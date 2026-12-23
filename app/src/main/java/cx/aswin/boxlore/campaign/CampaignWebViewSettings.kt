@@ -34,6 +34,8 @@ internal object CampaignWebViewSettings {
             builtInZoomControls = false
             displayZoomControls = false
             blockNetworkImage = true
+            // The page slides on and off screen: the part outside the window stays drawn, so none of it arrives blank.
+            offscreenPreRaster = true
             textZoom = textZoomFor(context)
         }
         @Suppress("DEPRECATION") // Off by default since API 30; set anyway so it never depends on the default.
