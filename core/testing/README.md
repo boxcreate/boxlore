@@ -82,7 +82,7 @@ src/test/resources/module-readme-budget.txt   # allowances for READMEs not yet r
 
 ## CI relevance
 
-- `unit-tests.yml` runs these guards in the `core` shard.
+- `unit-tests.yml` runs these guards whenever a file they read changes, in any module.
 - The guards complement the shell checks under `scripts/ci`.
 - `*PhoneGoldenTest` and `*AuditCaptureTest` classes are excluded from every test run unless `-PphoneGoldens` or `-PtabletCaptures` is set, so captures stay local.
 

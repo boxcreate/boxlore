@@ -36,11 +36,11 @@ env:
   # module is checked without a workflow change.
   MODULE_GROUPS: |
     app :app :wear :tv
-    core-data :core:catalog :core:database :core:downloads :core:playback
-    listen :feature:home :feature:widgets :feature:briefing
-    library :feature:player :feature:library :feature:history :feature:explore
-    settings :feature:settings
-    shows :feature:info :feature:onboarding
+    playback :core:catalog :core:downloads :core:playback
+    home :feature:briefing :feature:home :feature:settings :feature:widgets
+    info :feature:history :feature:info
+    player :feature:library :feature:player
+    explore :feature:explore :feature:onboarding
 
 jobs:
   changes:
@@ -182,10 +182,11 @@ jobs:
           mode: save
           name: ${{ matrix.group }}
 
-      # Named after the runtimes in it, so a set is saved once, when tests first need another runtime.
+      # One group saves the set, or each would save its own part of it: `home`, whose tests use every
+      # Android version. The key names the runtimes in the set, so it is saved again only when that changes.
       - name: Name this set of Robolectric runtimes
         id: runtimes-now
-        if: github.ref == 'refs/heads/master' && !cancelled()
+        if: matrix.group == 'home' && github.ref == 'refs/heads/master' && !cancelled()
         env:
           VERSION: ${{ steps.robolectric.outputs.version }}
         run: |
@@ -194,7 +195,7 @@ jobs:
           [ -z "$jars" ] || echo "key=robolectric-runtimes-$VERSION-$(sha256sum <<< "$jars" | cut -c1-12)" >> "$GITHUB_OUTPUT"
       - name: Save Robolectric runtimes
         if: >-
-          github.ref == 'refs/heads/master' && !cancelled() && steps.runtimes-now.outputs.key != ''
+          !cancelled() && steps.runtimes-now.outputs.key != ''
           && steps.runtimes-now.outputs.key != steps.runtimes.outputs.cache-matched-key
         uses: actions/cache/save@v4
         with:

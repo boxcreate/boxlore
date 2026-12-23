@@ -109,7 +109,7 @@ Hermetic JVM tests live in `feature/explore/src/test`, logic on plain JVM and sc
 
 ## CI relevance
 
-- `unit-tests.yml` runs this module's JVM tests in the features-b shard and includes it in merged coverage; local captures stay out of it.
+- `unit-tests.yml` runs this module's JVM tests and includes it in merged coverage; local captures stay out of it.
 - `scripts/ci/check-feature-no-posthog.sh` guards direct PostHog use.
 
 ## See also

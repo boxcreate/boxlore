@@ -152,7 +152,7 @@ Hermetic JVM tests live in `feature/settings/src/test`, using fakes from [`:core
 
 ## CI relevance
 
-- `unit-tests.yml` runs Settings JVM tests in the features-b shard and includes the module in merged coverage verification.
+- `unit-tests.yml` runs Settings JVM tests and includes the module in merged coverage verification.
 - `scripts/ci/check-feature-no-posthog.sh` and `scripts/ci/check-feature-no-boxlore-database.sh` guard feature modules.
 
 ## See also

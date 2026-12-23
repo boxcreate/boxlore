@@ -103,7 +103,7 @@ Text uses `historyTextStyle`, because copying a theme style with another `fontWe
 
 ## CI relevance
 
-- `unit-tests.yml` runs History JVM tests in the features shard and includes the module in merged coverage verification; the `:app` History tests run in the app shard.
+- `unit-tests.yml` runs History JVM tests, the `:app` ones included, and includes the module in merged coverage verification.
 
 ## See also
 
