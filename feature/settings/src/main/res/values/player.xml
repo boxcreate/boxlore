@@ -1,7 +1,22 @@
 <resources>
     <string name="player_style_title">Player style</string>
+    <string name="player_style_footer">Every style takes its colors from the cover and keeps the same miniplayer. Videos always play in Standard.</string>
     <string name="player_style_standard">Standard</string>
+    <string name="player_style_standard_description">A big cover, with speed, sleep and chapters right on the page.</string>
+    <string name="player_style_shapes">Shape board</string>
+    <string name="player_style_shapes_description">Every control has its own shape. The ones you use most are the biggest.</string>
+    <string name="player_style_stack">Stack</string>
+    <string name="player_style_stack_description">Your queue peeks out below the player. Tap an episode to play it.</string>
+    <string name="player_style_headline">Headline</string>
+    <string name="player_style_headline_description">The episode title fills the screen. One tap swaps it for the transcript.</string>
+    <string name="player_style_stage">Stage</string>
+    <string name="player_style_stage_description">The cover stands on shapes that turn while you listen.</string>
+    <string name="player_style_wheel">Wheel</string>
+    <string name="player_style_wheel_description">A dot travels round a big wheel as you listen. Turn the wheel to move it.</string>
     <string name="player_style_bunpod">bunpod</string>
-    <string name="player_style_description">bunpod player UI puts the title and controls first. Both styles use artwork colors and keep the same miniplayer. Video uses the standard player.</string>
+    <string name="player_style_bunpod_description">Just the title, the time left and the main controls. No cover. Inspired by BunPod.</string>
     <string name="player_style_credit">Design inspired by BunPod · Kamran Bekirov ↗</string>
+    <!-- %1$s: the style's name, such as Stack -->
+    <string name="player_style_look_title">%1$s look</string>
+    <string name="player_style_preview_description">Preview of the %1$s player</string>
 </resources>

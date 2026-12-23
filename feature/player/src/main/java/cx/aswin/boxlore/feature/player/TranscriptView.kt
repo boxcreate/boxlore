@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -36,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -59,6 +60,18 @@ import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import kotlinx.coroutines.delay
 
+/**
+ * How a player sets the lines of an inline transcript; without a [lineStyle] they are bold titles.
+ * A player with several layouts keeps the [place] itself, so it outlives each of them.
+ */
+internal data class TranscriptLook(
+    val lineStyle: TextStyle? = null,
+    val contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+    val place: ListPlace? = null,
+)
+
+internal val LocalTranscriptLook = staticCompositionLocalOf { TranscriptLook() }
+
 @Composable
 fun TranscriptView(
     transcript: List<TranscriptSegment>,
@@ -70,8 +83,9 @@ fun TranscriptView(
     modifier: Modifier = Modifier,
     transcriptUrl: String? = null
 ) {
+    val look = LocalTranscriptLook.current
     val positionMs by positionFlow.collectAsState(initial = 0L)
-    val listState = rememberLazyListState()
+    val listState = rememberPlacedListState(look.place)
     var clickedIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeIndex by remember(transcript, clickedIndex) {
@@ -147,7 +161,7 @@ fun TranscriptView(
                             blendMode = BlendMode.DstIn
                         )
                     },
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+                contentPadding = look.contentPadding,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 itemsIndexed(transcript) { index, segment ->
@@ -155,6 +169,7 @@ fun TranscriptView(
                         segment = segment,
                         isActive = index == activeIndex,
                         colorScheme = colorScheme,
+                        textStyle = look.lineStyle ?: MaterialTheme.typography.titleLarge.copy(fontWeight = GoogleSansWeight.bold),
                         following = isSyncEnabled,
                         onClick = {
                             onSeek(segment.startMs)
@@ -205,6 +220,7 @@ private fun TranscriptSegmentItem(
     segment: TranscriptSegment,
     isActive: Boolean,
     colorScheme: ColorScheme,
+    textStyle: TextStyle,
     onClick: () -> Unit,
     following: Boolean = true
 ) {
@@ -230,8 +246,6 @@ private fun TranscriptSegmentItem(
         animationSpec = tween(durationMillis = 300),
         label = "textOpacity"
     )
-
-    val textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = GoogleSansWeight.bold)
 
     Box(
         modifier = Modifier

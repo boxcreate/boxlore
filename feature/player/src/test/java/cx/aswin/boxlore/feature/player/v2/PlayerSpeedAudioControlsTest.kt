@@ -3,8 +3,10 @@ package cx.aswin.boxlore.feature.player.v2
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
@@ -15,6 +17,10 @@ import cx.aswin.boxlore.core.model.text.resolve
 import cx.aswin.boxlore.core.playback.PlaybackAudioState
 import cx.aswin.boxlore.core.playback.PlaybackRouteState
 import cx.aswin.boxlore.core.playback.PlayerState
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsActions
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsContent
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsPage
+import cx.aswin.boxlore.feature.player.v2.styles.styleModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,6 +43,8 @@ class PlayerSpeedAudioControlsTest {
     @get:Rule val compose = createComposeRule()
     private val layout = mutableStateOf(COMPACT)
     private val audio = mutableStateOf(PlayerSpeedAudio(showTitle = "Darknet Diaries", hasShowSpeed = true))
+    private val showAudio = mutableStateOf(PlaybackAudioState(podcastId = "p1", showSpeed = 1.5f))
+    private val route = mutableStateOf(PlaybackRouteState())
     private val trims = mutableListOf<Boolean>()
     private var appSpeedUses = 0
     private val speeds = mutableListOf<Float>()
@@ -82,17 +90,20 @@ class PlayerSpeedAudioControlsTest {
         compose.setContent {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides layout.value) {
                 BoxLoreTheme {
-                    SpeedSheet(
-                        currentSpeed = 1.5f,
-                        colorScheme = MaterialTheme.colorScheme,
-                        onSpeedSelected = { speeds += it },
-                        onDismiss = {},
-                        audio = audio.value,
-                        onUseAppSpeed = { appSpeedUses++ },
-                        onTrimSilenceChange = { enabled ->
-                            trims += enabled
-                            audio.value = audio.value.copy(trimSilence = enabled)
-                        },
+                    PlayerToolsContent(
+                        PlayerToolsPage.Speed,
+                        styleModel(PlayerState(playbackSpeed = 1.5f, currentPodcast = Podcast("p1", "Darknet Diaries", "", ""), audio = showAudio.value, playbackRoute = route.value)),
+                        PlayerToolsActions(
+                            SecondarySelectionActions(
+                                onSpeedSelected = { speeds += it },
+                                onSleepTimerSelected = {},
+                                onUseAppSpeed = { appSpeedUses++ },
+                                onTrimSilenceChange = { enabled ->
+                                    trims += enabled
+                                    showAudio.value = showAudio.value.copy(showTrimSilence = enabled)
+                                },
+                            ),
+                        ),
                     )
                 }
             }
@@ -104,12 +115,14 @@ class PlayerSpeedAudioControlsTest {
         compose.onNodeWithText("Use app speed").performClick()
         compose.onNodeWithText("Trim silence").performClick()
         compose.waitForIdle()
-        acrossWindowChanges { compose.onNodeWithText("Skip long pauses").assertExists() }
+        // The show keeps its own speed and its own trimming now, and says so for each.
+        acrossWindowChanges { compose.onAllNodesWithText("Saved for Darknet Diaries").assertCountEquals(2) }
         assertEquals(1, appSpeedUses)
         assertEquals(listOf(true), trims)
-        assertTrue(audio.value.trimSilence)
+        assertEquals(true, showAudio.value.showTrimSilence)
 
-        audio.value = PlayerSpeedAudio(trimSilence = true, isCasting = true)
+        showAudio.value = PlaybackAudioState(podcastId = "p1", showTrimSilence = true)
+        route.value = PlaybackRouteState(isRemote = true)
         compose.waitForIdle()
         compose.onNodeWithText("Saved for Darknet Diaries").assertDoesNotExist()
         compose.onNodeWithText("Not available while casting").assertExists()

@@ -7,6 +7,11 @@
     <string name="player_chapters">Chapitres</string>
     <string name="player_transcript">Transcription</string>
     <string name="player_queue">File d’attente</string>
+    <string name="player_more">Plus d’options</string>
+    <!-- Under a length of time, such as "23 min": how much of the episode is left -->
+    <string name="player_time_left">restantes</string>
+    <!-- Under a number of minutes, such as "36" -->
+    <string name="player_minutes_left">min restantes</string>
     <string name="player_off">Désactivé</string>
     <string name="player_on">Activé</string>
     <string name="player_playing">Lecture en cours</string>
@@ -109,4 +114,9 @@
     <string name="player_state_casting_to">%1$s, diffusion sur %2$s</string>
     <string name="player_mini_time_left">%1$s restantes</string>
     <string name="player_mini_swipe_to_dismiss">← Balayez pour fermer →</string>
+    <!-- A made-up transcript in the Settings preview of the Headline player -->
+    <string name="player_preview_line_1">Alors, par où commencer ?</string>
+    <string name="player_preview_line_2">On commence par écouter. Vraiment écouter.</string>
+    <string name="player_preview_line_3">Ensuite, on note ce qu’on a entendu.</string>
+    <string name="player_preview_line_4">La plupart des gens sautent cette étape.</string>
 </resources>

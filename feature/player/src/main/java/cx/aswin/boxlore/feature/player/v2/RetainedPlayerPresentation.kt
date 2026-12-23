@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -9,6 +10,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.playback.PlaybackRepository
@@ -56,13 +58,14 @@ fun playerPresentationController(): PlayerPresentationController? = LocalPlayerP
 internal val PlayerPresentationStoreSaver = listSaver<PlayerPresentationStore, Any>(
     save = { store ->
         val scope: SaverScope = this
-        val flags = with(FullPlayerUiStateSaver) { scope.save(store.ui) } as List<*>
-        listOf(store.episodeId, if (store.tabletUsed) 1 else 0) + flags.filterIsInstance<Boolean>() + store.expanded
+        val ui = with(FullPlayerUiStateSaver) { scope.save(store.ui) } as List<*>
+        listOf(store.episodeId, if (store.tabletUsed) 1 else 0) + ui.filterNotNull() + store.expanded
     },
     restore = { values ->
+        val ui = values.drop(if (values.getOrNull(1) is Int) 2 else 1).dropLast(1)
         PlayerPresentationStore(
             values.first() as String,
-            requireNotNull(FullPlayerUiStateSaver.restore(values.drop(1).dropLast(1).filterIsInstance<Boolean>())),
+            requireNotNull(FullPlayerUiStateSaver.restore(ui)),
             values.lastOrNull() as? Boolean ?: false,
             values.getOrNull(1) == 1,
         )
@@ -88,4 +91,10 @@ internal fun rememberInitialPlayerState(playbackRepository: PlaybackRepository):
     return remember(playbackRepository, tablet) {
         if (tablet) playbackRepository.playerState.value.copy(position = 0, bufferedPosition = 0) else PlayerState()
     }
+}
+
+/** Lets go of the place in the queue once nothing shows it, so it next opens at its first episode. */
+@Composable
+internal fun ClosedQueuePlaceEffect(ui: FullPlayerUiState) {
+    LaunchedEffect(ui) { snapshotFlow { ui.showsQueue }.collect(ui.queuePlace::show) }
 }

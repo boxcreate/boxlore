@@ -8,6 +8,11 @@
     <string name="player_chapters">Chapters</string>
     <string name="player_transcript">Transcript</string>
     <string name="player_queue">Queue</string>
+    <string name="player_more">More options</string>
+    <!-- Under a length of time, such as "23 min": how much of the episode is left -->
+    <string name="player_time_left">left</string>
+    <!-- Under a number of minutes, such as "36" -->
+    <string name="player_minutes_left">min left</string>
     <string name="player_off">Off</string>
     <string name="player_on">On</string>
     <string name="player_playing">Playing</string>
@@ -157,4 +162,9 @@
     <!-- %1$s: remaining duration, such as 23m or 1h 5m -->
     <string name="player_mini_time_left">%1$s left</string>
     <string name="player_mini_swipe_to_dismiss">← Swipe to dismiss →</string>
+    <!-- A made-up transcript in the Settings preview of the Headline player -->
+    <string name="player_preview_line_1">So where do you even start?</string>
+    <string name="player_preview_line_2">You start by listening. Really listening.</string>
+    <string name="player_preview_line_3">And then you write down what you heard.</string>
+    <string name="player_preview_line_4">Most people never do that part.</string>
 </resources>

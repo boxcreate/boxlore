@@ -21,14 +21,15 @@ Release preparation keeps these notes as release-notes/vX.Y.Z.md and empties thi
 Announcement title:
 
 ## Highlights
+- Five new players: Shape board, Stack, Headline, Stage and Wheel. Try them in Settings › Appearance › Player.
 - The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.
 - Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.
-- Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
 
 ## New
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
+- Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.
 - The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.

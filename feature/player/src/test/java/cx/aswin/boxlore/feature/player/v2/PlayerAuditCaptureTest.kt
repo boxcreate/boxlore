@@ -64,7 +64,7 @@ class PlayerAuditCaptureTest(private val scene: String, configuration: PhoneGold
         val downloads = mock(DownloadRepository::class.java)
         `when`(downloads.isDownloaded(episode.id)).thenReturn(flowOf(false))
         `when`(downloads.isDownloading(episode.id)).thenReturn(flowOf(false))
-        val style = if (scene.startsWith("player-bunpod")) FullPlayerStyle.BUNPOD else FullPlayerStyle.STANDARD
+        val style = FullPlayerStyle.entries.firstOrNull { scene.startsWith("player-style-$it") } ?: FullPlayerStyle.STANDARD
         val prefs = mock(UserPreferencesRepository::class.java)
         `when`(prefs.fullPlayerStyleStream).thenReturn(flowOf(style))
         `when`(prefs.cachedFullPlayerStyle).thenReturn(style)
@@ -106,9 +106,12 @@ class PlayerAuditCaptureTest(private val scene: String, configuration: PhoneGold
     }
 
     private fun sceneUi() = FullPlayerUiState().apply {
+        showToolsSheet = scene == "player-style-shapes-tools"
+        stackQueueOpen = scene == "player-style-stack-open"
+        showInlineTranscript = scene == "player-style-headline-transcript"
         when (scene) {
-            "player-speed-sheet", "player-bunpod-speed-sheet" -> showSpeedSheet = true
-            "player-sleep-sheet", "player-bunpod-sleep-sheet" -> showSleepSheet = true
+            "player-speed-sheet", "player-style-bunpod-speed-sheet" -> showSpeedSheet = true
+            "player-sleep-sheet", "player-style-bunpod-sleep-sheet" -> showSleepSheet = true
             "player-queue-sheet", "player-queue-empty", "player-continuation-banner" -> showQueueSheet = true
             "player-chapters-sheet", "player-chapters-loading" -> showChaptersSheet = true
             "player-transcript-fullscreen", "player-transcript-loading" -> showFullscreenTranscript = true
@@ -200,12 +203,13 @@ class PlayerAuditCaptureTest(private val scene: String, configuration: PhoneGold
         private val TRANSCRIPT = List(40) { index ->
             TranscriptSegment(index * 45_000L, index * 45_000L + 44_000L, "Line ${index + 1}. We talk about the shopping list, the oven timing and what to make the day before.")
         }
-        private val SLEEP_SCENES = setOf("player-sleep-sheet", "player-bunpod-sleep-sheet", "player-tray-sleep")
+        private val SLEEP_SCENES = setOf("player-sleep-sheet", "player-style-bunpod-sleep-sheet", "player-tray-sleep")
         private val SHEET_SCENES = setOf(
             "player-speed-sheet",
-            "player-bunpod-speed-sheet",
             "player-sleep-sheet",
-            "player-bunpod-sleep-sheet",
+            "player-style-bunpod-speed-sheet",
+            "player-style-bunpod-sleep-sheet",
+            "player-style-shapes-tools",
             "player-queue-sheet",
             "player-queue-empty",
             "player-continuation-banner",
@@ -222,14 +226,22 @@ class PlayerAuditCaptureTest(private val scene: String, configuration: PhoneGold
             "player-transcript-fullscreen",
             "player-video-hud",
             "full-player-casting",
-            "player-bunpod",
-            "player-bunpod-speed-sheet",
+            "player-style-bunpod",
+            "player-style-bunpod-speed-sheet",
+            "player-style-bunpod-sleep-sheet",
+            "player-style-shapes",
+            "player-style-shapes-tools",
+            "player-style-stack",
+            "player-style-stack-open",
+            "player-style-headline",
+            "player-style-headline-transcript",
+            "player-style-stage",
+            "player-style-wheel",
             "player-tablet-tabs-chapters",
             "player-tablet-tabs-transcript",
             "player-tablet-tabs-notes",
             "player-tray-speed",
             "player-tray-sleep",
-            "player-bunpod-sleep-sheet",
             "player-continuation-banner",
             "player-chapters-loading",
             "player-transcript-loading",

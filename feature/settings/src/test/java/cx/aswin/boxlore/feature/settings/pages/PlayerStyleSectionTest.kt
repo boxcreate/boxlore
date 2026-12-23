@@ -1,7 +1,11 @@
 package cx.aswin.boxlore.feature.settings.pages
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -10,9 +14,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -35,7 +42,7 @@ class PlayerStyleSectionTest {
     private val choices = mutableListOf<String>()
     private val links = mutableListOf<String>()
 
-    private fun render(large: Boolean = false) {
+    private fun render(large: Boolean = false, preview: AppearancePlayerPreview? = null) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
@@ -48,9 +55,12 @@ class PlayerStyleSectionTest {
                 LocalLayoutDirection provides if (large) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 BoxLoreTheme(darkTheme = large) {
-                    PlayerStyleSection(selected.value) {
-                        choices.add(it)
-                        selected.value = it
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        val pick = { style: String ->
+                            choices.add(style)
+                            selected.value = style
+                        }
+                        PlayerStyleSection(selected.value, pick, preview)
                     }
                 }
             }
@@ -61,28 +71,45 @@ class PlayerStyleSectionTest {
     fun `selection changes only the player style and credit opens the design source`() {
         render()
         compose.onNodeWithText("Standard").assertIsSelected()
-        compose.onNodeWithText("bunpod").assertIsNotSelected().performTouchInput { click(center) }
+        compose.onNodeWithText(CREDIT, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("bunpod").performScrollTo().assertIsNotSelected().performTouchInput { click(center) }
         compose.mainClock.advanceTimeBy(64)
         assertEquals("Selection callback", listOf(FullPlayerStyle.BUNPOD), choices)
         assertEquals("Selected model", FullPlayerStyle.BUNPOD, selected.value)
         compose.onNodeWithText("bunpod").assertIsSelected()
-        compose.onNodeWithText("Standard").performClick()
+        compose.onNodeWithText(CREDIT, substring = true).performClick()
+        compose.onNodeWithText("Standard").performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(64)
         compose.onNodeWithText("Standard").assertIsSelected()
-        compose.onNodeWithText("Design inspired by BunPod", substring = true).performClick()
+        compose.onNodeWithText(CREDIT, substring = true).assertDoesNotExist()
         assertEquals(listOf(FullPlayerStyle.BUNPOD, FullPlayerStyle.STANDARD), choices)
         assertEquals(listOf("https://github.com/kamranbekirovyz/bunpod"), links)
     }
 
     @Test
-    fun `large RTL text keeps both choices and design credit reachable`() {
+    fun `every style has a tile that picks it, drawn by its own player`() {
+        val drawn = mutableSetOf<String>()
+        render { style, _, _, _ -> drawn += style }
+        val names = listOf("Shape board", "Stack", "Headline", "Stage", "Wheel", "bunpod", "Standard")
+        names.forEach { compose.onNode(hasText(it) and isSelectable()).performScrollTo().performClick().assertIsSelected() }
+        val keys = with(FullPlayerStyle) { listOf(SHAPES, STACK, HEADLINE, STAGE, WHEEL, BUNPOD, STANDARD) }
+        assertEquals(keys, choices)
+        assertEquals(keys.toSet(), drawn)
+    }
+
+    @Test
+    fun `large RTL text keeps every choice and design credit reachable`() {
         render(large = true)
         compose.onNodeWithText("Standard").assertIsDisplayed()
-        compose.onNodeWithText("bunpod").assertIsDisplayed().performTouchInput { click(center) }
+        compose.onNodeWithText("bunpod").performScrollTo().assertIsDisplayed().performTouchInput { click(center) }
         compose.mainClock.advanceTimeBy(64)
         assertEquals("Selection callback", listOf(FullPlayerStyle.BUNPOD), choices)
         compose.onNodeWithText("bunpod").assertIsSelected()
-        compose.onNodeWithText("Design inspired by BunPod", substring = true).assertIsDisplayed().performClick()
+        compose.onNodeWithText(CREDIT, substring = true).performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, links.size)
+    }
+
+    private companion object {
+        const val CREDIT = "Design inspired by BunPod"
     }
 }

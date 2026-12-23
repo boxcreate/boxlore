@@ -17,6 +17,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
+import cx.aswin.boxlore.core.playback.PlayerState
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsActions
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsContent
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerToolsPage
+import cx.aswin.boxlore.feature.player.v2.styles.styleModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -62,12 +67,10 @@ class SpeedSleepSelectorTest {
         val picked = mutableListOf<Int>()
         compose.setContent {
             BoxLoreTheme(darkTheme = false, dynamicColor = false) {
-                SleepSheet(
-                    sleepTimerEnd = System.currentTimeMillis() + 25 * 60_000L - 1_000L,
-                    colorScheme = MaterialTheme.colorScheme,
-                    onDurationSelected = { picked += it },
-                    onDismiss = {},
-                    presetMinutes = 30,
+                PlayerToolsContent(
+                    PlayerToolsPage.Sleep,
+                    styleModel(PlayerState(sleepTimerEnd = System.currentTimeMillis() + 25 * 60_000L - 1_000L, sleepTimerPresetMinutes = 30)),
+                    PlayerToolsActions(SecondarySelectionActions({}, { picked += it })),
                 )
             }
         }

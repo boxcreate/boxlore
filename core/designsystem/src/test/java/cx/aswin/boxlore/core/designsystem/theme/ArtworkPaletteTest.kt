@@ -45,4 +45,14 @@ class ArtworkPaletteTest {
         assertEquals(teal.argb, palette.seed)
         assertEquals(average, palette.average)
     }
+
+    @Test
+    fun `a cover's second colour is a vivid, clearly different one, not a speck or a shade of the first`() {
+        val blue = swatch(0xFF1D4ED8, 600)
+        val paleBlue = swatch(0xFF3B82F6, 300)
+        val yellow = swatch(0xFFFACC15, 90)
+        val redSpeck = swatch(0xFFDC2626, 2)
+        assertEquals(yellow.argb, selectArtworkAccent(listOf(blue, paleBlue, yellow, redSpeck), blue.argb))
+        assertNull(selectArtworkAccent(listOf(blue, paleBlue, redSpeck), blue.argb))
+    }
 }

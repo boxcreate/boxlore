@@ -7,8 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -31,12 +29,10 @@ import cx.aswin.boxlore.feature.settings.downloads.SmartDownloadsSettingsScreen
 import cx.aswin.boxlore.feature.settings.pages.AddableWidget
 import cx.aswin.boxlore.feature.settings.pages.AppearanceActions
 import cx.aswin.boxlore.feature.settings.pages.AppearanceUiState
-import cx.aswin.boxlore.feature.settings.pages.AppearanceWidgetPreview
 import cx.aswin.boxlore.feature.settings.pages.PlaybackActions
 import cx.aswin.boxlore.feature.settings.pages.PlaybackUiState
 import cx.aswin.boxlore.feature.widgets.HomeScreenWidgets
 import cx.aswin.boxlore.ui.libraryimport.OpmlImportState
-import cx.aswin.boxlore.widgets.HomeScreenWidgetPreview
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -179,23 +175,6 @@ internal fun addableWidgets(context: android.content.Context): List<AddableWidge
     )
 }
 
-/** Appearance › Widgets draws the real widgets, again whenever a setting changes how they look. */
-private fun widgetPreview(w: NavGraphWiring): AppearanceWidgetPreview = { widget, modifier ->
-    val settings = w.settingsState
-    val look =
-        listOf(
-            settings.widgetAppearance,
-            settings.widgetShowsArtwork,
-            settings.themeConfig,
-            settings.themeBrand,
-            settings.surfaceStyle,
-            settings.useDynamicColor,
-            settings.fontRoundness,
-            settings.savedCustomTheme,
-        )
-    HomeScreenWidgetPreview(widget.key, DpSize(widget.previewWidthDp.dp, widget.previewHeightDp.dp), look, modifier)
-}
-
 /** Appearance's state and actions; Episode titles only is read here, beside the page that sets it. */
 @Composable
 private fun buildAppearanceSettings(w: NavGraphWiring): AppearanceSettings {
@@ -296,6 +275,7 @@ private fun buildAppearanceSettings(w: NavGraphWiring): AppearanceSettings {
             val sessions by w.playbackRepository.resumeSessions.collectAsState(initial = emptyList())
             HeroStylePreview(style, coverShade, collection, sessions, modifier, tideProgress = settingsState.heroTideProgress)
         },
+        playerPreview = playerPreview(w),
         widgetPreview = widgetPreview(w),
     )
 }

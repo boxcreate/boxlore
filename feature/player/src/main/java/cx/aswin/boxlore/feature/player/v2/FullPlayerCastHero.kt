@@ -36,7 +36,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.text.asString
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
 import cx.aswin.boxlore.core.playback.PlaybackRouteState
 import cx.aswin.boxlore.feature.player.R
@@ -81,6 +83,7 @@ internal data class FullPlayerCastHeroModel(
     val dimensions: HeroDimensions,
     val canSkipNext: Boolean,
     val colorScheme: ColorScheme,
+    val elevation: Dp = 12.dp,
 )
 
 internal data class FullPlayerCastHeroActions(
@@ -106,7 +109,7 @@ internal fun FullPlayerCastHero(
                 .width(model.dimensions.width)
                 .height(model.dimensions.height)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = model.elevation,
                     shape = MaterialTheme.shapes.extraLarge,
                     clip = false,
                 ),
@@ -149,7 +152,7 @@ internal fun FullPlayerCastHero(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = model.route.displayName,
+                            text = model.route.displayNameText.asString(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

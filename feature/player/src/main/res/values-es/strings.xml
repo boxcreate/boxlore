@@ -8,6 +8,11 @@
     <string name="player_chapters">Capítulos</string>
     <string name="player_transcript">Transcripción</string>
     <string name="player_queue">Cola</string>
+    <string name="player_more">Más opciones</string>
+    <!-- Under a length of time, such as "23 min": how much of the episode is left -->
+    <string name="player_time_left">restantes</string>
+    <!-- Under a number of minutes, such as "36" -->
+    <string name="player_minutes_left">min restantes</string>
     <string name="player_off">Desactivado</string>
     <string name="player_on">Activado</string>
     <string name="player_playing">Reproduciendo</string>
@@ -157,4 +162,9 @@
     <!-- %1$s: remaining duration, such as 23m or 1h 5m -->
     <string name="player_mini_time_left">Quedan %1$s</string>
     <string name="player_mini_swipe_to_dismiss">← Desliza para descartar →</string>
+    <!-- A made-up transcript in the Settings preview of the Headline player -->
+    <string name="player_preview_line_1">¿Y por dónde se empieza?</string>
+    <string name="player_preview_line_2">Se empieza escuchando. Escuchando de verdad.</string>
+    <string name="player_preview_line_3">Y luego apuntas lo que has oído.</string>
+    <string name="player_preview_line_4">Casi nadie hace esa parte.</string>
 </resources>

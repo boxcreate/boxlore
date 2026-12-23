@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Owns player presentation: the mini player, the full player sheet in its Standard and bunpod styles, the tablet player layouts, the queue, chapters and transcript surfaces, the Cast picker and the video overlay, plus the pure layout and control logic behind them.
+Owns player presentation: the mini player, the full player sheet in its styles, the tablet player layouts, the queue, chapters and transcript surfaces, the Cast picker and the video overlay, plus the pure layout and control logic behind them.
 
 It does not own playback engines, queue persistence, Media3 services, Smart Queue refill or media ID policy; those live in [`:core:playback`](../../core/playback/README.md). Routes, browsing chrome and the window shell belong to `:app`.
 
@@ -18,13 +18,16 @@ Used by `:app`:
 - `RetainedPlayerPresentation(tabletLayout)` and `playerPresentationController()`: an app-owned scope that keeps supporting tabs, transient controls and expanded state while the same episode moves between pane, docked and sheet presentations. Setting `expanded` to false closes an open sheet.
 - `PlayerFullscreenOverlay` and `LocalPlayerFullscreenRequest`: let the tablet shell own full-window video and transcript overlays.
 - `rememberPlayerColors` / `PlayerColors`: the artwork-derived player scheme and mini-bar colours.
+- `v2.styles.PlayerStylePreview`: a real, untouchable full player in any style for Settings, showing what is playing or samples.
 - `QueueSheetContent`, `QueueSheetActions`, `ChaptersSheetContent`, `TranscriptView`, `FullscreenTranscriptScreen`, `PlayerControls`, `SeekDurationIcon` and `formatTime`: shared sub-surfaces and helpers.
 
 ## Player styles
 
-- Appearance → **Player style** stores `FullPlayerStyle` (`standard` or `bunpod`) in `:core:prefs`. `useMinimalPlayer` picks the bunpod layout for audio only; video always uses Standard.
+- Appearance → **Player style** stores `FullPlayerStyle` in `:core:prefs`. `useMinimalPlayer` picks bunpod and `expressivePlayerLook` the five expressive looks, for audio only; video always uses Standard.
 - **Standard** (`FullPlayerV2`, `ControlDeck`): artwork or Cast hero, seekbar, transport and a quick-action tray (speed with trim silence, sleep, queue, chapters, transcript), with Up next and show notes below.
 - **bunpod** (`Minimal*.kt`): show, title, remaining time, a thin seekbar and five controls, without artwork. The **Up next** arrow or an upward swipe at the end opens the queue sheet once per gesture (`MinimalQueueSwipe`).
+- **Shape board, Stack, Headline, Stage, Wheel** (`v2/styles`): each draws a `PlayerStyleModel` and reports through `PlayerStyleActions`, holding no repository; `playerStyleBindings` wires them to playback. They share the top bar, buttons, progress, tools sheet and `expressivePlayerColorScheme`. Sizes come from pure layout logic (`PlayerStyleLayoutLogic`, `StackLayoutLogic`): parts get their least size, then grow together, and a page scrolls only when even those don't fit.
+- On tablets and folds their heading and controls fill the artwork and control regions beside the usual supporting panel; a phone on its side puts them next to each other. An upward swipe opens the queue, which in Stack is part of the player.
 - Chapter and transcript quick actions stay available offline when a downloaded file, live playback state or timestamped show notes provide them (`SecondaryAvailabilityState`).
 - Tapping download on an already downloaded episode asks before removing it (`RemoveDownloadConfirmationDialog` from `:core:designsystem`).
 
@@ -65,6 +68,7 @@ src/main/java/cx/aswin/boxlore/feature/player/
     PlayerHero.kt, PlayerSeekbar.kt, InlineTranscriptHero.kt,
     PlayerTranscriptAction.kt, UpNextCard.kt, NotesPreviewCard.kt
     Minimal*.kt                              bunpod style
+    styles/                                  expressive looks, their shared parts and preview
     MiniPlayer*.kt                           mini and compact player
     Cast*.kt                                 Cast picker state and logic
     Tablet*.kt, RetainedPlayerPresentation.kt, PlayerFullscreenRequest.kt
@@ -105,6 +109,7 @@ Hermetic JVM tests live in `feature/player/src/test`, logic on plain JVM and UI 
 | Mini and compact player | `MiniPlayerSplitTest`, `MiniPlayerShapeTest`, `MiniPlayerMotionTest`, `MiniPlayerCompactStatusTest`, `MiniPlayerProgressLogicTest`, `MiniPlayerDismissLogicTest` |
 | Controls and seekbar | `PlayerControlLogicTest`, `SeekbarLogicTest`, `PlayerMetadataStylingLogicTest`, `FormatTimeTest` |
 | bunpod style | `MinimalPlayerLogicTest`, `MinimalPlayerContentTest`, `MinimalPlayerControlsTest`, `MinimalControlAccentTest` |
+| Expressive looks | `PlayerStyleLogicTest`, `PlayerStyleLayoutLogicTest`, `WheelSeekLogicTest`, `ExpressivePlayersTest`, `StageShapesTest` |
 | Queue and continuation | `QueueLabelLogicTest`, `QueuePodcastLogicTest`, `SameShowContinuationBannerTest`, `TabletQueueIndexTest`, `TabletQueueViewportTest` |
 | Chapters and transcript | `ChapterArtFlowTest`, `PlayerTranscriptActionTest`, `FullscreenTranscriptLayoutTest` |
 | Cast | `CastRoutePickerLogicTest`, `CastPickerReflowTest` |

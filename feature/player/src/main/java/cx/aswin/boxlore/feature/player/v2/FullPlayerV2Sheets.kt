@@ -156,10 +156,10 @@ internal fun FullPlayerModalSheets(
             ui = ui
         )
     }
-    if (ui.showSpeedSheet) {
+    if (ui.showSpeedSheet && !model.hasStyleTools) {
         PlayerSpeedSheet(dependencies.playbackRepository, model, ui)
     }
-    if (ui.showSleepSheet) {
+    if (ui.showSleepSheet && !model.hasStyleTools) {
         PlayerSleepSheet(dependencies.playbackRepository, model, ui)
     }
     if (ui.showShareSheet) {

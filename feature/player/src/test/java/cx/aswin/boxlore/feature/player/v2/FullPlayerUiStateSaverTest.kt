@@ -1,6 +1,9 @@
 package cx.aswin.boxlore.feature.player.v2
 
 import androidx.compose.runtime.saveable.SaverScope
+import cx.aswin.boxlore.feature.player.ListSpot
+import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
+import cx.aswin.boxlore.feature.player.v2.styles.StackQueuePlace
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -52,6 +55,18 @@ class FullPlayerUiStateSaverTest {
     }
 
     @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `what an expressive player had open is still open after a restart, each on its own`() {
+        val surfaces = listOf(FullPlayerUiState::showToolsSheet, FullPlayerUiState::showNotesSheet, FullPlayerUiState::showCastSheet, FullPlayerUiState::stackQueueOpen)
+        surfaces.forEach { open ->
+            val saved = with(FullPlayerUiStateSaver) { SaverScope { true }.save(FullPlayerUiState().apply { open.set(this, true) }) } as List<Boolean>
+            val restored = requireNotNull(FullPlayerUiStateSaver.restore(saved))
+            surfaces.forEach { assertEquals(it == open, it.get(restored), "${it.name} after ${open.name}") }
+        }
+        assertFalse(requireNotNull(FullPlayerUiStateSaver.restore(List(21) { false })).stackQueueOpen)
+    }
+
+    @Test
     fun `resizing an open supporting surface moves it to its tablet tab`() {
         val state = FullPlayerUiState().apply { showInlineTranscript = true }
         state.updateSupportingContent(true)
@@ -65,15 +80,24 @@ class FullPlayerUiStateSaverTest {
         state.updateSupportingContent(true)
         assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
         assertFalse(state.showQueueSheet)
+        state.showNotesSheet = true
+        state.updateSupportingContent(true)
+        assertEquals(PlayerSupportingTab.Notes, state.supportingTab)
+        assertFalse(state.showNotesSheet)
+        state.stackQueueOpen = true
+        state.updateSupportingContent(true)
+        assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
+        assertFalse(state.stackQueueOpen)
     }
 
     @Test
     fun `each compact supporting surface survives repeated tablet round trips`() {
-        listOf(PlayerSupportingTab.Transcript, PlayerSupportingTab.Chapters, PlayerSupportingTab.UpNext).forEach { tab ->
+        PlayerSupportingTab.entries.forEach { tab ->
             val state = FullPlayerUiState().apply {
                 showInlineTranscript = tab == PlayerSupportingTab.Transcript
                 showChaptersSheet = tab == PlayerSupportingTab.Chapters
                 showQueueSheet = tab == PlayerSupportingTab.UpNext
+                showNotesSheet = tab == PlayerSupportingTab.Notes
                 showSleepSheet = true
                 isSyncEnabled = false
             }
@@ -180,6 +204,8 @@ class FullPlayerUiStateSaverTest {
         val store = PlayerPresentationStore()
         val original = store.forEpisode("rss:episode/one")
         original.supportingTab = PlayerSupportingTab.Notes
+        original.queuePlace.moveTo(ListSpot(7, 0.5f))
+        original.transcriptPlace.moveTo(ListSpot(40, 0.25f))
         store.expanded = true
         store.tabletUsed = true
         assertEquals(original, store.forEpisode("rss:episode/one"))
@@ -187,6 +213,7 @@ class FullPlayerUiStateSaverTest {
         val saved = with(PlayerPresentationStoreSaver) { scope.save(store) }
         val restored = requireNotNull(PlayerPresentationStoreSaver.restore(requireNotNull(saved)))
         assertEquals(PlayerSupportingTab.Notes, restored.forEpisode("rss:episode/one").supportingTab)
+        assertEquals(ListSpot(7, 0.5f) to ListSpot(40, 0.25f), restored.ui.queuePlace.spot to restored.ui.transcriptPlace.spot)
         assertTrue(restored.expanded)
         assertTrue(restored.tabletUsed)
         assertTrue(restored.opensExpanded())
@@ -199,6 +226,25 @@ class FullPlayerUiStateSaverTest {
         assertEquals(expected == PlayerSupportingTab.Transcript, state.showInlineTranscript)
         assertEquals(expected == PlayerSupportingTab.Chapters, state.showChaptersSheet)
         assertEquals(expected == PlayerSupportingTab.UpNext, state.showQueueSheet)
+        assertEquals(expected == PlayerSupportingTab.Notes, state.showNotesSheet)
+    }
+
+    @Test
+    fun `Stack's open queue comes back from a tablet to the place its layout has for it`() {
+        val state = FullPlayerUiState().apply { stackQueueOpen = true }
+        listOf(StackQueuePlace.Page, StackQueuePlace.Sheet, StackQueuePlace.Beside, StackQueuePlace.Page).forEach { place ->
+            state.updateSupportingContent(true)
+            assertEquals(PlayerSupportingTab.UpNext, state.supportingTab)
+            assertFalse(state.stackQueueOpen || state.showQueueSheet)
+            state.updateSupportingContent(false)
+            state.stackQueuePlace = place
+            state.settleSurfaces(PlayerLook.STACK)
+            assertEquals(place == StackQueuePlace.Sheet, state.showQueueSheet, "$place")
+            assertEquals(place != StackQueuePlace.Sheet, state.stackQueueOpen, "$place")
+        }
+        // Another look has no queue in its page, so nothing unseen is left to take a press of Back.
+        state.settleSurfaces(PlayerLook.STAGE)
+        assertFalse(state.stackQueueOpen)
     }
 
     @Test

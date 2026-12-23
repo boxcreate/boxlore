@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_style_title">Estilo do player</string>
+    <string name="player_style_footer">Todos os estilos usam as cores da capa e mantêm o mesmo miniplayer. Vídeos sempre abrem no Padrão.</string>
     <string name="player_style_standard">Padrão</string>
+    <string name="player_style_standard_description">Uma capa grande, com velocidade, timer e capítulos na própria página.</string>
+    <string name="player_style_shapes">Formas</string>
+    <string name="player_style_shapes_description">Cada controle tem sua própria forma. Os mais usados são os maiores.</string>
+    <string name="player_style_stack">Pilha</string>
+    <string name="player_style_stack_description">Sua fila aparece logo abaixo do player. Toque em um episódio para tocá-lo.</string>
+    <string name="player_style_headline">Manchete</string>
+    <string name="player_style_headline_description">O título do episódio preenche a tela. Um toque troca pela transcrição.</string>
+    <string name="player_style_stage">Palco</string>
+    <string name="player_style_stage_description">A capa fica sobre formas que giram enquanto você ouve.</string>
+    <string name="player_style_wheel">Roda</string>
+    <string name="player_style_wheel_description">Um ponto dá a volta em uma roda grande enquanto você ouve. Gire a roda para movê-lo.</string>
     <string name="player_style_bunpod">bunpod</string>
-    <string name="player_style_description">O player bunpod coloca o título e os controles em primeiro lugar. Os dois estilos usam as cores da arte e mantêm o mesmo miniplayer. Vídeos usam o player padrão.</string>
+    <string name="player_style_bunpod_description">Só o título, o tempo restante e os controles principais, sem capa. Inspirado no BunPod.</string>
     <string name="player_style_credit">Design inspirado no BunPod · Kamran Bekirov ↗</string>
+    <!-- %1$s: the style's name, such as Stack -->
+    <string name="player_style_look_title">Visual %1$s</string>
+    <string name="player_style_preview_description">Prévia do player %1$s</string>
 </resources>

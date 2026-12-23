@@ -21,46 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.component.NavigationStyle
-import cx.aswin.boxlore.core.prefs.FullPlayerStyle
 
 /*
  * Small drawings of each choice, in the current theme's roles: the shape of the screen, not a
  * miniature of it. Text is drawn as bars so the pictures read the same in any language.
  */
-
-/** Standard puts the cover first; bunpod puts the title and controls first. */
-@Composable
-internal fun PlayerStylePicture(style: String) {
-    val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().height(150.dp).background(colors.surfaceContainerHighest).padding(12.dp)) {
-        if (FullPlayerStyle.sanitize(style) == FullPlayerStyle.BUNPOD) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PictureBar(0.85f, 8.dp, colors.onSurface)
-                PictureBar(0.6f, 8.dp, colors.onSurface)
-                PictureBar(0.4f, 5.dp, colors.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PictureBlock(44.dp, 22.dp, colors.primary, CircleShape)
-                    PictureBlock(16.dp, 16.dp, colors.secondaryContainer, CircleShape)
-                    PictureBlock(16.dp, 16.dp, colors.secondaryContainer, CircleShape)
-                }
-                PictureBar(1f, 3.dp, colors.primary)
-                PictureBlock(44.dp, 44.dp, colors.tertiaryContainer, RoundedCornerShape(8.dp))
-            }
-        } else {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PictureBlock(64.dp, 64.dp, colors.tertiaryContainer, RoundedCornerShape(10.dp))
-                PictureBar(0.7f, 7.dp, colors.onSurface)
-                PictureBar(0.45f, 5.dp, colors.onSurfaceVariant)
-                PictureBar(0.9f, 3.dp, colors.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PictureBlock(14.dp, 14.dp, colors.secondaryContainer, CircleShape)
-                    PictureBlock(36.dp, 20.dp, colors.primary, CircleShape)
-                    PictureBlock(14.dp, 14.dp, colors.secondaryContainer, CircleShape)
-                }
-            }
-        }
-    }
-}
 
 /** Floating is a pill with Lore beside it; Classic is a full-width bar with labelled tabs. */
 @Composable

@@ -36,17 +36,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -63,9 +60,11 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreIsShortPane
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneBottomInset
 import cx.aswin.boxlore.core.designsystem.layout.boxlorePaneTopInset
 import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardSnackbarHost
+import cx.aswin.boxlore.core.designsystem.servercards.ServerCardSlot
 import cx.aswin.boxlore.core.designsystem.theme.LocalEffectiveDarkTheme
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.model.ServerCardPlace
 import cx.aswin.boxlore.core.playback.CastMediaEligibility
 import cx.aswin.boxlore.core.playback.PlaybackRepository
 import cx.aswin.boxlore.core.playback.PlayerState
@@ -74,14 +73,26 @@ import cx.aswin.boxlore.core.playback.skipBackward
 import cx.aswin.boxlore.core.playback.skipForward
 import cx.aswin.boxlore.core.playback.skipToNextEpisode
 import cx.aswin.boxlore.core.playback.stopCasting
+import cx.aswin.boxlore.feature.player.LocalTranscriptLook
 import cx.aswin.boxlore.feature.player.R
+import cx.aswin.boxlore.feature.player.TranscriptLook
+import cx.aswin.boxlore.feature.player.v2.logic.PlayerLook
 import cx.aswin.boxlore.feature.player.v2.logic.PlayerMetadataStylingLogic
 import cx.aswin.boxlore.feature.player.v2.logic.calculateResponsiveHeroLayout
 import cx.aswin.boxlore.feature.player.v2.logic.castHeroDimensions
+import cx.aswin.boxlore.feature.player.v2.logic.expressivePlayerLook
 import cx.aswin.boxlore.feature.player.v2.logic.sidewaysHeroSize
 import cx.aswin.boxlore.feature.player.v2.logic.useMinimalPlayer
 import cx.aswin.boxlore.feature.player.v2.logic.usesSidewaysPhoneColumns
 import cx.aswin.boxlore.feature.player.v2.logic.usesTightSidewaysControls
+import cx.aswin.boxlore.feature.player.v2.styles.FoldedSurfaceEffect
+import cx.aswin.boxlore.feature.player.v2.styles.PhonePlayerStyle
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleHooks
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleSheets
+import cx.aswin.boxlore.feature.player.v2.styles.PlayerStyleSource
+import cx.aswin.boxlore.feature.player.v2.styles.StackQueuePlace
+import cx.aswin.boxlore.feature.player.v2.styles.playerStyleBindings
+import cx.aswin.boxlore.feature.player.v2.styles.rememberExpressivePlayerColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -120,151 +131,6 @@ data class FullPlayerActions(
     val onDockPlayer: (() -> Unit)? = null,
 )
 
-@Stable
-internal class FullPlayerUiState {
-    var showQueueSheet by mutableStateOf(false)
-    var showChaptersSheet by mutableStateOf(false)
-    var showSpeedSheet by mutableStateOf(false)
-    var showSleepSheet by mutableStateOf(false)
-    var showShareSheet by mutableStateOf(false)
-    var showFullscreenTranscript by mutableStateOf(false)
-    var showInlineTranscript by mutableStateOf(false)
-    var isSyncEnabled by mutableStateOf(true)
-    var isAudioOnly by mutableStateOf(false)
-    var showRemoveDownloadDialog by mutableStateOf(false)
-    var supportingTab by mutableStateOf(PlayerSupportingTab.UpNext)
-    var supportingContentUsesTablet by mutableStateOf(false)
-    var restoreSupportingContentOnCompact by mutableStateOf(false)
-
-    /** The quick-action tray's open panel, kept when the player moves between phone and tablet layouts. */
-    val quickControlModeState = mutableStateOf(QuickControlMode.ACTIONS)
-    var quickControlMode by quickControlModeState
-
-    /** Whether the Cast hero shows receiver controls, and the route it last followed ([castRouteRemote]). */
-    var showCastControls by mutableStateOf(false)
-    var castRouteRemote by mutableStateOf(false)
-    val notesExpandedState = mutableStateOf(false)
-    var notesExpanded by notesExpandedState
-
-    /** The seekbar's end label shows the total length instead of the time left. */
-    val showTotalDurationState = mutableStateOf(false)
-    var showTotalDuration by showTotalDurationState
-
-    /** Carries the Cast toggle into the next episode's state, so the listener's choice and route stay as they were. */
-    fun inheritCastToggle(previous: FullPlayerUiState) {
-        showCastControls = previous.showCastControls
-        castRouteRemote = previous.castRouteRemote
-    }
-
-    /** Follows a Cast connect or disconnect once; a layout change with the same route keeps the listener's toggle. */
-    fun followCastRoute(isRemote: Boolean): Boolean {
-        if (isRemote == castRouteRemote) return false
-        castRouteRemote = isRemote
-        showCastControls = isRemote
-        return true
-    }
-
-    fun selectSupportingTab(tab: PlayerSupportingTab, restoreOnCompact: Boolean = true) {
-        supportingTab = tab
-        restoreSupportingContentOnCompact = restoreOnCompact
-    }
-
-    fun updateSupportingContent(tablet: Boolean) {
-        if (tablet) {
-            val openSurface = when {
-                showInlineTranscript -> PlayerSupportingTab.Transcript
-                showChaptersSheet -> PlayerSupportingTab.Chapters
-                showQueueSheet -> PlayerSupportingTab.UpNext
-                else -> null
-            }
-            openSurface?.let { selectSupportingTab(it) }
-            showInlineTranscript = false
-            showChaptersSheet = false
-            showQueueSheet = false
-        } else if (supportingContentUsesTablet) {
-            showInlineTranscript = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.Transcript
-            showChaptersSheet = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.Chapters
-            showQueueSheet = restoreSupportingContentOnCompact && supportingTab == PlayerSupportingTab.UpNext
-            restoreSupportingContentOnCompact = false
-        }
-        supportingContentUsesTablet = tablet
-    }
-}
-
-/** Hands the Cast toggle from one episode's state to the next while this player stays on screen. */
-private class CastToggleHandOff {
-    private var episodeId: String? = null
-    private var ui: FullPlayerUiState? = null
-
-    fun carry(id: String, next: FullPlayerUiState) {
-        val previous = ui
-        if (previous != null && previous !== next && episodeId != id) next.inheritCastToggle(previous)
-        episodeId = id
-        ui = next
-    }
-}
-
-internal val FullPlayerUiStateSaver =
-    listSaver<FullPlayerUiState, Boolean>(
-        save = { state ->
-            listOf(
-                state.showQueueSheet,
-                state.showChaptersSheet,
-                state.showSpeedSheet,
-                state.showSleepSheet,
-                state.showShareSheet,
-                state.showFullscreenTranscript,
-                state.showInlineTranscript,
-                state.isSyncEnabled,
-                state.isAudioOnly,
-                state.showRemoveDownloadDialog,
-                state.supportingTab == PlayerSupportingTab.Chapters,
-                state.supportingTab == PlayerSupportingTab.Transcript,
-                state.supportingTab == PlayerSupportingTab.Notes,
-                state.supportingContentUsesTablet,
-                state.restoreSupportingContentOnCompact,
-                // Appended later; lists saved before them restore with defaults.
-                state.quickControlMode == QuickControlMode.SPEED,
-                state.quickControlMode == QuickControlMode.SLEEP,
-                state.showCastControls,
-                state.castRouteRemote,
-                state.notesExpanded,
-                state.showTotalDuration,
-            )
-        },
-        restore = { values ->
-            FullPlayerUiState().apply {
-                showQueueSheet = values.getOrElse(0) { false }
-                showChaptersSheet = values.getOrElse(1) { false }
-                showSpeedSheet = values.getOrElse(2) { false }
-                showSleepSheet = values.getOrElse(3) { false }
-                showShareSheet = values.getOrElse(4) { false }
-                showFullscreenTranscript = values.getOrElse(5) { false }
-                showInlineTranscript = values.getOrElse(6) { false }
-                isSyncEnabled = values.getOrElse(7) { true }
-                isAudioOnly = values.getOrElse(8) { false }
-                showRemoveDownloadDialog = values.getOrElse(9) { false }
-                supportingTab = when {
-                    values.getOrElse(10) { false } -> PlayerSupportingTab.Chapters
-                    values.getOrElse(11) { false } -> PlayerSupportingTab.Transcript
-                    values.getOrElse(12) { false } -> PlayerSupportingTab.Notes
-                    else -> PlayerSupportingTab.UpNext
-                }
-                supportingContentUsesTablet = values.getOrElse(13) { false }
-                restoreSupportingContentOnCompact = values.getOrElse(14) { false }
-                quickControlMode = when {
-                    values.getOrElse(15) { false } -> QuickControlMode.SPEED
-                    values.getOrElse(16) { false } -> QuickControlMode.SLEEP
-                    else -> QuickControlMode.ACTIONS
-                }
-                showCastControls = values.getOrElse(17) { false }
-                castRouteRemote = values.getOrElse(18) { false }
-                notesExpanded = values.getOrElse(19) { false }
-                showTotalDuration = values.getOrElse(20) { false }
-            }
-        },
-    )
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayerV2(
@@ -275,7 +141,6 @@ fun FullPlayerV2(
 ) {
     val playbackRepository = dependencies.playbackRepository
     val downloadRepository = dependencies.downloadRepository
-    val colorScheme = display.colorScheme
     // Position ticks are split into separate flows so only the seekbar recomposes per tick.
     val state by remember(playbackRepository) {
         playbackRepository.playerState
@@ -309,8 +174,9 @@ fun FullPlayerV2(
     val ui = (LocalPlayerPresentationStore.current?.uiFor(episode.id, localUi) ?: localUi).also { castToggleHandOff.carry(episode.id, it) }
     val tablet = LocalBoxloreWindowLayout.current.usesTabletLayout
     val fullscreenRequest = LocalPlayerFullscreenRequest.current.takeIf { tablet }
-    val playerActions = fullscreenRequest?.let { request -> actions.copy(onFullscreenVideoChange = { request(PlayerFullscreenOverlay.Video, it) }) } ?: actions
+    val playerActions = actions.withFullscreen(fullscreenRequest)
     SideEffect { ui.updateSupportingContent(tablet) }
+    ClosedQueuePlaceEffect(ui)
 
     val queueSnackbarHostState = remember { SnackbarHostState() }
     val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -324,95 +190,56 @@ fun FullPlayerV2(
     val isDownloading by remember(episode.id) { downloadRepository.isDownloading(episode.id) }
         .collectAsStateWithLifecycle(initialValue = false)
 
-    BackHandler(enabled = ui.showFullscreenTranscript) {
-        ui.showFullscreenTranscript = false
-        fullscreenRequest?.invoke(PlayerFullscreenOverlay.Transcript, false)
-    }
-    BackHandler(enabled = ui.showInlineTranscript && !ui.showFullscreenTranscript) {
-        ui.showInlineTranscript = false
-    }
-
-    LaunchedEffect(state.currentTranscript.isEmpty()) {
-        if (state.currentTranscript.isEmpty()) ui.showInlineTranscript = false
-    }
+    TranscriptBackEffects(ui, state.currentTranscript.isEmpty(), fullscreenRequest)
 
     val resolvedDark = LocalEffectiveDarkTheme.current
-    SideEffect {
-        window?.takeUnless { display.isContextPane }?.let { win ->
-            val insetsController =
-                androidx.core.view.WindowCompat
-                    .getInsetsController(win, win.decorView)
-            insetsController.isAppearanceLightStatusBars = !resolvedDark
-            insetsController.isAppearanceLightNavigationBars = !resolvedDark
-        }
-    }
-
-    val style by dependencies.userPrefs.fullPlayerStyleStream.collectAsStateWithLifecycle(
+    val styleName by dependencies.userPrefs.fullPlayerStyleStream.collectAsStateWithLifecycle(
         initialValue = dependencies.userPrefs.cachedFullPlayerStyle,
     )
+    val look = expressivePlayerLook(styleName, isVideoPodcast)
+    // The look's own colours reach its sheets and full-screen transcript too.
+    val shown = if (look == null) display else display.copy(colorScheme = rememberExpressivePlayerColors(display.colorScheme, episode, podcast, resolvedDark))
+    val colorScheme = shown.colorScheme
+    val strongPage = look == PlayerLook.HEADLINE && display.isExpanded && !ui.showFullscreenTranscript
+    PlayerSystemBars(window.takeUnless { display.isContextPane }, resolvedDark, strongPage)
+
     // One Cast picker above the phone and tablet layouts, so its sheet and Android 17's permission
     // answer survive a fold, unfold or resize that swaps the layout.
     val castPicker = rememberCastPickerState()
     // A server card hidden in the player offers Undo in the player's own snackbar.
-    CompositionLocalProvider(LocalCastPicker provides castPicker, LocalServerCardSnackbarHost provides queueSnackbarHostState) {
-        if (tablet) {
-            TabletFullPlayerBody(
-                model = FullPlayerBodyModel(state, episode, podcast, nextEpisode, isVideo, isVideoPodcast, FullPlayerDownloadState(isDownloaded, isDownloading)),
-                dependencies = dependencies,
-                display = display,
-                actions = playerActions,
-                flows = FullPlayerFlows(positionFlow, bufferedPositionFlow),
-                ui = ui,
-                resources = TabletPlayerResources(
-                    FullPlayerBodyResources(scope, queueSnackbarHostState, statusBarPadding, navBarPadding, modifier),
-                    PlayerQueueSheetResources(scope, queueSnackbarHostState, queueSheetState, playerQueueText()),
-                    minimalPlayerActions(dependencies, state, ui, playerActions),
-                    useMinimalPlayer(style, isVideoPodcast),
-                ),
-            )
-        } else if (useMinimalPlayer(style, isVideoPodcast)) {
-            MinimalPlayerContent(
-                state = state,
-                display = display,
-                flows = PlayerProgressFlows(positionFlow, bufferedPositionFlow),
-                actions = minimalPlayerActions(dependencies, state, ui, playerActions),
-                modifier = modifier,
-            )
-            PlayerSnackbarHost(queueSnackbarHostState, display.visibleHeight, navBarPadding)
-        } else {
-            FullPlayerBody(
-                model =
-                FullPlayerBodyModel(
-                    state = state,
-                    episode = episode,
-                    podcast = podcast,
-                    nextEpisode = nextEpisode,
-                    isVideo = isVideo,
-                    isVideoPodcast = isVideoPodcast,
-                    download = FullPlayerDownloadState(isDownloaded, isDownloading),
-                ),
-                dependencies = dependencies,
-                display = display,
-                actions = playerActions,
-                flows = FullPlayerFlows(positionFlow, bufferedPositionFlow),
-                ui = ui,
-                resources =
-                FullPlayerBodyResources(
-                    scope,
-                    queueSnackbarHostState,
-                    statusBarPadding,
-                    navBarPadding,
-                    modifier,
-                ),
-            )
+    val transcriptLook = remember(ui) { TranscriptLook(place = ui.transcriptPlace) }
+    CompositionLocalProvider(
+        LocalCastPicker provides castPicker,
+        LocalServerCardSnackbarHost provides queueSnackbarHostState,
+        LocalTranscriptLook provides transcriptLook,
+    ) {
+        val queueResources = PlayerQueueSheetResources(scope, queueSnackbarHostState, queueSheetState, playerQueueText())
+        val expressive = look?.let {
+            val source = PlayerStyleSource(state, episode, podcast, FullPlayerDownloadState(isDownloaded, isDownloading), PlayerProgressFlows(positionFlow, bufferedPositionFlow))
+            playerStyleBindings(it, source, PlayerStyleHooks(dependencies, shown, playerActions, ui, queueResources, tablet), resolvedDark)
         }
+        val body = FullPlayerBodyModel(state, episode, podcast, nextEpisode, isVideo, isVideoPodcast, FullPlayerDownloadState(isDownloaded, isDownloading))
+        val flows = FullPlayerFlows(positionFlow, bufferedPositionFlow)
+        val resources = PlayerBodyResources(
+            FullPlayerBodyResources(scope, queueSnackbarHostState, statusBarPadding, navBarPadding, modifier),
+            queueResources,
+            minimalPlayerActions(dependencies, state, ui, playerActions),
+            useMinimalPlayer(styleName, isVideoPodcast),
+            expressive,
+        )
+        if (tablet) {
+            TabletFullPlayerBody(body, dependencies, shown, playerActions, flows, ui, resources)
+        } else {
+            PhoneFullPlayerBody(body, dependencies, display, playerActions, flows, ui, resources)
+        }
+        expressive?.let { PlayerStyleSheets(it, PlayerStyleHooks(dependencies, shown, playerActions, ui, queueResources, tablet)) }
     }
 
     // ------------------------------------------------------------------
     // Sheets
     // ------------------------------------------------------------------
 
-    MaterialTheme(colorScheme = display.colorScheme) {
+    MaterialTheme(colorScheme = colorScheme) {
         CastPickerSheetHost(castPicker, isCasting = state.playbackRoute.isRemote)
     }
 
@@ -425,6 +252,7 @@ fun FullPlayerV2(
             podcast,
             colorScheme,
             positionFlow,
+            hasStyleTools = look != null,
         ),
         ui = ui,
         resources =
@@ -485,6 +313,51 @@ private fun minimalPlayerActions(
     },
 )
 
+/** The phone's player: an expressive look, bunpod, or Standard. */
+@Composable
+private fun PhoneFullPlayerBody(
+    model: FullPlayerBodyModel,
+    dependencies: FullPlayerDependencies,
+    display: FullPlayerDisplay,
+    actions: FullPlayerActions,
+    flows: FullPlayerFlows,
+    ui: FullPlayerUiState,
+    resources: PlayerBodyResources,
+) {
+    val body = resources.body
+    val style = resources.style
+    if (style == null && !resources.minimal) {
+        FullPlayerBody(model, dependencies, display, actions, flows, ui, body)
+        return
+    }
+    if (style != null) {
+        BackHandler(enabled = ui.stackQueueOpen && ui.stackQueuePlace == StackQueuePlace.Page && display.isExpanded) { ui.stackQueueOpen = false }
+        FoldedSurfaceEffect(style.look, ui)
+        PhonePlayerStyle(style, display.sheetNestedScrollConnection, body.modifier) { ServerCardSlot(ServerCardPlace.PLAYER, Modifier.padding(vertical = 12.dp)) }
+    } else {
+        MinimalPlayerContent(model.state, display, PlayerProgressFlows(flows.position, flows.bufferedPosition), resources.minimalActions, body.modifier)
+    }
+    PlayerSnackbarHost(body.snackbarHostState, display.visibleHeight, body.navBarPadding)
+}
+
+/**
+ * Dark system bar icons on light pages and light ones on dark pages. Headline's page is the cover's
+ * strong colour, so its icons are light in both themes while it is open ([strongPage]).
+ */
+@Composable
+private fun PlayerSystemBars(window: android.view.Window?, dark: Boolean, strongPage: Boolean) {
+    fun apply(lightIcons: Boolean) {
+        val win = window ?: return
+        val controller = androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+        controller.isAppearanceLightStatusBars = !lightIcons
+        controller.isAppearanceLightNavigationBars = !lightIcons
+    }
+    SideEffect { apply(dark || strongPage) }
+    DisposableEffect(window, dark, strongPage) {
+        onDispose { if (strongPage) apply(dark) }
+    }
+}
+
 internal data class FullPlayerDownloadState(
     val isDownloaded: Boolean,
     val isDownloading: Boolean,
@@ -496,6 +369,8 @@ internal data class FullPlayerModalModel(
     val podcast: Podcast,
     val colorScheme: ColorScheme,
     val positionFlow: Flow<Long>,
+    /** An expressive look opens speed and the sleep timer in its own tools sheet. */
+    val hasStyleTools: Boolean = false,
 )
 
 internal data class FullPlayerOverlayModel(

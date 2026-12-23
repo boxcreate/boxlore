@@ -44,6 +44,7 @@ import cx.aswin.boxlore.feature.settings.pages.AppearanceHomePage
 import cx.aswin.boxlore.feature.settings.pages.AppearanceLanguagePage
 import cx.aswin.boxlore.feature.settings.pages.AppearanceNavigationPage
 import cx.aswin.boxlore.feature.settings.pages.AppearancePlayerPage
+import cx.aswin.boxlore.feature.settings.pages.AppearancePlayerPreview
 import cx.aswin.boxlore.feature.settings.pages.AppearanceSettingsPage
 import cx.aswin.boxlore.feature.settings.pages.AppearanceShowPagesPage
 import cx.aswin.boxlore.feature.settings.pages.AppearanceTextPage
@@ -152,6 +153,8 @@ data class AppearanceSettings(
     val actions: AppearanceActions = AppearanceActions({}, {}, {}, {}, {}),
     /** Home's hero cards for the Appearance previews; null shows the choices without previews. */
     val heroPreview: AppearanceHeroPreview? = null,
+    /** The full player's styles for the Player page's tiles and live look; null leaves the pictures empty. */
+    val playerPreview: AppearancePlayerPreview? = null,
     /** The home screen widgets as they really look, for Appearance › Widgets; null lists them by name only. */
     val widgetPreview: AppearanceWidgetPreview? = null,
 )
@@ -850,7 +853,7 @@ private fun AppearanceDestinationContent(
         ProfileSettingsDestination.AppearanceHome ->
             AppearanceHomePage(state, tracked, appearance.heroPreview, onBack = actions.onReturnToHub, onOpenRecommendations = actions.onOpenRecommendationsFromHome)
         ProfileSettingsDestination.AppearanceShowPages -> AppearanceShowPagesPage(state, tracked, onBack = actions.onReturnToHub)
-        ProfileSettingsDestination.AppearancePlayer -> AppearancePlayerPage(state, tracked, onBack = actions.onReturnToHub)
+        ProfileSettingsDestination.AppearancePlayer -> AppearancePlayerPage(state, tracked, appearance.playerPreview, onBack = actions.onReturnToHub)
         ProfileSettingsDestination.AppearanceNavigation -> AppearanceNavigationPage(state, tracked, onBack = actions.onReturnToHub)
         ProfileSettingsDestination.AppearanceText -> AppearanceTextPage(state, tracked, onBack = actions.onReturnToHub)
         ProfileSettingsDestination.AppearanceWidgets -> AppearanceWidgetsPage(state, tracked, onBack = actions.onReturnToHub, preview = appearance.widgetPreview)
