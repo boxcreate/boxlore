@@ -64,6 +64,7 @@ import cx.aswin.boxlore.feature.explore.lore.LoreSlide
 import cx.aswin.boxlore.feature.explore.lore.LoreType
 import cx.aswin.boxlore.feature.explore.lore.drawInto
 import cx.aswin.boxlore.feature.explore.lore.loreText
+import cx.aswin.boxlore.feature.explore.lore.loreTextScale
 import cx.aswin.boxlore.feature.explore.lore.rememberLorePalettes
 import cx.aswin.boxlore.feature.explore.lore.rememberLoreType
 import java.util.Calendar
@@ -183,8 +184,9 @@ internal fun LearnHistoryRow(
     val palette = rememberLorePalettes()(slide.look)
     val colors = learnHistoryRowColors(palette, learnHistoryPalette(), LocalEffectiveDarkTheme.current)
     val type = rememberLoreType()
-    // A first word too long for the shape stays with the rest of its question, and leaves a "?" there.
-    val leads = remember(type, slide) { slide.rest.isNotEmpty() && type.words.inBadge(slide, BADGE) != null }
+    // The first word stays with its question, and leaves a "?" in the shape, when it can't be as large there as the rest.
+    val smallest = QUESTION_SIZE * loreTextScale().smallest
+    val leads = remember(type, slide, smallest) { slide.rest.isNotEmpty() && type.words.inBadge(slide, BADGE, smallest) != null }
     val queued = entry.action == LearnHistoryAction.QUEUE
     val actionLabel = stringResource(if (queued) R.string.lore_history_queued else R.string.lore_history_dismissed)
     val meta = listOfNotNull(actionLabel, entry.podcastTitle?.takeIf { it.isNotBlank() }).joinToString(" · ")
@@ -198,12 +200,12 @@ internal fun LearnHistoryRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LearnHistoryBadge(if (leads) slide else remember(slide) { LoreSlide.of(slide.key, "?", slide.look) }, palette, type)
+        LearnHistoryBadge(if (leads) slide else remember(slide) { LoreSlide.of(slide.key, "?", slide.look) }, palette, type, if (leads) smallest else QUESTION_SIZE)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = if (leads) slide.rest else slide.sentence,
                 color = palette.ink,
-                style = loreText(18, 22, 500),
+                style = loreText(QUESTION_SIZE.toInt(), 22, 500),
                 modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(slide.sentence) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -226,12 +228,12 @@ internal fun LearnHistoryRow(
     }
 }
 
-/** A question's shape with [slide]'s word in it. */
+/** A question's shape with [slide]'s word in it, no smaller than [smallest]. */
 @Composable
-private fun LearnHistoryBadge(slide: LoreSlide, palette: LorePalette, type: LoreType) {
+private fun LearnHistoryBadge(slide: LoreSlide, palette: LorePalette, type: LoreType, smallest: Float) {
     val density = LocalDensity.current
-    val word = remember(slide, type, density) {
-        type.words.inBadge(slide, BADGE)?.let { (word, top) -> LoreScene.placedWord(slide.word, word, top, type, density) }
+    val word = remember(slide, type, density, smallest) {
+        type.words.inBadge(slide, BADGE, smallest)?.let { (word, top) -> LoreScene.placedWord(slide.word, word, top, type, density) }
     }
     val path = remember { Path() }
     Canvas(Modifier.size(BADGE.dp)) {
@@ -310,5 +312,6 @@ internal fun LearnHistoryEmptyState(modifier: Modifier = Modifier) {
 
 private val RowShape = RoundedCornerShape(30.dp)
 private const val BADGE = 88f
+private const val QUESTION_SIZE = 18f
 private const val TITLE_SIZE = 92f
 private const val DARK_BUTTON = 0.14f

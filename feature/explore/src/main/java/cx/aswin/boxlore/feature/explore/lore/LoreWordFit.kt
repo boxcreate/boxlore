@@ -36,10 +36,12 @@ internal class LoreWordFitter(private val ruler: LoreRuler) {
 
     /**
      * The first word of [slide] in a small shape [side] across, and where its top goes: at its normal
-     * width while that is large enough, then squeezed. Null when it can't be read there.
+     * width while that is large enough, then squeezed. Null when it doesn't fit at [smallest] or larger.
      */
-    fun inBadge(slide: LoreSlide, side: Float): Pair<LoreWord, Float>? =
-        within(slide, side, MARK_ROOMY, listOf(NORMAL_STRETCH)) ?: within(slide, side, MARK_SMALLEST, SqueezedStretches)
+    fun inBadge(slide: LoreSlide, side: Float, smallest: Float): Pair<LoreWord, Float>? {
+        if (smallest > side * BADGE_WORD_HEIGHT) return null
+        return within(slide, side, max(MARK_ROOMY, smallest), listOf(NORMAL_STRETCH)) ?: within(slide, side, smallest, SqueezedStretches)
+    }
 
     /** [word] on a line of its own, no wider than [maxWidth]: squeezed first, then made smaller. */
     fun onLine(word: String, maxWidth: Float, largest: Float): LoreWord =
@@ -63,7 +65,6 @@ internal class LoreWordFitter(private val ruler: LoreRuler) {
         const val NORMAL_STRETCH = 100
         val SqueezedStretches = LoreStretches.filter { it <= NORMAL_STRETCH }
         const val MARK_ROOMY = 20f
-        const val MARK_SMALLEST = 14f
         const val BADGE_WORD_HEIGHT = 0.46f
         const val BADGE_WORD_LEAST = 0.07f
         const val BADGE_SMALLEST_WORD = 11f

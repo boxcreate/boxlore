@@ -131,11 +131,13 @@ class LoreScreenTest {
             assertFalse("the question isn't repeated", host.shows(LORE_QUESTION_TAG))
             assertTrue("the episode and the buttons stay", host.shows(LORE_SOURCE_TAG) && host.shows(LORE_NEXT_TAG))
 
-            // It stays turned over through a rotation, where the hint is already beside the shape.
-            host.moveTo(PHONE_LAND)
-            assertFalse(host.exists(LORE_OPENED_TAG))
-            host.moveTo(PHONE)
-            assertTrue(host.exists(LORE_OPENED_TAG))
+            // It stays turned over through every window, also those that show the question side.
+            for ((window, pane) in Windows + Windows.first()) {
+                host.moveTo(window, pane)
+                val turned = window !in NeverTurned
+                assertEquals("$window", turned, host.exists(LORE_OPENED_TAG))
+                assertEquals("$window", !turned, host.shows(LORE_QUESTION_TAG))
+            }
 
             turnBack()
             host.settle()
@@ -436,6 +438,9 @@ class LoreScreenTest {
         /** As long as Lore writes them: one sentence of 24 words. */
         const val LONGEST_HINT = "Follow the engineers who spent thirteen years untangling one faulty relay, and discover how a single forgotten switch left fifty million people without any electricity."
         val Failed = LearnUiState.Error(UiText.res(R.string.explore_load_failed_hint))
+
+        /** Wide windows show the hint beside the shape, and a split-screen half has no room to turn it. */
+        val NeverTurned = listOf(PHONE_LAND, SPLIT_HALF, FOLD_FLAT, FOLD_TABLETOP, GATE_599x479, GATE_600x480, TABLET)
 
         /** Phones, a split-screen half, folds with the lower half of a tabletop, both gates and tablets. */
         val Windows = listOf(

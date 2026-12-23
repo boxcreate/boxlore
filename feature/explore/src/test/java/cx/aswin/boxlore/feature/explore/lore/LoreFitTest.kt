@@ -143,6 +143,18 @@ class LoreFitTest {
     }
 
     @Test
+    fun `a first word leads its row in history only while it is as large as the rest of its question`() {
+        val leading = { word: String, textSize: Float -> type.words.inBadge(LoreSlide.of("id", "$word is it?", LoreLook.Why), 88f, textSize) }
+        for (word in listOf("Why", "How", "What", "Throughout", "Otorhinolaryngologists")) {
+            for (textSize in listOf(18f, 23.4f, 27f, 36f, 54f)) {
+                leading(word, textSize)?.let { (fit, _) -> assertTrue("$word at $textSize is ${fit.size}", fit.size >= textSize) }
+            }
+        }
+        assertTrue("short words lead at normal text", listOf("Why", "How", "What").all { leading(it, 18f) != null })
+        assertNull("too long for the shape", leading("Otorhinolaryngologists", 18f))
+    }
+
+    @Test
     fun `only a question set on the page moves with its scroll`() {
         val scroll = ScrollState(40)
         fun scene(frame: String, scale: Float): LoreScene {
