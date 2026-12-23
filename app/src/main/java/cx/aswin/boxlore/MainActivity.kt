@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         private set
     private var resumePromptsAfterTabletNotice = false
 
-    /** Covers Home from a cold start until the splash has faded ([LaunchCover]). */
+    /** Covers Home from a cold start until the splash is gone ([LaunchCover]). */
     private var launchCover = LaunchCover(coldStart = false)
 
     private fun restoreTabletAlphaNotice(savedInstanceState: Bundle?, displayShortSideDp: Float) {
@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 cx.aswin.boxlore.updates.LocalPlayUpdateAction provides { playAppUpdateHelper.startUpdate() },
                 cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout provides windowLayout,
-                // The launch screen covers Home until its fade ends: campaign motion waits for it.
+                // The launch screen covers Home until it is gone: campaign motion waits for it.
                 cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered provides launchCover.covered,
                 // Every openUri in the app: no app to open a link shows a note instead of crashing.
                 androidx.compose.ui.platform.LocalUriHandler provides androidx.compose.runtime.remember { cx.aswin.boxlore.core.designsystem.links.SafeUriHandler(this@MainActivity) },
@@ -338,36 +338,6 @@ class MainActivity : ComponentActivity() {
 private fun android.app.Activity.displayShortSideDp(): Float {
     val display = windowManager.maximumWindowMetrics.bounds
     return minOf(display.width(), display.height()) / resources.displayMetrics.density
-}
-
-/**
- * Keeps the splash up for [SplashHoldPolicy.MIN_VISIBLE_MILLIS] on a cold launch, then fades it out.
- * Returns the [LaunchCover] that ends when the fade does, or after [SplashHoldPolicy.COVER_FALLBACK_MILLIS].
- */
-private fun androidx.core.splashscreen.SplashScreen.holdBriefly(coldStart: Boolean): LaunchCover {
-    val cover = LaunchCover(coldStart)
-    if (coldStart) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(cover::gone, SplashHoldPolicy.COVER_FALLBACK_MILLIS)
-    val createdAt = android.os.SystemClock.uptimeMillis()
-    setKeepOnScreenCondition {
-        SplashHoldPolicy.keepOnScreen(createdAt, android.os.SystemClock.uptimeMillis(), coldStart)
-    }
-    setOnExitAnimationListener { provider ->
-        provider.iconView.animate()
-            .scaleX(SplashHoldPolicy.EXIT_ICON_SCALE)
-            .scaleY(SplashHoldPolicy.EXIT_ICON_SCALE)
-            .setDuration(SplashHoldPolicy.EXIT_FADE_MILLIS)
-            .start()
-        provider.view.animate()
-            .alpha(0f)
-            .setDuration(SplashHoldPolicy.EXIT_FADE_MILLIS)
-            .setInterpolator(android.view.animation.AccelerateInterpolator())
-            .withEndAction {
-                provider.remove()
-                cover.gone()
-            }
-            .start()
-    }
-    return cover
 }
 
 /**
