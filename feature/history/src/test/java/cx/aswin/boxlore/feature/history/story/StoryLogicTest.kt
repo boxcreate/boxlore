@@ -9,7 +9,11 @@ import cx.aswin.boxlore.core.designsystem.echo.EchoFace
 import cx.aswin.boxlore.core.designsystem.echo.EchoMotionClip
 import cx.aswin.boxlore.core.designsystem.echo.EchoReach
 import cx.aswin.boxlore.core.designsystem.echo.EchoScreenTrack
+import cx.aswin.boxlore.core.model.ListeningHistoryItem
+import cx.aswin.boxlore.feature.history.story.StoryFixtures.MINUTE
+import cx.aswin.boxlore.feature.history.story.StoryFixtures.day
 import cx.aswin.boxlore.feature.history.story.StoryFixtures.days
+import cx.aswin.boxlore.feature.history.story.StoryFixtures.item
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -21,48 +25,119 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** The monthly story: which months have one, which patterns it tells in what order, its colours and where Echo stands. */
+/** The monthly story: which months have one, what it tells in what order, its colours and where Echo stands. */
 class StoryLogicTest {
     @Test
-    fun onlyPastMonthsWithTwoClearPatternsHaveAStory() {
-        // November has nothing before it to compare with; December isn't over on the 30th.
-        assertEquals(listOf(StoryFixtures.december), StoryLogic.months(StoryFixtures.input, StoryFixtures.today).map { it.month })
-        assertTrue(StoryLogic.months(StoryFixtures.input, LocalDate.of(2026, 12, 30)).none { it.month == StoryFixtures.december })
-        // One show every other day all month: plenty of listening, nothing to tell.
-        assertNull(StoryLogic.build(YearMonth.of(2026, 12), StoryFixtures.input(days(12, 1..14, "ct", 40))))
+    fun everyPastMonthWithSomethingPlayedHasAStory() {
+        assertEquals(listOf(12, 11), StoryLogic.months(StoryFixtures.input, StoryFixtures.today).map { it.month.monthValue })
+        // December isn't over on the 30th.
+        assertEquals(listOf(11), StoryLogic.months(StoryFixtures.input, LocalDate.of(2026, 12, 30)).map { it.month.monthValue })
+        // One show for an evening is a small month, and still one with something to tell.
+        val small = StoryLogic.build(StoryFixtures.december, StoryFixtures.input(days(12, 1..1, "ct", 40)))!!
+        assertEquals(listOf(StoryCard.OPENING, StoryCard.ONE_SHOW, StoryCard.SHARE), StoryLogic.cards(small))
+        assertNull(StoryLogic.build(YearMonth.of(2026, 10), StoryFixtures.input))
     }
 
     @Test
-    fun theStoryShowsItsPatternsInCardOrderAndLeadsWithTheStrongest() {
-        val story = StoryLogic.build(StoryFixtures.december, StoryFixtures.input)!!
-        val month = StoryLogic.months(StoryFixtures.input, StoryFixtures.today).single()
+    fun aMonthWithNothingTimedBeforeItStillTellsAFullStory() {
+        // Regression: the first month timed had almost no story, however much was played in it.
+        val november = StoryLogic.build(YearMonth.of(2026, 11), StoryFixtures.input)!!
 
-        assertEquals(
-            listOf(StoryCard.OPENING, StoryCard.CHANGED, StoryCard.FINISHES, StoryCard.BINGE, StoryCard.WENT_QUIET, StoryCard.SHARE),
-            StoryLogic.cards(story),
-        )
-        assertEquals(StoryCard.CHANGED, story.lead.card)
-        assertEquals(story.lead, month.lead)
-        assertEquals(story.totalMs, month.totalMs)
-        assertEquals(6, story.shows + if (story.isFirst) 0 else 1)
+        assertTrue(november.isFirst)
+        assertNull(november.previousMonthMs)
+        assertTrue(november.insights.size >= 4, november.insights.map { it.card }.toString())
+        // Three shows first, each once, then the listener.
+        assertEquals(3, november.insights.takeWhile { it is StoryInsight.ShowIs || it is StoryInsight.Binge }.map { it.shows.single().podcastId }.distinct().size)
     }
 
     @Test
-    fun aStoryTellsAtMostFivePatternsAndNeverLeadsWithAShowLeftBehind() {
-        val show = StoryShow("a", "A", null, 1L)
-        val quiet = StoryInsight.WentQuiet(1f, show, LocalDate.of(2026, 11, 20), null, backSince = false)
-        val weak = StoryInsight.Week(0.1f, weekend = true, List(7) { 1L }, listOf(show))
-        val others = listOf(
-            StoryInsight.OneShow(0.5f, show, emptyList(), 2, 2L),
-            StoryInsight.Finishes(0.6f, emptyList(), null),
-            StoryInsight.Binge(0.7f, show, LocalDate.of(2026, 12, 4), emptyList()),
-            StoryInsight.Length(0.4f, emptyList(), emptyList(), listOf(show)),
+    fun aMonthFromBeforeListeningWasTimedCountsEpisodes() {
+        val rows = days(9, 1..6, "ct", 30) + days(9, 8..9, "vc", 30) + listOf(day(9, 12, "sh", 30))
+        val history = rows.map { item(it, finished = true, progress = 0, duration = 30) }
+        // Five more were marked as played within the same minute: nobody heard them that day.
+        val marked = (0..4).map { item(day(9, 20, "rh", 0, episode = "marked-$it"), finished = true, progress = 0, duration = 50).copy(lastPlayedAt = LocalDate.of(2026, 9, 20).toEpochDay() * 24 * 60 * MINUTE + it) }
+        val story = StoryLogic.build(YearMonth.of(2026, 9), StoryFixtures.input(StoryFixtures.listening, StoryFixtures.history + history + marked))!!
+
+        assertFalse(story.timed)
+        assertEquals(9 to 3, story.episodes to story.shows)
+        assertEquals(0L to 0, story.totalMs to story.listenedDays)
+        assertTrue(story.insights.isNotEmpty())
+        // Hours, days and times of day aren't known, and neither is what was left unfinished.
+        val needTiming = setOf(StoryCard.HABIT, StoryCard.SHOW_CLOCK, StoryCard.TO_THE_END, StoryCard.DAY_CLOCK, StoryCard.WEEK, StoryCard.BIG_DAY, StoryCard.USUAL, StoryCard.CHANGED, StoryCard.FINISH_RATE)
+        assertTrue(story.insights.none { it.card in needTiming }, story.insights.map { it.card }.toString())
+        // The timed months keep their hours, and the first of all months is no longer November.
+        assertFalse(StoryLogic.build(YearMonth.of(2026, 11), StoryFixtures.input(StoryFixtures.listening, StoryFixtures.history + history))!!.isFirst)
+    }
+
+    @Test
+    fun aMonthTimedOnlyAtItsEndKeepsTheEpisodesFromBeforeAndAfterTimingBegan() {
+        // Regression: one episode timed and one in the history looked like the same one.
+        val timed = day(9, 20, "ct", 30)
+        val before = item(day(9, 5, "vc", 30), finished = true, progress = 0, duration = 30)
+        val playedAgain = item(timed, finished = false, progress = 20, duration = 60).copy(lastPlayedAt = LocalDate.of(2026, 10, 2).toEpochDay() * 24 * 60 * MINUTE)
+        val story = StoryLogic.build(YearMonth.of(2026, 9), StoryFixtures.input(listOf(timed), listOf(before, playedAgain)))!!
+
+        assertFalse(story.timed)
+        assertEquals(2 to 2, story.episodes to story.shows)
+        // With nothing else played, the timed end is the whole month.
+        assertTrue(StoryLogic.build(YearMonth.of(2026, 9), StoryFixtures.input(listOf(timed), listOf(playedAgain)))!!.timed)
+    }
+
+    @Test
+    fun twoEpisodesFinishedRightAfterEachOtherBothCount() {
+        val noon = LocalDate.of(2026, 9, 20).toEpochDay() * 24 * 60 * MINUTE + 12 * 60 * MINUTE
+        fun finished(id: String, firstPlayed: Long?, at: Long) = item(day(9, 20, "ct", 0, episode = id), finished = true, progress = 0, duration = 60).copy(firstPlayedAt = firstPlayed, lastPlayedAt = at)
+        fun kept(vararg items: ListeningHistoryItem) = StoryListening.reallyPlayed(items.toList()).map { it.episodeId }
+
+        // The second was resumed for its last half minute.
+        assertEquals(listOf("a", "b"), kept(finished("a", noon - 60 * MINUTE, noon), finished("b", noon - 24 * 60 * MINUTE, noon + MINUTE / 2)))
+        // Without a first play, as in the history of older versions, they may just as well have been marked: neither is told of.
+        assertEquals(emptyList<String>(), kept(finished("a", null, noon), finished("b", 0L, noon + MINUTE / 2)))
+    }
+
+    @Test
+    fun aStoryTellsNothingTwiceAndEndsWithWhatIsLeftToHear() {
+        fun show(id: String) = StoryShow(id, id, null, 1L)
+        fun role(role: ShowRole, id: String, strength: Float) = StoryInsight.ShowIs(strength, role, ShowMonth(show(id), 4, List(4) { 1f }, emptyList(), 1))
+        fun compared(kind: ComparedKind, strength: Float) = StoryInsight.Compared(strength, kind, 1f, 0.5f, listOf(show("a")))
+        val quiet = StoryInsight.WentQuiet(1f, show("q"), LocalDate.of(2026, 11, 20), null, backSince = false)
+        val roles = listOf(
+            role(ShowRole.HABIT, "a", 0.9f),
+            role(ShowRole.TO_THE_END, "a", 0.8f),
+            role(ShowRole.HABIT, "b", 0.7f),
+            role(ShowRole.TO_THE_END, "b", 0.6f),
+            role(ShowRole.CLOCK, "c", 0.5f),
+            role(ShowRole.FOUND, "d", 0.4f),
+        )
+        val facts = listOf(
+            quiet,
+            compared(ComparedKind.FINISH_RATE, 0.9f),
+            compared(ComparedKind.GENRE, 0.8f),
+            compared(ComparedKind.EPISODE_LENGTH, 0.3f),
+            compared(ComparedKind.SHOW_COUNT, 0.1f),
+            StoryInsight.OneShow(0.7f, show("a"), emptyList(), 2, 2L),
         )
 
-        val picked = StoryLogic.strongest(others + weak + quiet)
-        assertEquals(listOf(StoryCard.ONE_SHOW, StoryCard.FINISHES, StoryCard.BINGE, StoryCard.LENGTH, StoryCard.WENT_QUIET), picked.map { it.card })
-        assertEquals(StoryCard.BINGE, StoryLogic.lead(picked).card)
-        assertTrue(StoryLogic.strongest(listOf(quiet)).isEmpty())
+        val story = StoryPicks.pick(roles, facts)
+        // Each show and each reason once. The finish rate would say again what TO_THE_END does, "a" already has its card, and few shows is too weak.
+        assertEquals(listOf(StoryCard.HABIT, StoryCard.TO_THE_END, StoryCard.SHOW_CLOCK, StoryCard.GENRE, StoryCard.EPISODE_LENGTH, StoryCard.WENT_QUIET), story.map { it.card })
+        assertEquals(listOf("a", "b", "c"), story.take(3).map { it.shows.single().podcastId })
+        assertEquals(StoryCard.HABIT, StoryLogic.lead(story).card)
+        // Alone, what was left behind is what there is to say.
+        assertEquals(quiet, StoryLogic.lead(StoryPicks.pick(emptyList(), listOf(quiet))))
+    }
+
+    @Test
+    fun noTwoCardsInARowLookAlike() {
+        val cards = StoryCard.entries.toList()
+        // Every card beside every other, between the opening and the share card.
+        for (a in cards - StoryCard.OPENING - StoryCard.SHARE) {
+            for (b in cards - StoryCard.OPENING - StoryCard.SHARE - a) {
+            val tones = StoryTone.of(listOf(StoryCard.OPENING, a, b, StoryCard.SHARE))
+            val fixed = setOf(StoryCard.CHANGED, StoryCard.LENGTH, StoryCard.DAY_PARTS, StoryCard.WENT_QUIET, StoryCard.NEARLY)
+            if (a !in fixed || b !in fixed) assertTrue(tones.zipWithNext().all { (first, second) -> first != second }, "$a then $b: $tones")
+        }
+        }
     }
 
     @Test
@@ -114,23 +189,24 @@ class StoryLogicTest {
 
     @Test
     fun echoDressesForWhatEachCardIsAbout() {
-        val palette = StoryPalette.forTheme(0xFF9C8CFF.toInt(), 0xFF89C6B5.toInt(), dark = true)
         val december = StoryLogic.build(StoryFixtures.december, StoryFixtures.input)!!
-        fun echo(card: StoryCard, story: MonthStory = december) = card.echo(story, palette).let { it.sequence to it.box.onRight }
+        fun echo(card: StoryCard, story: MonthStory = december) = StoryEchoOutfits.of(card, story)
 
-        assertEquals(EchoOutfit.HELLO.asset to false, echo(StoryCard.OPENING))
-        assertEquals(EchoOutfit.CELEBRATE.asset to false, echo(StoryCard.SHARE))
-        assertEquals(EchoOutfit.FICTION.asset to true, echo(StoryCard.CHANGED))
-        assertEquals(EchoOutfit.TRUE_CRIME.asset to false, echo(StoryCard.FINISHES))
-        assertEquals(EchoOutfit.HISTORY.asset to false, echo(StoryCard.WENT_QUIET))
+        assertEquals(EchoOutfit.HELLO, echo(StoryCard.OPENING))
+        assertEquals(EchoOutfit.CELEBRATE, echo(StoryCard.SHARE))
+        assertEquals(EchoOutfit.FICTION, echo(StoryCard.CHANGED))
+        assertEquals(EchoOutfit.HISTORY, echo(StoryCard.WENT_QUIET))
         // By day Echo dresses for the show, late at night for bed.
-        assertEquals(EchoOutfit.FICTION.asset to true, echo(StoryCard.BINGE))
+        assertEquals(EchoOutfit.FICTION, echo(StoryCard.BINGE))
         val late = StoryLogic.withPlays(december, StoryFixtures.nightPlays(StoryFixtures.night.atTime(1, 41).toInstant(ZoneOffset.UTC).toEpochMilli()), ZoneOffset.UTC)
-        assertEquals(EchoOutfit.NIGHT.asset to true, echo(StoryCard.BINGE, late))
+        assertEquals(EchoOutfit.NIGHT, echo(StoryCard.BINGE, late))
         // Without a known genre each card has a look of its own.
         val unknown = december.copy(echo = december.echo.copy(genreOf = emptyMap()))
-        assertEquals(EchoOutfit.TROPHY.asset, echo(StoryCard.FINISHES, unknown).first)
-        assertEquals(EchoOutfit.HOURGLASS.asset, echo(StoryCard.BINGE, unknown).first)
+        assertEquals(EchoOutfit.HOURGLASS, echo(StoryCard.BINGE, unknown))
+        // Echo hops from side to side, and to the right of a change whose label is on the left.
+        val scenes = StoryScene.of(december, StoryPalette.forTheme(0xFF9C8CFF.toInt(), 0xFF89C6B5.toInt(), dark = true))
+        assertTrue(scenes.zipWithNext().all { (a, b) -> b.card == StoryCard.CHANGED || a.echo.box.onRight != b.echo.box.onRight })
+        assertTrue(scenes.single { it.card == StoryCard.CHANGED }.echo.box.onRight)
     }
 
     @Test
@@ -189,7 +265,7 @@ class StoryLogicTest {
 
     @Test
     fun earlierStoriesFoldToTwoRowsUntilOpened() {
-        val months = (1..11).map { StoryMonth(YearMonth.of(2026, 1).plusMonths(it.toLong()), it * StoryFixtures.MINUTE, EchoOutfit.HELLO, StoryInsight.OneShow(0.8f, StoryShow("a", "A", null, 1L), emptyList(), 2, 2L)) }
+        val months = (1..11).map { StoryMonth(YearMonth.of(2026, 1).plusMonths(it.toLong()), EchoOutfit.HELLO, StoryInsight.OneShow(0.8f, StoryShow("a", "A", null, 1L), emptyList(), 2, 2L)) }
         assertTrue(EarlierStories.folds(months))
         assertEquals(months.take(4), EarlierStories.shown(months, expanded = false))
         assertEquals(months, EarlierStories.shown(months, expanded = true))

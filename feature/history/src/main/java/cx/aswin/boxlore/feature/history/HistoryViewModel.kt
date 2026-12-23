@@ -169,7 +169,7 @@ class HistoryViewModel(
                 val days = InsightsLogic.periodDays(chosen, day, listening)
                 val hours = listeningHistoryPort.listeningByHour(days.start.toEpochDay(), days.endInclusive.toEpochDay())
                 val content = InsightsLogic.build(InsightsLogic.Input(history, listening, played, chosen, day, zoneId(), hours))
-                InsightsUiState.Ready(content, chosen, day) to StoryLogic.months(StoryInput(history, listening, played), day)
+                InsightsUiState.Ready(content, chosen, day) to StoryLogic.months(StoryInput(history, listening, played, zoneId()), day)
             }.combine(storySeen) { (ready, months), seen ->
                 val lastMonth = YearMonth.from(ready.today).minusMonths(1)
                 val latest = months.firstOrNull { it.month == lastMonth }
@@ -195,6 +195,7 @@ class HistoryViewModel(
                             listeningHistoryPort.observeFullHistoryTimeline().first(),
                             listeningHistoryPort.observeListeningByDay().first(),
                             listeningHistoryPort.observePlayedShows().first(),
+                            zoneId(),
                         ),
                     )?.let { listeningHistoryPort.withBingeTimes(it, zoneId()) }
                     emit(if (story == null) StoryUiState.Closed else StoryUiState.Open(story, request.atShare))

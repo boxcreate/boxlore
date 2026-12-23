@@ -87,6 +87,7 @@
     <string name="history_duration_hours_minutes">%1$d h %2$02d min</string>
     <string name="history_duration_minutes">%1$d min</string>
     <string name="history_duration_under_minute">Moins d’une minute</string>
+    <string name="history_duration_under_minute_short">&lt; 1 min</string>
     <string name="history_time_left">%1$s restantes</string>
     <string name="history_row_finished">Terminé</string>
     <string name="history_row_liked">Aimé</string>
@@ -211,8 +212,6 @@
     </plurals>
     <string name="history_story_tease_one_show">Un podcast a battu tous les autres réunis</string>
     <string name="history_story_tease_finish_one">Un podcast écouté jusqu’au bout</string>
-    <string name="history_story_tease_finish_two">Deux podcasts écoutés jusqu’au bout</string>
-    <string name="history_story_tease_finish_three">Trois podcasts écoutés jusqu’au bout</string>
     <plurals name="history_story_tease_binge">
         <item quantity="one">%1$d épisode d’un podcast en un jour</item>
         <item quantity="other">%1$d épisodes d’un podcast en un jour</item>
@@ -258,14 +257,6 @@
         <item quantity="other">Les %1$d terminés</item>
     </plurals>
     <string name="history_story_fin_some">%1$d sur %2$d terminés</string>
-    <string name="history_story_fin_away">Celui qui vous a échappé</string>
-    <string name="history_story_fin_away_left">Arrêté au bout de %1$s.</string>
-    <string name="history_story_fin_none_away">Rien ne vous a échappé</string>
-    <plurals name="history_story_fin_to_end">
-        <item quantity="one">%1$d épisode, jusqu’au bout.</item>
-        <item quantity="other">%1$d épisodes, tous jusqu’au bout.</item>
-    </plurals>
-    <string name="history_story_quoted">« %1$s »</string>
     <string name="history_story_binge_once">Un seul appui sur lecture.</string>
     <string name="history_story_binge_rest">%1$s a fait le reste.</string>
     <plurals name="history_story_binge_row">
@@ -292,6 +283,8 @@
     <string name="history_story_week_weekday">Le week-end, c’est silence</string>
     <string name="history_story_week_weekend_line">%1$s sur %2$s, un samedi ou un dimanche.</string>
     <string name="history_story_week_weekday_line">%1$s sur %2$s, du lundi au vendredi.</string>
+    <string name="history_story_week_weekend_all">Tout, un samedi ou un dimanche.</string>
+    <string name="history_story_week_weekday_all">Tout, du lundi au vendredi.</string>
     <string name="history_story_length_eyebrow">Votre durée idéale</string>
     <string name="history_story_length_short_end">En dessous de 30 minutes, vous allez au bout</string>
     <string name="history_story_length_long_end">Au-delà de 45 minutes, vous allez au bout</string>
@@ -306,6 +299,175 @@
     <string name="history_story_quiet_back">Arrêt le %1$s, et rien en %2$s.</string>
     <string name="history_story_quiet_finish">Finir, encore %1$s</string>
     <string name="history_story_quiet_bars">%1$s en %2$s, rien en %3$s</string>
+    <!-- The monthly story: what a show was to the listener, and what the month says about them -->
+    <string name="history_story_habit_eyebrow">Votre habitude</string>
+    <string name="history_story_habit_headline">%1$s, %2$d de vos %3$d jours d’écoute</string>
+    <string name="history_story_habit_stat">sur %1$d jours d’écoute</string>
+    <string name="history_story_tease_habit">Le podcast qui vous faisait toujours revenir</string>
+    <string name="history_story_share_habit">ont carburé à %1$s</string>
+    <string name="history_story_archive_eyebrow">Dans les archives</string>
+    <string name="history_story_archive_headline">Vous rattrapez %1$s</string>
+    <string name="history_story_archive_stat">épisodes sur %1$d avaient plus d’une semaine</string>
+    <string name="history_story_tease_archive">Le podcast que vous rattrapez</string>
+    <string name="history_story_share_archive">ont rattrapé %1$s</string>
+    <string name="history_story_dayone_eyebrow">Au premier rang</string>
+    <string name="history_story_dayone_headline">Vous ne faites pas attendre %1$s</string>
+    <string name="history_story_dayone_stat">épisodes sur %1$d, dès leur première semaine</string>
+    <string name="history_story_tease_dayone">Le podcast que vous écoutez tout frais</string>
+    <string name="history_story_share_dayone">n’ont pas fait attendre %1$s</string>
+    <string name="history_story_clock_morning">Votre podcast du matin</string>
+    <string name="history_story_clock_afternoon">Votre podcast de l’après-midi</string>
+    <string name="history_story_clock_evening">Votre podcast du soir</string>
+    <string name="history_story_clock_night">Votre podcast de la nuit</string>
+    <string name="history_story_tease_clock_morning">Un podcast pour vos matins</string>
+    <string name="history_story_tease_clock_afternoon">Un podcast pour vos après-midi</string>
+    <string name="history_story_tease_clock_evening">Un podcast pour vos soirées</string>
+    <string name="history_story_tease_clock_night">Un podcast pour vos nuits</string>
+    <string name="history_story_share_clock_morning">ont commencé la journée avec %1$s</string>
+    <string name="history_story_share_clock_afternoon">ont passé l’après-midi avec %1$s</string>
+    <string name="history_story_share_clock_evening">ont passé la soirée avec %1$s</string>
+    <string name="history_story_share_clock_night">ont veillé avec %1$s</string>
+    <string name="history_story_stat_morning">le matin</string>
+    <string name="history_story_stat_afternoon">l’après-midi</string>
+    <string name="history_story_stat_evening">le soir</string>
+    <string name="history_story_stat_night">la nuit</string>
+    <string name="history_story_legend_show">Ce podcast</string>
+    <string name="history_story_legend_others">Vos autres podcasts</string>
+    <string name="history_story_fin_stat">sur %1$d terminés</string>
+    <string name="history_story_dip_eyebrow">À petites doses</string>
+    <string name="history_story_dip_headline">Vous picorez dans %1$s</string>
+    <string name="history_story_tease_dip">Le podcast que vous picorez</string>
+    <string name="history_story_share_dip">ont picoré dans %1$s</string>
+    <string name="history_story_found_eyebrow">Une découverte</string>
+    <string name="history_story_found_headline">Le %2$s, vous avez découvert %1$s</string>
+    <string name="history_story_tease_found">Un podcast que vous n’aviez jamais écouté</string>
+    <string name="history_story_share_found">ont découvert %1$s</string>
+    <string name="history_story_back_eyebrow">De retour</string>
+    <string name="history_story_back_headline">Vous êtes revenu à %1$s</string>
+    <string name="history_story_tease_back">Un podcast que vous avez repris</string>
+    <string name="history_story_share_back">ont repris %1$s</string>
+    <string name="history_story_genre_eyebrow">Votre genre</string>
+    <string name="history_story_genre_headline">Bien plus de %1$s que la moyenne</string>
+    <string name="history_story_tease_genre">Ce que vous écoutez bien plus que les autres</string>
+    <string name="history_story_share_genre_big">étaient très %1$s</string>
+    <string name="history_story_minutes_long">Vous aimez les épisodes longs</string>
+    <string name="history_story_minutes_short">Vous aimez les épisodes courts</string>
+    <string name="history_story_fresh_eyebrow">Neuf ou ancien</string>
+    <string name="history_story_fresh_more">Vous écoutez tant que c’est nouveau</string>
+    <string name="history_story_fresh_less">Vous aimez ce qui est sorti il y a un moment</string>
+    <string name="history_story_fresh_line">Écouté dans la semaine de sortie</string>
+    <string name="history_story_tease_fresh">Combien de temps un épisode vous attend</string>
+    <string name="history_story_share_fresh_more">étaient à la page</string>
+    <string name="history_story_share_fresh_less">ont fouillé les archives</string>
+    <string name="history_story_count_eyebrow">Votre programme</string>
+    <string name="history_story_tease_count_many">Combien de podcasts tiennent dans votre mois</string>
+    <string name="history_story_tease_count_few">La courte liste à laquelle vous êtes resté fidèle</string>
+    <string name="history_story_usual_eyebrow">Face à votre mois habituel</string>
+    <string name="history_story_usual_more">Vous avez écouté plus que d’habitude</string>
+    <string name="history_story_usual_less">Vous avez écouté moins que d’habitude</string>
+    <string name="history_story_tease_usual_more">Un mois plus chargé que d’habitude</string>
+    <string name="history_story_tease_usual_less">Un mois plus calme que d’habitude</string>
+    <string name="history_story_rate_more">Vous finissez ce que vous commencez</string>
+    <string name="history_story_rate_less">Vous goûtez plus que vous ne finissez</string>
+    <string name="history_story_rate_line">Épisodes terminés</string>
+    <string name="history_story_tease_rate">Combien de fois vous allez au bout</string>
+    <string name="history_story_share_rate_less">ont goûté un peu à tout</string>
+    <string name="history_story_one_took">%1$s a pris la place de %2$s</string>
+    <string name="history_story_one_most">%1$s, votre podcast le plus écouté</string>
+    <string name="history_story_tease_one_most">Le podcast que vous avez le plus écouté</string>
+    <string name="history_story_tease_one_led">Un podcast toujours numéro un</string>
+    <string name="history_story_tease_one_took">Un nouveau podcast numéro un</string>
+    <string name="history_story_tried_none">Chacun, une seule fois.</string>
+    <string name="history_story_tried_one">Un seul épisode écouté.</string>
+    <string name="history_story_tried_all">Et vous en avez redemandé.</string>
+    <string name="history_story_tried_again">Réécoutés</string>
+    <string name="history_story_tried_once">Une seule fois</string>
+    <string name="history_story_share_morning">ont préféré le matin</string>
+    <string name="history_story_share_afternoon">ont préféré l’après-midi</string>
+    <string name="history_story_share_evening">ont préféré le soir</string>
+    <string name="history_story_share_night">ont préféré la nuit</string>
+    <string name="history_story_tease_day_clock">Le moment de la journée qui est le vôtre</string>
+    <string name="history_story_day_eyebrow">Votre plus grande journée</string>
+    <string name="history_story_day_led">%1$s, %2$s en tête.</string>
+    <string name="history_story_tease_day">Le jour où vous ne pouviez plus arrêter</string>
+    <string name="history_story_share_day">ont culminé le %1$s</string>
+    <string name="history_story_week_day">Votre jour des podcasts, c’est le %1$s</string>
+    <string name="history_story_week_day_line">%1$s sur %2$s, un %3$s.</string>
+    <string name="history_story_week_day_all">Tout, un %1$s.</string>
+    <string name="history_story_tease_week_day">Votre jour préféré de la semaine</string>
+    <string name="history_story_share_week_day">ont culminé le %1$s</string>
+    <string name="history_story_holds_first">Vous finissez %1$s.</string>
+    <string name="history_story_holds_second">%1$s, moins souvent.</string>
+    <string name="history_story_tease_holds">Deux podcasts, deux fins bien différentes</string>
+    <string name="history_story_share_holds">ont tenu bon avec %1$s</string>
+    <string name="history_story_nearly_eyebrow">Presque fini</string>
+    <string name="history_story_nearly_headline">Cet épisode de %1$s est presque fini</string>
+    <string name="history_story_tease_nearly">Un épisode presque terminé</string>
+    <string name="history_story_share_nearly">ont presque fini %1$s</string>
+    <string name="history_story_milestone_eyebrow">Un chiffre rond</string>
+    <string name="history_story_milestone_headline">%1$d épisodes terminés sur boxlore</string>
+    <string name="history_story_milestone_from">Le numéro %1$d venait de %2$s.</string>
+    <string name="history_story_milestone_stat">épisodes terminés</string>
+    <string name="history_story_tease_milestone">Un chiffre rond d’épisodes terminés</string>
+    <string name="history_story_share_milestone">ont atteint %1$d épisodes</string>
+    <string name="history_story_you">Vous</string>
+    <string name="history_story_most_people">La plupart</string>
+    <string name="history_story_average">Moyenne</string>
+    <string name="history_story_your_usual">D’habitude</string>
+    <string name="history_story_versus">%1$s : %2$s</string>
+    <string name="history_story_open_counts">%1$s de %2$s.</string>
+    <plurals name="history_story_found_stat">
+        <item quantity="one" tools:ignore="ImpliedQuantity">épisode depuis</item>
+        <item quantity="other">épisodes depuis</item>
+    </plurals>
+    <plurals name="history_story_back_stat">
+        <item quantity="one" tools:ignore="ImpliedQuantity">jour sans l’écouter</item>
+        <item quantity="other">jours sans l’écouter</item>
+    </plurals>
+    <plurals name="history_story_count_many">
+        <item quantity="one">Vous avez écouté %1$d podcast.</item>
+        <item quantity="other">Vous avez écouté %1$d podcasts.</item>
+    </plurals>
+    <plurals name="history_story_count_few">
+        <item quantity="one">Vous avez gardé %1$d podcast.</item>
+        <item quantity="other">Vous avez gardé %1$d podcasts.</item>
+    </plurals>
+    <plurals name="history_story_count_most">
+        <item quantity="one">La plupart en écoutent %1$d.</item>
+        <item quantity="other">La plupart en écoutent %1$d.</item>
+    </plurals>
+    <plurals name="history_story_share_count_many">
+        <item quantity="one">ont fait place à %1$d podcast</item>
+        <item quantity="other">ont fait place à %1$d podcasts</item>
+    </plurals>
+    <plurals name="history_story_share_count_few">
+        <item quantity="one">ont tenu à %1$d podcast</item>
+        <item quantity="other">ont tenu à %1$d podcasts</item>
+    </plurals>
+    <plurals name="history_story_one_led">
+        <item quantity="one">%1$s en tête %2$d mois de suite</item>
+        <item quantity="other">%1$s en tête %2$d mois de suite</item>
+    </plurals>
+    <plurals name="history_story_tried_headline">
+        <item quantity="one">Vous avez essayé %1$d nouveau podcast.</item>
+        <item quantity="other">Vous avez essayé %1$d nouveaux podcasts.</item>
+    </plurals>
+    <plurals name="history_story_tried_kept">
+        <item quantity="one">Vous êtes revenu à %1$d.</item>
+        <item quantity="other">Vous êtes revenu à %1$d.</item>
+    </plurals>
+    <plurals name="history_story_tease_tried">
+        <item quantity="one" tools:ignore="ImpliedQuantity">Un nouveau podcast qui a eu sa chance</item>
+        <item quantity="other">%1$d nouveaux podcasts qui ont eu leur chance</item>
+    </plurals>
+    <plurals name="history_story_share_tried">
+        <item quantity="one">ont goûté à %1$d nouveau podcast</item>
+        <item quantity="other">ont goûté à %1$d nouveaux podcasts</item>
+    </plurals>
+    <plurals name="history_story_of_episodes">
+        <item quantity="one">%1$d sur %2$d épisode.</item>
+        <item quantity="other">%1$d sur %2$d épisodes.</item>
+    </plurals>
     <string name="history_story_share_eyebrow">Vos écoutes en %1$s, à partager</string>
     <string name="history_story_share_my">En %1$s, mes écoutes</string>
     <string name="history_story_share_genre">ont viré côté %1$s</string>

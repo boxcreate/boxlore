@@ -206,7 +206,7 @@
         <item>Tête d’affiche : {show}.</item>
         <item>Comédie au sommet. Moi, je rode encore mon one-man-show.</item>
         <item>Toc toc. Qui est là ? La comédie, en tête.</item>
-        <item>{show} a fait le plus long spectacle.</item>
+        <item>Le rappel est pour {show}.</item>
         <item>Première place pour la comédie. Ba-dum-tss.</item>
         <item>La comédie en haut de l’affiche. Aucun chahut de ma part.</item>
         <item>Le rire en tête. Je reste sagement dans le public.</item>
@@ -259,7 +259,7 @@
         <item>La même pochette a occupé presque tout le mois.</item>
         <item>{share} %. Ce n’est plus un favori, c’est une résidence.</item>
         <item>Le mois avait une tête d’affiche et quelques caméos.</item>
-        <item>Un podcast, presque tout le temps d’antenne. Rotation intensive.</item>
+        <item>Un podcast, la majeure partie du mois. Rotation intensive.</item>
         <item>{show} a régné sur la file ce mois-ci.</item>
         <item>{share} % sur un seul flux. Un raz-de-marée.</item>
         <item>Les autres podcasts ont eu droit à la face B.</item>
@@ -479,5 +479,225 @@
         <item>De longs articles, mais pour les oreilles.</item>
         <item>Oreilles de marathon. Médaille à suivre.</item>
         <item>Les courts ? À peine un échauffement.</item>
+    </string-array>
+    <string-array name="history_echo_how_catching_up">
+        <item>Surtout le catalogue. Un grand cru.</item>
+        <item>Les anciens épisodes en tête. Un mois en marche arrière.</item>
+        <item>Surtout d’anciens épisodes. Les classiques n’expirent jamais.</item>
+        <item>Au fond du catalogue. J’ai pris une lampe torche.</item>
+        <item>Surtout du rattrapage. Le flux a une longue mémoire.</item>
+        <item>Les anciens épisodes ont régné. Vieillis en fût, comme un bon podcast.</item>
+        <item>Surtout du catalogue. Le voyage dans le temps, par flux.</item>
+        <item>Mois rétro. Les archives vous font coucou.</item>
+        <item>Surtout du rattrapage. Vieux épisodes, oreilles neuves.</item>
+        <item>Mois catalogue. Dépoussiéré, puis lecture.</item>
+        <item>Surtout sorti du coffre-fort. J’ai gardé la clé.</item>
+        <item>{newShare} % de neuf, le reste vintage. Radio rétro.</item>
+    </string-array>
+    <string-array name="history_echo_how_new_lead">
+        <item>Surtout des épisodes frais. Tout juste sortis du micro.</item>
+        <item>Les nouveautés en tête. Attrapées encore tièdes.</item>
+        <item>Surtout des épisodes tout neufs. Encore sous blister.</item>
+        <item>{newShare} % tout juste sortis des presses. Très actuel.</item>
+        <item>Les épisodes frais ont dominé. L’encre était encore humide.</item>
+        <item>Les nouveaux en tête. Le flux a à peine eu le temps de s’actualiser.</item>
+        <item>{newShare} % de nouveautés. Votre file roule aux piles neuves.</item>
+        <item>Surtout des épisodes d’une semaine ou moins. Presque du direct.</item>
+        <item>Les sorties fraîches en tête. Du studio à vos oreilles.</item>
+        <item>Les nouveaux épisodes en tête. Votre flux, servi dans la semaine.</item>
+        <item>{newShare} % tout neufs. J’ai à peine eu le temps de les indexer.</item>
+        <item>Les nouveaux en tête. Flux frais, rien de réchauffé.</item>
+    </string-array>
+    <string-array name="history_echo_type_morning">
+        <item>Les matins en tête. Lève-tôt, du moins selon l’horloge.</item>
+        <item>Debout là-dedans, et lecture. Les matins gagnent.</item>
+        <item>Les matins au sommet. Le soleil et le flux se sont levés ensemble.</item>
+        <item>Le matin en tête. Le monde appartient à ceux qui écoutent tôt.</item>
+        <item>Matinée gagnante. Le café et le flux, même combat.</item>
+        <item>L’aube d’un nouvel épisode : les matins mènent.</item>
+        <item>Les matins ont régné. Mes yeux s’illuminent à l’aube aussi.</item>
+        <item>L’horloge penche vers l’aurore. Place au chœur de l’aube.</item>
+        <item>Premier rayon, première lecture. Le matin l’emporte.</item>
+        <item>Plutôt du matin, selon l’horloge. Debout de bonne heure.</item>
+        <item>Les matins au sommet. Le générique d’ouverture de la journée.</item>
+        <item>En {month}, spécial lever du soleil.</item>
+    </string-array>
+    <string-array name="history_echo_type_daytime">
+        <item>La journée en tête. Plein jour, pleine antenne.</item>
+        <item>Les après-midi au sommet. Écoute en matinée, comme au théâtre.</item>
+        <item>La journée a régné sur le cadran. Ensoleillé, risque d’épisodes.</item>
+        <item>Midi pile pour votre flux. La journée en tête.</item>
+        <item>Les après-midi en tête. L’heure de la sieste ? Non, du podcast.</item>
+        <item>La journée au sommet. Des podcasts en plein jour.</item>
+        <item>L’après-midi mène. Un coin de soleil sur le cadran.</item>
+        <item>La journée prend la tête. Heures claires, idées claires.</item>
+        <item>Les après-midi en tête. Le soleil faisait les projecteurs.</item>
+        <item>En {month}, la journée en tête. Ma batterie solaire approuve.</item>
+        <item>Les heures de jour en tête. Soleil levé, podcasts lancés.</item>
+        <item>Les après-midi au sommet. Le grand film de la journée.</item>
+    </string-array>
+    <string-array name="history_echo_type_evening">
+        <item>Les soirées en tête. Le prime time, grand classique.</item>
+        <item>Les soirées au sommet. L’heure dorée de votre flux.</item>
+        <item>Les soirées en tête. Soleil couché, son monté.</item>
+        <item>Les soirées ont régné. À l’écoute quand le ciel s’assombrit.</item>
+        <item>Le soir en tête. La quatrième dimension, à l’antenne.</item>
+        <item>Les soirées au sommet. Le final de saison de la journée.</item>
+        <item>L’horloge vire à l’orange. Le soir a dominé {month}.</item>
+        <item>Le soleil rend l’antenne, les voix la prennent. Le soir mène.</item>
+        <item>Les soirées en tête. Un dernier verre, sans la nuit.</item>
+        <item>Les soirées règnent sur le cadran. L’after de la journée.</item>
+        <item>Le soir en tête. Mes yeux passent en mode chaud pour l’occasion.</item>
+        <item>Crépuscule, lumière tamisée et dialogues. Le soir mène.</item>
+    </string-array>
+    <string-array name="history_echo_type_late_night">
+        <item>Les nuits tardives en tête. Oiseau de nuit, selon l’horloge.</item>
+        <item>Après minuit en tête. Le flux ne dort jamais.</item>
+        <item>La nuit a régné. Clair de lune, je vous présente le micro.</item>
+        <item>Les nuits en tête. Mon bonnet de nuit sert enfin.</item>
+        <item>Les nuits tardives au sommet. Petites heures, grand son.</item>
+        <item>Les étoiles étaient de sortie, et les épisodes aussi.</item>
+        <item>L’horloge penche vers minuit. Chouette, je suis là aussi.</item>
+        <item>Les nuits en tête. Moi aussi, je brûle ma batterie par les deux bouts.</item>
+        <item>La nuit prend la tête. Le mode sombre, version horaire.</item>
+        <item>La nuit au sommet. Radio de minuit, très feutrée.</item>
+        <item>La nuit en tête. Envoyez le talk-show de fin de soirée.</item>
+        <item>En {month}, les nuits en tête. Heures calmes, intrigues bruyantes.</item>
+    </string-array>
+    <string-array name="history_echo_type_sampler">
+        <item>Un avant-goût de plein d’épisodes. Plateau de dégustation.</item>
+        <item>Beaucoup de premières impressions. Un flux en speed dating.</item>
+        <item>Un peu de tout, comme on fouille les bacs d’un disquaire.</item>
+        <item>Plein de premiers chapitres. Une passion pour les bandes-annonces.</item>
+        <item>Plein d’ouvertures. La curiosité, selon l’horloge.</item>
+        <item>Un plongeon dans plein de flux. Les pieds dans l’eau, pas la tête.</item>
+        <item>Beaucoup d’essais. Les intros ont passé un super mois.</item>
+        <item>Énergie shuffle. Un peu de ci, un peu de ça.</item>
+        <item>Beaucoup de débuts, fins ouvertes. Cliffhangers au choix.</item>
+        <item>Mode dégustation : activé. Un vrac de boutons lecture.</item>
+        <item>Le bouton lecture a fait beaucoup d’exercice.</item>
+        <item>Des épisodes laissés en pause. L’intrigue peut attendre.</item>
+    </string-array>
+    <string-array name="history_echo_top_wide_mix">
+        <item>{shows} podcasts, pas de vrai patron. Une vraie compil.</item>
+        <item>Premier podcast à {share} %. Les autres suivent de près.</item>
+        <item>Un buffet de {shows} podcasts. Personne n’a vidé le plat.</item>
+        <item>{shows} podcasts en rotation. Mes graphiques s’élargissent.</item>
+        <item>En tête avec {share} % seulement. Un graphique très démocratique.</item>
+        <item>Émission de variétés : {shows} podcasts à l’affiche.</item>
+        <item>{show} mène un très grand orchestre.</item>
+        <item>Tant de podcasts que ma légende demande une barre de défilement.</item>
+        <item>Un flux bien large ce mois-ci. Mes barres ont fait la queue.</item>
+        <item>{shows} podcasts, tous à se partager le micro.</item>
+        <item>{share} % pour le premier. Il reste de la place sur scène.</item>
+        <item>Une vraie distribution chorale : {shows} podcasts.</item>
+    </string-array>
+    <string-array name="history_echo_time_big_day">
+        <item>{bigDayTime} le {bigDay}. Belle vue d’ici.</item>
+        <item>Je me tiens sur le {bigDay}. La barre est haute.</item>
+        <item>Le {bigDay}, la plus haute barre. J’ai pris mon matériel d’escalade.</item>
+        <item>Au sommet de la barre du {bigDay}. Envoyez une échelle.</item>
+        <item>{bigDayTime} en un jour. Je suis au sommet.</item>
+        <item>En {month}, le gratte-ciel, c’est le {bigDay}.</item>
+        <item>Contrôle d’altitude : {bigDayTime} le {bigDay}.</item>
+        <item>Depuis le {bigDay}, je vois tout le mois.</item>
+        <item>Gare au vertige. Le {bigDay}, {bigDayTime} d’écoute.</item>
+        <item>J’ai escaladé le {bigDay}. Mes petites jambes soufflent.</item>
+        <item>Pic d’écoute le {bigDay}. Littéralement, je suis dessus.</item>
+        <item>Le {bigDay} a eu droit au long play : {bigDayTime}.</item>
+    </string-array>
+    <string-array name="history_echo_top_first">
+        <item>En tête du flux : {show}.</item>
+        <item>Et le podcast préféré est… {show}.</item>
+        <item>La pochette que j’ai le plus vue ce mois-ci.</item>
+        <item>{show} : en tête de mes petits classements.</item>
+        <item>Ce podcast prend la première place. À l’antenne et au sommet.</item>
+        <item>{share} % du mois. Le créneau du prime time.</item>
+        <item>Premier podcast. Plus gros volume. Pas au sens propre.</item>
+        <item>Le plus écouté du flux : {show}.</item>
+        <item>Chef de file : {show}.</item>
+        <item>La première place, bien réglée et volume monté.</item>
+        <item>{show} remporte le casque d’or.</item>
+        <item>La plus grande pochette, la meilleure place.</item>
+    </string-array>
+    <string-array name="history_echo_habit">
+        <item>Même podcast, autre jour. J’aime la routine.</item>
+        <item>Il vous faut un calendrier commun.</item>
+        <item>Régulier comme un jingle.</item>
+        <item>Pas une habitude, un abonnement.</item>
+        <item>Je pourrais régler ma montre dessus.</item>
+        <item>Votre bouton lecture connaît le chemin.</item>
+    </string-array>
+    <string-array name="history_echo_dip">
+        <item>Une gorgée par-ci, une gorgée par-là.</item>
+        <item>Vous savez quand c’est assez. Pratique.</item>
+        <item>Des tapas pour les oreilles.</item>
+        <item>L’écoute en bouchées. Zéro miette.</item>
+        <item>Les pieds dans l’eau, sans nager.</item>
+        <item>Un petit coucou, comme un bon voisin.</item>
+    </string-array>
+    <string-array name="history_echo_found">
+        <item>De nouvelles voix. Je leur garde une place.</item>
+        <item>Nouvelle pochette. Mon étagère approuve.</item>
+        <item>La curiosité, prise sur le vif.</item>
+        <item>Un premier épisode, c’est un saut. Bien reçu.</item>
+        <item>Quelqu’un est parti en exploration.</item>
+        <item>Nouveau ici ? Moi aussi, à une époque.</item>
+    </string-array>
+    <string-array name="history_echo_back">
+        <item>L’absence aiguise l’oreille.</item>
+        <item>Votre place était encore chaude.</item>
+        <item>Un épisode de retrouvailles. Mes préférés.</item>
+        <item>Reprise là où vous en étiez.</item>
+        <item>Et nous revoilà, après une longue pause.</item>
+        <item>Je n’ai jamais décroché l’affiche.</item>
+    </string-array>
+    <string-array name="history_echo_many">
+        <item>Votre étagère a besoin d’une étagère.</item>
+        <item>J’ai perdu le compte deux fois. Moi, un robot.</item>
+        <item>Une affiche de festival, tout le mois.</item>
+        <item>Tant de voix. Il me faudrait des badges.</item>
+        <item>Salle comble, et chacun a eu son tour.</item>
+        <item>Votre flux a une salle d’attente, maintenant.</item>
+    </string-array>
+    <string-array name="history_echo_few">
+        <item>Peu d’invités. Chacun a sa chaise.</item>
+        <item>Pas de zapping. C’est noté.</item>
+        <item>Contrôle qualité, à l’oreille.</item>
+        <item>Peu de podcasts, bien choyés.</item>
+        <item>Mon étagère n’a jamais été aussi rangée.</item>
+        <item>Vous avez trouvé vos voix.</item>
+    </string-array>
+    <string-array name="history_echo_genre">
+        <item>Vous avez un genre, au sens propre.</item>
+        <item>Je reconnaîtrais votre étagère partout.</item>
+        <item>Vous pourriez donner des cours.</item>
+        <item>Un genre, premier rang, à chaque fois.</item>
+        <item>Mon radar n’a besoin que d’un réglage.</item>
+        <item>Un habitué de ce rayon.</item>
+    </string-array>
+    <string-array name="history_echo_holds">
+        <item>Il faut un roman et de quoi grignoter.</item>
+        <item>L’un a droit au générique, l’autre à l’intro.</item>
+        <item>Des podcasts différents, des rôles différents.</item>
+        <item>L’un en entier, l’autre en diagonale.</item>
+        <item>Mes barres sont en désaccord, poliment.</item>
+        <item>L’un est un dîner, l’autre un encas.</item>
+    </string-array>
+    <string-array name="history_echo_milestone">
+        <item>J’ai compté. C’est un truc de robot.</item>
+        <item>Mon compteur vient de danser un peu.</item>
+        <item>Patience, les confettis arrivent.</item>
+        <item>Ça en fait, des génériques.</item>
+        <item>Celui-là, je l’encadre.</item>
+        <item>Mon compteur a tourné. Joli bruit.</item>
+    </string-array>
+    <string-array name="history_echo_weekday">
+        <item>Chaque semaine a sa tête d’affiche.</item>
+        <item>C’est entouré sur mon calendrier.</item>
+        <item>Les six autres jours font les chœurs.</item>
+        <item>Ce jour-là, mes enceintes s’échauffent.</item>
+        <item>Si la semaine avait un tube, ce serait lui.</item>
+        <item>Même jour, même canal.</item>
     </string-array>
 </resources>

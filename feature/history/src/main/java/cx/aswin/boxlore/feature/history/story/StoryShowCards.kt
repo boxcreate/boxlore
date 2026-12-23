@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,8 +34,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
@@ -76,81 +75,21 @@ private const val PILL_STEP_MS = 90
 /** Less than this of an episode would be a sliver in its pill. */
 private const val BARELY_PLAYED = 0.1f
 
-/** What you finish: up to three shows with a pill per episode, then the one episode that was left, or that none was. */
-@Composable
-internal fun BoxScope.StoryFinishesCard(story: MonthStory, insight: StoryInsight.Finishes, palette: StoryPalette, clock: StoryClock) {
-    val fg = palette.onGreen
-    StoryTop(stringResource(R.string.history_story_fin_eyebrow), insight.headline(story.month), StoryInk(fg, StoryCard.FINISHES.nameColor(palette)), clock, 0)
-    // Fewer shows get bigger rows, so the card stays full.
-    val cover = when (insight.finishers.size) {
-        1 -> 132f
-        2 -> 100f
-        else -> 76f
-    }
-    Column(Modifier.zIndex(StoryLayers.FRONT).at(20f, 232f).width(360.dp), verticalArrangement = Arrangement.spacedBy(FINISH_GAP.dp)) {
-        insight.finishers.forEachIndexed { index, finisher ->
-            val delay = 800 + index * 1_000
-            Row(Modifier.height(cover.dp).storyRise(clock, delay).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                StoryArt(finisher.show, cover, cover * 0.25f)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(finisher.show.name, style = StoryType.of(17f, 22f, GoogleSansWeight.bold), color = fg, maxLines = if (cover > 80f) 2 else 1, overflow = TextOverflow.Ellipsis)
-                    StoryEpisodePills(finisher.episodes, fg, palette.greenTrack, 24f, clock, delay + 400)
-                    Text(finishedCount(finisher.finished, finisher.episodes.size), style = StoryType.of(15f, 20f), color = palette.onGreenQuiet, maxLines = 1)
-                }
-            }
-        }
-    }
-    val top = 232f + insight.finishers.size * (cover + FINISH_GAP) + 18f
-    val shown = 1_600 + insight.finishers.size * 1_000
-    val away = insight.gotAway
-    when {
-        away != null -> StoryCallout(
-            top,
-            StoryWords(
-                stringResource(R.string.history_story_fin_away),
-                stringResource(R.string.history_story_quoted, away.title),
-                if (away.leftAtMs >= MINUTE_MS) stringResource(R.string.history_story_fin_away_left, durationText(away.leftAtMs)) else null,
-            ),
-            palette,
-            Modifier.storyPop(clock, shown),
-        )
-        insight.perfect.size == insight.finishers.size -> {
-            val finished = insight.finishers.sumOf { it.finished }
-            StoryCallout(top, StoryWords(stringResource(R.string.history_story_fin_none_away), pluralStringResource(R.plurals.history_story_fin_to_end, finished, finished), null), palette, Modifier.storyPop(clock, shown))
-        }
-    }
-}
-
-private const val FINISH_GAP = 22f
-private const val MINUTE_MS = 60_000L
-
-private class StoryWords(val small: String, val large: String, val after: String?)
-
-@Composable
-private fun BoxScope.StoryCallout(top: Float, words: StoryWords, palette: StoryPalette, modifier: Modifier) {
-    Column(
-        Modifier.zIndex(StoryLayers.FRONT).at(20f, top).width(360.dp).then(modifier)
-            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomEnd = 32.dp, bottomStart = 10.dp)).background(palette.onGreen)
-            .padding(horizontal = 22.dp, vertical = 18.dp).semantics(mergeDescendants = true) { },
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(words.small, style = StoryType.of(15f, 20f, GoogleSansWeight.semiBold), color = palette.greenInk)
-        StoryFitText(words.large, StoryRoom(316f, 52f, 22f, 15f), StoryType.headline(), palette.greenInk)
-        words.after?.let { Text(it, style = StoryType.of(16f, 22f), color = palette.greenInk) }
-    }
-}
-
 /** A place for one of the smaller shows: its corner and the largest it may be. */
 private class CoverSlot(val x: Float, val y: Float, val most: Float)
 
 /** Below the top show, then beside it. */
 private val OtherSlots = listOf(CoverSlot(20f, 495f, 143f), CoverSlot(177f, 495f, 143f), CoverSlot(279f, 236f, 101f), CoverSlot(279f, 348f, 101f))
 
-/** Your main character: the show with over half the month, the others around it by their size. */
+/** Your main character: the month's most played show, the others around it by their size. */
 @Composable
 internal fun BoxScope.StoryOneShowCard(story: MonthStory, insight: StoryInsight.OneShow, palette: StoryPalette, clock: StoryClock) {
     val fg = Color.White
-    StoryTop(stringResource(R.string.history_story_one_eyebrow), insight.headline(story.month), StoryInk(fg, StoryCard.ONE_SHOW.nameColor(palette)), clock, 0)
+    StoryTop(stringResource(R.string.history_story_one_eyebrow), insight.headline(story.month), StoryInk(fg, palette.onGreen), clock, 0)
+    if (insight.otherCount == 0) {
+        OnlyShow(story, insight, clock)
+        return
+    }
     StoryArt(insight.top, 248f, 50f, Modifier.zIndex(StoryLayers.BACK).at(20f, 236f).storyPop(clock, 700))
     val biggest = insight.others.maxOfOrNull { it.ms }?.coerceAtLeast(1L) ?: 1L
     insight.others.zip(OtherSlots).forEachIndexed { index, (show, slot) ->
@@ -158,11 +97,27 @@ internal fun BoxScope.StoryOneShowCard(story: MonthStory, insight: StoryInsight.
         val size = slot.most * sqrt(show.ms.toFloat() / biggest).coerceIn(0.5f, 1f)
         StoryArt(show, size, size * 0.2f, Modifier.zIndex(StoryLayers.BACK).at(slot.x, slot.y).storyPop(clock, 1_800 + index * 250))
     }
-    val (ms, total) = StoryText.ofTotal(insight.top.ms, insight.totalMs)
+    val share = if (story.timed) {
+        StoryText.ofTotal(insight.top.ms, insight.totalMs).let { (ms, total) -> stringResource(R.string.history_story_of_total, ms, total) }
+    } else {
+        // A month that wasn't timed counts episodes.
+        val played = (insight.top.ms / StoryListening.EPISODE_MS).toInt()
+        pluralStringResource(R.plurals.history_story_of_episodes, story.episodes, played, story.episodes)
+    }
     Column(Modifier.zIndex(StoryLayers.FRONT).at(20f, 658f).width(360.dp).storyRise(clock, 3_200)) {
-        Text(stringResource(R.string.history_story_of_total, ms, total), style = StoryType.of(18f, 25f, GoogleSansWeight.semiBold), color = fg, maxLines = 1)
+        Text(share, style = StoryType.of(18f, 25f, GoogleSansWeight.semiBold), color = fg, maxLines = 1)
         Text(pluralStringResource(R.plurals.history_story_one_rest, insight.otherCount, insight.otherCount), style = StoryType.of(18f, 25f, GoogleSansWeight.semiBold), color = fg, maxLines = 1)
     }
+}
+
+/** A month of one show: its whole cover, how long it was played and in how many episodes. */
+@Composable
+private fun BoxScope.OnlyShow(story: MonthStory, insight: StoryInsight.OneShow, clock: StoryClock) {
+    StoryArt(insight.top, 340f, 64f, Modifier.zIndex(StoryLayers.BACK).at(30f, 228f).storyPop(clock, 700))
+    val episodes = pluralStringResource(R.plurals.history_story_episodes, story.episodes, story.episodes)
+    val style = StoryType.headline().copy(textAlign = TextAlign.Center)
+    StoryFitText(if (story.timed) StoryText.roughly(story.totalMs) else episodes, StoryRoom(360f, 56f, 46f, 24f), style, Color.White, Modifier.zIndex(StoryLayers.FRONT).at(20f, 588f).storyRise(clock, 1_800))
+    if (story.timed) StoryFitText(episodes, StoryRoom(360f, 28f, 20f, 14f), StoryType.of(20f, weight = GoogleSansWeight.semiBold).copy(textAlign = TextAlign.Center), Color.White, Modifier.zIndex(StoryLayers.FRONT).at(20f, 648f).storyRise(clock, 2_200))
 }
 
 private const val QUIET_TOP = 316f
@@ -176,7 +131,7 @@ private const val QUIET_COVER = 196f
 internal fun BoxScope.StoryWentQuietCard(story: MonthStory, insight: StoryInsight.WentQuiet, palette: StoryPalette, clock: StoryClock, onPlay: (ListeningHistoryItem) -> Unit) {
     val locale = currentLocale()
     val fg = palette.deep
-    StoryTop(stringResource(R.string.history_story_quiet_eyebrow), insight.headline(story.month), StoryInk(fg, StoryCard.WENT_QUIET.nameColor(palette)), clock, 0, StoryRoom(360f, 116f, 50f, 24f))
+    StoryTop(stringResource(R.string.history_story_quiet_eyebrow), insight.headline(story.month), StoryInk(fg, palette.vivid), clock, 0, StoryRoom(360f, 116f, 50f, 24f))
     val resume = insight.resume?.takeIf { !insight.backSince }
     val top = if (resume == null) QUIET_TOP_ALONE else QUIET_TOP
     val day = TimelineTime.shortDate(insight.lastPlayed, locale)
@@ -191,17 +146,24 @@ internal fun BoxScope.StoryWentQuietCard(story: MonthStory, insight: StoryInsigh
         QuietBar(78f, 10f, StoryText.hoursShort(0L), StoryText.monthShort(story.month, locale), QuietColors(palette.paleBar, fg, fg), clock, 2_800)
     }
     if (resume == null) return
-    StoryFitText(resume.episodeTitle, StoryRoom(360f, 40f, 16f, 13f), StoryType.of(16f, weight = GoogleSansWeight.bold), fg, Modifier.zIndex(StoryLayers.FRONT).at(20f, 546f).storyRise(clock, 2_900))
-    StoryWave((resume.progressMs.toFloat() / resume.durationMs).coerceIn(0.05f, 0.95f), palette, clock, 3_000)
+    StoryResume(resume, insight.remainingMs, palette, clock, onPlay)
+}
+
+/** An episode to go back to: its name, how far it was heard and a button that plays the rest. */
+@Composable
+internal fun BoxScope.StoryResume(episode: ListeningHistoryItem, remainingMs: Long, palette: StoryPalette, clock: StoryClock, onPlay: (ListeningHistoryItem) -> Unit) {
+    val fg = palette.deep
+    StoryFitText(episode.episodeTitle, StoryRoom(360f, 40f, 16f, 13f), StoryType.of(16f, weight = GoogleSansWeight.bold), fg, Modifier.zIndex(StoryLayers.FRONT).at(20f, 546f).storyRise(clock, 2_900))
+    StoryWave((episode.progressMs.toFloat() / episode.durationMs).coerceIn(0.05f, 0.95f), palette, clock, 3_000)
     val shape = RoundedCornerShape(32.dp)
     Row(
         Modifier.zIndex(StoryLayers.BUTTONS).at(20f, 634f).size(360.dp, 64.dp).storyRise(clock, 3_800).clip(shape).background(fg)
-            .expressiveClickable(shape = shape, feedback = ExpressivePressFeedback.Control) { onPlay(resume) }.semantics(mergeDescendants = true) { role = Role.Button },
+            .expressiveClickable(shape = shape, feedback = ExpressivePressFeedback.Control) { onPlay(episode) }.semantics(mergeDescendants = true) { role = Role.Button },
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.onContainer, modifier = Modifier.size(26.dp))
-        Text(stringResource(R.string.history_story_quiet_finish, durationText(insight.remainingMs)), style = StoryType.of(18f, 24f, GoogleSansWeight.bold), color = palette.onContainer, maxLines = 1)
+        Text(stringResource(R.string.history_story_quiet_finish, durationText(remainingMs)), style = StoryType.of(18f, 24f, GoogleSansWeight.bold), color = palette.onContainer, maxLines = 1)
     }
 }
 
@@ -243,3 +205,14 @@ private fun BoxScope.StoryWave(played: Float, palette: StoryPalette, clock: Stor
         drawPath(wave, palette.vivid, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
+
+/** Insights' headline over the shows nearly always finished. */
+@Composable
+internal fun ShowFinishes.headline(): AnnotatedString = StoryNames.read(
+    when (perfect.size) {
+        0 -> stringResource(R.string.history_story_fin_most, StoryNames.mark(finishers.first().show.name))
+        1 -> stringResource(R.string.history_story_fin_one, StoryNames.mark(perfect.first().show.name))
+        2 -> stringResource(R.string.history_story_fin_two)
+        else -> stringResource(R.string.history_story_fin_three)
+    },
+)

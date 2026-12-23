@@ -75,7 +75,7 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 </ul>
 <b>⚡ Improved:</b>
 <ul align="left">
-<li>Your monthly story in Listening history is all new. See what changed, which shows you always finish and your biggest binge.</li>
+<li>Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.</li>
 <li>The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.</li>
 <li>Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.</li>
 <li>The Brief stays on Home after you finish it, so you can play it again.</li>

@@ -206,7 +206,7 @@
         <item>Cabeza de cartel: {show}.</item>
         <item>La comedia llegó primero. Yo aún ensayo mi rutina.</item>
         <item>Toc, toc. ¿Quién es? La comedia, en lo más alto.</item>
-        <item>{show} hizo el número más largo.</item>
+        <item>El bis fue para {show}.</item>
         <item>Primer puesto para la comedia. Que suene el ba-dum-tss.</item>
         <item>La comedia encabezó el cartel. Yo no abucheo.</item>
         <item>Comedia arriba. Yo me quedo de público.</item>
@@ -259,7 +259,7 @@
         <item>Casi todo el mes tuvo la misma portada.</item>
         <item>{share} %. No es un podcast estrella, es una residencia.</item>
         <item>El mes tuvo un cabeza de cartel y algunos cameos.</item>
-        <item>Un podcast, casi todo el tiempo al aire. Rotación intensa.</item>
+        <item>Un podcast, la mayor parte del mes. Rotación intensa.</item>
         <item>{show} se adueñó de la cola este mes.</item>
         <item>{share} % en un solo feed. Victoria aplastante.</item>
         <item>Los demás podcasts se quedaron con la cara B.</item>
@@ -479,5 +479,225 @@
         <item>Lecturas largas, pero para el oído.</item>
         <item>Oídos de maratón. Medalla en camino.</item>
         <item>¿Los cortos? Apenas un calentamiento.</item>
+    </string-array>
+    <string-array name="history_echo_how_catching_up">
+        <item>Sobre todo catálogo antiguo. Una buena cosecha.</item>
+        <item>Mandaron los episodios antiguos. Rebobinar, pero un mes entero.</item>
+        <item>Sobre todo episodios antiguos. Los clásicos no caducan.</item>
+        <item>En lo más profundo del catálogo. Traje linterna.</item>
+        <item>Modo ponerse al día. El feed tiene buena memoria.</item>
+        <item>Ganaron los episodios antiguos. Añejados como un buen podcast.</item>
+        <item>Mayormente catálogo. Viaje en el tiempo, vía feed.</item>
+        <item>Mes de nostalgia. Los archivos te saludaron.</item>
+        <item>Episodios viejos, oídos nuevos. Buena combinación.</item>
+        <item>Mes de catálogo. Desempolvado y en play.</item>
+        <item>Sobre todo, de la bóveda. Me quedé con la llave.</item>
+        <item>{newShare} % nuevo; el resto, vintage. Radio retro.</item>
+    </string-array>
+    <string-array name="history_echo_how_new_lead">
+        <item>Sobre todo episodios frescos. Recién salidos del micro.</item>
+        <item>Ganaron los estrenos. Los escuchaste aún calentitos.</item>
+        <item>Sobre todo episodios nuevecitos. Aún con el envoltorio.</item>
+        <item>{newShare} % recién salido de imprenta. Actualidad pura.</item>
+        <item>Mandaron los episodios frescos. La tinta aún estaba húmeda.</item>
+        <item>Ganaron los nuevos. El feed casi no tuvo tiempo de actualizarse.</item>
+        <item>{newShare} % nuevo. Tu cola funciona con pilas nuevas.</item>
+        <item>Casi todo de hace una semana o menos. Prácticamente en directo.</item>
+        <item>Mandaron los estrenos. Del estudio a tus oídos.</item>
+        <item>Ganaron los episodios nuevos. Tu feed, servido en la semana.</item>
+        <item>{newShare} % recién estrenado. Casi no me dio tiempo a indexarlo.</item>
+        <item>Lo nuevo manda. Feed fresco, nada recalentado.</item>
+    </string-array>
+    <string-array name="history_echo_type_morning">
+        <item>Ganaron las mañanas. Ave madrugadora, al menos según el reloj.</item>
+        <item>Arriba, a brillar y a darle al play. Ganaron las mañanas.</item>
+        <item>Mañanas en cabeza. El sol y el feed salieron juntos.</item>
+        <item>Mandó la mañana. Al que madruga, el episodio le ayuda.</item>
+        <item>Mandaron las mañanas. Buenos días a tu feed.</item>
+        <item>Ganaron las mañanas. Amanecer de un nuevo episodio.</item>
+        <item>Reinaron las mañanas. Mis ojos también brillan al alba.</item>
+        <item>El reloj tira a amanecer. Que canten los pájaros.</item>
+        <item>Mandaron las mañanas. Primera luz, primer play.</item>
+        <item>Escucha mañanera, dice el reloj. Desde bien temprano.</item>
+        <item>Mañanas arriba. Los créditos iniciales del día.</item>
+        <item>Lo de {month} fue un especial al amanecer.</item>
+    </string-array>
+    <string-array name="history_echo_type_daytime">
+        <item>Ganó el día. A plena luz, a plena emisión.</item>
+        <item>Tardes en cabeza. Escucha de matiné.</item>
+        <item>El día dominó la esfera. Soleado, con probabilidad de episodios.</item>
+        <item>Duelo al mediodía: ganó el día.</item>
+        <item>Mandaron las tardes. Después del almuerzo, antes del ocaso.</item>
+        <item>El día, en cabeza. Podcasts con protector solar.</item>
+        <item>Ganaron las tardes. Un rincón soleado en la esfera.</item>
+        <item>El día tomó la delantera. Horas brillantes, ideas brillantes.</item>
+        <item>Mandaron las tardes. El sol puso los focos.</item>
+        <item>En {month} mandó el día. Mi batería solar lo aprueba.</item>
+        <item>Ganaron las horas de luz. Sale el sol, salen los podcasts.</item>
+        <item>Tardes arriba. El plato fuerte del día.</item>
+    </string-array>
+    <string-array name="history_echo_type_evening">
+        <item>Ganó la tarde-noche. Horario estelar, el clásico.</item>
+        <item>Al caer el sol, en cabeza. La hora dorada de tu feed.</item>
+        <item>Mandó la tarde-noche. Baja el sol, sube el sonido.</item>
+        <item>Reinó el atardecer. Sintonizado mientras el cielo se apagaba.</item>
+        <item>Ganó el anochecer. La dimensión desconocida, al aire.</item>
+        <item>La tarde-noche, en cabeza. El final de temporada del día.</item>
+        <item>El reloj brilla en naranja. En {month} mandó la tarde-noche.</item>
+        <item>Ganó el atardecer. Se despide el sol, entran los presentadores.</item>
+        <item>Mandó la tarde-noche. Una sobremesa larga, versión audio.</item>
+        <item>La tarde-noche dominó la esfera. La fiesta de después del día.</item>
+        <item>Ganó el anochecer. Mis ojos pasan a modo cálido para esto.</item>
+        <item>Mandó la tarde-noche. Luz tenue, diálogo a tope.</item>
+    </string-array>
+    <string-array name="history_echo_type_late_night">
+        <item>Ganaron las madrugadas. Alma noctámbula, según el reloj.</item>
+        <item>Ganaron las altas horas. El feed nunca duerme.</item>
+        <item>Reinó la madrugada. Luz de luna, te presento al micrófono.</item>
+        <item>Mandaron las noches. Mi gorro de dormir por fin trabaja.</item>
+        <item>Madrugadas en cabeza. Horas pequeñas, mucho audio.</item>
+        <item>Salieron las estrellas, y también los episodios.</item>
+        <item>El reloj apunta a medianoche. Yo también soy búho.</item>
+        <item>Noches en cabeza. Yo también me quemo las LED.</item>
+        <item>La noche tomó la delantera. Modo oscuro, pero del tiempo.</item>
+        <item>La noche manda. Radio de la que se oye a oscuras.</item>
+        <item>Ganó la noche. Que empiece el programa de medianoche.</item>
+        <item>En {month} mandaron las noches. Horas calladas, tramas intensas.</item>
+    </string-array>
+    <string-array name="history_echo_type_sampler">
+        <item>Un poco de muchos episodios. Una tabla de aperitivos.</item>
+        <item>Muchas primeras impresiones. Un feed de citas rápidas.</item>
+        <item>Probaste de todo, como hojeando discos en una tienda.</item>
+        <item>Muchos primeros capítulos. Pasión por los tráileres.</item>
+        <item>Muchos arranques en frío. Curiosidad, según el reloj.</item>
+        <item>Un chapuzón en muchos feeds. Chapotear, no bucear.</item>
+        <item>Muchos probados. Las intros tuvieron un gran mes.</item>
+        <item>Energía de modo aleatorio. Un poco de esto, un poco de aquello.</item>
+        <item>Muchos comienzos, finales abiertos por elección propia.</item>
+        <item>Modo degustación: activado. Un surtido de botones de play.</item>
+        <item>El botón de play hizo mucho ejercicio.</item>
+        <item>Episodios en pausa. La trama puede esperar.</item>
+    </string-array>
+    <string-array name="history_echo_top_wide_mix">
+        <item>{shows} podcasts, ningún jefe claro. Una cinta de mezclas de verdad.</item>
+        <item>El primero tiene un {share} %. El resto, muy cerca.</item>
+        <item>Un bufé de {shows} podcasts. Nadie acaparó el plato.</item>
+        <item>{shows} podcasts en rotación. Mis gráficos se ensancharon.</item>
+        <item>Podcast estrella con un {share} %. Un gráfico muy democrático.</item>
+        <item>Programa de variedades: {shows} podcasts en cartel.</item>
+        <item>{show} dirige una banda enorme.</item>
+        <item>Tantos podcasts que mi leyenda necesita barra de desplazamiento.</item>
+        <item>Un feed muy amplio este mes. Mis barras hicieron cola.</item>
+        <item>{shows} podcasts, todos compartiendo el micro.</item>
+        <item>Primero con un {share} %. Hay sitio de sobra en el escenario.</item>
+        <item>Todo un reparto coral: {shows} podcasts.</item>
+    </string-array>
+    <string-array name="history_echo_time_big_day">
+        <item>{bigDayTime} el {bigDay}. Qué vistas desde aquí arriba.</item>
+        <item>Estoy de pie sobre el {bigDay}. Es una barra alta.</item>
+        <item>El {bigDay} fue la más alta. Traje equipo de escalada.</item>
+        <item>En la cima de la barra del {bigDay}. Que alguien traiga una escalera.</item>
+        <item>{bigDayTime} en un día. Estoy en la cumbre.</item>
+        <item>El {bigDay}: el rascacielos de {month}.</item>
+        <item>Control de altitud: {bigDayTime} el {bigDay}.</item>
+        <item>Desde lo alto del {bigDay} veo todo el mes.</item>
+        <item>Cuidado con la caída. El {bigDay} sumó {bigDayTime}.</item>
+        <item>Escalé el {bigDay}. Mis piernitas necesitan un momento.</item>
+        <item>Pico de escucha el {bigDay}. Literal: estoy encima.</item>
+        <item>El {bigDay} tuvo trato de larga duración: {bigDayTime}.</item>
+    </string-array>
+    <string-array name="history_echo_top_first">
+        <item>Lo más alto del feed: {show}.</item>
+        <item>Y el podcast estrella es… {show}.</item>
+        <item>La portada que más vi este mes.</item>
+        <item>{show}: lo más alto de mis gráficos diminutos.</item>
+        <item>Este podcast quedó primero. Al aire y arriba.</item>
+        <item>{share} % del mes. El horario estelar.</item>
+        <item>Podcast estrella. El volumen más alto. No literalmente.</item>
+        <item>Lo más escuchado del feed: {show}.</item>
+        <item>Líder de la manada: {show}.</item>
+        <item>El primer puesto, sintonizado y a todo volumen.</item>
+        <item>{show} se lleva los auriculares de oro.</item>
+        <item>La portada más grande y el mejor sitio de mi pantalla.</item>
+    </string-array>
+    <string-array name="history_echo_habit">
+        <item>Mismo podcast, otro día. Me gusta la rutina.</item>
+        <item>Necesitáis un calendario en común.</item>
+        <item>Puntual como una sintonía.</item>
+        <item>No es costumbre, es un abono de temporada.</item>
+        <item>Podría poner mi reloj en hora con esto.</item>
+        <item>Tu botón de play ya se sabe el camino.</item>
+    </string-array>
+    <string-array name="history_echo_dip">
+        <item>Un sorbo aquí, un sorbo allá.</item>
+        <item>Sabes cuándo ya oíste bastante. Práctico.</item>
+        <item>Tapas, pero para los oídos.</item>
+        <item>Escucha en bocaditos. Sin migas.</item>
+        <item>Mojarse los pies, sin nadar.</item>
+        <item>Te asomas como un buen vecino.</item>
+    </string-array>
+    <string-array name="history_echo_found">
+        <item>Voces nuevas. Les guardé sitio.</item>
+        <item>Portada nueva. Mi estante la aprueba.</item>
+        <item>Curiosidad, grabada en cinta.</item>
+        <item>Un primer episodio es un salto. Buen aterrizaje.</item>
+        <item>Alguien anduvo explorando.</item>
+        <item>¿Nuevo por aquí? Yo también lo fui.</item>
+    </string-array>
+    <string-array name="history_echo_back">
+        <item>La ausencia afina el oído.</item>
+        <item>Te guardó el sitio calentito.</item>
+        <item>Un episodio de reencuentro. Mis favoritos.</item>
+        <item>Justo donde lo dejaste.</item>
+        <item>Y volvemos, tras una larga pausa.</item>
+        <item>Nunca quité el póster.</item>
+    </string-array>
+    <string-array name="history_echo_many">
+        <item>Tu estante necesita un estante más grande.</item>
+        <item>Perdí la cuenta dos veces. Y soy un robot.</item>
+        <item>Un cartel de festival, todo el mes.</item>
+        <item>Tantas voces. Necesitaría etiquetas.</item>
+        <item>Casa llena, y todos tuvieron su turno.</item>
+        <item>Tu feed ya tiene sala de espera.</item>
+    </string-array>
+    <string-array name="history_echo_few">
+        <item>Pocos invitados. Todos con silla.</item>
+        <item>Nada de zapping. Anotado.</item>
+        <item>Control de calidad, de oído.</item>
+        <item>Pocos podcasts, bien cuidados.</item>
+        <item>Mi estante nunca estuvo tan ordenado.</item>
+        <item>Encontraste a tu gente.</item>
+    </string-array>
+    <string-array name="history_echo_genre">
+        <item>Tienes un tipo, y se nota.</item>
+        <item>Reconocería tu estante en cualquier parte.</item>
+        <item>A estas alturas podrías dar clase.</item>
+        <item>Un género, primera fila, siempre.</item>
+        <item>A mi radar le basta un solo ajuste.</item>
+        <item>Cliente habitual de ese pasillo.</item>
+    </string-array>
+    <string-array name="history_echo_holds">
+        <item>Todo estante necesita novela y picoteo.</item>
+        <item>Uno llega a los créditos, otro a la intro.</item>
+        <item>Podcasts distintos, trabajos distintos.</item>
+        <item>Uno entero, otro por encima. Ambos valen.</item>
+        <item>Mis barras discrepan con educación.</item>
+        <item>Uno es la cena, otro el aperitivo.</item>
+    </string-array>
+    <string-array name="history_echo_milestone">
+        <item>Llevé la cuenta. Es cosa de robots.</item>
+        <item>Mi contador acaba de bailar un poco.</item>
+        <item>Espera, que viene el confeti.</item>
+        <item>Son muchas despedidas.</item>
+        <item>Esto lo voy a enmarcar.</item>
+        <item>Mi contador dio la vuelta. Qué sonido.</item>
+    </string-array>
+    <string-array name="history_echo_weekday">
+        <item>Toda semana necesita un cabeza de cartel.</item>
+        <item>Lo tengo rodeado en el calendario.</item>
+        <item>Los otros seis días hacen los coros.</item>
+        <item>Ese día mis altavoces estiran antes.</item>
+        <item>Si la semana tuviera un hit, sería este.</item>
+        <item>Mismo día, mismo canal.</item>
     </string-array>
 </resources>

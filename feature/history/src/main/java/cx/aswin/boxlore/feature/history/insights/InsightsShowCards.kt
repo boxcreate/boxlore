@@ -47,8 +47,8 @@ import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.feature.history.R
 import cx.aswin.boxlore.feature.history.story.FinishedShow
+import cx.aswin.boxlore.feature.history.story.ShowFinishes
 import cx.aswin.boxlore.feature.history.story.StoryArt
-import cx.aswin.boxlore.feature.history.story.StoryInsight
 import cx.aswin.boxlore.feature.history.story.StoryPalette
 import cx.aswin.boxlore.feature.history.story.StoryShow
 import cx.aswin.boxlore.feature.history.story.StoryText
@@ -58,7 +58,6 @@ import cx.aswin.boxlore.feature.history.story.sized
 import cx.aswin.boxlore.feature.history.timeline.TimelineEpisode
 import cx.aswin.boxlore.feature.history.timeline.TimelineEpisodeActions
 import cx.aswin.boxlore.feature.history.timeline.timeLeftText
-import java.time.YearMonth
 
 /** The shows played most, each bar as long as its time; a tap opens the show. */
 @Composable
@@ -140,9 +139,9 @@ private val BAR_END = 6.dp
 
 /** The shows that keep you to the end, a dot per episode. */
 @Composable
-internal fun FinishersCard(finishes: StoryInsight.Finishes, month: YearMonth, palette: StoryPalette) {
+internal fun FinishersCard(finishes: ShowFinishes, palette: StoryPalette) {
     ColorCard(palette.green, padding = PaddingValues(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 28.dp)) {
-        CardHeadline(finishes.headline(month).first(), palette.onGreen, palette.paleBar)
+        CardHeadline(finishes.headline(), palette.onGreen, palette.paleBar)
         Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { finishes.finishers.forEach { Finisher(it, palette) } }
     }
 }
