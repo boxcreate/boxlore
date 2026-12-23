@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -171,7 +170,7 @@ internal class ExploreShowSearchContent(
     val category: String,
 )
 
-/** Find a show: Explore collections before typing, then Matches and Also found, a loader or no matches. */
+/** Find a show: Explore collections before typing, then the matching shows and Also found, a loader or no matches. */
 internal fun LazyStaggeredGridScope.exploreShowSearchItems(
     content: ExploreShowSearchContent,
     hasCatalog: Boolean,
@@ -196,11 +195,7 @@ internal fun LazyStaggeredGridScope.exploreShowSearchItems(
         !content.loading && !showContent -> item(span = StaggeredGridItemSpan.FullLine) { ExploreEmptyState(failed = content.failed, onRetry = onRetry) }
         else -> {
             val showGenreChip = content.category == "All"
-            if (hasCatalog && hasAlsoFound) {
-                item(key = "matches_header", span = StaggeredGridItemSpan.FullLine) {
-                    ExploreSearchSectionHeader(title = stringResource(R.string.explore_search_matches), icon = Icons.Rounded.Search)
-                }
-            }
+            // The matching shows lead with no header, so the list starts in the same place whether or not Also found comes.
             orderedExploreItems(content.matches, { index, podcast -> LazyListKeyPolicy.safeKey(podcast.id, index, prefix = "grid") }) { podcast, index ->
                 ShowResultRow(podcast, index, content.matches.size, rowColumns, showGenreChip) {
                     onPodcastClick(podcast.id, "explore_search", content.category, index)

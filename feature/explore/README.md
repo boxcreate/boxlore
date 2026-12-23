@@ -30,7 +30,7 @@ Used by `:app` navigation:
 
 ## Search
 
-- **Find a show** searches show titles as you type after a short debounce. Catalog matches arriving later are prepended, and the grid stays pinned to the top (`ProgressiveSearchScrollLogic` in `:core:designsystem`); results split into **Matches** and **Also found** and show as list rows with the show's maker (`ExploreShowResultRow`), in one, two or three columns by window width.
+- **Find a show** searches show titles as you type after a short debounce. Catalog matches arriving later are prepended, and the grid stays pinned to the top (`ProgressiveSearchScrollLogic` in `:core:designsystem`); the matching shows lead with no heading, looser matches follow under **Also found**, and both show as list rows with the show's maker (`ExploreShowResultRow`), in one, two or three columns by window width.
 - **Ask anything** searches shows and episodes by meaning. It waits longer before sending, so partial queries are not sent, and shows one complete result set behind a loader: a **Related shows** rail, then episodes.
 - The search landing lists **Explore collections** for Find a show and fixed example questions for Ask anything (`ConceptSearchIdleLogic`): four on short windows, six on tall phones and tablets. Empty and no-match states explain what to try; a show search that couldn't be read shows **Try again** instead (`ExploreLoadFailures`). An Ask anything search refused until the phone passes the quick check offers **Start check** (`ExploreRetry.QUICK_CHECK`, through the view model's `quickCheck`); once it passes, every read it held back is read again.
 - Search mode and open search state survive resizing across the tablet gates.
