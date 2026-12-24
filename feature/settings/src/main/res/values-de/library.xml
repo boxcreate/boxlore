@@ -37,4 +37,19 @@
         <item quantity="one">Folgenlisten von %1$d Podcast, den du nicht abonniert hast, werden von diesem Handy entfernt. Sie werden wieder geladen, wenn du den Podcast öffnest.</item>
         <item quantity="other">Folgenlisten von %1$d Podcasts, die du nicht abonniert hast, werden von diesem Handy entfernt. Sie werden wieder geladen, wenn du einen Podcast öffnest.</item>
     </plurals>
+    <string name="settings_library_top_shows_title">Podcasts oben in der Bibliothek</string>
+    <string name="settings_library_top_shows_footer">Hefte bis zu %1$d Podcasts an. Sie stehen auch auf Start vorne.</string>
+    <string name="settings_library_order_smart">Smart</string>
+    <string name="settings_library_order_smart_description">Nach dem, was du hörst</string>
+    <string name="settings_library_order_latest">Zuletzt aktualisiert</string>
+    <string name="settings_library_order_latest_description">Neueste Folgen zuerst</string>
+    <string name="settings_library_pinned_title">Angeheftete Podcasts</string>
+    <string name="settings_library_pinned_none">Hefte einen Podcast an, damit er immer vorne steht</string>
+    <string name="settings_library_pinned_picked">%1$d von %2$d angeheftet</string>
+    <string name="settings_library_pinned_full">Du hast %1$d Podcasts angeheftet, mehr geht nicht. Löse einen, um einen anderen anzuheften.</string>
+    <string name="settings_library_pinned_no_shows">Hier erscheinen Podcasts, denen du folgst.</string>
+    <plurals name="settings_library_pinned_count">
+        <item quantity="one">%1$d angeheftet, immer vorne</item>
+        <item quantity="other">%1$d angeheftet, immer vorne</item>
+    </plurals>
 </resources>

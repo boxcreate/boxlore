@@ -83,7 +83,6 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
             cx.aswin.boxlore.feature.library.LibraryPlaylistsCard(
                 coverUrls = playlists.mapNotNull { it.coverUrls.firstOrNull() },
                 onClick = { w.navigate(NavRoutes.LIBRARY_PLAYLISTS) },
-                count = playlists.size,
             ),
             onNavigateToLiked = { w.navigate("library/liked") },
             onNavigateToSubscriptions = { w.navigate(NavRoutes.LIBRARY_SUBSCRIPTIONS) },
@@ -92,6 +91,14 @@ internal fun androidx.navigation.NavGraphBuilder.addLibraryDestinations(w: NavGr
             onNavigateToSettings = { w.navigate("settings?page=hub") },
             onNavigateToDebug = { w.navigate("debug") },
             onFeedbackClick = { w.actions.onShowFeedbackSheet() },
+            onPodcastClick = { podcastId ->
+                w.navigate("podcast/${android.net.Uri.encode(podcastId)}?entryPoint=library_hub")
+            },
+            onFindPodcasts = {
+                w.navigate("explore?entryPoint=library_subscriptions_empty_state") {
+                    popUpTo("home")
+                }
+            },
         )
     }
 

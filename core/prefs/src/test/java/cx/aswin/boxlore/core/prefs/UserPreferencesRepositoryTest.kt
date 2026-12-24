@@ -318,6 +318,17 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun libraryShowOrderDefaultsToSmartAndIgnoresUnknownValues() = runTest {
+        assertEquals(LibraryShowOrder.SMART, repository.libraryShowOrderStream.first())
+        repository.setLibraryShowOrder(LibraryShowOrder.LATEST)
+        assertEquals(LibraryShowOrder.LATEST, repository.libraryShowOrderStream.first())
+        // Another setting: the Subscriptions page keeps its own sort.
+        assertEquals("SmartRank", repository.subscriptionSortStream.first())
+        repository.setLibraryShowOrder("from-a-newer-version")
+        assertEquals(LibraryShowOrder.SMART, repository.libraryShowOrderStream.first())
+    }
+
+    @Test
     fun subscriptionManualOrderAndPinsRoundTrip() = runTest {
         assertEquals(emptyList<String>(), repository.subscriptionManualOrderStream.first())
         assertEquals(emptyList<String>(), repository.homePinnedPodcastIdsStream.first())

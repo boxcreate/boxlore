@@ -13,6 +13,8 @@
     <string name="library_hub_listening_history">Listening history</string>
     <!-- Library hub card and Playlists page title -->
     <string name="library_hub_playlists">Playlists</string>
+    <!-- Button on the Library hub that opens Subscriptions -->
+    <string name="library_hub_see_all">See all</string>
     <!-- Button that opens Explore -->
     <string name="library_find_podcasts">Find podcasts</string>
     <!-- Button that opens Explore -->
@@ -163,25 +165,11 @@
     <string name="library_playlist_no_followed">Follow some shows first, then add them here.</string>
     <string name="library_playlist_all_added">Every show you follow is already in this playlist.</string>
 
-    <!-- Library hub card status lines -->
+    <!-- How many episodes the Liked episodes page lists -->
     <plurals name="library_hub_episode_count">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
-    <plurals name="library_hub_playlist_count">
-        <item quantity="one">%1$d playlist</item>
-        <item quantity="other">%1$d playlists</item>
-    </plurals>
-    <!-- %1$s is how long ago, such as "3 days ago" -->
-    <string name="library_hub_last_played">Last played %1$s</string>
-    <!-- Hub card status when the last play was today -->
-    <string name="library_hub_played_today">Played today</string>
-    <!-- Hub card status when the last play was yesterday -->
-    <string name="library_hub_played_yesterday">Played yesterday</string>
-    <string name="library_hub_no_downloads">Nothing downloaded yet</string>
-    <string name="library_hub_no_likes">No likes yet</string>
-    <string name="library_hub_no_history">Nothing played yet</string>
-    <string name="library_hub_no_playlists">No playlists yet</string>
     <!-- %1$s is a length of time, such as "9 hr, 5 min" -->
     <string name="library_liked_time_left">%1$s left</string>
 </resources>

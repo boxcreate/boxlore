@@ -107,6 +107,7 @@ Contracts:
 - Hero choices are cached and hydrated only once picked, so listeners who never picked follow the current default.
 - `theme_brand` holds a named palette, a `#RRGGBB` Material 3 seed, or `exact:#RRGGBB` (primary used as is).
 - `HeroCardStyle` stores Block as `standard` and Cover as `classic`; the others by name (`tide`, `duotone`, `halo`, `marquee`, `headline`, `big_play`, `shapes`). `HeroCoverShade.UNSET` means not yet picked.
+- `library_show_order` is a `LibraryShowOrder` (`smart` by default, or `latest`): which shows lead the Library page after the pinned ones. It is separate from `subscription_sort`.
 - `subscription_manual_order`, `subscription_folder_manual_order`, `home_pinned_podcast_ids` and `hidden_podcast_ids` are `PreferenceIdList` strings in `user_preferences`; `hidden_podcast_details` holds each hidden show's title, artwork and alias IDs.
 - `content_languages` holds at most four languages, English first; `content_english_off` applies only while every pick is in `ContentRegions.ENGLISH_OFF_LANGUAGES` ([`:core:model`](../model/README.md)).
 - The Brief discovery section reuses `briefing_dismissed_forever` inverted; turning it on clears `briefing_dismissed_date`. Other sections use `discovery_picked_for_you`, `discovery_because_you_like`, `discovery_curated_rows`, `discovery_more_like_this`.

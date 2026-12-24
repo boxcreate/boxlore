@@ -124,39 +124,19 @@ class LibraryHeaderAdaptiveTest {
     }
 
     @Test
-    fun `a regular small phone keeps the same bold title as a larger phone`() {
-        show { hub() }
-        val phone = expandedTitle("Library").second.layoutInput.style
-        compose.runOnIdle { window.value = BoxloreTestWindows.PHONE_SMALL }
-        compose.waitForIdle()
-        val small = expandedTitle("Library").second.layoutInput.style
-        assertEquals(typography.displayMedium.fontSize, phone.fontSize)
-        assertEquals(phone.fontSize, small.fontSize)
-        assertEquals(phone.fontFamily, small.fontFamily)
-    }
-
-    @Test
-    fun `short windows start with a slim header and show two hub cards`() {
+    fun `the hub names itself only to screen readers, and short windows still show two layers`() {
         val tabletopLower = BoxloreLayoutBounds(0f, 336f, 932f, 650f)
-        window.value = BoxloreTestWindows.PHONE_LAND
         show { hub() }
+        compose.onNodeWithText("Library").assertDoesNotExist()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Library")).assertExists()
         for ((step, bounds) in listOf(BoxloreTestWindows.PHONE_LAND to null, BoxloreTestWindows.SPLIT_HALF to null, BoxloreTestWindows.FOLD_TABLETOP to tabletopLower)) {
             compose.runOnIdle {
                 window.value = step
                 pane.value = bounds
             }
             compose.waitForIdle()
-            assertTrue("${step.widthDp}x${step.heightDp}: header is slim", card("Subscriptions").top <= 64f + 8f)
+            compose.onNodeWithText("Subscriptions").assertIsDisplayed()
             compose.onNodeWithText("Liked episodes").assertIsDisplayed()
-        }
-    }
-
-    @Test
-    fun `a phone keeps today's large header and gets it back after a short window`() {
-        show { hub() }
-        assertEquals(160f, card("Subscriptions").top)
-        compose.walkWindows(window, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE) { step ->
-            if (step == BoxloreTestWindows.PHONE_LAND) assertTrue(card("Subscriptions").top <= 72f) else assertEquals(160f, card("Subscriptions").top)
         }
     }
 
@@ -179,6 +159,4 @@ class LibraryHeaderAdaptiveTest {
             }
         }
     }
-
-    private fun card(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
 }

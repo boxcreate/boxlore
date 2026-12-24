@@ -30,6 +30,8 @@ Announcement title:
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
+- Library has a whole new look. Your shows lead the page, and tapping a cover opens that show. Liked episodes, Downloads, Listening history and Playlists each show what's inside, and the sections slide over each other as you scroll.
+- Choose which shows come first in Library in Settings › Library: the ones you listen to most, the ones with the newest episodes, or the ones you pin.
 - Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.
 - The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
 - The other looks for the big Home cards are brighter and easier to read. Play now shows how far you've got and how much is left, and long titles fit better.

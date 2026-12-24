@@ -67,9 +67,9 @@ Owns the Settings hub and its pages, sign-in, the Smart and automatic download s
 
 ## Library and LeaveMeAlone
 
-- Library holds Charts › Country (`ContentRegionPickerSheet`), Recommendations › Languages with Include English (`ContentLanguagesSheet`), Add podcast by RSS feed, and Storage › Clear saved shows.
-- Clear saved shows counts unfollowed shows with saved episode lists through `SavedShowsControl` (wired by the app); `ClearSavedShowsDialog` confirms that history, downloads and queue stay.
-- LeaveMeAlone (`ProfileSettingsDestination.Recommendations`) holds every switchable section, saved through `trackedDiscoverySectionSetter`, and Hidden shows (`HiddenShowsControl` in `RegionSettings`) with Unhide per show. Appearance › Home links to it and becomes its Back target. The sections are described in [`feature/home/README.md`](../home/README.md).
+- Library holds Shows at the top of Library (`TopShowsControl`: `LibraryShowOrder` and Home's pins), Charts › Country (`ContentRegionPickerSheet`), Recommendations › Languages with Include English (`ContentLanguagesSheet`), Add podcast by RSS feed, and Storage › Clear saved shows.
+- Clear saved shows counts unfollowed shows with saved episode lists (`SavedShowsControl`); `ClearSavedShowsDialog` confirms that history, downloads and queue stay.
+- LeaveMeAlone (`ProfileSettingsDestination.Recommendations`) holds every switchable section, saved through `trackedDiscoverySectionSetter`, and Hidden shows (`HiddenShowsControl`) with Unhide. Appearance › Home links to it and becomes its Back target. The sections are described in [`feature/home/README.md`](../home/README.md).
 
 ## Playback, downloads and privacy
 

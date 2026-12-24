@@ -7,15 +7,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import cx.aswin.boxlore.core.designsystem.layout.BoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.servercards.LocalServerCardHost
@@ -37,9 +38,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The hub's cards keep their order (Playlists last) and their phone geometry, and one grid keeps
- * the hub where it was when the window moves between phone and tablet sizes. Server cards lead the
- * hub across every column and start in view when they arrive at its top.
+ * The hub's layers keep their order (Playlists last) on every window, and one layout keeps the hub
+ * where it was when the window moves between phone and tablet sizes. Server cards lead the hub and
+ * start in view when they arrive at its top.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1300dp-h1600dp-mdpi")
@@ -72,44 +73,36 @@ class LibraryHubOrderTest {
     }
 
     @Test
-    fun `playlists card comes after every other hub card in phone and tablet layouts`() {
+    fun `layers keep their order, under each other in tall windows and beside Subscriptions in wide ones`() {
         showHub()
-        val layouts = listOf(
-            BoxloreWindowLayout(360f, 1500f),
-            BoxloreWindowLayout(700f, 1500f),
-            BoxloreWindowLayout(1280f, 1500f),
-            BoxloreWindowLayout(599f, 1500f),
-        )
-        for (layout in layouts) {
-            compose.runOnIdle { window.value = layout }
-            val playlists = card("Playlists").top
-            for (other in listOf("Subscriptions", "Liked episodes", "Downloads", "Listening history")) {
-                assertTrue("$other should sit above Playlists at ${layout.widthDp}dp", card(other).top < playlists)
+        val order = listOf(LibraryHubKeys.LIKED, LibraryHubKeys.DOWNLOADS, LibraryHubKeys.HISTORY, LibraryHubKeys.PLAYLISTS)
+        compose.walkWindows(window, BoxloreTestWindows.PHONE, BoxloreTestWindows.TABLET, BoxloreTestWindows.COVER_443, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.TABLET_PORTRAIT, BoxloreTestWindows.PHONE_SMALL) { step ->
+            val hero = layer(LibraryHubKeys.SUBSCRIPTIONS)
+            val others = order.map(::layer)
+            others.zipWithNext { above, below -> assertEquals("${step.widthDp}dp", above.bottom, below.top, 0.5f) }
+            if (step.widthDp > step.heightDp) {
+                others.forEach { assertEquals("beside at ${step.widthDp}dp", hero.right, it.left, 0.5f) }
+                assertEquals(0f, others.first().top, 0.5f)
+            } else {
+                assertEquals("under at ${step.widthDp}dp", hero.bottom, others.first().top, 0.5f)
+                assertEquals(step.widthDp, others.first().width, 0.5f)
             }
         }
     }
 
     @Test
-    fun `phone cards keep their size and spacing`() {
+    fun `a tablet's layers share its height`() {
+        window.value = BoxloreTestWindows.TABLET
         showHub()
-        for (phone in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_SMALL)) {
-            compose.runOnIdle { window.value = phone }
-            val subscriptions = card("Subscriptions")
-            val liked = card("Liked episodes")
-            // The large header (152dp) and the grid's 8dp top padding come first.
-            assertEquals(160f, subscriptions.top)
-            assertEquals(16f, subscriptions.left)
-            assertEquals(phone.widthDp - 32f, subscriptions.width)
-            assertEquals(120f, subscriptions.height)
-            assertEquals(subscriptions.bottom + 16f, liked.top)
-        }
+        assertEquals(800f, layer(LibraryHubKeys.PLAYLISTS).bottom, 1f)
+        assertEquals(800f, layer(LibraryHubKeys.SUBSCRIPTIONS).bottom, 1f)
     }
 
     @Test
     fun `the hub stays scrolled to Playlists while the window crosses the tablet size both ways`() {
         window.value = BoxloreTestWindows.COVER_443
         showHub()
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey(LibraryHubKeys.PLAYLISTS)
+        compose.onNode(hasScrollAction()).performTouchInput { repeat(3) { swipeUp() } }
         compose.onNodeWithText("Playlists").assertIsDisplayed()
         with(BoxloreTestWindows) {
             compose.walkWindows(window, GATE_600x480, W900_H479, GATE_600x480, COVER_443) {
@@ -119,37 +112,59 @@ class LibraryHubOrderTest {
     }
 
     @Test
-    fun `a header collapsed on the cover opens again once the unfolded hub is at its top`() {
-        window.value = BoxloreTestWindows.COVER_443
-        showHub()
-        // A short drag: enough to collapse the header while the first card stays on screen.
-        compose.onNode(hasScrollToKeyAction()).performTouchInput { swipeUp(startY = centerY, endY = centerY - 150f, durationMillis = 2_000) }
-        compose.waitForIdle()
-        assertTrue("the cover's header collapsed", card("Subscriptions").top < EXPANDED_FIRST_CARD_TOP)
-        with(BoxloreTestWindows) {
-            compose.walkWindows(window, FOLD_FLAT, COVER_443) {
-                // Wherever the window leaves the grid, the header is open whenever its first card is fully in view.
-                compose.onNode(hasScrollToKeyAction()).performScrollToKey(LibraryHubKeys.SUBSCRIPTIONS)
-                compose.waitForIdle()
-                assertEquals(EXPANDED_FIRST_CARD_TOP, card("Subscriptions").top)
+    fun `an upright hinge falls between Subscriptions and the other layers`() {
+        val space = LibraryLayersSpace(width = 750.dp, height = 832.dp, hinge = 375.dp)
+        assertEquals(375.dp, libraryLayersPlan(space, 4).heroWidth)
+        // A hinge too near an edge is ignored.
+        assertTrue(libraryLayersPlan(space.copy(hinge = 90.dp), 4).heroWidth > 300.dp)
+    }
+
+    @Test
+    fun `the last layer's name shows above the bar on short phones`() {
+        val space = LibraryLayersSpace(width = 360.dp, height = 740.dp, topInset = 24.dp, bottomCover = 92.dp)
+        val plan = libraryLayersPlan(space, 4)
+        assertTrue(plan.heroMinHeight + plan.layerMinHeight * 3 + plan.lastLayerMinHeight <= space.height - space.bottomCover + 1.dp)
+        // On regular phones, narrow ones included, Subscriptions keeps well over a third of the page.
+        for ((width, height) in listOf(412.dp to 915.dp, 369.dp to 821.dp, 360.dp to 780.dp)) {
+            val regular = libraryLayersPlan(space.copy(width = width, height = height, topInset = 36.dp), 4)
+            assertTrue("$width x $height", regular.heroMinHeight + regular.layerMinHeight * 3 + regular.lastLayerMinHeight <= height - space.bottomCover + 1.dp)
+            assertTrue("$width x $height: ${regular.heroMinHeight}", regular.heroMinHeight / height in 0.36f..0.48f)
+        }
+    }
+
+    @Test
+    fun `the narrowest and shortest split-screen panes still get a plan`() {
+        for (width in listOf(180.dp, 220.dp, 244.dp, 320.dp, 530.dp)) {
+            for (height in listOf(120.dp, 300.dp, 479.dp, 480.dp, 900.dp)) {
+                val plan = libraryLayersPlan(LibraryLayersSpace(width, height, topInset = 24.dp, bottomCover = 92.dp, shortcuts = true), 4)
+                assertTrue("$width x $height: $plan", plan.artRoom.height >= 0.dp && plan.layerMinHeight > 0.dp && plan.lastLayerMinHeight > 0.dp)
             }
         }
     }
 
     @Test
-    fun `server cards arrive in view above the hub on phones and tablets, and spread across both columns`() {
+    fun `an unfolded phone keeps the phone's order until a hinge splits it`() {
+        val flat = LibraryLayersSpace(width = 593.dp, height = 841.dp)
+        assertTrue(!libraryLayersPlan(flat, 4).sideBySide)
+        assertTrue(libraryLayersPlan(flat.copy(hinge = 296.dp), 4).sideBySide)
+        assertTrue(libraryLayersPlan(LibraryLayersSpace(width = 841.dp, height = 673.dp), 4).sideBySide)
+    }
+
+    @Test
+    fun `server cards arrive in view at the top, above Subscriptions, on phones and tablets`() {
         window.value = BoxloreTestWindows.COVER_443
         showHub()
         compose.runOnIdle { serverCards.value = mapOf(ServerCardPlace.LIBRARY to listOf(libraryCard)) }
-        compose.onNodeWithText("Your library, tidied").assertIsDisplayed()
-        assertTrue(compose.onNodeWithTag(serverCardSlotTag(ServerCardPlace.LIBRARY)).fetchSemanticsNode().boundsInRoot.bottom < card("Subscriptions").top)
-        compose.runOnIdle { window.value = BoxloreWindowLayout(1280f, 1500f) }
-        compose.onNodeWithText("Your library, tidied").assertIsDisplayed()
-        val slot = compose.onNodeWithTag(serverCardSlotTag(ServerCardPlace.LIBRARY)).fetchSemanticsNode().boundsInRoot
-        assertTrue("the card spans both columns", slot.left < card("Subscriptions").right && slot.right > card("Liked episodes").left)
+        for (step in listOf(BoxloreTestWindows.COVER_443, BoxloreTestWindows.TABLET)) {
+            compose.runOnIdle { window.value = step }
+            compose.onNodeWithText("Your library, tidied").assertIsDisplayed()
+            val slot = compose.onNodeWithTag(serverCardSlotTag(ServerCardPlace.LIBRARY)).fetchSemanticsNode().boundsInRoot
+            assertTrue(slot.bottom <= layer(LibraryHubKeys.SUBSCRIPTIONS).top + 0.5f)
+        }
     }
 
-    private fun card(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+    /** A layer's place on the page, whether or not it is scrolled out of view. */
+    private fun layer(key: String): Rect = compose.onNodeWithTag(LIBRARY_LAYER_TAG + key).fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
 
     private val libraryCard = ServerCard(
         id = "tidied",
@@ -162,9 +177,4 @@ class LibraryHubOrderTest {
         buttons = emptyList(),
         dismissible = true,
     )
-
-    private companion object {
-        /** The large header (152dp) and the grid's 8dp top padding. */
-        const val EXPANDED_FIRST_CARD_TOP = 160f
-    }
 }

@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.sp
  * whole: Material's step-based size accepts a long word split across two lines, which reads as a
  * broken word. At [min] the label keeps that size and its overflow (an ellipsis) is the last resort.
  */
-internal data class WordSafeAutoSize(val min: TextUnit, val max: TextUnit, val step: TextUnit = 0.5.sp) : TextAutoSize {
+data class WordSafeAutoSize(val min: TextUnit, val max: TextUnit, val step: TextUnit = 0.5.sp) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
         fontSizeFor(text.text) { size -> performLayout(constraints, text, size) }
 

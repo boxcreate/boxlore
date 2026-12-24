@@ -124,6 +124,7 @@ private fun androidx.navigation.NavGraphBuilder.addMainSettingsRoute(w: NavGraph
                 englishOff = settingsState.contentEnglishOff,
                 onSetEnglishOff = { off -> scope.launch { w.userPrefs.setContentEnglishOff(off) } },
                 savedShows = savedShowsControl(container),
+                topShows = rememberTopShowsControl(w),
                 discoverySections = settingsState.discoverySections,
                 onSetDiscoverySection = discoverySectionSetter(w),
                 hiddenShows = rememberHiddenShowsControl(w),

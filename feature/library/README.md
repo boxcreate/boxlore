@@ -6,7 +6,7 @@ Owns the Library tab: the hub, Subscriptions (Shows and New Episodes, with folde
 
 ## Public API
 
-- `LibraryScreen`: the hub on the app's `library` route, with cards for Subscriptions, Liked episodes, Downloads, Listening history and, last, Playlists (when the app passes a `LibraryPlaylistsCard`, with its playlist count). Each card has a status line (shows and how many have a new episode by the shared `isLatestEpisodeNew` rule, counts, when something was last played); an empty section shows a medallion.
+- `LibraryScreen`: the hub on the app's `library` route, with full-width layers for Subscriptions (first; the page's title is only for screen readers), Liked episodes, Downloads, Listening history and, last, Playlists (when the app passes a `LibraryPlaylistsCard`). Every layer has a name and up to three covers, with empty shapes where there are fewer, or its mark when empty. Subscriptions' are its first shows: pinned ones (Home's pins), then by the listener's `LibraryShowOrder`, whatever the Subscriptions page's own sort. Each opens its show (`onPodcastClick`); with no shows Subscriptions' button calls `onFindPodcasts`.
 - `SubscriptionsScreen`: Shows and New Episodes on `library/subscriptions?tab={tab}`. `LocalLastSeenEpisodes` supplies the last-seen episode per show for NEW badges.
 - `LikedEpisodesScreen` (its optional `onPlayEpisodes` is Play all's multi-show queue, a plain one without New Episodes' list tag), `DownloadedEpisodesScreen` and `DownloadedShowEpisodesScreen` (wrappers over `downloads/`).
 - `DownloadedEpisodeEntity.toEpisode()` / `toPodcast()`: map a download to domain models, keeping its own show ID and name and its chapter and transcript links.
@@ -61,13 +61,16 @@ Owns the Library tab: the hub, Subscriptions (Shows and New Episodes, with folde
 
 ## Adaptive layouts
 
-Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). Library-specific behaviour: the hub is one grid on every window (`LibraryHubGrid`: one column on phones, bounded columns on tablets), `LibraryPlaybackLayout` keeps one layout and gives Play All its own row on tablets so it never covers episode controls, and Subscriptions keeps its search, open sheets, menus, questions and unsaved reorder in saved state by ID (`SubscriptionsScreenState`). Large page titles step down and wrap before an ellipsis and start slim in short windows (`LibraryHeader.kt`). Folder and playlist pages keep one owner across window changes.
+Window gates and state retention follow [`ARCHITECTURE.md#adaptive-ui-and-state`](../../ARCHITECTURE.md#adaptive-ui-and-state). Library-specific behaviour: the hub is one layout on every window (`LibraryLayersHub`; `libraryLayersPlan` stacks its layers, or puts Subscriptions beside the others in wide panes, split at an upright hinge). As it scrolls, Subscriptions shrinks and the layers close in over each other (`LibraryFold`). Its covers arrive with a short entrance each time the listener comes to Library, but not when they return from something they opened there or with animations off (`rememberLibraryEntrance`). `LibraryPlaybackLayout` keeps one layout and gives Play All its own row on tablets so it never covers episode controls, and Subscriptions keeps its search, open sheets, menus, questions and unsaved reorder in saved state by ID (`SubscriptionsScreenState`). Large page titles step down and wrap before an ellipsis and start slim in short windows (`LibraryHeader.kt`). Folder and playlist pages keep one owner across window changes.
 
 ## Internal structure
 
 ```text
 src/main/java/cx/aswin/boxlore/feature/library/
-  LibraryScreen.kt, TabletLibraryHub.kt     # hub and its card grid
+  LibraryScreen.kt, LibraryLayers.kt        # hub and its layers
+  LibraryLayerParts.kt, LibraryLayersPlan.kt # a layer's parts; layout and colours
+  LibraryCovers.kt                          # cover shapes and the stacks of three
+  LibraryReveal.kt, LibraryFold.kt          # the covers' entrance; how the layers move on scroll
   LibraryHeader.kt, LibraryLayout.kt        # large page titles, grid width
   LibraryEmptyState.kt, LibrarySkeletons.kt # empty pages, loading outlines
   LibraryEpisodeRow.kt                      # the shared episode row
@@ -77,9 +80,9 @@ src/main/java/cx/aswin/boxlore/feature/library/
   DownloadedEpisodesScreen.kt               # public wrappers over downloads/
   LibraryPlaybackLayout.kt, PlayAllFab.kt
   FolderEditLogic.kt                        # folder save rules shared by the editors
-  LibraryPlaylistsCard.kt                   # the hub's Playlists card
+  LibraryPlaylistsCard.kt                   # the hub's Playlists layer, as the app passes it
   downloads/                                # Downloads list, a show's downloads, Smart Downloads card, models
-  logic/                                    # SubscriptionManualOrderLogic, SubscriptionSmartOrderLogic, LibraryEpisodeStatusLogic
+  logic/                                    # LibraryHubShowsLogic, SubscriptionManualOrderLogic, SubscriptionSmartOrderLogic, LibraryEpisodeStatusLogic
   playlists/                                # Playlists and playlist pages, New playlist flow, How it plays, ViewModel and saved state
   subscriptions/                            # screen saved state, tabs, rows, chips, sort sheets, reorder, context menus,
                                             #   folder pages and editors, New Episodes swipe, refresh
@@ -89,7 +92,7 @@ src/main/java/cx/aswin/boxlore/feature/library/
 ## Dependencies
 
 - → `:core:model`, `:core:domain`, `:core:catalog`, `:core:downloads`, `:core:playback`, `:core:designsystem`, `:core:prefs`, `:core:analytics`, `:core:ranking`.
-- Libraries: Compose, Material 3, Navigation, lifecycle, Activity Compose, Coil, calvin reorderable; tests add JUnit 5, Turbine and Robolectric through `:core:testing`.
+- Libraries: Compose, Material 3, graphics-shapes, Navigation, lifecycle, Activity Compose, Coil, calvin reorderable; tests add JUnit 5, Turbine and Robolectric through `:core:testing`.
 - Feature modules never depend on other features, and never call PostHog directly; analytics go through `:core:analytics`.
 
 ## Threading / lifecycle
@@ -101,7 +104,7 @@ src/main/java/cx/aswin/boxlore/feature/library/
 
 ## Persistence & identity
 
-- This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `subscription_sort`, `subscription_manual_order`, `subscription_folder_sort`, `subscription_intra_folder_sort`, `subscriptions_grid_view`, `hide_completed_in_subs`, `subscriptions_tab_style`, `home_shortcuts_in_library`, `auto_organize_folders_enabled`, `auto_organize_folder_size`, `auto_organize_tile_covers` and `home_pinned_podcast_ids`.
+- This module owns no storage files. Keys it reads and writes live in `:core:prefs`: `subscription_sort`, `subscription_manual_order`, `subscription_folder_sort`, `subscription_intra_folder_sort`, `subscriptions_grid_view`, `hide_completed_in_subs`, `subscriptions_tab_style`, `home_shortcuts_in_library`, `auto_organize_folders_enabled`, `auto_organize_folder_size`, `auto_organize_tile_covers`, `library_show_order` (read only) and `home_pinned_podcast_ids`.
 - Folders, playlists and their members are stored by `:core:catalog` and `:core:database`; download entries and workers by `:core:downloads`; media IDs by `:core:playback`.
 - Routes `library`, `library/subscriptions?tab={tab}`, `library/liked`, `library/playlists`, `library/playlists/{playlistId}`, `library/downloads` and the `boxlore://library/subscriptions` deep link are registered in `:app` and must stay stable.
 - Analytics: hub and destination views send `library_destination_viewed`; folder and playlist pages and sheets send `screen_viewed`; playlist changes send `playlist_modified` (source `library`), and a new playlist's origin and How it plays changes send `settings_interaction`. Events are listed in [`docs/ANALYTICS_EVENT_GLOSSARY.md`](../../docs/ANALYTICS_EVENT_GLOSSARY.md).

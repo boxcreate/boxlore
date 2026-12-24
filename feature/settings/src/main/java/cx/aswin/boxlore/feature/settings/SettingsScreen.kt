@@ -104,6 +104,8 @@ data class RegionSettings(
     val onSetEnglishOff: (Boolean) -> Unit = {},
     /** Saved episode lists of unfollowed shows (Library › Storage, P4 PR 20). */
     val savedShows: cx.aswin.boxlore.feature.settings.pages.SavedShowsControl = cx.aswin.boxlore.feature.settings.pages.SavedShowsControl(),
+    /** Which shows lead the Library page. */
+    val topShows: cx.aswin.boxlore.feature.settings.pages.TopShowsControl = cx.aswin.boxlore.feature.settings.pages.TopShowsControl(),
     val discoverySections: DiscoverySections = DiscoverySections(),
     val onSetDiscoverySection: (DiscoverySection, Boolean) -> Unit = { _, _ -> },
     /** The shows hidden everywhere, listed on LeaveMeAlone. */
@@ -597,6 +599,17 @@ private fun createLibraryDiscoveryPreferences(
             AnalyticsHelper.trackSettingsInteraction("content_english_off_changed", it.toString())
             regionSettings.onSetEnglishOff(it)
         },
+        topShows =
+        regionSettings.topShows.copy(
+            onSetOrder = {
+                if (it != regionSettings.topShows.order) AnalyticsHelper.trackSettingsInteraction("library_show_order_changed", it)
+                regionSettings.topShows.onSetOrder(it)
+            },
+            onTogglePin = {
+                AnalyticsHelper.trackSettingsInteraction(if (it in regionSettings.topShows.pinnedIds) "library_show_unpinned" else "library_show_pinned", it)
+                regionSettings.topShows.onTogglePin(it)
+            },
+        ),
     )
 
 /** Records each LeaveMeAlone switch (`recommendation_section_toggled`) before saving it. */

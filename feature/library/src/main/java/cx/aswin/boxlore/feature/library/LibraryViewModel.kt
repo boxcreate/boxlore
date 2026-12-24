@@ -29,6 +29,7 @@ import cx.aswin.boxlore.core.ranking.EpisodeRankingInput
 import cx.aswin.boxlore.core.ranking.RankingObjective
 import cx.aswin.boxlore.core.ranking.RankingSurface
 import cx.aswin.boxlore.feature.library.logic.LibraryEpisodeStatusLogic
+import cx.aswin.boxlore.feature.library.logic.LibraryHubOrder
 import cx.aswin.boxlore.feature.library.logic.LibraryRankingScores
 import cx.aswin.boxlore.feature.library.logic.SubscriptionManualOrderLogic
 import cx.aswin.boxlore.feature.library.logic.SubscriptionSmartOrderLogic
@@ -70,9 +71,14 @@ sealed interface LibraryUiState {
         val smartOrderIds: List<String> = emptyList(),
         /** Archived episodes: New Episodes never lists them, whatever Hide played says. */
         val dismissedEpisodeIds: Set<String> = emptySet(),
+        /** Which shows' covers lead the hub; [currentSort] is the Subscriptions page's own. */
+        val hubOrder: LibraryHubOrder = LibraryHubOrder(),
     ) : LibraryUiState
     data class Error(val message: String) : LibraryUiState
 }
+
+/** The Subscriptions page's [sort] and [manual] order, and the [hub]'s own. */
+private data class LibraryShowOrders(val sort: SubscriptionSort, val manual: List<String>, val hub: LibraryHubOrder)
 
 /**
  * Library's history: [recent] for ranking and the recent strip; [inProgress] and [completedIds] for
@@ -276,11 +282,13 @@ class LibraryViewModel(
             }
         }
 
-    private val sortAndManualOrder =
+    private val showOrders =
         combine(
             subscriptionSort,
             userPreferencesRepository.subscriptionManualOrderStream,
-        ) { sort, order -> sort to order }
+            userPreferencesRepository.libraryShowOrderStream,
+            userPreferencesRepository.homePinnedPodcastIdsStream,
+        ) { sort, manual, hub, pins -> LibraryShowOrders(sort, manual, LibraryHubOrder(hub, pins)) }
 
     val pinnedPodcastIds: StateFlow<Set<String>> =
         userPreferencesRepository.homePinnedPodcastIdsStream
@@ -567,16 +575,16 @@ class LibraryViewModel(
             playbackRepository.completedEpisodeIds,
             playbackRepository.dismissedEpisodeIds,
         ) { list, inProgress, completed, dismissed -> LibraryHistory(list, inProgress, completed, dismissed) },
-        sortAndManualOrder,
+        showOrders,
     ) {
             podcasts: List<Podcast>,
             liked: List<ListeningHistoryEntity>,
             downloads: List<cx.aswin.boxlore.core.database.DownloadedEpisodeEntity>,
             histories: LibraryHistory,
-            sortAndOrder,
+            orders: LibraryShowOrders,
         ->
         val allHistory = histories.recent
-        val (sort, manualOrder) = sortAndOrder
+        val (sort, manualOrder, hubOrder) = orders
         val enrichedPodcasts = LibraryEpisodeStatusLogic.withLatestEpisodeStatus(
             podcasts = podcasts,
             inProgressById = histories.inProgress.associateBy { it.episodeId },
@@ -622,6 +630,7 @@ class LibraryViewModel(
             manualOrder = manualOrder,
             smartOrderIds = smartRanked.map { it.id },
             dismissedEpisodeIds = histories.dismissedIds,
+            hubOrder = hubOrder,
         )
     }.flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(

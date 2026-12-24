@@ -38,4 +38,25 @@
         <item quantity="other">Episode lists of %1$d shows you don’t follow will be removed from this phone. They load again when you open a show.</item>
     </plurals>
     <string name="settings_library_rss_title" translatable="false">RSS</string>
+    <!-- Heading of the group that sets which covers lead the Library page -->
+    <string name="settings_library_top_shows_title">Shows at the top of Library</string>
+    <!-- %1$d is the most shows that can be pinned (more than one) -->
+    <string name="settings_library_top_shows_footer">Pin up to %1$d shows. They also come first on Home.</string>
+    <string name="settings_library_order_smart">Smart</string>
+    <string name="settings_library_order_smart_description">Based on what you listen to</string>
+    <string name="settings_library_order_latest">Recently updated</string>
+    <string name="settings_library_order_latest_description">Newest episodes first</string>
+    <string name="settings_library_pinned_title">Pinned shows</string>
+    <!-- Under Pinned shows while none are pinned -->
+    <string name="settings_library_pinned_none">Pin a show to keep it first</string>
+    <!-- How many shows are pinned, of the most that can be -->
+    <string name="settings_library_pinned_picked">%1$d of %2$d pinned</string>
+    <!-- %1$d is the most shows that can be pinned (more than one) -->
+    <string name="settings_library_pinned_full">You\'ve pinned %1$d shows, the most you can. Unpin one to pin another.</string>
+    <string name="settings_library_pinned_no_shows">Shows you follow appear here.</string>
+    <!-- Under Pinned shows: how many are pinned. -->
+    <plurals name="settings_library_pinned_count">
+        <item quantity="one">%1$d pinned, always first</item>
+        <item quantity="other">%1$d pinned, always first</item>
+    </plurals>
 </resources>

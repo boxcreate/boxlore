@@ -8,13 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
-import cx.aswin.boxlore.core.designsystem.layout.LocalBoxlorePaneWidth
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.testing.BoxloreTestWindows
@@ -42,37 +40,34 @@ class LibraryStatesTest {
     private val window = mutableStateOf(BoxloreTestWindows.PHONE)
 
     @Test
-    fun `the hub's loading outline waits a moment, then shows cards where the real ones go`() {
-        compose.mainClock.autoAdvance = false
+    fun `the loading hub already has its layers, in the places they keep once loaded`() {
+        val state = mutableStateOf<LibraryUiState>(LibraryUiState.Loading)
+        val opened = mutableListOf<String>()
         compose.setContent {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                 BoxLoreTheme(dynamicColor = false) {
-                    Box(Modifier.size(412.dp, 915.dp)) { LibraryContent(LibraryUiState.Loading, {}, {}, {}, {}) }
+                    Box(Modifier.size(window.value.widthDp.dp, window.value.heightDp.dp)) {
+                        LibraryContent(state.value, { opened += "liked" }, {}, {}, {}, playlists = LibraryPlaylistsCard(onClick = {}))
+                    }
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithTag(LIBRARY_LOADING_TAG).assertIsDisplayed()
-        compose.onNodeWithTag(LIBRARY_SKELETON_TAG, useUnmergedTree = true).assertDoesNotExist()
-        compose.mainClock.advanceTimeBy(200)
-        compose.waitForIdle()
-        compose.onNodeWithTag(LIBRARY_SKELETON_TAG, useUnmergedTree = true).assertExists()
-    }
-
-    @Test
-    fun `on a tablet the hub's loading outline takes the hub's two columns`() {
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            CompositionLocalProvider(LocalBoxloreWindowLayout provides BoxloreTestWindows.TABLET, LocalBoxlorePaneWidth provides BoxloreTestWindows.TABLET.widthDp) {
-                BoxLoreTheme(dynamicColor = false) {
-                    Box(Modifier.size(BoxloreTestWindows.TABLET.widthDp.dp, BoxloreTestWindows.TABLET.heightDp.dp)) { LibraryContent(LibraryUiState.Loading, {}, {}, {}, {}) }
-                }
+        val keys = with(LibraryHubKeys) { listOf(SUBSCRIPTIONS, LIKED, DOWNLOADS, HISTORY, PLAYLISTS) }
+        fun tops() = keys.map { compose.onNodeWithTag(LIBRARY_LAYER_TAG + it).fetchSemanticsNode().positionInRoot.y }
+        for (step in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.TABLET)) {
+            compose.runOnIdle {
+                window.value = step
+                state.value = LibraryUiState.Loading
             }
+            compose.onNodeWithTag(LIBRARY_LOADING_TAG).assertIsDisplayed()
+            // Nothing says a section is empty before it is known to be.
+            compose.onNodeWithTag(LIBRARY_LAYER_MARK_TAG, useUnmergedTree = true).assertDoesNotExist()
+            val loading = tops()
+            compose.runOnIdle { state.value = fixtures.loaded() }
+            assertEquals(loading, tops())
         }
-        compose.mainClock.advanceTimeBy(400)
-        compose.waitForIdle()
-        val lefts = compose.onAllNodesWithTag(LIBRARY_HUB_SKELETON_CARD_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.left.toInt() }.toSet()
-        assertEquals("two columns of outlines", 2, lefts.size)
+        compose.onNodeWithTag(LIBRARY_LAYER_TAG + LibraryHubKeys.LIKED).performClick()
+        assertEquals(listOf("liked"), opened)
     }
 
     @Test

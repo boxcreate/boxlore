@@ -49,6 +49,8 @@ data class GlobalPreferencesBackup(
     val subscriptionFolderManualOrder: List<String>? = null,
     val autoOrganizeFolders: Boolean? = null,
     val homePinnedPodcastIds: List<String>? = null,
+    /** Which shows lead Library's covers; absent in older backups, which leave the setting as it is. */
+    val libraryShowOrder: String? = null,
     /** Shows hidden everywhere; absent in older backups, which leave the hidden shows as they are. */
     val hiddenShows: List<HiddenShowBackup>? = null,
     val latestEpisodesSortUseSmart: Boolean? = null,
@@ -161,6 +163,7 @@ class LibraryBackupManager(
                     subscriptionFolderManualOrder = userPrefs.subscriptionFolderManualOrderStream.first(),
                     autoOrganizeFolders = userPrefs.autoOrganizeFoldersStream.first(),
                     homePinnedPodcastIds = userPrefs.homePinnedPodcastIdsStream.first(),
+                    libraryShowOrder = userPrefs.libraryShowOrderStream.first(),
                     hiddenShows = userPrefs.hiddenShows.showsStream.first().toHiddenShowBackups(),
                     latestEpisodesSortUseSmart = userPrefs.latestEpisodesSortUseSmartStream.first(),
                     skipBehavior = userPrefs.skipBehaviorStream.first(),
@@ -344,6 +347,7 @@ class LibraryBackupManager(
         prefs.subscriptionFolderManualOrder.writePref { up.setSubscriptionFolderManualOrder(it) }
         prefs.autoOrganizeFolders.writePref { up.setAutoOrganizeFolders(it) }
         prefs.homePinnedPodcastIds.writePref { up.setHomePinnedPodcastIds(it) }
+        prefs.libraryShowOrder.writePref { up.setLibraryShowOrder(it) }
         // Added to the shows already hidden here, never replacing them.
         prefs.hiddenShows.writePref { up.hiddenShows.setAll(it.toHiddenShows() + up.hiddenShows.showsStream.first()) }
         prefs.latestEpisodesSortUseSmart.writePref { up.setLatestEpisodesSortUseSmart(it) }

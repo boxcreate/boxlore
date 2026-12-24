@@ -13,6 +13,7 @@
     <string name="library_hub_listening_history">Histórico de reprodução</string>
     <!-- Library hub card and Playlists page title -->
     <string name="library_hub_playlists">Playlists</string>
+    <string name="library_hub_see_all">Ver tudo</string>
     <!-- Button that opens Explore -->
     <string name="library_find_podcasts">Encontrar podcasts</string>
     <!-- Button that opens Explore -->
@@ -167,16 +168,5 @@
         <item quantity="one">%1$d episódio</item>
         <item quantity="other">%1$d episódios</item>
     </plurals>
-    <plurals name="library_hub_playlist_count">
-        <item quantity="one">%1$d playlist</item>
-        <item quantity="other">%1$d playlists</item>
-    </plurals>
-    <string name="library_hub_last_played">Ouvido pela última vez %1$s</string>
-    <string name="library_hub_played_today">Ouvido hoje</string>
-    <string name="library_hub_played_yesterday">Ouvido ontem</string>
-    <string name="library_hub_no_downloads">Nada baixado ainda</string>
-    <string name="library_hub_no_likes">Nenhum episódio curtido ainda</string>
-    <string name="library_hub_no_history">Nada ouvido ainda</string>
-    <string name="library_hub_no_playlists">Nenhuma playlist ainda</string>
     <string name="library_liked_time_left">faltam %1$s</string>
 </resources>

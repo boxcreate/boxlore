@@ -337,13 +337,13 @@ internal fun SettingsNavigationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
-    trailingText: String? = null,
     icon: ImageVector? = null,
     iconColors: SettingsRowIconColors =
         SettingsRowIconColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
+    trailingContent: @Composable () -> Unit = {},
 ) {
     SettingsRowScaffold(
         text = SettingsRowTextStyle(title = title, supportingText = supportingText),
@@ -352,14 +352,7 @@ internal fun SettingsNavigationRow(
         icon = icon?.let { SettingsRowIcon(it, iconColors.containerColor, iconColors.contentColor) },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (trailingText != null) {
-                    Text(
-                        text = trailingText,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
+                trailingContent()
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = null,

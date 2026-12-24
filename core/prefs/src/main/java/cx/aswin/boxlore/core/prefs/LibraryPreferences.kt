@@ -33,6 +33,14 @@ internal class LibraryPreferences(
                 preferences[Keys.SUBSCRIPTION_SORT] ?: "SmartRank"
             }.distinctUntilChanged()
 
+    val libraryShowOrderStream: Flow<String> =
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) emit(emptyPreferences()) else throw exception
+            }.map { preferences ->
+                LibraryShowOrder.sanitize(preferences[Keys.LIBRARY_SHOW_ORDER])
+            }.distinctUntilChanged()
+
     val subscriptionFolderSortStream: Flow<String> =
         dataStore.data
             .catch { exception ->

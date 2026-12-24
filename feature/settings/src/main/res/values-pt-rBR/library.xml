@@ -37,4 +37,19 @@
         <item quantity="one">As listas de episódios de %1$d podcast que você não segue serão removidas deste celular. Elas carregam de novo quando você abre o podcast.</item>
         <item quantity="other">As listas de episódios de %1$d podcasts que você não segue serão removidas deste celular. Elas carregam de novo quando você abre um podcast.</item>
     </plurals>
+    <string name="settings_library_top_shows_title">Podcasts no topo da Biblioteca</string>
+    <string name="settings_library_top_shows_footer">Fixe até %1$d podcasts. Eles também aparecem primeiro no Início.</string>
+    <string name="settings_library_order_smart">Inteligente</string>
+    <string name="settings_library_order_smart_description">Com base no que você ouve</string>
+    <string name="settings_library_order_latest">Atualizados recentemente</string>
+    <string name="settings_library_order_latest_description">Episódios mais novos primeiro</string>
+    <string name="settings_library_pinned_title">Podcasts fixados</string>
+    <string name="settings_library_pinned_none">Fixe um podcast para ele ficar sempre em primeiro</string>
+    <string name="settings_library_pinned_picked">%1$d de %2$d fixados</string>
+    <string name="settings_library_pinned_full">Você fixou %1$d podcasts, o máximo. Desafixe um para fixar outro.</string>
+    <string name="settings_library_pinned_no_shows">Os podcasts que você segue aparecem aqui.</string>
+    <plurals name="settings_library_pinned_count">
+        <item quantity="one">%1$d fixado, sempre em primeiro</item>
+        <item quantity="other">%1$d fixados, sempre em primeiro</item>
+    </plurals>
 </resources>

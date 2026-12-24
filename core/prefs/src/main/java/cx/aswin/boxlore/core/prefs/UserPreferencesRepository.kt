@@ -431,6 +431,11 @@ class UserPreferencesRepository(context: Context,) {
 
     suspend fun setSubscriptionFolderManualOrder(ids: List<String>) = library.setSubscriptionFolderManualOrder(ids)
 
+    /** Which shows lead Library's Subscriptions covers after the pinned ones; a [LibraryShowOrder]. */
+    val libraryShowOrderStream: Flow<String> = library.libraryShowOrderStream
+
+    suspend fun setLibraryShowOrder(order: String) = library.setSort(Keys.LIBRARY_SHOW_ORDER, LibraryShowOrder.sanitize(order))
+
     val homePinnedPodcastIdsStream: Flow<List<String>> = library.homePinnedPodcastIdsStream
 
     suspend fun setHomePinnedPodcastIds(ids: List<String>) = library.setHomePinnedPodcastIds(ids)

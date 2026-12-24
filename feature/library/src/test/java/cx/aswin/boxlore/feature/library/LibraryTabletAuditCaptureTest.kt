@@ -122,7 +122,7 @@ class LibraryTabletAuditCaptureTest(private val sceneName: String, configuration
                 onNavigateToSubscriptions = {},
                 onNavigateToDownloads = {},
                 onNavigateToHistory = {},
-                playlists = LibraryPlaylistsCard(coverUrls = if (scene == "hub") List(3) { ART } else emptyList(), onClick = {}, count = if (scene == "hub") fixtures.playlists.size else 0),
+                playlists = LibraryPlaylistsCard(coverUrls = if (scene == "hub") List(3) { ART } else emptyList(), onClick = {}),
             )
             "liked", "liked-empty", "liked-loading" -> LikedEpisodesScreen(
                 viewModel = fixtures.viewModel(

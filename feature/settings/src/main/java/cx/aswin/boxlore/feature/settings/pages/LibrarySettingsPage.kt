@@ -66,6 +66,8 @@ data class LibraryDiscoveryPreferences(
     val onSetEnglishOff: (Boolean) -> Unit = {},
     /** Saved episode lists of shows the listener opened but doesn't follow (P4 PR 20). */
     val savedShows: SavedShowsControl = SavedShowsControl(),
+    /** Which shows lead the Library page. */
+    val topShows: TopShowsControl = TopShowsControl(),
 )
 
 /** Counts and clears the saved copies of unfollowed shows (`ShowPageFeedPort.unfollowedCount` / `clearUnfollowed`). */
@@ -90,6 +92,8 @@ internal fun LibrarySettingsPage(
         onBack = onBack,
         onUnconsumedTap = if (isCountryFaqExpanded) collapseCountryFaq else null,
     ) {
+        TopShowsSection(discoveryPreferences.topShows, onOpen = collapseCountryFaq)
+
         // One thing per row: the chart country, then the languages recommendations use.
         SettingsGroup(title = stringResource(R.string.settings_library_charts_title), footer = stringResource(R.string.settings_library_charts_footer)) {
             SettingsNavigationRow(

@@ -82,9 +82,8 @@ The index includes named card containers, their loading forms, and named interna
 | `feature/settings` | `AnalyticsControlCard` | Utility | `feature/settings/src/main/java/cx/aswin/boxlore/feature/settings/pages/PrivacySettingsPage.kt:555` | Bounded parent or family modifier |
 | `feature/settings` | `SupportMissionCard` | Utility | `feature/settings/src/main/java/cx/aswin/boxlore/feature/settings/pages/SupportDevelopmentPage.kt:808` | Bounded parent or family modifier |
 | `feature/settings` | `CloudSyncCard` | Utility | `feature/settings/src/main/java/cx/aswin/boxlore/feature/settings/pages/SyncAndBackupsPage.kt:167` | Bounded parent or family modifier |
-| `feature/library` | `LibraryMenuCard` | Utility | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/LibraryScreen.kt:328` | Bounded parent or family modifier |
-| `feature/library` | `LibraryCardCollage` | Utility | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/LibraryScreen.kt:395` | Bounded parent or family modifier |
-| `feature/library` | `LibraryPodcastCard` | Poster | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/LibraryScreen.kt:511` | Bounded parent or family modifier |
+| `feature/library` | `LibraryLayerRow` | Utility | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/LibraryLayerParts.kt:75` | Full-width layer; beside Subscriptions in wide panes (`libraryLayersPlan`) |
+| `feature/library` | `LibraryPodcastCard` | Poster | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/LibraryScreen.kt:228` | Bounded parent or family modifier |
 | `feature/library` | `PodcastListShowCard` | Episode | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/downloads/DownloadModels.kt:90` | Bounded parent or family modifier |
 | `feature/library` | `SmartDownloadsDashboardCard` | Utility | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/downloads/SmartDownloadsDashboard.kt:119` | Bounded parent or family modifier |
 | `feature/library` | `Compact1x1FolderCard` | Poster | `feature/library/src/main/java/cx/aswin/boxlore/feature/library/subscriptions/CompactSubscriptionFolderCards.kt:69` | Bounded parent or family modifier |

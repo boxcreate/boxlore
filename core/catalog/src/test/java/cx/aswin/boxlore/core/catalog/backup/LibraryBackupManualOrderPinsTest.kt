@@ -15,11 +15,13 @@ class LibraryBackupManualOrderPinsTest {
                 subscriptionSort = "Manual",
                 subscriptionManualOrder = listOf("a", "rss:https://feeds.example/x.xml"),
                 homePinnedPodcastIds = listOf("p1", "p2"),
+                libraryShowOrder = "latest",
             )
         val parsed = gson.fromJson(gson.toJson(prefs), GlobalPreferencesBackup::class.java)
         assertEquals("Manual", parsed.subscriptionSort)
         assertEquals(listOf("a", "rss:https://feeds.example/x.xml"), parsed.subscriptionManualOrder)
         assertEquals(listOf("p1", "p2"), parsed.homePinnedPodcastIds)
+        assertEquals("latest", parsed.libraryShowOrder)
     }
 
     @Test
@@ -32,6 +34,7 @@ class LibraryBackupManualOrderPinsTest {
         assertEquals("SmartRank", parsed.subscriptionSort)
         assertNull(parsed.subscriptionManualOrder)
         assertNull(parsed.homePinnedPodcastIds)
+        assertNull(parsed.libraryShowOrder)
         assertNull(parsed.sameShowQueueOnly)
         assertNull(parsed.homeShortcutsInLibrary)
         assertNull(parsed.widgetAppearance)

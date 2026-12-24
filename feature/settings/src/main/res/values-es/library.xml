@@ -38,4 +38,20 @@
         <item quantity="many">Las listas de episodios de %1$d podcasts que no sigues se eliminarán de este teléfono. Se vuelven a cargar al abrir un podcast.</item>
         <item quantity="other">Las listas de episodios de %1$d podcasts que no sigues se eliminarán de este teléfono. Se vuelven a cargar al abrir un podcast.</item>
     </plurals>
+    <string name="settings_library_top_shows_title">Podcasts al inicio de la Biblioteca</string>
+    <string name="settings_library_top_shows_footer">Fija hasta %1$d podcasts. También aparecen primero en Inicio.</string>
+    <string name="settings_library_order_smart">Inteligente</string>
+    <string name="settings_library_order_smart_description">Según lo que escuchas</string>
+    <string name="settings_library_order_latest">Actualizados recientemente</string>
+    <string name="settings_library_order_latest_description">Primero los episodios más nuevos</string>
+    <string name="settings_library_pinned_title">Podcasts fijados</string>
+    <string name="settings_library_pinned_none">Fija un podcast para que siempre vaya primero</string>
+    <string name="settings_library_pinned_picked">%1$d de %2$d fijados</string>
+    <string name="settings_library_pinned_full">Has fijado %1$d podcasts, el máximo. Deja de fijar uno para fijar otro.</string>
+    <string name="settings_library_pinned_no_shows">Aquí aparecen los podcasts que sigues.</string>
+    <plurals name="settings_library_pinned_count">
+        <item quantity="one">%1$d fijado, siempre primero</item>
+        <item quantity="many">%1$d fijados, siempre primero</item>
+        <item quantity="other">%1$d fijados, siempre primero</item>
+    </plurals>
 </resources>

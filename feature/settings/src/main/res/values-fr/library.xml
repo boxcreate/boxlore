@@ -37,4 +37,19 @@
         <item quantity="one">Les listes d’épisodes de %1$d podcast auquel vous n’êtes pas abonné seront supprimées de ce téléphone. Elles se rechargent quand vous ouvrez un podcast.</item>
         <item quantity="other">Les listes d’épisodes de %1$d podcasts auxquels vous n’êtes pas abonné seront supprimées de ce téléphone. Elles se rechargent quand vous ouvrez un podcast.</item>
     </plurals>
+    <string name="settings_library_top_shows_title">Podcasts en haut de la bibliothèque</string>
+    <string name="settings_library_top_shows_footer">Épinglez jusqu’à %1$d podcasts. Ils apparaissent aussi en premier sur l’accueil.</string>
+    <string name="settings_library_order_smart">Intelligent</string>
+    <string name="settings_library_order_smart_description">Selon ce que vous écoutez</string>
+    <string name="settings_library_order_latest">Mis à jour récemment</string>
+    <string name="settings_library_order_latest_description">Les épisodes les plus récents d’abord</string>
+    <string name="settings_library_pinned_title">Podcasts épinglés</string>
+    <string name="settings_library_pinned_none">Épinglez un podcast pour le garder en premier</string>
+    <string name="settings_library_pinned_picked">%1$d sur %2$d épinglés</string>
+    <string name="settings_library_pinned_full">Vous avez épinglé %1$d podcasts, le maximum. Désépinglez-en un pour en épingler un autre.</string>
+    <string name="settings_library_pinned_no_shows">Les podcasts que vous suivez apparaissent ici.</string>
+    <plurals name="settings_library_pinned_count">
+        <item quantity="one">%1$d épinglé, toujours en premier</item>
+        <item quantity="other">%1$d épinglés, toujours en premier</item>
+    </plurals>
 </resources>
