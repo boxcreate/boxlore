@@ -329,13 +329,22 @@ class HomeFeedTabletGateStateTest {
         window.value = BoxloreWindowLayout(412f, 900f)
         render()
         click("home_hero_collection_2")
-        for (layout in listOf(BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f), BoxloreTestWindows.TABLET, BoxloreWindowLayout(412f, 900f))) {
+        // Unfolding, then both tablet gates from just below to just at them and back.
+        val steps = listOf(
+            BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f), BoxloreTestWindows.TABLET, BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900, BoxloreTestWindows.W900_H480, BoxloreTestWindows.W900_H479,
+            BoxloreTestWindows.W900_H480, BoxloreTestWindows.W900_H479, BoxloreWindowLayout(412f, 900f),
+        )
+        for (layout in steps) {
             window.value = layout
             composeRule.waitForIdle()
-            assertEquals("${layout.widthDp}dp: Marquee is a phone layout", !layout.usesTabletLayout, exists("home_hero_marquee_collection"))
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            assertEquals("$label: Marquee is a phone layout", !layout.usesTabletLayout, exists("home_hero_marquee_collection"))
+            if (layout.usesTabletLayout) continue
+            heroPlayed.clear()
+            click("home_hero_play")
+            assertEquals(label, listOf(shows[2].id), heroPlayed)
         }
-        click("home_hero_play")
-        assertEquals(listOf(shows[2].id), heroPlayed)
     }
 
     private fun assertMenuAndRail(label: String) {

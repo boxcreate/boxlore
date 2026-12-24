@@ -384,6 +384,7 @@ internal fun MarqueeWords(
     onUpNext: (Int) -> Unit,
     modifier: Modifier,
     upNextTag: (Int) -> String = { "home_hero_up_next_$it" },
+    coversAlwaysShow: Boolean = false,
 ) {
     Column(
         modifier.fillMaxWidth().padding(top = LocalHeroTopInset.current).coverWordsScrim(shade.deep, fade = 120.dp)
@@ -396,9 +397,14 @@ internal fun MarqueeWords(
         Spacer(Modifier.height(14.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val actions = marqueeActionsWidth(maxWidth, upNext.size, LocalDensity.current.fontScale)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(actions)) { CoverActions(item, state, shade, onPlayClick, onDetailsClick, look = MarqueeActions) }
-                MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f), MarqueeActionsHeight, upNextTag)
+            val beside = marqueeUpNextWidths((maxWidth - actions - MarqueeUpNextLead).value, upNext.size).isNotEmpty()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // A swipe reaches a single card's neighbours, but only these covers reach a collection's episodes.
+                if (coversAlwaysShow && !beside && upNext.isNotEmpty()) MarqueeUpNextCovers(upNext, onUpNext, Modifier.fillMaxWidth(), tag = upNextTag, lead = 0.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(actions)) { CoverActions(item, state, shade, onPlayClick, onDetailsClick, look = MarqueeActions) }
+                    if (beside) MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f), MarqueeActionsHeight, upNextTag)
+                }
             }
         }
     }
@@ -406,7 +412,7 @@ internal fun MarqueeWords(
 
 /**
  * How wide Play and details are in a [row]: a little narrower on small phones, so one cover of the [waiting]
- * fits beside them. Where large text ([fontScale]) needs that room for Play's label, the covers give way.
+ * fits beside them. Where large text ([fontScale]) needs that room for Play's label, the covers give way (a collection's move above Play).
  */
 internal fun marqueeActionsWidth(row: Dp, waiting: Int, fontScale: Float): Dp {
     val beside = row - MarqueeUpNextLead - MarqueeUpNextLeast
@@ -454,8 +460,9 @@ internal fun MarqueeUpNextCovers(
     modifier: Modifier,
     height: Dp = MarqueeUpNextLeast,
     tag: (Int) -> String = { "home_hero_up_next_$it" },
+    lead: Dp = MarqueeUpNextLead,
 ) {
-    BoxWithConstraints(modifier.padding(start = MarqueeUpNextLead), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(modifier.padding(start = lead), contentAlignment = Alignment.CenterStart) {
         val widths = marqueeUpNextWidths(maxWidth.value, items.size)
         Row(horizontalArrangement = Arrangement.spacedBy(MarqueeUpNextGap)) {
             widths.forEachIndexed { index, width -> MarqueeUpNextCover(items[index], tag(items[index].index), Modifier.size(width.dp, height), onSelect) }

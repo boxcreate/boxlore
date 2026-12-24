@@ -92,6 +92,7 @@ internal fun MarqueeCollectionCard(
             },
             modifier = Modifier.align(Alignment.BottomStart),
             upNextTag = { "home_hero_collection_$it" },
+            coversAlwaysShow = true,
         )
     }
 }

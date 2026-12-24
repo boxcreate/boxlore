@@ -128,8 +128,15 @@ class HeroTextEdgeCasesTest {
             if (play.width < 48f || play.height < 48f) add("Play is $play")
             if (case.value.style != HeroCardStyle.BIG_PLAY && !card.holds(play)) add("Play $play leaves the card $card")
             if (nodes("home_hero_title").isEmpty()) add("no title")
+            if (case.value.collection) addAll(pickerFailures(card))
             words.forEach { addAll(wordFailures(it, card, play)) }
         }
+    }
+
+    /** A collection that shows one episode at a time always offers another, however narrow the card or large the text. */
+    private fun pickerFailures(card: Rect): List<String> {
+        val covers = (1 until 4).filter { nodes("home_hero_collection_$it").isNotEmpty() }.map { bounds("home_hero_collection_$it") }
+        return if (covers.isEmpty()) listOf("no other episode to pick") else covers.filter { !card.holds(it) || it.width < 48f || it.height < 48f }.map { "a waiting cover is $it" }
     }
 
     /** A line of words stays on the card and clear of Play, and never cuts a time short. */
