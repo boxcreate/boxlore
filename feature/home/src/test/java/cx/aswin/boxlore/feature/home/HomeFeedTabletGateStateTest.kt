@@ -79,6 +79,7 @@ class HomeFeedTabletGateStateTest {
     private val sections = HomeSectionsUiState.initial()
     private val opened = mutableListOf<Pair<String, String>>()
     private val played = mutableListOf<Pair<String, String>>()
+    private val heroPlayed = mutableListOf<String>()
 
     @Test
     fun `the Daily Mix rail and its open menu keep their place across the tablet gates`() {
@@ -320,6 +321,23 @@ class HomeFeedTabletGateStateTest {
         }
     }
 
+    @Test
+    fun `the episode picked in Marquee's Jump back in is still picked after unfolding to a tablet and back`() {
+        style.value = HeroCardStyle.MARQUEE
+        val shows = podcasts.take(4)
+        uiState.value = state().copy(heroItems = listOf(SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows)))
+        window.value = BoxloreWindowLayout(412f, 900f)
+        render()
+        click("home_hero_collection_2")
+        for (layout in listOf(BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f), BoxloreTestWindows.TABLET, BoxloreWindowLayout(412f, 900f))) {
+            window.value = layout
+            composeRule.waitForIdle()
+            assertEquals("${layout.widthDp}dp: Marquee is a phone layout", !layout.usesTabletLayout, exists("home_hero_marquee_collection"))
+        }
+        click("home_hero_play")
+        assertEquals(listOf(shows[2].id), heroPlayed)
+    }
+
     private fun assertMenuAndRail(label: String) {
         assertTrue("$label: the mix menu closed", exists("home_mix_menu"))
         assertEquals("$label: the Daily Mix rail moved", 3, sections.dailyRail.firstVisibleItemIndex)
@@ -377,7 +395,7 @@ class HomeFeedTabletGateStateTest {
     private fun feedCallbacks() = HomeFeedCallbacks(
         onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> },
         onEpisodeClick = { episode: Episode, podcast: Podcast, _: String? -> opened += episode.id to podcast.id },
-        onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
+        onPlayClick = { podcast, _ -> heroPlayed += podcast.id }, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
         onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
         onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { episode, podcast, _ -> played += episode.id to podcast.id }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},

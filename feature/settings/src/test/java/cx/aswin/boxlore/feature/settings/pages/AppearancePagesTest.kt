@@ -1,10 +1,15 @@
 package cx.aswin.boxlore.feature.settings.pages
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.DiscoverySection
@@ -32,6 +39,7 @@ import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.feature.settings.R
 import cx.aswin.boxlore.feature.settings.text
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -218,6 +226,37 @@ class AppearancePagesTest {
             compose.onNodeWithText("Card color").assertExists()
         }
         assertEquals("Buttons drawn inside previews never react", 0, previewButtonClicks)
+    }
+
+    @Test
+    fun `the style page keeps its pick and place while its grid changes columns, and Marquee stays saved on tablets`() {
+        val phone = BoxloreTestWindows.PHONE to 1f
+        val window = mutableStateOf(phone)
+        compose.setContent {
+            val (layout, fontScale) = window.value
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalDensity provides Density(1f, fontScale)) {
+                BoxLoreTheme(dynamicColor = false) {
+                    Box(Modifier.requiredSize(layout.widthDp.dp, 600.dp)) { AppearanceHomePage(state.value, actions, heroPreview = fakePreview, onBack = {}) }
+                }
+            }
+        }
+        val scrolled = { compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() }
+        compose.onNodeWithText("Marquee").performScrollTo().performClick()
+        compose.onNodeWithText("Shapes").performScrollTo()
+        assertTrue("the page scrolls", scrolled() > 0f)
+        for ((layout, fontScale) in listOf(BoxloreTestWindows.PHONE to 2f, phone, BoxloreTestWindows.TABLET to 1f, phone)) {
+            compose.runOnIdle { window.value = layout to fontScale }
+            compose.waitForIdle()
+            val label = "${layout.widthDp}dp at ${fontScale}x"
+            assertTrue("$label: the page jumped to its top", scrolled() > 0f)
+            compose.onNodeWithText("Marquee").assertIsSelected()
+            // Tablets show Cover cards for Marquee, without changing what is saved.
+            compose.onNodeWithContentDescription("Preview of ${if (layout.usesTabletLayout) "Cover" else "Marquee"} hero cards").assertExists()
+            assertEquals(label, HeroCardStyle.MARQUEE, state.value.heroCardStyle)
+        }
+        assertEquals("only the tap picked a style", listOf(HeroCardStyle.MARQUEE), styles)
+        compose.onNodeWithText("Shapes").performScrollTo().performClick()
+        assertEquals(HeroCardStyle.SHAPES, state.value.heroCardStyle)
     }
 
     @Test

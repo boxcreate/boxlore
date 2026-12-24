@@ -60,12 +60,14 @@ fun HeroCarousel(
 
     val maxScrolledIndex = rememberHeroSwipeTelemetry(heroItems.list.size)
     val sections = LocalHomeSectionsUiState.current
+    // Kept here, not in Marquee, which makes way for Cover while a foldable is open as a tablet.
+    val picks = rememberHeroCollectionPicks()
     // The slide appears, moves or goes only at a presentation boundary; the listener keeps their card.
     // A slide still decoding (after the process is recreated) is coming, not gone: its place is kept.
     val pending = LocalHeroPromoPending.current
     if (!pending) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
     if (style == HeroCardStyle.MARQUEE) {
-        MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
+        MarqueeCarousel(heroItems, pages, promo, picks, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
     }
     key(pages.promoAt) {
@@ -175,6 +177,7 @@ private fun MarqueeCarousel(
     heroItems: StableHeroList,
     pages: HeroPages,
     promo: HeroPromo?,
+    picks: HeroCollectionPicks,
     playing: HeroPlayingState,
     onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
     onDetailsClick: (Podcast) -> Unit,
@@ -187,6 +190,7 @@ private fun MarqueeCarousel(
             heroItems = heroItems,
             pages = pages,
             promo = promo,
+            picks = picks,
             playing = playing,
             playAction = { item, position -> heroPlayAction(item, position, playing, onPlayClick, onTogglePlayback) },
             collectionPlayback = { item, position ->

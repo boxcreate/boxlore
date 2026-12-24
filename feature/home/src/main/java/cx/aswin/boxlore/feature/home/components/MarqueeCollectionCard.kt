@@ -98,7 +98,8 @@ internal fun MarqueeCollectionCard(
 
 /**
  * The episode picked in each of the hero's collections, by its identity, so it stays picked when the list
- * changes round it. Remembered above the pager, which starts afresh when the campaign slide comes or goes.
+ * changes round it. Remembered above the pager, which starts afresh when the campaign slide comes or
+ * goes, and above Marquee itself, which gives way to Cover on tablets.
  */
 @Stable
 internal class HeroCollectionPicks(private val resume: MutableState<String?>, private val fresh: MutableState<String?>) {

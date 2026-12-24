@@ -178,9 +178,9 @@ internal fun MarqueeHero(
     modifier: Modifier = Modifier,
     pages: HeroPages = HeroPages(heroItems.list.size, null),
     promo: HeroPromo? = null,
+    picks: HeroCollectionPicks = rememberHeroCollectionPicks(),
 ) {
     val items = heroItems.list
-    val picks = rememberHeroCollectionPicks()
     key(pages.promoAt) {
     val pager = rememberHeroPagerState(pages)
     val scope = rememberCoroutineScope()
