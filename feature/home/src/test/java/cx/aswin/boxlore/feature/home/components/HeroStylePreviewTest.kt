@@ -1,11 +1,57 @@
 package cx.aswin.boxlore.feature.home.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
+import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.playback.PlaybackSession
+import cx.aswin.boxlore.core.prefs.HeroCardStyle
+import cx.aswin.boxlore.core.prefs.HeroCoverShade
+import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w400dp-h1000dp-mdpi")
 class HeroStylePreviewTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    @Test fun `every style's preview draws its own card and collection, on tall and short windows`() {
+        val style = mutableStateOf(HeroCardStyle.HEADLINE)
+        val collection = mutableStateOf(false)
+        val window = mutableStateOf(BoxloreTestWindows.PHONE)
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
+                    HeroStylePreview(style.value, HeroCoverShade.ARTWORK, collection.value, emptyList(), Modifier.size(320.dp, 420.dp))
+                }
+            }
+        }
+        for (next in listOf(HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY, HeroCardStyle.SHAPES)) {
+            style.value = next
+            for (layout in listOf(BoxloreTestWindows.PHONE, BoxloreTestWindows.PHONE_LAND, BoxloreTestWindows.PHONE)) {
+                window.value = layout
+                collection.value = false
+                composeRule.waitForIdle()
+                composeRule.onNodeWithTag("home_hero_$next").assertExists("$next at ${layout.heightDp}dp")
+                collection.value = true
+                composeRule.waitForIdle()
+                composeRule.onNodeWithTag("home_hero_$next").assertDoesNotExist()
+                composeRule.onNodeWithTag("home_hero_collection_1").assertExists("$next collection at ${layout.heightDp}dp")
+            }
+        }
+    }
+
     private fun session(id: String) = PlaybackSession(
         podcastId = "show-$id",
         episodeId = id,

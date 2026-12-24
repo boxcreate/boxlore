@@ -53,7 +53,6 @@
     <string name="settings_hero_summary_black_white">black and white</string>
     <string name="settings_hero_summary_theme_tones">app theme tones</string>
     <string name="settings_hero_summary_artwork_tones">artwork tones</string>
-    <string name="settings_hero_summary_full_color">full color</string>
     <string name="settings_hero_summary_dark_cards">dark cards</string>
     <string name="settings_hero_summary_theme_color">app theme color</string>
     <string name="settings_hero_summary_artwork_color">artwork color</string>

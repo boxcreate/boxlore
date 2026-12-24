@@ -136,9 +136,8 @@ internal fun HeroProgress(progress: Float, color: Color, track: Color, modifier:
 
 /**
  * Below this height (the hero above a tabletop fold, on sideways phones and in split-screen halves) a
- * separate context block leaves no room for Play: Duotone moves its context into the copy, as Cover
- * does, Halo shows as Cover, and the artwork styles' words keep to two title lines without the
- * progress bar ([CoverCopy]). Portrait phone heroes are taller.
+ * style's own picture leaves no room for its words and Play: most styles use [HeroShortBody], and
+ * collections list plain rows. Portrait phone heroes are taller.
  */
 internal val ShortHeroHeight = 320.dp
 

@@ -6,7 +6,7 @@ import cx.aswin.boxlore.core.prefs.HeroCoverShade
 /**
  * Home hero card style and colours (glossary: `home_hero_style_selected`, plus person properties).
  * Values use the names listeners see in Settings, not the stored keys: Block is stored as
- * "standard" and Cover as "classic". Block draws a solid card, so its colours are always `none`.
+ * "standard" and Cover as "classic". Block in the app theme reports its colours as `none`.
  */
 internal object AppearanceAnalyticsTracks {
     private const val NO_COLORS = "none"

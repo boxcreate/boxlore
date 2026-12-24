@@ -105,7 +105,7 @@ class HeroSkeletonCardsTest {
             BoxLoreTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalBoxloreWindowLayout provides window.value) {
                     Column {
-                        Box(Modifier.size(320.dp, homeHeroHeight()).testTag("card")) { HeroCard(item, {}, {}, {}) }
+                        Box(Modifier.size(320.dp, homeHeroHeight()).testTag("card")) { HeroCard(item, {}, {}) }
                         Box(Modifier.size(320.dp, homeHeroHeight()).testTag("skeleton")) { HeroSkeletonCard(HeroCardStyle.BLOCK) }
                     }
                 }
@@ -116,24 +116,21 @@ class HeroSkeletonCardsTest {
             composeRule.waitForIdle()
             val label = "${layout.widthDp}x${layout.heightDp}"
             val short = layout.heightDp < 480f
-            val skeletonArtwork = composeRule.onAllNodesWithTag("home_hero_skeleton_artwork", useUnmergedTree = true).fetchSemanticsNodes()
-            assertEquals("$label: the skeleton's short body", short, skeletonArtwork.isNotEmpty())
+            val card = bounds("card")
+            val skeleton = bounds("skeleton")
+            val artwork = bounds("home_hero_artwork")
+            val placeholder = bounds("home_hero_skeleton_artwork")
+            assertEquals("$label artwork start", artwork.left - card.left, placeholder.left - skeleton.left, 2f)
+            assertEquals("$label artwork top", artwork.top - card.top, placeholder.top - skeleton.top, 1f)
+            assertEquals("$label artwork end", artwork.right - card.left, placeholder.right - skeleton.left, 2f)
+            assertEquals("$label artwork bottom", artwork.bottom - card.top, placeholder.bottom - skeleton.top, 2f)
             val actions = bounds("home_hero_skeleton_actions")
             assertTrue("$label: skeleton actions are ${actions.height}dp tall", actions.height >= 48f - 0.5f)
-            if (short) {
-                val card = bounds("card")
-                val skeleton = bounds("skeleton")
-                val artwork = bounds("home_hero_artwork")
-                val placeholder = skeletonArtwork.first().boundsInRoot
-                assertEquals("$label artwork start", artwork.left - card.left, placeholder.left - skeleton.left, 1f)
-                assertEquals("$label artwork top", artwork.top - card.top, placeholder.top - skeleton.top, 1f)
-                assertEquals("$label artwork size", artwork.width, placeholder.width, 1f)
-                assertEquals("$label play top", bounds("home_hero_play").top - card.top, actions.top - skeleton.top, 1f)
-            }
+            if (!short) assertEquals("$label play top", bounds("home_hero_play").top - card.top, actions.top - skeleton.top, 1f)
         }
     }
 
-    @Test fun `Halo's skeleton shows as Cover's where the loaded Halo does, in both directions`() {
+    @Test fun `Halo's skeleton shortens where the loaded Halo does, in both directions`() {
         val window = mutableStateOf(BoxloreTestWindows.PHONE)
         composeRule.setContent {
             BoxLoreTheme(dynamicColor = false) {
@@ -149,10 +146,12 @@ class HeroSkeletonCardsTest {
             window.value = layout
             composeRule.waitForIdle()
             val label = "${layout.widthDp}x${layout.heightDp}"
-            val loadedHalo = composeRule.onAllNodesWithTag("home_hero_halo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             val skeletonHalo = composeRule.onAllNodesWithTag("home_hero_skeleton_halo_cover", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            assertEquals("$label: the loading card's ring follows the loaded card", loadedHalo, skeletonHalo)
-            assertEquals("$label: Halo shows its ring only on full-height heroes", layout.heightDp >= 480f, loadedHalo)
+            assertEquals("$label: the loading card has a ring only on full-height heroes", layout.heightDp >= 480f, skeletonHalo)
+            val artwork = bounds("home_hero_artwork")
+            val placeholder = bounds(if (skeletonHalo) "home_hero_skeleton_halo_cover" else "home_hero_skeleton_artwork")
+            assertEquals("$label artwork start", artwork.left, placeholder.left, 2f)
+            assertEquals("$label artwork width", artwork.width, placeholder.width, 2f)
             composeRule.onNodeWithTag(skeletonTag(HeroCardStyle.HALO)).assertExists()
         }
     }

@@ -51,7 +51,7 @@ class HeroContextLabelTest {
             CompositionLocalProvider(LocalDensity provides Density(1f, scale.floatValue)) {
                 BoxLoreTheme(dynamicColor = false) {
                     Box(Modifier.width(width.intValue.dp).height(homeHeroHeight())) {
-                        HeroCard(SmartHeroItem(HeroType.SPOTLIGHT, show, "RETOMA DONDE LO DEJASTE AHORA", "Episode"), {}, {}, {})
+                        HeroCard(SmartHeroItem(HeroType.SPOTLIGHT, show, "RETOMA DONDE LO DEJASTE AHORA", "Episode"), {}, {})
                     }
                 }
             }

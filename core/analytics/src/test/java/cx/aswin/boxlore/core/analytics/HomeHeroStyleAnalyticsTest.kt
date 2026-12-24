@@ -30,6 +30,8 @@ class HomeHeroStyleAnalyticsTest {
         assertEquals("cover", AppearanceAnalyticsTracks.heroStyleName(HeroCardStyle.COVER))
         assertEquals("cover", AppearanceAnalyticsTracks.heroStyleName(null))
         assertEquals("marquee", AppearanceAnalyticsTracks.heroStyleName(HeroCardStyle.MARQUEE))
+        val newer = listOf(HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY, HeroCardStyle.SHAPES)
+        assertEquals(listOf("headline", "big_play", "shapes"), newer.map(AppearanceAnalyticsTracks::heroStyleName))
         assertEquals("none", AppearanceAnalyticsTracks.heroColorsName(HeroCardStyle.BLOCK, HeroCoverShade.THEME))
         assertEquals("block", AppearanceAnalyticsTracks.heroStyleCombo(HeroCardStyle.BLOCK, HeroCoverShade.THEME))
         // Block never picked reads as the app theme; picked artwork or dark colours report like the other styles.

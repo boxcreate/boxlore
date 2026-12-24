@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import cx.aswin.boxlore.feature.settings.pages.heroPickerPictureHeight
+import cx.aswin.boxlore.feature.settings.pages.heroPickerColumns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -175,13 +175,10 @@ class SettingsPictureRowTest {
         assertEquals("a second swipe picks nothing", emptyList<Int>(), picked)
     }
 
-    @Test fun `hero pictures keep the Home card's shape as the tile widens`() {
-        // On a phone the picture is now as wide as a real hero card is tall, not a 122dp sliver.
-        val tile = settingsPictureRowTileWidth(337.dp).value
-        val phone = heroPickerPictureHeight(tile.dp).value
-        assertTrue("phone picture is wide (${tile - 24f})", tile - 24f > 190f)
-        assertEquals((tile - 24f) * 0.78f, phone, 0.5f)
-        assertEquals(150f, heroPickerPictureHeight(160.dp).value, 0.01f)
-        assertEquals(240f, heroPickerPictureHeight(400.dp).value, 0.01f)
+    @Test fun `every hero style shows at once, in as many columns as names have room for`() {
+        assertEquals(3, heroPickerColumns(337.dp, 1f))
+        assertEquals("a split-screen half", 3, heroPickerColumns(288.dp, 1.3f))
+        assertEquals("the largest text", 2, heroPickerColumns(337.dp, 2f))
+        assertEquals("a tablet", 5, heroPickerColumns(700.dp, 1f))
     }
 }

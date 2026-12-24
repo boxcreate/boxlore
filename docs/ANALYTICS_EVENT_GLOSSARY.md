@@ -50,7 +50,7 @@ Aliases (normalized in app; do not add as new enum values): `learn_history` → 
 
 ### Home hero look
 
-`hero_card_style` / `home_hero_card_style`: `block`, `cover`, `tide`, `duotone`, `halo`, `marquee` (the names in Settings; stored keys `standard` and `classic` are reported as `block` and `cover`). `hero_colors` / `home_hero_colors`: `dark`, `artwork`, `theme` (App theme, the accent color), or `none` for Block, which takes no artwork colors. Marquee's **Full color** is the stored Dark choice, so it reports `dark`. `changed`: `style` or `colors`. `home_hero_style_selected` is skipped when a pick leaves the look unchanged. Tablets show Marquee as Cover; the event still reports the picked style.
+`hero_card_style` / `home_hero_card_style`: `block`, `cover`, `tide`, `duotone`, `halo`, `marquee`, `headline`, `big_play`, `shapes` (the names in Settings; stored keys `standard` and `classic` are reported as `block` and `cover`). `hero_colors` / `home_hero_colors`: `dark`, `artwork`, `theme` (App theme, the accent color), or `none` for Block in the app theme, its look until another color is picked. `changed`: `style` or `colors`. `home_hero_style_selected` is skipped when a pick leaves the look unchanged. Tablets show Marquee as Cover; the event still reports the picked style.
 
 ### LeaveMeAlone sections
 
@@ -221,8 +221,8 @@ Neither event carries an address. `show_id` is the Podcast Index ID or the hashe
 | notifications_enabled | permission decide | |
 | initial_podcasts_subscribed | onboarding complete | |
 | first_play_at | first episode played | `$set_once`, with `first_episode_played_logged=true` |
-| home_hero_card_style | launch + hero style change | `block` / `cover` / `tide` / `duotone` / `halo` / `marquee`; set for the default too, once per process |
-| home_hero_colors | launch + hero colors change | `dark` / `artwork` / `theme`; `none` for Block |
+| home_hero_card_style | launch + hero style change | `block` / `cover` / `tide` / `duotone` / `halo` / `marquee` / `headline` / `big_play` / `shapes`; set for the default too, once per process |
+| home_hero_colors | launch + hero colors change | `dark` / `artwork` / `theme`; `none` for Block in the app theme |
 | home_hero_style_combo | launch + any hero look change | style and colors in one value (`cover_artwork`, `block`); resent after an identity reset |
 | playlists_count / hidden_shows_count / shows_with_own_speed | a count changes | ints: playlists, hidden shows, followed shows with their own speed; with the two below, one `$set` only when a value differs from the last sent (kept across launches, changes within 5 s merged); resent after an identity reset |
 | episode_titles_only / trim_silence | the setting changes | bools: Episode titles only, and the app-wide Trim silence setting (per-show trimming is `trim_silence` on `playback_session_ended`) |

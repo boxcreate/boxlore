@@ -81,9 +81,9 @@ class ShortHeroCardsTest {
         val failures = mutableListOf<String>()
         for (scale in listOf(1f, 1.3f)) {
             for (height in listOf(240.dp, shortHeroFloor(scale)).distinct()) {
-                SINGLE_STYLES.forEach { current ->
+                STYLES.forEach { current ->
                     show(current, collection = false, scale, height)
-                    failures += singleCardFailures("$current at ${height.value}dp, text ${scale}x", tide = current == HeroCardStyle.TIDE)
+                    failures += singleCardFailures("$current at ${height.value}dp, text ${scale}x")
                 }
                 failures += collectionsAt(scale, height)
             }
@@ -96,7 +96,7 @@ class ShortHeroCardsTest {
         val failures = mutableListOf<String>()
         for (width in listOf(320.dp, 520.dp)) {
             cardWidth.value = width
-            SINGLE_STYLES.forEach { current ->
+            STYLES.forEach { current ->
                 show(current, collection = true, scale, height)
                 failures += collectionFailures("$current collection ${width.value}x${height.value}dp, text ${scale}x")
             }
@@ -107,24 +107,17 @@ class ShortHeroCardsTest {
 
     @Composable
     private fun ShortCard() {
-        when (style.value) {
-            HeroCardStyle.BLOCK -> HeroCard(item(), {}, {}, {})
-            HeroCardStyle.DUOTONE -> DuotoneHeroCard(item(), {}, {}, null, null, false)
-            HeroCardStyle.HALO -> HaloHeroCard(item(), {}, {}, null, null, false)
-            HeroCardStyle.TIDE -> TideHeroCard(item(), {}, {}, null, null, false)
-            else -> CoverHeroCard(item(), {}, {}, null, null, false)
-        }
+        val idle = HeroPlayingState(null, null, isPlaying = false)
+        HeroStyleCard(style.value, item(), {}, {}, idle)
     }
 
     @Composable
     private fun ShortCollection() {
         val items = List(4) { show(it) }
-        when (style.value) {
-            HeroCardStyle.COVER -> CoverHeroGridCard(items, "Jump back in", HeroGridMode.Resume, {}, {}, null, null, false)
-            HeroCardStyle.DUOTONE -> DuotoneHeroGridCard(items, "Jump back in", HeroGridMode.Resume, {}, {}, null, null, false)
-            HeroCardStyle.HALO -> HaloHeroGridCard(items, "Jump back in", HeroGridMode.Resume, {}, {}, null, null, false)
-            HeroCardStyle.TIDE -> TideHeroGridCard(items, "Jump back in", HeroGridMode.Resume, {}, {}, null, null, false)
-            else -> HeroGridCard(items, "Jump back in", HeroGridMode.Resume, {})
+        if (style.value == HeroCardStyle.BLOCK) {
+            HeroGridCard(items, "Jump back in", HeroGridMode.Resume, {})
+        } else {
+            HeroStyleCollection(style.value, items, HeroGridMode.Resume, {}, {}, HeroPlayingState(null, null, isPlaying = false))
         }
     }
 
@@ -134,8 +127,8 @@ class ShortHeroCardsTest {
      */
     private fun collectionFailures(label: String): List<String> {
         val hero = rect("short_hero")
-        // Block and Duotone rows play from their whole cover; the other styles from a Play button on it.
-        val target = if (style.value == HeroCardStyle.BLOCK || style.value == HeroCardStyle.DUOTONE) "artwork" else "play"
+        // Short cards list rows that play from their whole cover; Cover keeps tiles with a Play button.
+        val target = if (style.value == HeroCardStyle.COVER) "play" else "artwork"
         val targets = (0 until 4).map { index -> index to rectOrNull("home_hero_collection_${index}_$target") }
         val panel = rectOrNull("home_hero_tide_panel")
         val failures = targets.flatMapTo(mutableListOf()) { (index, target) ->
@@ -228,7 +221,7 @@ class ShortHeroCardsTest {
         composeRule.waitForIdle()
     }
 
-    private fun singleCardFailures(label: String, tide: Boolean): List<String> {
+    private fun singleCardFailures(label: String): List<String> {
         val failures = mutableListOf<String>()
         val hero = rect("short_hero")
         val play = rect("home_hero_play")
@@ -236,9 +229,7 @@ class ShortHeroCardsTest {
         if (!hero.contains(play)) failures += "$label: Play $play leaves the card $hero"
         val title = rect("home_hero_title")
         if (title.top < hero.top - 0.5f) failures += "$label: the title starts above the card"
-        if (tide) {
-            if (title.overlaps(play)) failures += "$label: the title $title runs under the Play disc $play"
-        } else if (layout("home_hero_play_label")?.hasVisualOverflow != false) {
+        if (layout("home_hero_play_label")?.hasVisualOverflow != false) {
             failures += "$label: the Play label is cut"
         }
         return failures
@@ -263,7 +254,8 @@ class ShortHeroCardsTest {
     }
 
     private companion object {
-        val SINGLE_STYLES = listOf(HeroCardStyle.COVER, HeroCardStyle.TIDE, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.BLOCK)
+        /** Marquee has its own height and layout. */
+        val STYLES = HeroCardStyle.entries - HeroCardStyle.MARQUEE
         const val LONG_TITLE = "A Thanksgiving Dinner for \$100? Yes, It's Possible"
     }
 }

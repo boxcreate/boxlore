@@ -1,10 +1,15 @@
 package cx.aswin.boxlore.feature.settings.pages
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.prefs.DiscoverySection
@@ -32,6 +39,7 @@ import cx.aswin.boxlore.core.testing.BoxloreTestWindows
 import cx.aswin.boxlore.feature.settings.R
 import cx.aswin.boxlore.feature.settings.text
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -185,35 +193,70 @@ class AppearancePagesTest {
         compose.onNodeWithText("Dark").performScrollTo().performClick()
         assertEquals(listOf(HeroCoverShade.DARK), shades)
 
-        // The styles scroll sideways; Duotone takes the same colours under its own name.
+        // Duotone takes the same colours under its own name.
         compose.onNodeWithText("Duotone").performScrollTo().performClick()
         assertEquals(listOf(HeroCardStyle.COVER, HeroCardStyle.DUOTONE), styles)
         compose.onNodeWithText("Shade behind text").assertDoesNotExist()
         compose.onNodeWithText("Duotone colors").assertExists()
 
-        // Halo sits further along the row and calls the same choice its card color.
+        // Halo calls the same choice its card color.
         compose.onNodeWithText("Halo").performScrollTo().performClick()
         assertEquals(listOf(HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO), styles)
         compose.onNodeWithText("Duotone colors").assertDoesNotExist()
         compose.onNodeWithText("Card color").assertExists()
 
-        compose.onNodeWithText("Progress ring").assertDoesNotExist()
+        compose.onNodeWithText("Progress line").assertDoesNotExist()
 
-        // Tide sits between Cover and Duotone and takes the same card color, plus its ring's shape.
+        // Tide takes the same card color, plus its line's shape.
         compose.onNodeWithText("Tide").performScrollTo().performClick()
         assertEquals(listOf(HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE), styles)
         compose.onNodeWithText("Card color").assertExists()
-        compose.onNodeWithText("Progress ring").assertExists()
-        compose.onNodeWithText("Circle").performScrollTo().performClick()
+        compose.onNodeWithText("Progress line").assertExists()
+        compose.onNodeWithText("Smooth").performScrollTo().performClick()
         assertEquals(listOf(HeroTideProgress.CIRCLE), rings)
 
-        // Marquee is last and names the Dark choice for what it does: covers stay in full colour.
+        // Marquee shades its cover like Cover does.
         compose.onNodeWithText("Marquee").performScrollTo().performClick()
         assertEquals(HeroCardStyle.MARQUEE, styles.last())
-        compose.onNodeWithText("Cover colors").assertExists()
-        compose.onNodeWithText("Full color").assertExists()
-        compose.onNodeWithText("Dark").assertDoesNotExist()
+        compose.onNodeWithText("Shade behind text").assertExists()
+
+        for ((name, style) in listOf("Headline" to HeroCardStyle.HEADLINE, "Big Play" to HeroCardStyle.BIG_PLAY, "Shapes" to HeroCardStyle.SHAPES)) {
+            compose.onNodeWithText(name).performScrollTo().performClick()
+            assertEquals(style, styles.last())
+            compose.onNodeWithText("Card color").assertExists()
+        }
         assertEquals("Buttons drawn inside previews never react", 0, previewButtonClicks)
+    }
+
+    @Test
+    fun `the style page keeps its pick and place while its grid changes columns, and Marquee stays saved on tablets`() {
+        val phone = BoxloreTestWindows.PHONE to 1f
+        val window = mutableStateOf(phone)
+        compose.setContent {
+            val (layout, fontScale) = window.value
+            CompositionLocalProvider(LocalBoxloreWindowLayout provides layout, LocalDensity provides Density(1f, fontScale)) {
+                BoxLoreTheme(dynamicColor = false) {
+                    Box(Modifier.requiredSize(layout.widthDp.dp, 600.dp)) { AppearanceHomePage(state.value, actions, heroPreview = fakePreview, onBack = {}) }
+                }
+            }
+        }
+        val scrolled = { compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() }
+        compose.onNodeWithText("Marquee").performScrollTo().performClick()
+        compose.onNodeWithText("Shapes").performScrollTo()
+        assertTrue("the page scrolls", scrolled() > 0f)
+        for ((layout, fontScale) in listOf(BoxloreTestWindows.PHONE to 2f, phone, BoxloreTestWindows.TABLET to 1f, phone)) {
+            compose.runOnIdle { window.value = layout to fontScale }
+            compose.waitForIdle()
+            val label = "${layout.widthDp}dp at ${fontScale}x"
+            assertTrue("$label: the page jumped to its top", scrolled() > 0f)
+            compose.onNodeWithText("Marquee").assertIsSelected()
+            // Tablets show Cover cards for Marquee, without changing what is saved.
+            compose.onNodeWithContentDescription("Preview of ${if (layout.usesTabletLayout) "Cover" else "Marquee"} hero cards").assertExists()
+            assertEquals(label, HeroCardStyle.MARQUEE, state.value.heroCardStyle)
+        }
+        assertEquals("only the tap picked a style", listOf(HeroCardStyle.MARQUEE), styles)
+        compose.onNodeWithText("Shapes").performScrollTo().performClick()
+        assertEquals(HeroCardStyle.SHAPES, state.value.heroCardStyle)
     }
 
     @Test
@@ -223,7 +266,7 @@ class AppearancePagesTest {
         assertEquals("Halo hero cards, artwork color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.HALO)).home.text())
         assertEquals("Halo hero cards, dark cards", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.HALO, heroCoverShade = HeroCoverShade.DARK)).home.text())
         assertEquals("Tide hero cards, app theme color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.TIDE, heroCoverShade = HeroCoverShade.THEME)).home.text())
-        assertEquals("Marquee hero cards, full color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.MARQUEE, heroCoverShade = HeroCoverShade.DARK)).home.text())
+        assertEquals("Marquee hero cards, dark shade", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.MARQUEE, heroCoverShade = HeroCoverShade.DARK)).home.text())
     }
 
     @Test

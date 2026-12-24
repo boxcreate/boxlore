@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -21,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -46,6 +50,10 @@ internal class HeroPeekReveal(
             val onScreen = visibleFraction?.let { HeroPeekMotion.onScreenAlpha(it.floatValue) } ?: 1f
             return minOf(slide, onScreen)
         }
+
+    /** How much of the peek's own sideways label shows, gone well before the words come in. */
+    val peekAlpha: Float
+        get() = HeroPeekMotion.peekAlpha(HeroPeekMotion.expansion(info.size, maxOf(info.minSize, minimumPeekWidth), info.maxSize))
 }
 
 /** The current carousel card's reveal; null outside the carousel (Marquee, previews), where everything shows. */
@@ -96,6 +104,12 @@ internal fun heroPeekContent(): HeroPeekContent {
 internal fun Modifier.heroPeekFade(content: HeroPeekContent): Modifier {
     val reveal = content.reveal ?: return this
     return graphicsLayer { alpha = reveal.alpha }.then(if (content.shown) Modifier else Modifier.clearAndSetSemantics {})
+}
+
+/** A solid [color] tile where faded-out buttons leave a hole in the card, going as they come in. */
+internal fun Modifier.heroPeekStandIn(content: HeroPeekContent, color: Color, corner: Dp): Modifier {
+    val reveal = content.reveal ?: return this
+    return drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx()), alpha = 1f - reveal.alpha) }
 }
 
 /**

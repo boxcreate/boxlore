@@ -26,11 +26,13 @@ Announcement title:
 - Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.
 
 ## New
+- Three new looks for the big cards at the top of Home: Headline, Big Play and Shapes. Try them in Settings › Appearance › Home.
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
 - Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.
 - The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
+- The other looks for the big Home cards are brighter and easier to read. Play now shows how far you've got and how much is left, and long titles fit better.
 - Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
 - The Brief stays on Home after you finish it, so you can play it again.
 - On an episode's page, the played button now just says Played and fills in once you've finished the episode.

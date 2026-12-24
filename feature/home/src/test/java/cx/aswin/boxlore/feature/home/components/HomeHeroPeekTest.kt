@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.home.components
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInRoot
@@ -178,7 +180,7 @@ class HomeHeroPeekTest {
             }
             size.floatValue = 320f
             val heading = headingBounds()
-            assertTrue("Header $heading at $layout $scale", heading.left >= 17f && heading.right <= 303f && heading.top >= 17f)
+            assertTrue("Header $heading at $layout $scale", heading.left >= 17f && heading.right <= 303f && heading.top >= 13f)
         }
     }
 
@@ -213,7 +215,6 @@ class HomeHeroPeekTest {
                             onPlayClick = { _, _ -> played++ },
                             onDetailsClick = {},
                             onArrowClick = { _, _ -> },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(380.dp).testTag("carousel"),
                         )
@@ -221,14 +222,21 @@ class HomeHeroPeekTest {
                 }
             }
         }
-        val styles = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE)
+        val styles = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE, HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY, HeroCardStyle.SHAPES)
         for ((name, grid) in styles.flatMap { listOf(it to false, it to true) }) {
             style.value = name
             collection.value = grid
             composeRule.waitForIdle()
             val words = if (grid) "Grid episode 0" else "Peeking episode"
-            assertEquals("$name focal card keeps its words", 1, composeRule.onAllNodesWithText("Focal episode", substring = true).fetchSemanticsNodes().size)
+            assertEquals("$name focal card keeps its words", 1, wordNodes("Focal episode"))
             assertEquals("$name peek hides its words ($grid)", 0, wordNodes(words))
+            // Without a picture at its middle, a card says what it is there instead of showing a blank strip.
+            if (grid && name != HeroCardStyle.COVER) composeRule.onNodeWithTag("home_hero_collection_peek", useUnmergedTree = true).assertExists("$name peek")
+            if (!grid && name in setOf(HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY)) {
+                val row = composeRule.onNodeWithTag("carousel").captureToImage().toPixelMap()
+                val middle = (row.width - 30 until row.width - 14).flatMap { x -> (150 until 270).map { y -> row[x, y] } }
+                assertTrue("$name peek shows its title", middle.toSet().size > 1)
+            }
             if (!grid) {
                 val plays = composeRule.onAllNodesWithTag("home_hero_play").fetchSemanticsNodes()
                 assertEquals("$name peek has no Play target: ${plays.map { it.boundsInRoot }}", 1, plays.size)
@@ -238,6 +246,21 @@ class HomeHeroPeekTest {
             assertTrue("$name card shows its words once in place ($grid)", wordNodes(words) > 0)
         }
         assertEquals(0, played)
+    }
+
+    @Test fun `Block's peeking card is solid down to its foot, where its buttons are faded out`() {
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                ProvideHeroPeekReveal(info) {
+                    Box(Modifier.width(320.dp).height(416.dp).background(Color.Magenta).testTag("peeking")) {
+                        HeroCard(SmartHeroItem(HeroType.RESUME, Podcast("show", "Radiolab", "Creator", "", latestEpisode = Episode("episode", "Episode", "", "", duration = 3600)), ""), {}, {})
+                    }
+                }
+            }
+        }
+        val card = composeRule.onNodeWithTag("peeking").captureToImage().toPixelMap()
+        val holes = (360 until 412).filter { card[card.width / 2, it] == Color.Magenta }
+        assertTrue("page shows through at $holes", holes.isEmpty())
     }
 
     @Test fun `a peeking or cut Cover collection already shows each tile's shade, so only its words fade in`() {
@@ -322,7 +345,6 @@ class HomeHeroPeekTest {
                             onPlayClick = { _, _ -> },
                             onDetailsClick = {},
                             onArrowClick = { _, _ -> },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(window.value.widthDp.dp).testTag("carousel"),
                         )
@@ -423,7 +445,6 @@ class HomeHeroPeekTest {
                     onPlayClick = { _, _ -> },
                     onDetailsClick = {},
                     onArrowClick = { _, _ -> },
-                    onToggleSubscription = {},
                     onTogglePlayback = {},
                     modifier = Modifier.width(width.dp).testTag("carousel"),
                 )
@@ -437,6 +458,8 @@ class HomeHeroPeekTest {
      */
     private fun wordNodes(words: String): Int =
         composeRule.onAllNodesWithText(words, substring = true).fetchSemanticsNodes().size +
+            // Headline's title has its cover among the words, so it is read from its description.
+            composeRule.onAllNodes(hasTestTag("home_hero_title") and hasContentDescription(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().size +
             composeRule.onAllNodes(hasContentDescription(words, substring = true) and !hasText(words, substring = true) and !isHeroCard).fetchSemanticsNodes().size
 
     /** The hero cards themselves, whose tap keeps a name while they peek. */
@@ -474,6 +497,6 @@ class HomeHeroPeekTest {
     }
 
     private companion object {
-        val HERO_CARD_TAGS = listOf("home_hero_block", "home_hero_cover", "home_hero_duotone", "home_hero_halo", "home_hero_tide")
+        val HERO_CARD_TAGS = listOf("home_hero_block", "home_hero_cover", "home_hero_duotone", "home_hero_halo", "home_hero_tide", "home_hero_headline", "home_hero_big_play", "home_hero_shapes")
     }
 }

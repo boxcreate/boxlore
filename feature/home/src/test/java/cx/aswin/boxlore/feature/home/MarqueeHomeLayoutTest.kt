@@ -78,7 +78,6 @@ class MarqueeHomeLayoutTest {
                                             onPlayClick = { _, _ -> },
                                             onDetailsClick = {},
                                             onArrowClick = { _, _ -> },
-                                            onToggleSubscription = {},
                                             onTogglePlayback = {},
                                             currentPlayingPodcastId = null,
                                             currentPlayingEpisodeId = null,
@@ -163,7 +162,7 @@ class MarqueeHomeLayoutTest {
     }
 
     private fun wordsUnderBar(label: String, collection: Boolean): List<String> {
-        val words = listOf(if (collection) "home_hero_collection_position" else "home_hero_marquee_chip", "home_hero_title")
+        val words = listOfNotNull(if (collection) "home_hero_collection_position" else null, "home_hero_title")
         val failures = words.mapNotNull { tag -> top(tag).takeIf { it < BarHeight - 0.5f }?.let { "$label: $tag starts at $it, under the ${BarHeight}dp top bar" } }
         val play = compose.onNodeWithTag("home_hero_play", useUnmergedTree = true).fetchSemanticsNode()
         return if (play.size.height < 48) failures + "$label: Play is ${play.size.height}dp tall" else failures

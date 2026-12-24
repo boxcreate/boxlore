@@ -79,6 +79,7 @@ class HomeFeedTabletGateStateTest {
     private val sections = HomeSectionsUiState.initial()
     private val opened = mutableListOf<Pair<String, String>>()
     private val played = mutableListOf<Pair<String, String>>()
+    private val heroPlayed = mutableListOf<String>()
 
     @Test
     fun `the Daily Mix rail and its open menu keep their place across the tablet gates`() {
@@ -320,6 +321,32 @@ class HomeFeedTabletGateStateTest {
         }
     }
 
+    @Test
+    fun `the episode picked in Marquee's Jump back in is still picked after unfolding to a tablet and back`() {
+        style.value = HeroCardStyle.MARQUEE
+        val shows = podcasts.take(4)
+        uiState.value = state().copy(heroItems = listOf(SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows)))
+        window.value = BoxloreWindowLayout(412f, 900f)
+        render()
+        click("home_hero_collection_2")
+        // Unfolding, then both tablet gates from just below to just at them and back.
+        val steps = listOf(
+            BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f), BoxloreTestWindows.TABLET, BoxloreTestWindows.W599_H900,
+            BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900, BoxloreTestWindows.W900_H480, BoxloreTestWindows.W900_H479,
+            BoxloreTestWindows.W900_H480, BoxloreTestWindows.W900_H479, BoxloreWindowLayout(412f, 900f),
+        )
+        for (layout in steps) {
+            window.value = layout
+            composeRule.waitForIdle()
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            assertEquals("$label: Marquee is a phone layout", !layout.usesTabletLayout, exists("home_hero_marquee_collection"))
+            if (layout.usesTabletLayout) continue
+            heroPlayed.clear()
+            click("home_hero_play")
+            assertEquals(label, listOf(shows[2].id), heroPlayed)
+        }
+    }
+
     private fun assertMenuAndRail(label: String) {
         assertTrue("$label: the mix menu closed", exists("home_mix_menu"))
         assertEquals("$label: the Daily Mix rail moved", 3, sections.dailyRail.firstVisibleItemIndex)
@@ -377,8 +404,8 @@ class HomeFeedTabletGateStateTest {
     private fun feedCallbacks() = HomeFeedCallbacks(
         onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> },
         onEpisodeClick = { episode: Episode, podcast: Podcast, _: String? -> opened += episode.id to podcast.id },
-        onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
-        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onPlayClick = { podcast, _ -> heroPlayed += podcast.id }, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
+        onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
         onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { episode, podcast, _ -> played += episode.id to podcast.id }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
         onDismissBriefingForever = {}, onFeedbackClick = {},

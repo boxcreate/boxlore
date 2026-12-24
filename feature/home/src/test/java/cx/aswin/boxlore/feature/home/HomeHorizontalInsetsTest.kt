@@ -88,7 +88,7 @@ class HomeHorizontalInsetsTest {
         assertEquals("cover start", 0f, cover.left, 0.5f)
         assertEquals("cover end", layout.widthDp, cover.right, 0.5f)
         assertInsideSafeArea("Marquee Play", rect("home_hero_play"), layout)
-        assertInsideSafeArea("Marquee chip", rect("home_hero_marquee_chip"), layout)
+        assertInsideSafeArea("Marquee title", rect("home_hero_title"), layout)
         // The top bar over the cover keeps clear too, and stays tappable.
         assertInsideSafeArea("Marquee wordmark", rect("home_wordmark"), layout)
         assertInsideSafeArea("Marquee Settings", rect("home_settings_button"), layout)
@@ -182,7 +182,7 @@ class HomeHorizontalInsetsTest {
     private fun feedCallbacks() = HomeFeedCallbacks(
         onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = { _: Episode, _: Podcast, _: String? -> },
         onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
-        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
         onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
         onDismissBriefingForever = {}, onFeedbackClick = {},

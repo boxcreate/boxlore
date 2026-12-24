@@ -57,7 +57,6 @@ class CoverHeroCardsTest {
                         onPlayClick = { podcast, _ -> plays += podcast.id },
                         onDetailsClick = { details += it.id },
                         onArrowClick = { _, _ -> arrows++ },
-                        onToggleSubscription = {},
                         onTogglePlayback = { toggles++ },
                         currentPlayingPodcastId = playingEpisode?.let { "show-$it" },
                         currentPlayingEpisodeId = playingEpisode,

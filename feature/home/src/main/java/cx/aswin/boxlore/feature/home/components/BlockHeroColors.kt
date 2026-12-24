@@ -23,8 +23,8 @@ import cx.aswin.boxlore.core.prefs.HeroCoverShade
  * Block always showed, and still shows until a colour is picked); a scheme built from the cover's
  * seed, the same way pod info colours its page (the theme for a cover with no meaningful colour);
  * or [BlockDarkColors], near black in light and dark mode alike. Block's card reads only a few
- * roles (the background's lightness, primary and primary container with their on colours, and
- * the high surface container), so swapping the scheme recolours the whole card.
+ * roles (the background's lightness, primary, primary container and tertiary container with their on
+ * colours, and the high surface container), so swapping the scheme recolours the whole card.
  */
 internal fun blockColorScheme(mode: String, palette: ArtworkPalette?, theme: ColorScheme, isDark: Boolean, surfaceStyle: String): ColorScheme =
     when (HeroCoverShade.sanitize(mode)) {
@@ -46,6 +46,8 @@ internal val BlockDarkColors: ColorScheme = darkColorScheme(
     background = Color(0xFF121214),
     surface = Color(0xFF121214),
     surfaceContainerHigh = Color(0xFF34343A),
+    tertiaryContainer = Color(0xFF34343A),
+    onTertiaryContainer = Color(0xFFF2F2F5),
 )
 
 /**
@@ -71,12 +73,16 @@ private fun BlockPaletteColors(mode: String, palette: ArtworkPalette?, content: 
     val primaryContainer by animateColorAsState(target.primaryContainer, spec, label = "blockPrimaryContainer")
     val onPrimaryContainer by animateColorAsState(target.onPrimaryContainer, spec, label = "blockOnPrimaryContainer")
     val surfaceContainerHigh by animateColorAsState(target.surfaceContainerHigh, spec, label = "blockSurfaceContainerHigh")
+    val tertiaryContainer by animateColorAsState(target.tertiaryContainer, spec, label = "blockTertiaryContainer")
+    val onTertiaryContainer by animateColorAsState(target.onTertiaryContainer, spec, label = "blockOnTertiaryContainer")
     val scheme = target.copy(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = primaryContainer,
         onPrimaryContainer = onPrimaryContainer,
         surfaceContainerHigh = surfaceContainerHigh,
+        tertiaryContainer = tertiaryContainer,
+        onTertiaryContainer = onTertiaryContainer,
     )
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }

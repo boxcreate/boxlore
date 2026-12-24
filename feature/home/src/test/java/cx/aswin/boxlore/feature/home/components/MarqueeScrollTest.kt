@@ -21,51 +21,6 @@ class MarqueeScrollTest {
         assertEquals(30f to 80f, marqueeFadeUnderBar(barBottom = 100f, scroll = 100, top = 120f, fade = 50f))
     }
 
-    @Test fun `the cover is sharp at the top and each blurrier copy eases in further down`() {
-        val sharp = marqueeCoverMask(0)
-        assertEquals("the sharp cover is whole from the top", 0f to 1f, sharp.first())
-        val first = MarqueeCoverSoftening.first()
-        assertEquals("it stays whole until the first blurred copy is", first.to to 1f, sharp[1])
-
-        MarqueeCoverSoftening.forEachIndexed { index, softening ->
-            val mask = marqueeCoverMask(index + 1)
-            assertEquals("hidden at the top", 0f to 0f, mask.first())
-            assertEquals(softening.from to 0f, mask[1])
-            assertTrue("whole once eased in", mask.contains(softening.to to 1f))
-        }
-        // Positions only ever go down each mask, so the gradient stops are in order.
-        (0..MarqueeCoverSoftening.size).forEach { layer ->
-            val positions = marqueeCoverMask(layer).map { it.first }
-            assertEquals(positions.sorted(), positions)
-        }
-    }
-
-    @Test fun `a sharper copy is gone before the next one fades out, so no lettering ghosts at the foot`() {
-        val layers = (0..MarqueeCoverSoftening.size).map { marqueeCoverMask(it) }
-        layers.dropLast(1).forEachIndexed { index, mask ->
-            val whole = mask.indexOfFirst { it.second == 1f }
-            val gone = mask.drop(whole).first { it.second == 0f }.first
-            assertTrue("layer $index hides before the cover's foot", gone < MarqueeCoverFoot)
-        }
-        val last = layers.last()
-        assertTrue("only the blurriest copy eases into the wash", last.contains(MarqueeCoverFoot to 1f))
-        assertEquals(1f to 0f, last.last())
-    }
-
-    @Test fun `the blur steps overlap, so the blur grows smoothly instead of in visible steps`() {
-        MarqueeCoverSoftening.zipWithNext().forEach { (lighter, heavier) ->
-            assertTrue("the next step starts before this one is whole", heavier.from < lighter.to)
-        }
-    }
-
-    @Test fun `the softening is light and grows down the cover, never starting at the top`() {
-        val blurs = MarqueeCoverSoftening.map { it.blur.value }
-        assertEquals(blurs.sorted(), blurs)
-        assertTrue("never a heavy blur that hides the cover", blurs.all { it <= 12f })
-        assertTrue("the top fifth of the cover stays sharp", MarqueeCoverSoftening.all { it.from >= 0.2f })
-        assertTrue("every step is whole before the cover's foot", MarqueeCoverSoftening.all { it.to <= MarqueeCoverFoot })
-    }
-
     @Test fun `every fade eases in and out, so neither end shows as a line`() {
         val fade = marqueeEasedFade(0f, 1f, 0f, 1f)
         assertEquals(0f to 0f, fade.first())

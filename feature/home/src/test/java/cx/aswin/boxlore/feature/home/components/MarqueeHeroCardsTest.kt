@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -42,8 +43,6 @@ import cx.aswin.boxlore.feature.home.StableHeroList
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +92,6 @@ class MarqueeHeroCardsTest {
                         onPlayClick = { podcast, _ -> plays += podcast.id },
                         onDetailsClick = { details += it.id },
                         onArrowClick = { _, _ -> arrows++ },
-                        onToggleSubscription = {},
                         onTogglePlayback = { toggles++ },
                         currentPlayingPodcastId = playingEpisode?.let { "show-$it" },
                         currentPlayingEpisodeId = playingEpisode,
@@ -125,18 +123,6 @@ class MarqueeHeroCardsTest {
         composeRule.onNodeWithText("Pause").assertExists()
         composeRule.onNodeWithTag("home_hero_play").performClick()
         assertEquals(1, toggles)
-    }
-
-    @Test fun `full color keeps covers as they are and the other choices redraw them`() {
-        var fullColor: MarqueeLook? = null
-        var artwork: MarqueeLook? = null
-        composeRule.setContent {
-            CompositionLocalProvider(LocalHeroCoverShade provides HeroCoverShade.DARK) { fullColor = rememberMarqueeLook(null) }
-            CompositionLocalProvider(LocalHeroCoverShade provides HeroCoverShade.ARTWORK) { artwork = rememberMarqueeLook(null) }
-        }
-        composeRule.waitForIdle()
-        assertNull(fullColor?.filter)
-        assertNotNull(artwork?.filter)
     }
 
     @Test fun `artwork and app theme keep a light cover about as bright as full color, with dark top bar words`() {
@@ -231,25 +217,22 @@ class MarqueeHeroCardsTest {
             composeRule.onNodeWithTag("home_hero_page_dots", useUnmergedTree = true).assertExists()
             composeRule.onNodeWithText("Your shows").assertExists()
         }
-        composeRule.onNodeWithContentDescription("Jump back in, 1 of 4", substring = true).assertExists()
+        composeRule.onNodeWithText("Jump back in · 1 of 4", substring = true).assertExists()
     }
 
-    @Test fun `each card's label is one chip with the rank, the trend, or the episode's state and time`() {
+    @Test fun `the line under the title says why the card is here, and Play says the time`() {
         val card = mutableStateOf(resumeItem())
         composeRule.setContent {
             BoxLoreTheme(dynamicColor = false) {
                 MarqueeHeroCard(card.value, {}, {}, null, null, false, upNext = emptyList(), onUpNext = {})
             }
         }
-        fun chip() = composeRule.onNodeWithTag("home_hero_marquee_chip", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertTrue(chip(), chip().startsWith("Resume, ") && chip().endsWith(" left"))
-        composeRule.onNodeWithTag("home_hero_context", useUnmergedTree = true).assertDoesNotExist()
+        val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertTrue(play, play.startsWith("Resume · ") && play.endsWith(" left"))
         card.value = SmartHeroItem(HeroType.SPOTLIGHT, show("b"), "#1 in US")
-        composeRule.waitForIdle()
-        assertEquals("#1 in US", chip())
+        composeRule.onNodeWithText("#1 in US", substring = true).assertExists()
         card.value = SmartHeroItem(HeroType.SPOTLIGHT, show("c"), "Trending in Design")
-        composeRule.waitForIdle()
-        assertEquals("Trending in Design", chip())
+        composeRule.onNodeWithText("Trending in Design", substring = true).assertExists()
     }
 
     @Test fun `the hero moves to its next card on its own`() {
@@ -293,6 +276,37 @@ class MarqueeHeroCardsTest {
         assertEquals(listOf("show-b"), plays)
     }
 
+    @Test fun `a collection waits while a finger rests on the hero`() {
+        val shows = listOf("a", "b", "c", "d").map(::show)
+        items.value = listOf(SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows))
+        composeRule.mainClock.autoAdvance = false
+        render(autoAdvance = true)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { down(center) }
+        // The press reaches the hero before the long wait.
+        letTouchLand()
+        composeRule.mainClock.advanceTimeBy(6_000L)
+        composeRule.onNodeWithText("Jump back in · 1 of 4", substring = true).assertExists()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { up() }
+        letTouchLand()
+        composeRule.mainClock.advanceTimeBy(5_200L)
+        composeRule.onNodeWithText("Jump back in · 2 of 4", substring = true).assertExists()
+    }
+
+    private fun letTouchLand() = repeat(2) {
+        composeRule.mainClock.advanceTimeBy(50L)
+        composeRule.waitForIdle()
+    }
+
+    @Test fun `small phones keep one up-next cover beside Play`() {
+        for (row in listOf(248f, 280f, 320f, 372f)) {
+            val actions = marqueeActionsWidth(row.dp, waiting = 3, fontScale = 1f).value
+            assertTrue("$row", marqueeUpNextWidths(row - actions - 10f, 3).isNotEmpty())
+        }
+        assertEquals(224.dp, marqueeActionsWidth(248.dp, waiting = 0, fontScale = 1f))
+        assertEquals("large text keeps Play's room", 224.dp, marqueeActionsWidth(248.dp, waiting = 3, fontScale = 2f))
+    }
+
     @Test fun `collections advance on their own, pause after a cover is chosen, then carry on`() {
         val shows = listOf("a", "b", "c", "d").map(::show)
         items.value = listOf(SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows))
@@ -300,31 +314,26 @@ class MarqueeHeroCardsTest {
         composeRule.mainClock.autoAdvance = false
         render(autoAdvance = true)
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.onNodeWithContentDescription("Jump back in, 1 of 4", substring = true).assertExists()
-        // One label: the chip carries the time, so the words below it have no context line of their own.
-        val chip = composeRule.onNodeWithTag("home_hero_collection_position").fetchSemanticsNode()
-        assertTrue(chip.config[SemanticsProperties.ContentDescription].single().endsWith(" left"))
-        composeRule.onNodeWithTag("home_hero_context", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Jump back in · 1 of 4", substring = true).assertExists()
         composeRule.mainClock.advanceTimeBy(5_100L)
-        composeRule.onNodeWithContentDescription("Jump back in, 2 of 4", substring = true).assertExists()
+        composeRule.onNodeWithText("Jump back in · 2 of 4", substring = true).assertExists()
 
         // Choosing a cover holds it for 8 seconds. With the clock held, the test presses through semantics.
-        composeRule.onNodeWithTag("home_hero_collection_0").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag("home_hero_collection_2").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(500L)
-        composeRule.onNodeWithContentDescription("Jump back in, 1 of 4", substring = true).assertExists()
-        composeRule.mainClock.advanceTimeBy(4_000L)
-        composeRule.onNodeWithContentDescription("Jump back in, 1 of 4", substring = true).assertExists()
+        composeRule.onNodeWithText("Jump back in · 3 of 4", substring = true).assertExists()
+        composeRule.mainClock.advanceTimeBy(5_000L)
+        composeRule.onNodeWithText("Jump back in · 3 of 4", substring = true).assertExists()
 
         // Play and details use the chosen episode.
-        composeRule.onNodeWithTag("home_hero_collection_0_progress", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("home_hero_play").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithContentDescription("Open episode details").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(500L)
-        assertEquals(listOf("show-a"), plays)
-        assertEquals(listOf("show-a"), details)
+        assertEquals(listOf("show-c"), plays)
+        assertEquals(listOf("show-c"), details)
 
         // Then the marquee carries on.
-        composeRule.mainClock.advanceTimeBy(4_000L)
-        composeRule.onNodeWithContentDescription("Jump back in, 2 of 4", substring = true).assertExists()
+        composeRule.mainClock.advanceTimeBy(3_000L)
+        composeRule.onNodeWithText("Jump back in · 4 of 4", substring = true).assertExists()
     }
 }

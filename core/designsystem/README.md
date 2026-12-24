@@ -15,7 +15,7 @@ Owns boxlore's shared Compose visuals: theme, type, shapes, motion, press feedba
 - `ClassicBrandColors`, `BrandSeeds`, `SurfaceStyles`: the boxlore classic palette, named seeds and surface-style keys, including Pure.
 - `extractArtworkPalette`, `loadArtworkPalette`, `artworkPaletteOf`: the one cover-colour picker for pages, the player and Home heroes; colourless covers keep the listener's theme.
 - `artworkColorScheme`, `artworkPlayerColorScheme`, `expressivePlayerColorScheme`: schemes from a cover's seed.
-- `ArtworkShade`, `ArtworkDuotone`, `artworkDeepShade`: readable text colours, two-tone covers and deep grounds from a seed.
+- `ArtworkShade`, `ArtworkTones`, `ArtworkDuotone`, `artworkDeepShade`: readable text, card tones, two-tone covers and deep grounds.
 - `ArtworkNavigationColors`, `ArtworkNavigationTheme`, `PageNavigationColors`: artwork or page colours per navigation entry; leaving pages never recolour the active one.
 - `LocalArtworkColorsEnabled`: saved artwork-colour opt-out.
 
@@ -174,7 +174,7 @@ Compose tests in `src/test` use Robolectric; phone goldens are local-only ([`doc
 | Area | Test classes |
 | :--- | :--- |
 | Theme and presets | `ThemePresetsTest`, `ThemeBrandTokensTest`, `ClassicBrandColorsTest`, `PresetThemeColorsTest`, `PersonalColorSchemeTest` |
-| Artwork colour | `ArtworkPaletteTest`, `ArtworkColorSchemeTest`, `ArtworkPlayerColorSchemeTest`, `ExpressivePlayerColorSchemeTest`, `ArtworkShadeTest`, `ArtworkDuotoneTest`, `ArtworkNavigationColorsTest`, `ArtworkColorMotionTest` |
+| Artwork colour | `ArtworkPaletteTest`, `ArtworkColorSchemeTest`, `ArtworkPlayerColorSchemeTest`, `ExpressivePlayerColorSchemeTest`, `ArtworkShadeTest`, `ArtworkTonesTest`, `ArtworkNavigationColorsTest`, `ArtworkColorMotionTest` |
 | Typography | `GoogleSansFlexTypefaceTest`, `TypographyFlexFamilyTest` |
 | Artwork loading, shimmer | `ArtworkLoadPolicyTest`, `ArtworkPrefetchTest`, `ImageRequestSizingTest`, `ShimmerClockTest`, `ShimmerColorLogicTest` |
 | Layout and tablet input | `BoxloreWindowLayoutTest`, `BoxloreCardSpecTest`, `EqualHeightPosterGridTest`, `OverflowPackingTest`, `TabletSecondaryClickGestureTest`; `TabletModalTest`, `TabletInputTest` in `:app` |

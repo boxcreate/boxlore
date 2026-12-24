@@ -45,7 +45,6 @@
     <string name="settings_hero_summary_black_white">blanco y negro</string>
     <string name="settings_hero_summary_theme_tones">tonos del tema de la app</string>
     <string name="settings_hero_summary_artwork_tones">tonos de la portada</string>
-    <string name="settings_hero_summary_full_color">a todo color</string>
     <string name="settings_hero_summary_dark_cards">tarjetas oscuras</string>
     <string name="settings_hero_summary_theme_color">color del tema de la app</string>
     <string name="settings_hero_summary_artwork_color">color de la portada</string>

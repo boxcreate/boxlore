@@ -64,7 +64,6 @@ class HaloHeroCardsTest {
                             onPlayClick = { podcast, _ -> plays += podcast.id },
                             onDetailsClick = { details += it.id },
                             onArrowClick = { _, _ -> arrows++ },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(360.dp),
                         )
@@ -105,68 +104,68 @@ class HaloHeroCardsTest {
         assertEquals(listOf("show-b", "show-b", "show-b"), plays)
     }
 
-    @Test fun `a collection cover's play button is drawn whole over its ring`() {
+    @Test fun `a collection cover's play button is drawn whole over its cover`() {
         val shows = listOf("a", "b", "c", "d").map(::show)
         item.value = SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows)
         render()
         val cover = composeRule.onNodeWithTag("home_hero_collection_1_play").fetchSemanticsNode().boundsInRoot
-        // The button sits in the cover's bottom end corner: 30dp across with a 3dp ring in the card's colour.
-        val corner = pixel(cover.right - 8f, cover.bottom - 8f)
-        val fill = pixel(cover.right - 23f, cover.bottom - 15f)
+        // A 38dp disc centred in its 48dp target: its edge towards the card's corner matches its other side.
+        val corner = pixel(cover.center.x + 12f, cover.center.y + 12f)
+        val fill = pixel(cover.center.x - 12f, cover.center.y - 12f)
         assertTrue(
-            "the corner of the button, outside the ring, matches its fill (${Integer.toHexString(corner)} vs ${Integer.toHexString(fill)})",
+            "the outer side of the button matches its fill (${Integer.toHexString(corner)} vs ${Integer.toHexString(fill)})",
             sameColor(corner, fill),
         )
     }
 
-    @Test fun `right to left puts the cover in the top start corner`() {
-        direction.value = LayoutDirection.Rtl
-        render()
-        val card = composeRule.onNodeWithTag("home_hero_halo").fetchSemanticsNode().boundsInRoot
-        val cover = composeRule.onNodeWithTag("home_hero_artwork", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("cover centre ${cover.center.x} vs card centre ${card.center.x}", cover.center.x < card.center.x)
-    }
-
-    @Test fun `the ring ends in the card's upper half, leaves room for the context and runs edge to edge`() {
-        // However far the lobes have turned, the progress's rounded ends (2dp past their centre) stay off the card.
+    @Test fun `the whole ring and cover stay on the card, above the words`() {
+        // However far the lobes have turned, the ring's line (half its width past its centre) stays on the card.
         val turns = (0 until 8).map { it * HaloLobeTurn / 8 }
         for (width in 260..440 step 20) {
-            for (height in listOf(416f, 476f, 616f)) {
+            for (height in listOf(320f, 416f, 476f, 616f)) {
                 val g = haloGeometry(width.toFloat(), height)
                 val label = "$width × $height"
-                assertTrue("$label ring bottom", g.centerY + g.ringRadius <= height * 0.55f + 0.01f)
-                assertTrue("$label cover runs past the top and end", g.coverTop < 0f && g.coverStart + g.cover > width)
-                assertTrue("$label context ${g.contextWidth}", g.contextWidth >= 60f)
-                assertTrue("$label sweep ${g.arcSweep}", g.arcSweep < -120f && g.arcSweep > -200f)
-                assertTrue("$label drawing starts before progress begins", g.arcStart > g.arcFrom)
-                turns.forEach { turn ->
-                    val start = haloRingPoint(g, g.arcStart, turn)
-                    val end = haloRingPoint(g, g.arcFrom + g.arcSweep, turn)
-                    assertTrue("$label turn $turn: progress starts beyond the top edge (${start.y})", start.y <= -2f + 0.01f && start.x < g.centerX)
-                    assertTrue("$label turn $turn: full progress ends beyond the end edge (${end.x})", end.x >= width + 2f - 0.01f)
-                }
+                assertTrue("$label: the words keep 40% of the card", g.artBottom <= height * 0.6f + 0.01f)
+                assertTrue("$label: the cover is inside its ring", g.cover < g.ringRadius * 2 - HaloStrokeWidth)
+                val points = turns.flatMap { turn -> (0 until 360 step 5).map { haloRingPoint(g, it.toFloat(), turn) } }
+                val outside = points.filterNot { it.x in HaloStrokeWidth..(width - HaloStrokeWidth) && it.y in HaloStrokeWidth..g.artBottom }
+                assertTrue("$label: $outside", outside.isEmpty())
             }
         }
     }
 
-    @Test fun `with a wide context the cover sits below it and progress starts at the ring's top`() {
-        val g = haloGeometry(360f, 616f, top = 120f)
-        assertEquals(120f, g.coverTop, 0.01f)
-        assertTrue(g.centerY + g.ringRadius <= 616f * 0.55f + 0.01f)
-        assertEquals(270f, g.arcFrom, 0.01f)
-        assertEquals(270f, g.arcStart, 0.01f)
-        assertTrue(abs(g.arcSweep) > 180f)
+    @Test fun `progress runs from the top clockwise, all the way round`() {
+        assertEquals(-90f, haloProgressAngle(0f), 0f)
+        assertEquals(90f, haloProgressAngle(0.5f), 0f)
+        assertEquals(270f, haloProgressAngle(1f), 0f)
+        assertEquals("a bad value never overshoots", 270f, haloProgressAngle(1.4f), 0f)
+    }
+
+    @Test fun `a turn eases in and out instead of jerking, and comes to a full stop`() {
+        val starting = easeHaloSpeed(0f, running = true, elapsedNanos = 16_000_000L)
+        assertTrue("$starting", starting > 0f && starting < 0.1f)
+        assertEquals(1f, easeHaloSpeed(0.9f, running = true, elapsedNanos = 1_000_000_000L), 0f)
+        val stopping = easeHaloSpeed(1f, running = false, elapsedNanos = 16_000_000L)
+        assertTrue("$stopping", stopping > 0.9f && stopping < 1f)
+        assertEquals(0f, easeHaloSpeed(0.1f, running = false, elapsedNanos = 1_000_000_000L), 0f)
     }
 
     @Test fun `the cookie turns one lobe every 2·4 seconds, like the compact player`() {
         assertEquals(HaloLobeTurn / 2, advanceHaloRotation(0f, 1_200_000_000L), 0.0001f)
-        assertEquals(0f, advanceHaloRotation(0f, 2_400_000_000L), 0.0001f)
+        assertEquals(HaloLobeTurn, advanceHaloRotation(0f, 2_400_000_000L), 0.0001f)
+        // It starts over only after a whole circle, so a shape with another number of lobes never snaps.
+        val before = (2 * Math.PI).toFloat() - 0.001f
+        val after = advanceHaloRotation(before, 100_000_000L)
+        assertTrue("$after", after < 0.1f)
+        for (lobes in listOf(HaloLobes, HeroScallopLobes)) {
+            assertEquals(haloCookieRadius(200f, 1.0, before + HaloLobeTurn / 24f, lobes), haloCookieRadius(200f, 1.0, after, lobes), 0.01f)
+        }
         assertEquals(0f, advanceHaloRotation(Float.NaN, 0L), 0f)
         // The ring is the cookie's edge pushed out: a lobe tip reaches the ring radius at the top, half a
         // lobe's turn brings a valley there, and a whole lobe's turn looks the same as none.
         val g = haloGeometry(320f, 416f)
         assertEquals(g.centerY - g.ringRadius, haloRingPoint(g, 270f, 0f).y, 0.01f)
-        assertEquals(g.centerY - (g.ringRadius - g.lobe * 2), haloRingPoint(g, 270f, HaloLobeTurn / 2).y, 0.01f)
+        assertTrue(haloRingPoint(g, 270f, HaloLobeTurn / 2).y > g.centerY - g.ringRadius + 4f)
         assertEquals(haloRingPoint(g, 250f, 0f).x, haloRingPoint(g, 250f, HaloLobeTurn).x, 0.01f)
     }
 

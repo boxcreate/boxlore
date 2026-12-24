@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkColorTransitionMillis
-import cx.aswin.boxlore.core.designsystem.theme.ArtworkDuotone
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkShade
 import cx.aswin.boxlore.core.designsystem.theme.cachedArtworkPalette
@@ -58,38 +57,6 @@ internal fun rememberCoverShade(imageUrl: String?): ArtworkShade {
     val primary = MaterialTheme.colorScheme.primary
     val palette = rememberHeroArtworkPalette(imageUrl, mode)
     return remember(mode, palette, primary) { coverShade(mode, palette, primary) }.animated()
-}
-
-/**
- * The two tones a Duotone card redraws a cover in, from the same choice as Cover's shade: Dark is
- * black and white, App theme the theme's [primary], Artwork the cover's seed (black and white for a
- * cover with no meaningful colour). [vivid] gives the light-highlight pairs, for covers whose words
- * sit on their own scrim (Marquee).
- */
-internal fun duotoneTones(mode: String, palette: ArtworkPalette?, primary: Color, vivid: Boolean = false): ArtworkDuotone {
-    val neutral = if (vivid) ArtworkDuotone.NeutralVivid else ArtworkDuotone.Neutral
-    return when (HeroCoverShade.sanitize(mode)) {
-        HeroCoverShade.DARK -> neutral
-        HeroCoverShade.THEME -> ArtworkDuotone.fromColor(primary, vivid)
-        else -> palette?.let { ArtworkDuotone.fromPalette(it, vivid) } ?: neutral
-    }
-}
-
-/** A Duotone card's look: the cover's two tones and the words and buttons drawn over them. */
-internal data class DuotoneLook(val duotone: ArtworkDuotone, val shade: ArtworkShade)
-
-/** [duotoneTones] and [coverShade] for the cover at [imageUrl], easing in like [rememberCoverShade]. */
-@Composable
-internal fun rememberDuotoneLook(imageUrl: String?, vivid: Boolean = false): DuotoneLook {
-    val mode = HeroCoverShade.sanitize(LocalHeroCoverShade.current)
-    val primary = MaterialTheme.colorScheme.primary
-    val palette = rememberHeroArtworkPalette(imageUrl, mode)
-    val shade = remember(mode, palette, primary) { coverShade(mode, palette, primary) }.animated()
-    val tones = remember(mode, palette, primary, vivid) { duotoneTones(mode, palette, primary, vivid) }
-    val spec = remember { tween<Color>(ArtworkColorTransitionMillis, easing = FastOutSlowInEasing) }
-    val shadow by animateColorAsState(tones.shadow, spec, label = "duotoneShadow")
-    val highlight by animateColorAsState(tones.highlight, spec, label = "duotoneHighlight")
-    return DuotoneLook(ArtworkDuotone(shadow, highlight), shade)
 }
 
 /** The cover's palette in Artwork mode (cached ones at once, others once read); null in the other modes. */
@@ -132,6 +99,33 @@ internal fun Modifier.coverScrim(color: Color, fade: Dp = 150.dp, solid: Dp = 28
             fadePx * 0.5f / total to color.copy(alpha = 0.6f),
             fadePx / total to color.copy(alpha = 0.92f),
             ((fadePx + solid.toPx()) / total).coerceAtMost(1f) to color,
+            1f to color,
+            startY = -fadePx,
+            endY = size.height,
+        ),
+        topLeft = Offset(0f, -fadePx),
+        size = Size(size.width, total),
+    )
+}
+
+/**
+ * Cover's fade: the art stays clear until [fade] above this block of words, then runs into [color] along
+ * a curve that is nearly solid where the words begin, so they never sit on the cover's own lettering.
+ * Draws outside the block's bounds; the card clips it.
+ */
+internal fun Modifier.coverWordsScrim(color: Color, fade: Dp = 100.dp): Modifier = drawBehind {
+    val fadePx = fade.toPx()
+    val total = fadePx + size.height
+    if (total <= 0f) return@drawBehind
+    val edge = fadePx / total
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to color.copy(alpha = 0f),
+            edge * 0.25f to color.copy(alpha = 0.15f),
+            edge * 0.55f to color.copy(alpha = 0.55f),
+            edge * 0.82f to color.copy(alpha = 0.88f),
+            edge to color.copy(alpha = 0.97f),
+            (edge + (1f - edge) * 0.4f) to color,
             1f to color,
             startY = -fadePx,
             endY = size.height,

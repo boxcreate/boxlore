@@ -91,7 +91,6 @@ class HomeHeroGridTest {
                     onPlayClick = { podcast, _ -> collectionPlayClicks += podcast.id },
                     onDetailsClick = { collectionClicks += it.id },
                     onArrowClick = { _, _ -> },
-                    onToggleSubscription = {},
                     onTogglePlayback = { collectionPauseClicks++ },
                     currentPlayingPodcastId = "show_0",
                     currentPlayingEpisodeId = "episode_0",
