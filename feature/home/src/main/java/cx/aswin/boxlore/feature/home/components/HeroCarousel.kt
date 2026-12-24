@@ -39,14 +39,13 @@ import kotlin.math.floor
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-// The carousel's slots (the slide, collections, single episodes) and their callbacks; no card subscribes today.
-@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod", "UnusedParameter")
+// The carousel's slots (the slide, collections, single episodes) and their callbacks.
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 fun HeroCarousel(
     heroItems: StableHeroList,
     onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
     onDetailsClick: (Podcast) -> Unit,
     onArrowClick: (SmartHeroItem, Int) -> Unit,
-    onToggleSubscription: (String) -> Unit,
     onTogglePlayback: (android.os.Bundle?) -> Unit,
     currentPlayingPodcastId: String? = null,
     currentPlayingEpisodeId: String? = null,

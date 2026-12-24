@@ -602,29 +602,6 @@ class HomeViewModel(
             .trackDiscoverCategoryFiltered(category ?: "All")
     }
 
-    fun toggleSubscription(podcastId: String) {
-        viewModelScope.launch {
-            val state = _uiState.value
-            val podcast =
-                state.editorialRows
-                    .asSequence()
-                    .flatMap { it.podcasts.asSequence() }
-                    .firstOrNull { it.id == podcastId }
-                    ?: state.discoverPodcasts.find { it.id == podcastId }
-                    ?: state.heroItems.find { it.podcast.id == podcastId }?.podcast
-
-            if (podcast != null) {
-                subscriptionRepository.toggleSubscription(podcast)
-                val isSubscribed = subscriptionRepository.isSubscribed(podcast.id)
-
-                if (!isSubscribed) {
-                    userPrefs.removeLastSeenEpisodeId(podcastId)
-                    userPrefs.removePodcastIdFromManualOrderAndPins(podcastId)
-                }
-            }
-        }
-    }
-
     fun togglePlayback(entryPointContext: android.os.Bundle? = null) {
         playbackRepository.togglePlayPause(entryPointContext)
     }

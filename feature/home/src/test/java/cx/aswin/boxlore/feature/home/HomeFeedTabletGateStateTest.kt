@@ -378,7 +378,7 @@ class HomeFeedTabletGateStateTest {
         onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> },
         onEpisodeClick = { episode: Episode, podcast: Podcast, _: String? -> opened += episode.id to podcast.id },
         onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
-        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
         onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { episode, podcast, _ -> played += episode.id to podcast.id }, onImportClick = {},
         onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
         onDismissBriefingForever = {}, onFeedbackClick = {},

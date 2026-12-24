@@ -112,7 +112,7 @@ class ShellPhoneGoldenTest(configuration: PhoneGoldenConfiguration) {
                 feed = HomeFeedCallbacks(
                     onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = null,
                     onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null, onNavigateToExplore = null,
-                    onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+                    onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
                     onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {},
                     onAiOnboardingClick = {}, onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {},
                     onDismissBriefingForever = {}, onFeedbackClick = {},

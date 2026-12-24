@@ -98,7 +98,7 @@ class HomeDiscoveryFeedSpacingTest {
         onPodcastClick = { _, _, _, _ -> }, onHeroArrowClick = { _, _ -> }, onEpisodeClick = null,
         onPlayClick = null, onNavigateToLibrary = null, onNavigateToDownloads = null,
         onNavigateToExplore = { category, source, tab -> browseEvents.add(Triple(category, source, tab)) },
-        onToggleSubscription = {}, onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
+        onTogglePlayback = {}, onSelectCategory = {}, onPodcastSelected = {},
         onPlayMix = {}, onMixModeChanged = {}, onPlayEpisode = { _, _, _ -> }, onImportClick = {}, onAiOnboardingClick = {},
         onDismissImportBanner = {}, onBriefingClick = {}, onDismissBriefing = {}, onDismissBriefingForever = {}, onFeedbackClick = {},
     )

@@ -213,7 +213,6 @@ class HomeHeroPeekTest {
                             onPlayClick = { _, _ -> played++ },
                             onDetailsClick = {},
                             onArrowClick = { _, _ -> },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(380.dp).testTag("carousel"),
                         )
@@ -322,7 +321,6 @@ class HomeHeroPeekTest {
                             onPlayClick = { _, _ -> },
                             onDetailsClick = {},
                             onArrowClick = { _, _ -> },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(window.value.widthDp.dp).testTag("carousel"),
                         )
@@ -423,7 +421,6 @@ class HomeHeroPeekTest {
                     onPlayClick = { _, _ -> },
                     onDetailsClick = {},
                     onArrowClick = { _, _ -> },
-                    onToggleSubscription = {},
                     onTogglePlayback = {},
                     modifier = Modifier.width(width.dp).testTag("carousel"),
                 )

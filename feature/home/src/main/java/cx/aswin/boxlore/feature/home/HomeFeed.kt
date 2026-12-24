@@ -385,7 +385,6 @@ private fun SmartHeroCarousel(
         onPlayClick = { podcast, bundle -> callbacks.onPlayClick?.invoke(podcast, bundle) },
         onDetailsClick = { podcast -> handleHeroDetailsClick(podcast, callbacks) },
         onArrowClick = callbacks.onHeroArrowClick,
-        onToggleSubscription = callbacks.onToggleSubscription,
         onTogglePlayback = callbacks.onTogglePlayback,
         modifier = Modifier,
     )

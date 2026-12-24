@@ -56,7 +56,6 @@ class DuotoneHeroCardsTest {
                         onPlayClick = { podcast, _ -> plays += podcast.id },
                         onDetailsClick = { details += it.id },
                         onArrowClick = { _, _ -> arrows++ },
-                        onToggleSubscription = {},
                         onTogglePlayback = {},
                         modifier = Modifier.width(360.dp),
                     )

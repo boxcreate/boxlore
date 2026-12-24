@@ -57,7 +57,6 @@ class HeroNewStylesTest {
                     onPlayClick = { podcast, _ -> plays += podcast.id },
                     onDetailsClick = { details += it.id },
                     onArrowClick = { hero, _ -> arrows += hero.podcast.id },
-                    onToggleSubscription = {},
                     onTogglePlayback = {},
                     modifier = Modifier.width(window.value.widthDp.dp),
                 )

@@ -78,7 +78,6 @@ class MarqueeHomeLayoutTest {
                                             onPlayClick = { _, _ -> },
                                             onDetailsClick = {},
                                             onArrowClick = { _, _ -> },
-                                            onToggleSubscription = {},
                                             onTogglePlayback = {},
                                             currentPlayingPodcastId = null,
                                             currentPlayingEpisodeId = null,

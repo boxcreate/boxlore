@@ -110,7 +110,6 @@ class HeroCarouselCompactWidthTest {
                             onPlayClick = { _, _ -> },
                             onDetailsClick = {},
                             onArrowClick = { _, _ -> },
-                            onToggleSubscription = {},
                             onTogglePlayback = {},
                             modifier = Modifier.width(rowWidth(window.value.widthDp.toInt()).dp).testTag("hero_row"),
                         )
