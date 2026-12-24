@@ -100,7 +100,7 @@ internal fun MarqueePromoCard(
         PromoFoot(promo, shade, short, bottom = MarqueeCopyBottom, Modifier.align(Alignment.BottomStart), marquee = true) { button ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PromoCta(promo.cta, container = shade.accent, content = shade.onAccent, button.width(MarqueeActionsWidth))
-                MarqueeUpNextCovers(upNext, ring = shade.deep, onUpNext, Modifier.weight(1f))
+                MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f))
             }
         }
     }

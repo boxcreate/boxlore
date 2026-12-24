@@ -1,18 +1,23 @@
 package cx.aswin.boxlore.feature.home.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.R as DesignR
 import cx.aswin.boxlore.core.model.Episode
@@ -22,14 +27,13 @@ import cx.aswin.boxlore.core.playback.PlaybackSession
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.core.prefs.HeroTideProgress
 import cx.aswin.boxlore.feature.home.HeroType
-import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.logic.HomeHeroLogic
 
 private val PreviewCardWidth = 320.dp
 
 /**
- * Home's hero cards in [style] (Block or Cover, with [coverShade]) for the Appearance previews,
+ * Home's hero cards in [style], with the colours of [coverShade], for the Appearance previews,
  * scaled to fit this modifier's bounds: the latest episode to resume, or with [collection] the
  * Jump back in card. Uses the listener's resume [sessions]; with none yet (two for a collection),
  * it uses covers bundled with the app and sample names. The cards are pictures: callers block taps.
@@ -45,9 +49,9 @@ fun HeroStylePreview(
 ) {
     val packageName = LocalContext.current.packageName
     val podcasts = remember(sessions, collection, packageName) { heroPreviewPodcasts(sessions, collection, packageName) }
-    // Marquee's single card shows the next covers beside Play, and its slice of Home a few shows.
+    // Marquee's and Lineup's single cards show the next covers, and Marquee's slice of Home a few shows.
     val upNext = remember(sessions, packageName, style, collection) {
-        if (HeroCardStyle.sanitize(style) == HeroCardStyle.MARQUEE && !collection) heroPreviewPodcasts(sessions, true, packageName).drop(1) else emptyList()
+        if (HeroCardStyle.sanitize(style) in setOf(HeroCardStyle.MARQUEE, HeroCardStyle.LINEUP) && !collection) heroPreviewPodcasts(sessions, true, packageName).drop(1) else emptyList()
     }
     val cardHeight = if (HeroCardStyle.sanitize(style) == HeroCardStyle.MARQUEE) MarqueePreviewHeight else homeHeroHeight()
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
@@ -69,37 +73,27 @@ fun HeroStylePreview(
 
 @Composable
 private fun HeroPreviewCard(style: String, collection: Boolean, podcasts: List<Podcast>, upNext: List<Podcast>) {
-    if (collection) {
-        val title = stringResource(R.string.home_hero_resume_collection)
-        when (style) {
-            HeroCardStyle.COVER ->
-                CoverHeroGridCard(podcasts, title, HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.DUOTONE ->
-                DuotoneHeroGridCard(podcasts, title, HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.TIDE ->
-                TideHeroGridCard(podcasts, title, HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.MARQUEE -> MarqueePreviewScreen(collection = true, podcasts = podcasts, upNext = emptyList())
-            HeroCardStyle.HALO ->
-                HaloHeroGridCard(podcasts, title, HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            else -> BlockHeroColors(podcasts.firstOrNull()?.imageUrl) { HeroGridCard(podcasts, title, HeroGridMode.Resume, onCellClick = {}) }
+    val idle = HeroPlayingState(null, null, isPlaying = false)
+    val first = podcasts.first()
+    val item = SmartHeroItem(HeroType.RESUME, first, "Resume", description = first.latestEpisode?.title)
+    when {
+        style == HeroCardStyle.MARQUEE -> MarqueePreviewScreen(collection, podcasts, upNext)
+        style == HeroCardStyle.LINEUP -> Box(Modifier.fillMaxSize().clip(LineupPreviewShape).background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
+            if (collection) {
+                LineupCollection(podcasts, heroCollectionTitle(HeroGridMode.Resume), HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, playing = idle)
+            } else {
+                val next = upNext.take(2).mapIndexed { index, podcast -> MarqueeNext(index + 1, podcast.imageUrl, podcast.title) }
+                LineupPage(item, onClick = {}, onArrowClick = {}, playing = idle, upNext = next, onUpNext = {})
+            }
         }
-    } else {
-        val first = podcasts.first()
-        val item = SmartHeroItem(HeroType.RESUME, first, "Resume", description = first.latestEpisode?.title)
-        when (style) {
-            HeroCardStyle.COVER ->
-                CoverHeroCard(item, onClick = {}, onArrowClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.DUOTONE ->
-                DuotoneHeroCard(item, onClick = {}, onArrowClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.TIDE ->
-                TideHeroCard(item, onClick = {}, onArrowClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            HeroCardStyle.MARQUEE -> MarqueePreviewScreen(collection = false, podcasts = podcasts, upNext = upNext)
-            HeroCardStyle.HALO ->
-                HaloHeroCard(item, onClick = {}, onArrowClick = {}, currentPlayingPodcastId = null, currentPlayingEpisodeId = null, isPlaying = false)
-            else -> BlockHeroColors(item.podcast.imageUrl) { HeroCard(item, onClick = {}, onArrowClick = {}, onToggleSubscription = {}) }
-        }
+        collection && style == HeroCardStyle.BLOCK ->
+            BlockHeroColors(first.imageUrl) { HeroGridCard(podcasts, heroCollectionTitle(HeroGridMode.Resume), HeroGridMode.Resume, onCellClick = {}) }
+        collection -> HeroStyleCollection(style, podcasts, HeroGridMode.Resume, onCellClick = {}, onPlaybackClick = {}, playing = idle)
+        else -> HeroStyleCard(style, item, onClick = {}, onArrowClick = {}, playing = idle)
     }
 }
+
+private val LineupPreviewShape = RoundedCornerShape(32.dp)
 
 /** The listener's latest resume episodes when there are enough, else bundled samples. */
 internal fun heroPreviewPodcasts(sessions: List<PlaybackSession>, collection: Boolean, packageName: String): List<Podcast> {

@@ -34,14 +34,18 @@ private val HeroStyleOptions = listOf(
     HeroStyleOption(HeroCardStyle.DUOTONE, R.string.hero_card_style_duotone, R.string.hero_card_style_duotone_description),
     HeroStyleOption(HeroCardStyle.HALO, R.string.hero_card_style_halo, R.string.hero_card_style_halo_description),
     HeroStyleOption(HeroCardStyle.MARQUEE, R.string.hero_card_style_marquee, R.string.hero_card_style_marquee_description),
+    HeroStyleOption(HeroCardStyle.HEADLINE, R.string.hero_card_style_headline, R.string.hero_card_style_headline_description),
+    HeroStyleOption(HeroCardStyle.LINEUP, R.string.hero_card_style_lineup, R.string.hero_card_style_lineup_description),
+    HeroStyleOption(HeroCardStyle.BIG_PLAY, R.string.hero_card_style_big_play, R.string.hero_card_style_big_play_description),
+    HeroStyleOption(HeroCardStyle.SHAPES, R.string.hero_card_style_shapes, R.string.hero_card_style_shapes_description),
 )
 
 /** The colour choice's name and footer for each style. */
 private fun heroColorsCopy(style: String): Pair<Int, Int> = when (style) {
     HeroCardStyle.DUOTONE -> R.string.hero_duotone_colors_title to R.string.hero_duotone_colors_footer
-    HeroCardStyle.BLOCK, HeroCardStyle.HALO, HeroCardStyle.TIDE -> R.string.hero_card_colors_title to R.string.hero_card_colors_footer
-    HeroCardStyle.MARQUEE -> R.string.hero_marquee_colors_title to R.string.hero_marquee_colors_footer
-    else -> R.string.hero_cover_shade_title to R.string.hero_cover_shade_footer
+    HeroCardStyle.LINEUP -> R.string.hero_lineup_colors_title to R.string.hero_lineup_colors_footer
+    HeroCardStyle.COVER, HeroCardStyle.MARQUEE -> R.string.hero_cover_shade_title to R.string.hero_cover_shade_footer
+    else -> R.string.hero_card_colors_title to R.string.hero_card_colors_footer
 }
 
 /**
@@ -107,17 +111,14 @@ internal fun AppearanceHomePage(
                     label = stringResource(colorsTitle),
                     help = stringResource(colorsFooter),
                     options = listOf(
-                        // Marquee keeps covers in full colour for this choice, so it says so.
-                        HeroCoverShade.DARK to stringResource(
-                            if (style == HeroCardStyle.MARQUEE) R.string.hero_marquee_colors_full else R.string.hero_cover_shade_dark,
-                        ),
+                        HeroCoverShade.DARK to stringResource(R.string.hero_cover_shade_dark),
                         HeroCoverShade.ARTWORK to stringResource(R.string.hero_cover_shade_artwork),
                         HeroCoverShade.THEME to stringResource(R.string.hero_cover_shade_theme),
                     ),
                     selected = shade,
                     onSelect = actions.onSetHeroCoverShade,
                 )
-                // Tide alone rings its Play disc with Resume progress, so only it offers the ring's shape.
+                // Tide's panel edge is its progress bar, so only it offers the line's shape.
                 if (style == HeroCardStyle.TIDE) {
                     AppearanceLookChoice(
                         label = stringResource(R.string.hero_tide_progress_title),

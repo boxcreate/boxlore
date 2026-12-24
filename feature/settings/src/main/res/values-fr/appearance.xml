@@ -53,10 +53,12 @@
     <string name="settings_hero_summary_black_white">noir et blanc</string>
     <string name="settings_hero_summary_theme_tones">tons du thème de l’appli</string>
     <string name="settings_hero_summary_artwork_tones">tons de l’illustration</string>
-    <string name="settings_hero_summary_full_color">toutes les couleurs</string>
     <string name="settings_hero_summary_dark_cards">cartes sombres</string>
     <string name="settings_hero_summary_theme_color">couleur du thème de l’appli</string>
     <string name="settings_hero_summary_artwork_color">couleur de l’illustration</string>
+    <string name="settings_hero_summary_neutral_play">bouton neutre</string>
+    <string name="settings_hero_summary_theme_play">bouton aux couleurs du thème</string>
+    <string name="settings_hero_summary_artwork_play">bouton aux couleurs de l’illustration</string>
     <!-- Screen-reader text for the hero preview. %1$s is the style name. -->
     <string name="settings_hero_preview_description">Aperçu des cartes à la une %1$s</string>
     <string name="settings_display_mode_system">Système</string>

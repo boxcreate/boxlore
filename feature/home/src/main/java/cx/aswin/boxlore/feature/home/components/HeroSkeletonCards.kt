@@ -1,12 +1,14 @@
+@file:Suppress("TooManyFunctions") // One small skeleton per hero style.
+
 package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,16 +16,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -46,6 +53,10 @@ internal fun HeroSkeletonCard(style: String) {
         HeroCardStyle.HALO -> HaloHeroSkeletonCard(tones)
         HeroCardStyle.TIDE -> TideHeroSkeletonCard(tones)
         HeroCardStyle.MARQUEE -> MarqueeHeroSkeletonCard(tones)
+        HeroCardStyle.HEADLINE -> HeadlineHeroSkeletonCard(tones)
+        HeroCardStyle.LINEUP -> LineupHeroSkeleton(tones)
+        HeroCardStyle.BIG_PLAY -> BigPlayHeroSkeletonCard(tones)
+        HeroCardStyle.SHAPES -> ShapesHeroSkeletonCard(tones)
         else -> BlockHeroSkeletonCard(tones)
     }
 }
@@ -79,122 +90,130 @@ internal fun heroSkeletonTones(): HeroSkeletonTones {
     )
 }
 
-/**
- * Block: context lines beside the square artwork flush in the top end corner, then the copy and
- * actions. Where the loaded card swaps to its short body (tablets and short compact windows, see
- * [HeroCard]), the skeleton does too: the artwork at the start with the words beside it.
- */
+/** Whether the loaded cards show their short layouts in this window: the hero's height decides both. */
+@Composable
+private fun heroSkeletonIsShort() = homeHeroHeight() < ShortHeroHeight
+
+@Composable
+private fun SkeletonCard(style: String, tones: HeroSkeletonTones, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).testTag(skeletonTag(style)), content = content)
+}
+
+/** The short layout the solid styles share ([HeroShortBody]): the cover in the style's [artShape] beside the words, Play below. */
+@Composable
+private fun ShortHeroSkeletonCard(style: String, tones: HeroSkeletonTones, artShape: Shape) {
+    SkeletonCard(style, tones) {
+        Row(
+            Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.shortArtSize(homeHeroHeight()).m3Shimmer(tones.base, tones.highlight, artShape).testTag("home_hero_skeleton_artwork"))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SkeletonLine(0.9f, 20.dp, tones.base, tones.highlight)
+                SkeletonLine(0.6f, 20.dp, tones.base, tones.highlight)
+                SkeletonLine(0.45f, 12.dp, tones.base, tones.highlight)
+            }
+        }
+        SkeletonActions(tones.base, tones.highlight, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), HeroShortActions)
+    }
+}
+
+/** The cover's square on a card [height] tall, inside the card's [HeroShortInset] ([heroShortArt]). */
+private fun Modifier.shortArtSize(height: Dp) = layout { measurable, constraints ->
+    val side = heroShortArt(constraints.maxWidth.toDp() + HeroShortInset * 2, height).roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(side, side))
+    layout(side, side) { placeable.place(0, 0) }
+}
+
+/** Block: its four tiles, the cover's shimmering, locked together as the loaded card's are. */
 @Composable
 private fun BlockHeroSkeletonCard(tones: HeroSkeletonTones) {
-    val window = LocalBoxloreWindowLayout.current
-    val short = (window.usesTabletLayout || heroFitsShortWindow(window)) && homeHeroHeight() - BlockActionsReserve < BlockShortBodyHeight
-    Column(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).testTag(skeletonTag(HeroCardStyle.BLOCK))) {
-        if (short) {
-            Row(
-                Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp).padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(80.dp).m3Shimmer(tones.base, tones.highlight, HomeHeroStyle.AttachedArtworkShape).testTag("home_hero_skeleton_artwork"))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SkeletonLine(0.9f, 16.dp, tones.base, tones.highlight)
-                    SkeletonLine(0.6f, 16.dp, tones.base, tones.highlight)
-                    SkeletonLine(0.45f, 12.dp, tones.base, tones.highlight)
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().aspectRatio(1f / 0.65f)) {
-                Column(
-                    Modifier.weight(1f).padding(start = 16.dp, end = 12.dp, top = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    SkeletonLine(0.85f, 12.dp, tones.base, tones.highlight)
-                    SkeletonLine(0.55f, 12.dp, tones.base, tones.highlight)
-                }
-                Box(Modifier.fillMaxHeight().aspectRatio(1f).m3Shimmer(tones.base, tones.highlight, HomeHeroStyle.AttachedArtworkShape))
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically),
-            ) {
+    val short = heroSkeletonIsShort()
+    val tile = Modifier.clip(BlockTileShape).background(tones.surface)
+    Column(
+        Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).testTag(skeletonTag(HeroCardStyle.BLOCK)),
+        verticalArrangement = Arrangement.spacedBy(BlockGap),
+    ) {
+        val lines: @Composable (Modifier) -> Unit = { size ->
+            Column(size.then(tile).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)) {
                 SkeletonLine(0.92f, 22.dp, tones.base, tones.highlight)
                 SkeletonLine(0.66f, 22.dp, tones.base, tones.highlight)
                 SkeletonLine(0.42f, 14.dp, tones.base, tones.highlight, Modifier.padding(top = 3.dp))
             }
         }
-        SkeletonActions(tones.base, tones.highlight, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        if (short) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BlockGap)) {
+                Box(Modifier.fillMaxWidth(0.4f).fillMaxHeight().then(tile).m3Shimmer(tones.base, tones.highlight).testTag("home_hero_skeleton_artwork"))
+                lines(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().height(homeHeroHeight() * BlockTopShare), horizontalArrangement = Arrangement.spacedBy(BlockGap)) {
+                Column(Modifier.weight(0.33f).fillMaxHeight().then(tile).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+                    SkeletonLine(0.8f, 26.dp, tones.base, tones.highlight)
+                    SkeletonLine(0.55f, 12.dp, tones.base, tones.highlight)
+                }
+                Box(Modifier.weight(0.67f).fillMaxHeight().then(tile).m3Shimmer(tones.base, tones.highlight).testTag("home_hero_skeleton_artwork"))
+            }
+            lines(Modifier.weight(1f).fillMaxWidth())
+        }
+        SkeletonActions(tones.base, tones.highlight, look = if (short) BlockShortActions else BlockActions)
     }
 }
 
-/** The Block card's actions with their padding and the gap above them: what is left of the card is its body. */
-internal val BlockActionsReserve = 72.dp
-
-/**
- * Cover: the artwork's place fills the card above a solid shade, which holds the context line, a
- * two-line title, the show name and the Play / details pair at the loaded card's 20dp insets.
- */
+/** Cover: the artwork's place fills the card above a solid shade, which holds the title, the show and Play / details. */
 @Composable
-private fun CoverHeroSkeletonCard(tones: HeroSkeletonTones, tag: String = skeletonTag(HeroCardStyle.COVER)) {
-    Column(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).testTag(tag)) {
+private fun CoverHeroSkeletonCard(tones: HeroSkeletonTones) {
+    SkeletonCard(HeroCardStyle.COVER, tones) {
         Box(Modifier.weight(1f).fillMaxWidth().m3Shimmer(tones.base, tones.highlight))
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)) {
-            SkeletonLine(0.5f, 12.dp, tones.base, tones.highlight)
-            Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
             FullArtworkSkeletonCopy(tones.base, tones.highlight)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             SkeletonActions(tones.base, tones.highlight)
         }
     }
 }
 
-/**
- * Duotone: the artwork's place is the whole card, with the solid cards' context block at the top
- * and the title, show name and Play / details pair at the bottom, drawn straight on it.
- */
+/** Duotone: the cover's place across the top with its rounded foot and the sticker's scallop, then the words and actions. */
 @Composable
 private fun DuotoneHeroSkeletonCard(tones: HeroSkeletonTones) {
-    Box(
-        Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).m3Shimmer(tones.base, tones.highlight)
-            .testTag(skeletonTag(HeroCardStyle.DUOTONE)),
-    ) {
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            SkeletonLine(0.45f, 12.dp, tones.onArtwork, tones.onArtworkHighlight)
-            Spacer(Modifier.height(10.dp))
-            SkeletonLine(0.3f, 24.dp, tones.onArtwork, tones.onArtworkHighlight)
-            Spacer(Modifier.weight(1f))
-            FullArtworkSkeletonCopy(tones.onArtwork, tones.onArtworkHighlight)
-            Spacer(Modifier.height(16.dp))
-            SkeletonActions(tones.onArtwork, tones.onArtworkHighlight)
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.DUOTONE, tones, RoundedCornerShape(24.dp))
+        return
+    }
+    SkeletonCard(HeroCardStyle.DUOTONE, tones) {
+        Box(Modifier.fillMaxWidth().weight(0.59f).m3Shimmer(tones.base, tones.highlight, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp).size(96.dp).clip(HeroScallop).background(tones.surface))
         }
+        SkeletonFoot(tones, Modifier.weight(0.41f))
+    }
+}
+
+/** The words and actions under a card's artwork. */
+@Composable
+private fun SkeletonFoot(tones: HeroSkeletonTones, modifier: Modifier, align: Alignment.Horizontal = Alignment.Start) {
+    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
+            FullArtworkSkeletonCopy(tones.base, tones.highlight, align)
+        }
+        SkeletonActions(tones.base, tones.highlight)
     }
 }
 
 /**
- * Halo: the ring's track and a cookie where the cover goes, both placed by [haloGeometry], the context
- * lines in the room beside them, and the copy and Play / details pair at the bottom. A plain layout,
- * so nothing subcomposes on a cold start. On a short hero it is Cover's loading card, as the loaded
- * Halo is Cover there.
+ * Halo: the ring's track and a cookie where the cover goes, both placed by [haloGeometry], and the copy
+ * and actions below. A plain layout, so nothing subcomposes on a cold start.
  */
 @Composable
 private fun HaloHeroSkeletonCard(tones: HeroSkeletonTones) {
-    // A hero below [ShortHeroHeight] shows Halo as Cover, so its loading card is Cover's too.
-    if (homeHeroHeight() < ShortHeroHeight) {
-        CoverHeroSkeletonCard(tones, tag = skeletonTag(HeroCardStyle.HALO))
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.HALO, tones, HaloCookie)
         return
     }
     Layout(
         content = {
             Box(Modifier.m3Shimmer(tones.base, tones.highlight, HaloCookie).testTag("home_hero_skeleton_halo_cover"))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SkeletonLine(0.7f, 12.dp, tones.base, tones.highlight)
-                SkeletonLine(0.5f, 24.dp, tones.base, tones.highlight)
-            }
-            Column(Modifier.padding(20.dp)) {
-                Spacer(Modifier.weight(1f))
-                FullArtworkSkeletonCopy(tones.base, tones.highlight)
-                Spacer(Modifier.height(16.dp))
-                SkeletonActions(tones.base, tones.highlight)
-            }
+            SkeletonFoot(tones, Modifier, Alignment.CenterHorizontally)
         },
         modifier = Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface)
             .drawBehind { drawHaloRing(haloGeometry(size.width / density, size.height / density), tones.base) }
@@ -202,39 +221,36 @@ private fun HaloHeroSkeletonCard(tones: HeroSkeletonTones) {
     ) { measurables, constraints ->
         val geometry = haloGeometry(constraints.maxWidth / density, constraints.maxHeight / density)
         val coverSize = geometry.cover.dp.roundToPx()
+        val top = geometry.artBottom.dp.roundToPx()
         val cover = measurables[0].measure(Constraints.fixed(coverSize, coverSize))
-        val context = measurables[1].measure(Constraints(maxWidth = geometry.contextWidth.dp.roundToPx()))
-        val copy = measurables[2].measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+        val foot = measurables[1].measure(Constraints.fixed(constraints.maxWidth, (constraints.maxHeight - top).coerceAtLeast(0)))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            copy.placeRelative(0, 0)
-            context.placeRelative(20.dp.roundToPx(), 20.dp.roundToPx())
+            foot.placeRelative(0, top)
             cover.placeRelative(geometry.coverStart.dp.roundToPx(), geometry.coverTop.dp.roundToPx())
         }
     }
 }
 
-/**
- * Tide: the cover's square shimmering at the top, the solid wavy panel and the Play disc laid out by the
- * card's own [TideCardLayout] for the context line, two-line title and show line below.
- */
+/** Tide: the cover's place, the waving panel and Play, laid out by the card's own [TideCardLayout] for a two-line title. */
 @Composable
 private fun TideHeroSkeletonCard(tones: HeroSkeletonTones) {
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.TIDE, tones, RoundedCornerShape(topStart = 20.dp, topEnd = 48.dp, bottomEnd = 20.dp, bottomStart = 48.dp))
+        return
+    }
+    val still = remember { mutableFloatStateOf(0f) }
     Box(Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).testTag(skeletonTag(HeroCardStyle.TIDE))) {
         TideCardLayout(
-            cover = { Box(Modifier.m3Shimmer(tones.base, tones.highlight)) },
-            panel = { TidePanel(tones.surface) },
-            copy = {
-                Column {
-                    SkeletonLine(0.5f, 12.dp, tones.base, tones.highlight, Modifier.padding(end = TideDiscReserve))
-                    Spacer(Modifier.height(12.dp))
-                    FullArtworkSkeletonCopy(tones.base, tones.highlight)
-                }
-            },
+            progress = null,
+            cover = { Box(Modifier.fillMaxSize().m3Shimmer(tones.base, tones.highlight)) },
+            panel = { TidePanel(tones.surface, tones.surface, progress = null, drift = still) },
+            copy = { FullArtworkSkeletonCopy(tones.base, tones.highlight) },
             disc = {
-                Box(Modifier.background(tones.surface, CircleShape), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(56.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
+                Box(Modifier.fillMaxSize().background(tones.surface, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(64.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
                 }
             },
+            time = { Box(Modifier.size(72.dp, 14.dp).m3Shimmer(tones.base, tones.highlight, SkeletonLineShape)) },
         )
     }
 }
@@ -247,32 +263,140 @@ private fun TideHeroSkeletonCard(tones: HeroSkeletonTones) {
 private fun MarqueeHeroSkeletonCard(tones: HeroSkeletonTones) {
     Box(Modifier.fillMaxSize().background(tones.surface).m3Shimmer(tones.base, tones.highlight).testTag(skeletonTag(HeroCardStyle.MARQUEE))) {
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = MarqueeCopyBottom)) {
-            SkeletonLine(0.5f, 12.dp, tones.onArtwork, tones.onArtworkHighlight)
-            Spacer(Modifier.height(12.dp))
             FullArtworkSkeletonCopy(tones.onArtwork, tones.onArtworkHighlight)
-            Spacer(Modifier.height(16.dp))
-            SkeletonActions(tones.onArtwork, tones.onArtworkHighlight, Modifier.width(MarqueeActionsWidth))
+            Spacer(Modifier.height(14.dp))
+            SkeletonActions(tones.onArtwork, tones.onArtworkHighlight, Modifier.width(MarqueeActionsWidth), MarqueeActions)
         }
         MarqueeSheetEdge(Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/** The full-artwork cards' larger title on two lines and the show name below it. */
+/** Headline: the title's large lines down the card with the cover's pill among them. */
 @Composable
-private fun FullArtworkSkeletonCopy(base: Color, highlight: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkeletonLine(0.9f, 26.dp, base, highlight)
-        SkeletonLine(0.62f, 26.dp, base, highlight)
+private fun HeadlineHeroSkeletonCard(tones: HeroSkeletonTones) {
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.HEADLINE, tones, CircleShape)
+        return
+    }
+    SkeletonCard(HeroCardStyle.HEADLINE, tones) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SkeletonLine(0.45f, 14.dp, tones.base, tones.highlight, Modifier.padding(bottom = 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SkeletonLine(0.4f, 36.dp, tones.base, tones.highlight)
+                Box(Modifier.size(82.dp, 36.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
+            }
+            SkeletonLine(0.9f, 36.dp, tones.base, tones.highlight)
+            SkeletonLine(0.75f, 36.dp, tones.base, tones.highlight)
+        }
+        SkeletonActions(tones.base, tones.highlight, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), HeadlineActions)
+    }
+}
+
+/** Lineup: the wide cover and the two waiting beside it, then the chip and words, placed as [LineupPage] places them. */
+@Composable
+private fun LineupHeroSkeleton(tones: HeroSkeletonTones) {
+    val short = heroSkeletonIsShort()
+    val wide = short || LocalBoxloreWindowLayout.current.let { it.usesTabletLayout || heroRowMode(it) == HeroRowMode.Row }
+    val covers: @Composable (Modifier) -> Unit = { size ->
+        Row(size, horizontalArrangement = Arrangement.spacedBy(LineupGap)) {
+            Box(Modifier.weight(218f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, RoundedCornerShape(LineupLeadCorner)))
+            Box(Modifier.weight(86f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, CircleShape))
+            Box(Modifier.weight(60f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, CircleShape))
+        }
+    }
+    val words: @Composable (Modifier) -> Unit = { size ->
+        Column(size, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(84.dp, 32.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
+            FullArtworkSkeletonCopy(tones.base, tones.highlight)
+        }
+    }
+    val tag = Modifier.testTag(skeletonTag(HeroCardStyle.LINEUP))
+    if (wide) {
+        Row(tag.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            covers(Modifier.weight(1f).widthIn(max = LineupCoversMost).fillMaxHeight())
+            words(Modifier.weight(1f))
+        }
+    } else {
+        Column(tag.fillMaxSize()) {
+            covers(Modifier.fillMaxWidth().height(LineupCoverHeight))
+            words(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp))
+        }
+    }
+}
+
+/** Big Play: the small cover and time at the top, the title, and the giant scallop running off the corner. */
+@Composable
+private fun BigPlayHeroSkeletonCard(tones: HeroSkeletonTones) {
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.BIG_PLAY, tones, RoundedCornerShape(24.dp))
+        return
+    }
+    Layout(
+        content = {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(76.dp).m3Shimmer(tones.base, tones.highlight, RoundedCornerShape(24.dp)))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SkeletonLine(0.7f, 24.dp, tones.base, tones.highlight)
+                        SkeletonLine(0.45f, 12.dp, tones.base, tones.highlight)
+                    }
+                }
+                SkeletonLine(0.9f, 24.dp, tones.base, tones.highlight)
+                SkeletonLine(0.6f, 24.dp, tones.base, tones.highlight)
+            }
+            Box(Modifier.m3Shimmer(tones.base, tones.highlight, HeroScallop))
+        },
+        modifier = Modifier.fillMaxSize().clip(HomeHeroStyle.CardShape).background(tones.surface).testTag(skeletonTag(HeroCardStyle.BIG_PLAY)),
+    ) { measurables, constraints ->
+        val geometry = bigPlayGeometry(constraints.maxWidth / density, constraints.maxHeight / density)
+        val size = geometry.size.dp.roundToPx()
+        val words = measurables[0].measure(constraints.copy(minHeight = 0))
+        val play = measurables[1].measure(Constraints.fixed(size, size))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            words.placeRelative(0, 0)
+            play.placeRelative(geometry.centerX.dp.roundToPx() - size / 2, geometry.centerY.dp.roundToPx() - size / 2)
+        }
+    }
+}
+
+/** Shapes: a flower where the show's shape goes, the title, and Play in the corner beside the show's name. */
+@Composable
+private fun ShapesHeroSkeletonCard(tones: HeroSkeletonTones) {
+    if (heroSkeletonIsShort()) {
+        ShortHeroSkeletonCard(HeroCardStyle.SHAPES, tones, HaloCookie)
+        return
+    }
+    SkeletonCard(HeroCardStyle.SHAPES, tones) {
+        Box(Modifier.padding(top = 14.dp).align(Alignment.CenterHorizontally).size(214.dp).m3Shimmer(tones.base, tones.highlight, HaloCookie))
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+            SkeletonLine(0.9f, 24.dp, tones.base, tones.highlight)
+            SkeletonLine(0.6f, 24.dp, tones.base, tones.highlight)
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SkeletonLine(0.6f, 14.dp, tones.base, tones.highlight) }
+            Box(Modifier.size(72.dp).m3Shimmer(tones.base, tones.highlight, RoundedCornerShape(24.dp)))
+        }
+    }
+}
+
+/** The cards' larger title on two lines and the show name below it. */
+@Composable
+private fun FullArtworkSkeletonCopy(base: Color, highlight: Color, align: Alignment.Horizontal = Alignment.Start) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = align) {
+        SkeletonLine(0.9f, 24.dp, base, highlight)
+        SkeletonLine(0.62f, 24.dp, base, highlight)
         SkeletonLine(0.4f, 14.dp, base, highlight, Modifier.padding(top = 2.dp))
     }
 }
 
-/** The connected Play / details pair at its 48dp resting height. */
+/** The connected Play / details pair at the loaded [look]'s size. */
 @Composable
-private fun SkeletonActions(base: Color, highlight: Color, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().testTag("home_hero_skeleton_actions"), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.weight(1f).height(48.dp).m3Shimmer(base, highlight, HeroSkeletonPlayShape))
-        Box(Modifier.size(width = 64.dp, height = 48.dp).m3Shimmer(base, highlight, HeroSkeletonDetailsShape))
+private fun SkeletonActions(base: Color, highlight: Color, modifier: Modifier = Modifier, look: HeroActionLook = HeroActionLook()) {
+    val play = RoundedCornerShape(topStart = look.outerTop, bottomStart = look.outer, topEnd = look.inner, bottomEnd = look.inner)
+    val details = RoundedCornerShape(topStart = look.inner, bottomStart = look.inner, topEnd = look.outerTop, bottomEnd = look.outer)
+    Row(modifier.fillMaxWidth().testTag("home_hero_skeleton_actions"), horizontalArrangement = Arrangement.spacedBy(look.gap)) {
+        Box(Modifier.weight(1f).height(look.height).m3Shimmer(base, highlight, play))
+        Box(Modifier.size(look.details, look.height).m3Shimmer(base, highlight, details))
     }
 }
 
@@ -284,5 +408,3 @@ internal fun SkeletonLine(fraction: Float, height: Dp, base: Color, highlight: C
 internal fun skeletonTag(style: String) = "home_hero_skeleton_$style"
 
 private val SkeletonLineShape = RoundedCornerShape(6.dp)
-private val HeroSkeletonPlayShape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-private val HeroSkeletonDetailsShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 26.dp, bottomEnd = 26.dp)

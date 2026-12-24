@@ -174,7 +174,7 @@ class TabletHomeRefinementTest {
         render {
             CompositionLocalProvider(LocalBoxloreWindowLayout provides BoxloreWindowLayout(673f, 841f, listOf(fold)), LocalBoxlorePaneBounds provides BoxloreLayoutBounds(80f, 431f, 673f, 841f), LocalBoxloreMiniPlayerVisible provides true) {
                 Box(Modifier.width(320.dp).height(homeHeroHeight()).testTag("short_hero")) {
-                    HeroCard(SmartHeroItem(HeroType.RESUME, podcast.copy(latestEpisode = TestFixtures.episode()), "Continue listening"), { clicks++ }, {}, {})
+                    HeroCard(SmartHeroItem(HeroType.RESUME, podcast.copy(latestEpisode = TestFixtures.episode()), "Continue listening"), { clicks++ }, {})
                 }
             }
         }

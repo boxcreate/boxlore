@@ -288,6 +288,10 @@ private fun heroStyleName(style: String): Int = when (style) {
     HeroCardStyle.DUOTONE -> R.string.hero_card_style_duotone
     HeroCardStyle.HALO -> R.string.hero_card_style_halo
     HeroCardStyle.MARQUEE -> R.string.hero_card_style_marquee
+    HeroCardStyle.HEADLINE -> R.string.hero_card_style_headline
+    HeroCardStyle.LINEUP -> R.string.hero_card_style_lineup
+    HeroCardStyle.BIG_PLAY -> R.string.hero_card_style_big_play
+    HeroCardStyle.SHAPES -> R.string.hero_card_style_shapes
     else -> R.string.hero_card_style_block
 }
 
@@ -301,13 +305,13 @@ private fun homeSummary(state: AppearanceUiState): UiText {
     )
 }
 
-/** What the colour choice does in each style: Cover's shade, Duotone's and Marquee's tones, Block's, Tide's and Halo's card. */
+/** What the colour choice does in each style: Cover's and Marquee's shade, Duotone's tones, Lineup's Play, and the other styles' card. */
 @StringRes
 private fun heroColorsSummary(style: String, colors: String): Int {
     val (dark, theme, artwork) = when (style) {
-        HeroCardStyle.COVER -> Triple(R.string.settings_hero_summary_dark_shade, R.string.settings_hero_summary_theme_shade, R.string.settings_hero_summary_artwork_shade)
+        HeroCardStyle.COVER, HeroCardStyle.MARQUEE -> Triple(R.string.settings_hero_summary_dark_shade, R.string.settings_hero_summary_theme_shade, R.string.settings_hero_summary_artwork_shade)
         HeroCardStyle.DUOTONE -> Triple(R.string.settings_hero_summary_black_white, R.string.settings_hero_summary_theme_tones, R.string.settings_hero_summary_artwork_tones)
-        HeroCardStyle.MARQUEE -> Triple(R.string.settings_hero_summary_full_color, R.string.settings_hero_summary_theme_tones, R.string.settings_hero_summary_artwork_tones)
+        HeroCardStyle.LINEUP -> Triple(R.string.settings_hero_summary_neutral_play, R.string.settings_hero_summary_theme_play, R.string.settings_hero_summary_artwork_play)
         else -> Triple(R.string.settings_hero_summary_dark_cards, R.string.settings_hero_summary_theme_color, R.string.settings_hero_summary_artwork_color)
     }
     return when (colors) {
@@ -319,7 +323,7 @@ private fun heroColorsSummary(style: String, colors: String): Int {
 
 /**
  * The picked hero style's look: a live preview of its single and collection cards on top, and that
- * style's own [options] (its colours, Tide's ring) right beneath, in one card, so each choice reads
+ * style's own [options] (its colours, Tide's progress line) right beneath, in one card, so each choice reads
  * as part of the style and its effect shows at once. Without a preview it is just the options.
  */
 @Composable

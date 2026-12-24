@@ -1,7 +1,10 @@
+@file:Suppress("TooManyFunctions") // The Marquee card's small parts.
+
 package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,9 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -46,7 +48,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +62,6 @@ import cx.aswin.boxlore.core.designsystem.theme.cachedArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.designsystem.theme.loadArtworkPalette
 import cx.aswin.boxlore.core.model.Podcast
-import cx.aswin.boxlore.core.prefs.HeroCoverShade
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
@@ -72,7 +72,6 @@ import cx.aswin.boxlore.feature.home.StableHeroList
 import cx.aswin.boxlore.feature.home.campaign.CloseCircle
 import cx.aswin.boxlore.feature.home.campaign.CloseTarget
 import cx.aswin.boxlore.feature.home.campaign.LocalHomeCovered
-import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,8 +85,10 @@ internal val MarqueeCloseBelowFrost = MarqueeBarFrostReach - (CloseTarget - Clos
 internal val MarqueeSheetOverlap = 24.dp
 internal val MarqueeSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-/** Play (172dp) and details beside it: Play keeps one width on every phone, and the up-next covers take the rest. */
-internal val MarqueeActionsWidth = 223.dp
+/** Play and details beside it: Play keeps one width on every phone, and the up-next covers take the rest. */
+internal val MarqueeActionsWidth = 224.dp
+internal val MarqueeActionsHeight = 64.dp
+internal val MarqueeActions = HeroActionLook(height = MarqueeActionsHeight, details = 52.dp, outer = 32.dp)
 
 /**
  * The hero's height: the floating top bar's room, the cards' usual height less 48dp (never less than
@@ -99,53 +100,44 @@ internal fun marqueeHeroHeight() = LocalHeroTopInset.current + maxOf(homeHeroHei
 /**
  * The least room Marquee keeps between the top bar and the sheet's edge, so its bottom-anchored words
  * never slide under the floating top bar where the hero is short (sideways phones, split-screen
- * halves): the tallest card's words (a collection's chip, two title lines as short cards show them,
- * the show, Play and the strip of covers) above the page dots, with a little room under the bar. It
- * grows with the text size; portrait phones' heroes are taller, so they keep their height.
+ * halves): the tallest card's words (a collection's name, two title lines, the show and Play) above the
+ * page dots, with a little room under the bar. It grows with the text size; portrait phones' heroes are
+ * taller, so they keep their height.
  */
 @Composable
 internal fun marqueeMinCover(): Dp = with(LocalDensity.current) {
-    val words = MarqueeChipLine.toDp() + MarqueeTitleLine.toDp() * 2 + MarqueeShowLine.toDp()
-    val play = (MarqueePlayLine.toDp() + 20.dp).coerceAtLeast(48.dp)
+    val words = MarqueeNameLine.toDp() + MarqueeTitleLine.toDp() * 2 + MarqueeShowLine.toDp()
+    val play = (MarqueePlayLine.toDp() + 20.dp).coerceAtLeast(MarqueeActionsHeight)
     words + play + MarqueeWordsSpacing
 }
 
-// The line heights in Marquee's words: the chip, a short card's title, the show and Play's label.
-private val MarqueeChipLine = 18.sp
+// The line heights in Marquee's words: a collection's name, a short card's title, the show and Play's label.
+private val MarqueeNameLine = 20.sp
 private val MarqueeTitleLine = 30.sp
 private val MarqueeShowLine = 20.sp
 private val MarqueePlayLine = 20.sp
 
-/**
- * The fixed spacing in [marqueeMinCover]: the words' 4dp top padding, the chip's 10dp, the gaps after
- * the chip (10dp), the title (6dp), the actions (14dp + 16dp), the 104dp strip, the page dots' room
- * and 8dp under the top bar.
- */
-private val MarqueeWordsSpacing = 4.dp + 10.dp + 10.dp + 6.dp + 14.dp + 16.dp + 104.dp + MarqueeDotsReserve + 8.dp
+/** The fixed spacing in [marqueeMinCover]: around the words, above Play, the page dots' room and 8dp under the top bar. */
+private val MarqueeWordsSpacing = 4.dp + 4.dp + 14.dp + MarqueeDotsReserve + 8.dp
 
 /** The words and actions sit this far above the hero's foot: the sheet's overlap and the page dots' room. */
 internal val MarqueeCopyBottom = MarqueeSheetOverlap + MarqueeDotsReserve
 
 /**
- * A Marquee cover's colours: an optional two-tone filter, the shade its words sit on, and the colour
- * Home's top bar gives its wordmark over the cover's top ([topContent], with its frost's tint, [veilAlpha]).
+ * A Marquee card's colours: the shade its words sit on, and the colour Home's top bar gives its wordmark
+ * over the cover's top ([topContent], with its frost's tint, [veilAlpha]).
  */
-internal data class MarqueeLook(val filter: ColorFilter?, val shade: ArtworkShade, val topContent: Color, val veilAlpha: Float)
+internal data class MarqueeLook(val shade: ArtworkShade, val topContent: Color, val veilAlpha: Float)
 
 /**
- * Marquee's colours for the cover at [imageUrl]: Dark (shown as Full color) keeps the cover as it is
- * under a plain shade; Artwork and App theme redraw it in two tones under the matching shade. Those
- * are the vivid pairs (a deep shadow and a light highlight), so the cover keeps its full-colour
- * contrast and brightness; the words have their own scrim. As the two tones keep the cover's light
- * and dark parts, the top bar's words turn dark over light covers in every choice ([marqueeTopContent]).
+ * Marquee's colours for the cover at [imageUrl]: the same shade choice as Cover, with the cover always in
+ * its own colours. The top bar's words turn dark over light covers ([marqueeTopContent]).
  */
 @Composable
 internal fun rememberMarqueeLook(imageUrl: String?): MarqueeLook {
-    val fullColor = HeroCoverShade.sanitize(LocalHeroCoverShade.current) == HeroCoverShade.DARK
-    val look = rememberDuotoneLook(imageUrl, vivid = true)
-    val filter = remember(fullColor, look.duotone) { if (fullColor) null else look.duotone.colorFilter() }
+    val shade = rememberCoverShade(imageUrl)
     val average = rememberCoverAverage(imageUrl)
-    return MarqueeLook(filter, look.shade, marqueeTopContent(average), marqueeVeilAlpha(toneKnown = average != null))
+    return MarqueeLook(shade, marqueeTopContent(average), marqueeVeilAlpha(toneKnown = average != null))
 }
 
 /** The cover's mean colour from the shared picker (cached ones at once, others once read); null for covers with no palette. */
@@ -188,7 +180,7 @@ internal fun MarqueeHero(
 ) {
     val items = heroItems.list
     key(pages.promoAt) {
-    val pager = rememberMarqueePagerState(pages)
+    val pager = rememberHeroPagerState(pages)
     val scope = rememberCoroutineScope()
     val currentOnPageShown by rememberUpdatedState(onPageShown)
     val currentPages by rememberUpdatedState(pages)
@@ -218,7 +210,7 @@ internal fun MarqueeHero(
     ) {
         // The whole hero scrolls with Home; only the words fade as they slide under the top bar.
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-            val upNext = marqueeUpNext(items, pages, page)
+            val upNext = heroUpNext(items, pages, page, MarqueeUpNextCount)
             val goTo: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
             if (promo != null && pages.isPromo(page)) {
                 // Marquee shows one card at a time: the slide is on screen once the pager settles on it and
@@ -285,7 +277,7 @@ internal fun MarqueeHero(
 
 /** The pager, starting on the card the listener is on, shared with the tablet carousel so folding or unfolding keeps it. */
 @Composable
-private fun rememberMarqueePagerState(pages: HeroPages): androidx.compose.foundation.pager.PagerState {
+internal fun rememberHeroPagerState(pages: HeroPages): androidx.compose.foundation.pager.PagerState {
     val sections = LocalHomeSectionsUiState.current
     val pending = LocalHeroPromoPending.current
     val pager = rememberPagerState(initialPage = sections?.heroPage(pages, pending) ?: 0) { pages.size }
@@ -300,8 +292,7 @@ private fun rememberMarqueePagerState(pages: HeroPages): androidx.compose.founda
 
 /**
  * Reads every card's colours and fetches its images before the listener swipes to it: a card arriving
- * mid-swipe then draws its two-tone filter, wash and shade from its first frame, instead of showing its
- * plain cover until its palette is read.
+ * mid-swipe then draws its shade from its first frame, instead of easing into it once its palette is read.
  */
 @Composable
 private fun MarqueeWarmColours(items: List<SmartHeroItem>) {
@@ -310,19 +301,18 @@ private fun MarqueeWarmColours(items: List<SmartHeroItem>) {
         val urls = items.flatMap { item ->
             listOf(heroArtworkUrl(item.podcast, showFirst = item.type == HeroType.SPOTLIGHT)) + item.gridItems.map { it.imageUrl }
         }.filterNotNull().distinct()
-        ArtworkPrefetch.prefetch(context, urls, MarqueeAmbientWidth)
         ArtworkPrefetch.prefetch(context, urls, MarqueeCoverWidth)
         urls.forEach { url -> runCatching { loadArtworkPalette(context, url) } }
     }
 }
 
 /**
- * The next three hero items after [page], wrapping round, each by its cover and what it is, and
+ * The next [count] hero items after [page], wrapping round, each by its cover and what it is, and
  * each going to its own page. The campaign slide is never one of them: its art is not a show's cover.
  */
 @Composable
-private fun marqueeUpNext(items: List<SmartHeroItem>, pages: HeroPages, page: Int): List<MarqueeNext> {
-    val next = pages.nextItemPages(page, MarqueeUpNextCount)
+internal fun heroUpNext(items: List<SmartHeroItem>, pages: HeroPages, page: Int, count: Int): List<MarqueeNext> {
+    val next = pages.nextItemPages(page, count)
     return next.map { index ->
         val item = items[pages.itemIndex(index)]
         val name = when (item.type) {
@@ -339,10 +329,10 @@ private fun marqueeUpNext(items: List<SmartHeroItem>, pages: HeroPages, page: In
 }
 
 /**
- * Marquee's single-episode card: [MarqueeBackdrop] in [rememberMarqueeLook]'s colours (the cover, sharp
- * at the top and softening behind the title, in a glow of its own colours), a shade behind the words, Cover's
- * words, and Play with a fixed width, details beside it, and covers of the next cards in the room left
- * over. While [active], it tells the top bar which words read over its cover.
+ * Marquee's single-episode card: the cover, sharp and in its own colours, with a shade only behind the
+ * words ([MarqueeBackdrop]), the title and show, and Play (which is also the progress bar) and details
+ * with covers of the next cards in the room left over. While [active], it tells the top bar which words
+ * read over its cover.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -358,48 +348,57 @@ internal fun MarqueeHeroCard(
     modifier: Modifier = Modifier,
     active: Boolean = false,
 ) {
-    val current = HomePlaybackStateLogic.isHeroItemCurrent(
-        itemEpisodeId = item.podcast.latestEpisode?.id,
-        itemPodcastId = item.podcast.id,
-        currentPlayingEpisodeId = currentPlayingEpisodeId,
-        currentPlayingPodcastId = currentPlayingPodcastId,
-    )
-    val pause = isPlaying && current
-    val progress = HomeHeroStyle.progress(item.podcast)
-    val progressState = if (item.type == HeroType.RESUME && progress > 0f) HeroProgressState(progress, pause) else null
-    val imageUrl = heroArtworkUrl(item.podcast, showFirst = item.type == HeroType.SPOTLIGHT)
-    val look = rememberMarqueeLook(imageUrl)
-    val shade = look.shade
-    // Clipped: the backdrop reaches past the card, and a neighbouring card must never draw over this one.
-    Box(modifier.fillMaxSize().clipToBounds().background(shade.deep).testTag("home_hero_marquee").expressiveClickable(onClick = onArrowClick)) {
-        MarqueeBackdrop(imageUrl, heroArtworkSources(item), look)
+    val state = heroCardState(item, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying)
+    val look = rememberMarqueeLook(state.imageUrl)
+    // Clipped: a neighbouring card must never draw over this one.
+    Box(modifier.fillMaxSize().clipToBounds().background(look.shade.deep).testTag("home_hero_marquee").expressiveClickable(onClick = onArrowClick)) {
+        MarqueeBackdrop(state.imageUrl, heroArtworkSources(item), look)
         if (active) MarqueeReportTone(look.topContent)
-        Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().marqueeWordsScrim(shade.deep)
-                .marqueeFadesUnderBar()
-                .boxloreHorizontalSafePadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = MarqueeCopyBottom),
-        ) {
-            MarqueeChip(marqueeContext(item), shade, tag = "home_hero_marquee_chip")
-            Spacer(Modifier.height(10.dp))
-            CoverCopy(item, shade, progressState, showContext = false)
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(MarqueeActionsWidth)) {
-                    HeroActions(
-                        pause = pause,
-                        resume = item.type == HeroType.RESUME || current,
-                        colors = HeroActionColors(play = shade.accent, onPlay = shade.onAccent, details = shade.container, onDetails = shade.content),
-                        item = item,
-                        onPlayClick = onClick,
-                        onDetailsClick = onArrowClick,
-                    )
-                }
-                MarqueeUpNextCovers(upNext, ring = shade.deep, onUpNext, Modifier.weight(1f))
-            }
+        MarqueeWords(item, state, look.shade, name = null, onClick, onArrowClick, upNext, onUpNext, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/**
+ * Marquee's words and actions at the card's foot, for single episodes and collections alike: a
+ * collection's [name] line, the title, the show, then Play, details and the [upNext] covers.
+ */
+@Composable
+@Suppress("LongParameterList")
+internal fun MarqueeWords(
+    item: SmartHeroItem,
+    state: HeroCardState,
+    shade: ArtworkShade,
+    name: (@Composable () -> Unit)?,
+    onPlayClick: () -> Unit,
+    onDetailsClick: () -> Unit,
+    upNext: List<MarqueeNext>,
+    onUpNext: (Int) -> Unit,
+    modifier: Modifier,
+    upNextTag: (Int) -> String = { "home_hero_up_next_$it" },
+) {
+    Column(
+        modifier.fillMaxWidth().padding(top = LocalHeroTopInset.current).coverWordsScrim(shade.deep, fade = 120.dp)
+            .marqueeFadesUnderBar()
+            .boxloreHorizontalSafePadding()
+            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = MarqueeCopyBottom),
+    ) {
+        name?.invoke()
+        HeroWords(heroTitle(item), heroSupportingLine(item), shade.content, shade.softContent, MarqueeTitleSteps, Modifier.weight(1f, fill = false))
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(MarqueeActionsWidth)) { CoverActions(item, state, shade, onPlayClick, onDetailsClick, look = MarqueeActions) }
+            MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f), MarqueeActionsHeight, upNextTag)
         }
     }
 }
+
+private val MarqueeTitleSteps = listOf(
+    HeroTitleStep(33, 37, 2),
+    HeroTitleStep(30, 34, 2),
+    HeroTitleStep(27, 31, 3),
+    HeroTitleStep(24, 28, 3),
+    HeroTitleStep(21, 25, 4),
+)
 
 /** Tells Home's top bar which words read over the settled card's cover. */
 @Composable
@@ -408,54 +407,68 @@ internal fun MarqueeReportTone(content: Color) {
     LaunchedEffect(tone, content) { tone?.content = content }
 }
 
-/** As many up-next covers as fit beside Play (up to three), each overlapping the one before it. */
+/**
+ * The widths of the covers beside Play in [room] dp, up to [count]: as many as keep a 48dp target, the
+ * first ones wider, so they shrink towards the edge and always end at it.
+ */
+internal fun marqueeUpNextWidths(room: Float, count: Int): List<Float> {
+    val least = MarqueeUpNextLeast.value
+    val gap = MarqueeUpNextGap.value
+    val fit = ((room + gap) / (least + gap)).toInt().coerceIn(0, count.coerceAtLeast(0))
+    if (fit == 0) return emptyList()
+    var spare = room - fit * least - (fit - 1) * gap
+    return List(fit) {
+        val extra = minOf(spare, MarqueeUpNextMost.value - least).coerceAtLeast(0f) * if (it == fit - 1) 1f else MarqueeUpNextFirstShare
+        spare -= extra
+        least + extra
+    }
+}
+
+/** The covers of what comes next beside Play, each going to its card ([marqueeUpNextWidths]). */
 @Composable
-internal fun MarqueeUpNextCovers(items: List<MarqueeNext>, ring: Color, onSelect: (Int) -> Unit, modifier: Modifier) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
-        val room = maxWidth - MarqueeUpNextLead
-        val fit = if (room < MarqueeUpNextSize) 0 else ((room - MarqueeUpNextSize) / MarqueeUpNextStep).toInt() + 1
-        val shown = items.take(fit.coerceAtMost(items.size))
-        Layout(content = { shown.forEach { MarqueeUpNextCover(it, ring, onSelect) } }) { measurables, _ ->
-            val size = MarqueeUpNextSize.roundToPx()
-            val step = MarqueeUpNextStep.roundToPx()
-            val placeables = measurables.map { it.measure(Constraints.fixed(size, size)) }
-            val width = if (placeables.isEmpty()) 0 else size + step * (placeables.size - 1)
-            layout(width, if (placeables.isEmpty()) 0 else size) {
-                placeables.forEachIndexed { index, placeable -> placeable.placeRelative(index * step, 0) }
-            }
+internal fun MarqueeUpNextCovers(
+    items: List<MarqueeNext>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+    height: Dp = MarqueeUpNextLeast,
+    tag: (Int) -> String = { "home_hero_up_next_$it" },
+) {
+    BoxWithConstraints(modifier.padding(start = MarqueeUpNextLead), contentAlignment = Alignment.CenterStart) {
+        val widths = marqueeUpNextWidths(maxWidth.value, items.size)
+        Row(horizontalArrangement = Arrangement.spacedBy(MarqueeUpNextGap)) {
+            widths.forEachIndexed { index, width -> MarqueeUpNextCover(items[index], tag(items[index].index), Modifier.size(width.dp, height), onSelect) }
         }
     }
 }
 
 @Composable
-private fun MarqueeUpNextCover(next: MarqueeNext, ring: Color, onSelect: (Int) -> Unit) {
-    val look = rememberMarqueeLook(next.imageUrl)
+private fun MarqueeUpNextCover(next: MarqueeNext, tag: String, modifier: Modifier, onSelect: (Int) -> Unit) {
     Box(
-        Modifier.size(MarqueeUpNextSize).clip(MarqueeUpNextShape).background(ring)
-            .testTag("home_hero_up_next_${next.index}")
+        modifier.clip(MarqueeUpNextShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .testTag(tag)
             .semantics {
                 contentDescription = next.label
                 role = Role.Button
             }
-            .expressiveClickable(shape = MarqueeUpNextShape) { onSelect(next.index) }
-            .padding(3.dp).clip(RoundedCornerShape(12.dp)),
+            .expressiveClickable(shape = MarqueeUpNextShape) { onSelect(next.index) },
     ) {
         OptimizedImage(
             url = next.imageUrl,
-            proxyWidth = 160,
+            proxyWidth = 240,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            colorFilter = look.filter,
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
 private const val MarqueeUpNextCount = 3
-private val MarqueeUpNextSize = 48.dp
-private val MarqueeUpNextStep = 38.dp
+private const val MarqueeUpNextFirstShare = 0.75f
+private val MarqueeUpNextLeast = 48.dp
+private val MarqueeUpNextMost = 84.dp
+private val MarqueeUpNextGap = 6.dp
 private val MarqueeUpNextLead = 10.dp
-private val MarqueeUpNextShape = RoundedCornerShape(15.dp)
+private val MarqueeUpNextShape = RoundedCornerShape(22.dp)
 private val MarqueeShorter = 48.dp
 
 /**

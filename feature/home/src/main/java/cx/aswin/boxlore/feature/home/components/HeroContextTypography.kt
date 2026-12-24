@@ -17,7 +17,7 @@ internal object HeroContextTypography {
     fun durationCaption() = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
     @Composable
-    fun action() = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = GoogleSansWeight.regular)
+    fun action() = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = GoogleSansWeight.bold)
 
     @Composable
     fun rank(wide: Boolean) = MaterialTheme.typography.displayMedium.copy(fontSize = 54.sp, lineHeight = if (wide) 44.sp else 56.sp, fontWeight = GoogleSansWeight.bold, letterSpacing = (-2).sp)

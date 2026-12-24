@@ -15,15 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cx.aswin.boxlore.core.designsystem.icon.GenreIcons
@@ -32,44 +27,6 @@ import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
-
-@Composable
-internal fun heroWideContextHeight(item: SmartHeroItem, width: Dp): Dp {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    fun height(text: String, style: TextStyle, available: Dp, lines: Int): Dp {
-        val constraints = Constraints(maxWidth = with(density) { available.roundToPx().coerceAtLeast(1) })
-        val result = measurer.measure(text, style, maxLines = lines, overflow = TextOverflow.Ellipsis, constraints = constraints)
-        return with(density) { result.size.height.toDp() }
-    }
-    val contentWidth = width - 12.dp
-    val result = if (item.type != HeroType.SPOTLIGHT) {
-        val label = height(episodeContextLabel(item), HeroContextTypography.label(), contentWidth * 0.43f, 1)
-        val minutes = HomeHeroStyle.minutes(item.podcast, item.type == HeroType.RESUME)
-        val time = if (minutes == null) 0.dp else height(heroDurationText(minutes), HeroContextTypography.duration(wide = true).copy(fontSize = 24.sp), contentWidth * 0.57f, 1)
-        val caption = episodeDurationCaption(item)
-        val captionHeight = if (caption != null && minutes != null) height(caption, HeroContextTypography.durationCaption(), contentWidth * 0.57f, 1) + 2.dp else 0.dp
-        maxOf(label, time + captionHeight)
-    } else {
-        when (val context = heroSpotlightContext(item.label, item.podcast.genre)) {
-            is HeroSpotlightContext.Rank -> {
-                val number = height(stringResource(R.string.home_hero_rank_number, context.number), HeroContextTypography.rank(wide = true).copy(fontSize = 42.sp), contentWidth * 0.35f, 1)
-                val market = height(stringResource(R.string.home_hero_rank_market, heroMarketName(context.market)), HeroContextTypography.market(), contentWidth * 0.65f, 1)
-                maxOf(number, market)
-            }
-            is HeroSpotlightContext.Genre -> {
-                val genreWidth = width - 58.dp
-                maxOf(
-                    48.dp,
-                    height(stringResource(R.string.home_hero_trending_in), HeroContextTypography.trendingLabel(), genreWidth, 1) +
-                    height(context.name, HeroContextTypography.genre(), genreWidth, heroGenreMaxLines(context.name)) + 4.dp
-                )
-            }
-            is HeroSpotlightContext.General -> 56.dp + height(heroStateLabel(context.label), HeroContextTypography.label(), width, 1)
-        }
-    }
-    return result + 4.dp
-}
 
 @Composable
 internal fun HeroCardContext(item: SmartHeroItem, foreground: Color, wide: Boolean, modifier: Modifier) {
@@ -100,7 +57,7 @@ private fun EpisodeContext(item: SmartHeroItem, foreground: Color, wide: Boolean
 }
 
 @Composable
-internal fun episodeContextLabel(item: SmartHeroItem) = when {
+private fun episodeContextLabel(item: SmartHeroItem) = when {
         item.type == HeroType.RESUME -> stringResource(R.string.home_hero_resume)
         else -> heroStateLabel(item.label)
 }

@@ -197,22 +197,30 @@ class AppearancePagesTest {
         compose.onNodeWithText("Duotone colors").assertDoesNotExist()
         compose.onNodeWithText("Card color").assertExists()
 
-        compose.onNodeWithText("Progress ring").assertDoesNotExist()
+        compose.onNodeWithText("Progress line").assertDoesNotExist()
 
-        // Tide sits between Cover and Duotone and takes the same card color, plus its ring's shape.
+        // Tide sits between Cover and Duotone and takes the same card color, plus its line's shape.
         compose.onNodeWithText("Tide").performScrollTo().performClick()
         assertEquals(listOf(HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE), styles)
         compose.onNodeWithText("Card color").assertExists()
-        compose.onNodeWithText("Progress ring").assertExists()
-        compose.onNodeWithText("Circle").performScrollTo().performClick()
+        compose.onNodeWithText("Progress line").assertExists()
+        compose.onNodeWithText("Smooth").performScrollTo().performClick()
         assertEquals(listOf(HeroTideProgress.CIRCLE), rings)
 
-        // Marquee is last and names the Dark choice for what it does: covers stay in full colour.
+        // Marquee shades its cover like Cover does.
         compose.onNodeWithText("Marquee").performScrollTo().performClick()
         assertEquals(HeroCardStyle.MARQUEE, styles.last())
-        compose.onNodeWithText("Cover colors").assertExists()
-        compose.onNodeWithText("Full color").assertExists()
-        compose.onNodeWithText("Dark").assertDoesNotExist()
+        compose.onNodeWithText("Shade behind text").assertExists()
+
+        for ((name, style) in listOf("Headline" to HeroCardStyle.HEADLINE, "Big Play" to HeroCardStyle.BIG_PLAY, "Shapes" to HeroCardStyle.SHAPES)) {
+            compose.onNodeWithText(name).performScrollTo().performClick()
+            assertEquals(style, styles.last())
+            compose.onNodeWithText("Card color").assertExists()
+        }
+        // Lineup has no card of its own: the choice colours its Play button.
+        compose.onNodeWithText("Lineup").performScrollTo().performClick()
+        assertEquals(HeroCardStyle.LINEUP, styles.last())
+        compose.onNodeWithText("Play color").assertExists()
         assertEquals("Buttons drawn inside previews never react", 0, previewButtonClicks)
     }
 
@@ -223,7 +231,8 @@ class AppearancePagesTest {
         assertEquals("Halo hero cards, artwork color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.HALO)).home.text())
         assertEquals("Halo hero cards, dark cards", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.HALO, heroCoverShade = HeroCoverShade.DARK)).home.text())
         assertEquals("Tide hero cards, app theme color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.TIDE, heroCoverShade = HeroCoverShade.THEME)).home.text())
-        assertEquals("Marquee hero cards, full color", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.MARQUEE, heroCoverShade = HeroCoverShade.DARK)).home.text())
+        assertEquals("Marquee hero cards, dark shade", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.MARQUEE, heroCoverShade = HeroCoverShade.DARK)).home.text())
+        assertEquals("Lineup hero cards, neutral Play button", appearanceSummary(baseState.copy(heroCardStyle = HeroCardStyle.LINEUP, heroCoverShade = HeroCoverShade.DARK)).home.text())
     }
 
     @Test

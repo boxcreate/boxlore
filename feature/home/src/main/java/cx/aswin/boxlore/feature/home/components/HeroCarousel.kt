@@ -18,16 +18,15 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.feature.home.HeroPromo
+import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
 import cx.aswin.boxlore.feature.home.LocalHomeSectionsUiState
-import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import cx.aswin.boxlore.feature.home.StableHeroList
 import cx.aswin.boxlore.feature.home.logic.HomePlaybackStateLogic
@@ -40,7 +39,8 @@ import kotlin.math.floor
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("LongMethod", "LongParameterList") // The carousel's slots (the slide, collections, single episodes) and their callbacks.
+// The carousel's slots (the slide, collections, single episodes) and their callbacks; no card subscribes today.
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod", "UnusedParameter")
 fun HeroCarousel(
     heroItems: StableHeroList,
     onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
@@ -67,6 +67,25 @@ fun HeroCarousel(
     if (!pending) sections?.syncHeroPromo(pages.promoAt, atEnd = promo?.ui?.atEnd == true, key = promo?.ui?.key)
     if (style == HeroCardStyle.MARQUEE) {
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
+        return
+    }
+    if (style == HeroCardStyle.LINEUP) {
+        Column(modifier.fillMaxWidth()) {
+            LineupHero(
+                heroItems = heroItems,
+                pages = pages,
+                promo = promo,
+                playing = playing,
+                playAction = { item, position -> heroPlayAction(item, position, playing, onPlayClick, onTogglePlayback) },
+                collectionPlayback = { item, position ->
+                    collectionPlaybackAction(item.type, position, onPlayClick, onTogglePlayback, playing.podcastId, playing.episodeId, playing.isPlaying)
+                },
+                onDetailsClick = onDetailsClick,
+                onArrowClick = onArrowClick,
+                onPageShown = { page -> if (page > maxScrolledIndex.intValue) maxScrolledIndex.intValue = page },
+            )
+            Spacer(Modifier.height(HeroIndicatorStrip))
+        }
         return
     }
     key(pages.promoAt) {
@@ -108,39 +127,27 @@ fun HeroCarousel(
             onDispose {}
         }
 
+        val collection = item.type == HeroType.RESUME_GRID || item.type == HeroType.NEW_EPISODES_GRID
+        val mode = if (item.type == HeroType.RESUME_GRID) HeroGridMode.Resume else HeroGridMode.NewEpisodes
+        val shape = Modifier.maskClip(HomeHeroStyle.CardShape)
         when {
-            HeroCardStyle.usesArtworkColors(style) ->
-                FullArtworkHeroItem(style, item, i, onCollectionPlayback, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, playing)
-            item.type == cx.aswin.boxlore.feature.home.HeroType.RESUME_GRID ||
-                item.type == cx.aswin.boxlore.feature.home.HeroType.NEW_EPISODES_GRID -> {
-                val resume = item.type == cx.aswin.boxlore.feature.home.HeroType.RESUME_GRID
-                BlockHeroColors(item.gridItems.firstOrNull()?.imageUrl) {
+            collection && style == HeroCardStyle.BLOCK -> BlockHeroColors(item.gridItems.firstOrNull()?.imageUrl) {
                 HeroGridCard(
                     items = item.gridItems,
-                    title = stringResource(if (resume) R.string.home_hero_resume_collection else R.string.home_hero_new_collection),
-                    mode = if (resume) HeroGridMode.Resume else HeroGridMode.NewEpisodes,
+                    title = heroCollectionTitle(mode),
+                    mode = mode,
                     onCellClick = onDetailsClick,
                     currentPlayingPodcastId = currentPlayingPodcastId,
                     currentPlayingEpisodeId = currentPlayingEpisodeId,
                     isPlaying = isPlaying,
-                    modifier = Modifier.maskClip(HomeHeroStyle.CardShape),
+                    modifier = shape,
                     onPlaybackClick = onCollectionPlayback,
                     carouselItemDrawInfo = carouselItemDrawInfo,
                 )
-                }
             }
-            else -> BlockHeroColors(item.podcast.imageUrl) {
-                HeroCard(
-                    item = item,
-                    onClick = heroPlayAction(item, i, playing, onPlayClick, onTogglePlayback), // Primary "Play" or "Pause" button action
-                    onArrowClick = { onArrowClick(item, i) },
-                    onToggleSubscription = { onToggleSubscription(item.podcast.id) },
-                    currentPlayingPodcastId = currentPlayingPodcastId,
-                    currentPlayingEpisodeId = currentPlayingEpisodeId,
-                    isPlaying = isPlaying,
-                    modifier = Modifier.maskClip(HomeHeroStyle.CardShape),
-                )
-            }
+            // As on Block's card, a collection item opens its episode and the Play button on it plays it.
+            collection -> HeroStyleCollection(style, item.gridItems, mode, onDetailsClick, onCollectionPlayback, playing, shape)
+            else -> HeroStyleCard(style, item, heroPlayAction(item, i, playing, onPlayClick, onTogglePlayback), { onArrowClick(item, i) }, playing, shape)
         }
         }
     }
@@ -238,45 +245,6 @@ private fun collectionPlaybackAction(
 
 internal data class HeroPlayingState(val podcastId: String?, val episodeId: String?, val isPlaying: Boolean)
 
-/**
- * The Cover and Duotone options' cards, on the same carousel, playback and details callbacks. As on
- * the solid cards, a collection item opens its episode and the Play button on its cover plays it.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-@Suppress("LongParameterList")
-private fun androidx.compose.material3.carousel.CarouselItemScope.FullArtworkHeroItem(
-    style: String,
-    item: SmartHeroItem,
-    position: Int,
-    onCollectionPlayback: (Podcast) -> Unit,
-    onPlayClick: (Podcast, android.os.Bundle?) -> Unit,
-    onDetailsClick: (Podcast) -> Unit,
-    onArrowClick: (SmartHeroItem, Int) -> Unit,
-    onTogglePlayback: (android.os.Bundle?) -> Unit,
-    playing: HeroPlayingState,
-) {
-    val shape = HomeHeroStyle.CardShape
-    when (item.type) {
-        cx.aswin.boxlore.feature.home.HeroType.RESUME_GRID, cx.aswin.boxlore.feature.home.HeroType.NEW_EPISODES_GRID -> {
-            val resume = item.type == cx.aswin.boxlore.feature.home.HeroType.RESUME_GRID
-            val title = stringResource(if (resume) R.string.home_hero_resume_collection else R.string.home_hero_new_collection)
-            val mode = if (resume) HeroGridMode.Resume else HeroGridMode.NewEpisodes
-            FullArtworkGridCard(style, item.gridItems, title, mode, onDetailsClick, onCollectionPlayback, playing, carouselItemDrawInfo, Modifier.maskClip(shape))
-        }
-        else -> FullArtworkHeroCard(
-            style = style,
-            item = item,
-            onClick = heroPlayAction(item, position, playing, onPlayClick, onTogglePlayback),
-            onArrowClick = { onArrowClick(item, position) },
-            currentPlayingPodcastId = playing.podcastId,
-            currentPlayingEpisodeId = playing.episodeId,
-            isPlaying = playing.isPlaying,
-            modifier = Modifier.maskClip(shape),
-        )
-    }
-}
-
 /** Telemetry: the deepest card viewed, reported 3 s after the listener stops swiping. */
 @Composable
 private fun rememberHeroSwipeTelemetry(cardCount: Int): androidx.compose.runtime.MutableIntState {
@@ -291,63 +259,6 @@ private fun rememberHeroSwipeTelemetry(cardCount: Int): androidx.compose.runtime
         }
     }
     return maxScrolledIndex
-}
-
-/** The artwork styles' Jump back in / New episodes card. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-@Suppress("LongParameterList")
-private fun FullArtworkGridCard(
-    style: String,
-    items: List<Podcast>,
-    title: String,
-    mode: HeroGridMode,
-    onCellClick: (Podcast) -> Unit,
-    onPlaybackClick: (Podcast) -> Unit,
-    playing: HeroPlayingState,
-    drawInfo: androidx.compose.material3.carousel.CarouselItemDrawInfo,
-    modifier: Modifier,
-) {
-    when (style) {
-        HeroCardStyle.DUOTONE -> DuotoneHeroGridCard(
-            items = items,
-            title = title,
-            mode = mode,
-            onCellClick = onCellClick,
-            onPlaybackClick = onPlaybackClick,
-            currentPlayingPodcastId = playing.podcastId,
-            currentPlayingEpisodeId = playing.episodeId,
-            isPlaying = playing.isPlaying,
-            modifier = modifier,
-            carouselItemDrawInfo = drawInfo,
-        )
-        HeroCardStyle.HALO ->
-            HaloHeroGridCard(items, title, mode, onCellClick, onPlaybackClick, playing.podcastId, playing.episodeId, playing.isPlaying, modifier)
-        HeroCardStyle.TIDE ->
-            TideHeroGridCard(items, title, mode, onCellClick, onPlaybackClick, playing.podcastId, playing.episodeId, playing.isPlaying, modifier)
-        else -> CoverHeroGridCard(items, title, mode, onCellClick, onPlaybackClick, playing.podcastId, playing.episodeId, playing.isPlaying, modifier)
-    }
-}
-
-/** The artwork styles' single-episode card. */
-@Composable
-@Suppress("LongParameterList")
-private fun FullArtworkHeroCard(
-    style: String,
-    item: SmartHeroItem,
-    onClick: () -> Unit,
-    onArrowClick: () -> Unit,
-    currentPlayingPodcastId: String?,
-    currentPlayingEpisodeId: String?,
-    isPlaying: Boolean,
-    modifier: Modifier,
-) {
-    when (style) {
-        HeroCardStyle.DUOTONE -> DuotoneHeroCard(item, onClick, onArrowClick, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying, modifier)
-        HeroCardStyle.HALO -> HaloHeroCard(item, onClick, onArrowClick, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying, modifier)
-        HeroCardStyle.TIDE -> TideHeroCard(item, onClick, onArrowClick, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying, modifier)
-        else -> CoverHeroCard(item, onClick, onArrowClick, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying, modifier)
-    }
 }
 
 /**

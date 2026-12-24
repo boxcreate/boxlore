@@ -12,8 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import cx.aswin.boxlore.core.designsystem.theme.ArtworkDuotone
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
+import cx.aswin.boxlore.core.designsystem.theme.ArtworkTones
 import cx.aswin.boxlore.core.designsystem.theme.BoxLoreTheme
 import cx.aswin.boxlore.core.model.EpisodeStatus
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
@@ -79,27 +79,24 @@ class DuotoneHeroCardsTest {
         assertEquals(1, arrows)
     }
 
-    @Test fun `duotone collection keeps the solid cards' row routing`() {
+    @Test fun `duotone collection plays from Play and opens the episode from the rest of the tile`() {
         item.value = SmartHeroItem(HeroType.RESUME_GRID, show("a"), "", gridItems = listOf(show("a"), show("b")))
         render()
         composeRule.onNodeWithTag("home_hero_duotone_collection").assertExists()
         composeRule.onNodeWithTag("home_hero_collection_1_title", useUnmergedTree = true).performClick()
         assertEquals(listOf("show-b"), details)
-        composeRule.onNodeWithTag("home_hero_collection_1_artwork", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("home_hero_collection_1_play").performClick()
         assertEquals(listOf("show-b"), plays)
     }
 
     @Test fun `each colour choice picks its tones`() {
         val primary = Color(0xFF5145D8)
         val palette = ArtworkPalette(seed = Color(0xFF2855BB).toArgb(), average = 0)
-        assertEquals(ArtworkDuotone.Neutral, duotoneTones(HeroCoverShade.DARK, palette, primary))
-        assertEquals(ArtworkDuotone.fromColor(primary), duotoneTones(HeroCoverShade.THEME, palette, primary))
-        assertEquals(ArtworkDuotone.fromPalette(palette), duotoneTones(HeroCoverShade.ARTWORK, palette, primary))
-        assertEquals(ArtworkDuotone.Neutral, duotoneTones(HeroCoverShade.ARTWORK, null, primary))
-        // Marquee's vivid pairs follow the same choice.
-        assertEquals(ArtworkDuotone.NeutralVivid, duotoneTones(HeroCoverShade.DARK, palette, primary, vivid = true))
-        assertEquals(ArtworkDuotone.fromColor(primary, vivid = true), duotoneTones(HeroCoverShade.THEME, palette, primary, vivid = true))
-        assertEquals(ArtworkDuotone.fromPalette(palette, vivid = true), duotoneTones(HeroCoverShade.ARTWORK, palette, primary, vivid = true))
-        assertEquals(ArtworkDuotone.NeutralVivid, duotoneTones(HeroCoverShade.ARTWORK, null, primary, vivid = true))
+        for (dark in listOf(false, true)) {
+            assertEquals(ArtworkTones.Dark, heroTones(HeroCoverShade.DARK, palette, primary, dark))
+            assertEquals(ArtworkTones.fromColor(primary, dark), heroTones(HeroCoverShade.THEME, palette, primary, dark))
+            assertEquals(ArtworkTones.fromPalette(palette, dark), heroTones(HeroCoverShade.ARTWORK, palette, primary, dark))
+            assertEquals(ArtworkTones.fromPalette(null, dark), heroTones(HeroCoverShade.ARTWORK, null, primary, dark))
+        }
     }
 }

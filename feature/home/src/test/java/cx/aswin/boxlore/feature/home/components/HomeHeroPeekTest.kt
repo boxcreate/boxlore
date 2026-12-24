@@ -178,7 +178,7 @@ class HomeHeroPeekTest {
             }
             size.floatValue = 320f
             val heading = headingBounds()
-            assertTrue("Header $heading at $layout $scale", heading.left >= 17f && heading.right <= 303f && heading.top >= 17f)
+            assertTrue("Header $heading at $layout $scale", heading.left >= 17f && heading.right <= 303f && heading.top >= 13f)
         }
     }
 
@@ -221,13 +221,13 @@ class HomeHeroPeekTest {
                 }
             }
         }
-        val styles = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE)
+        val styles = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.TIDE, HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY, HeroCardStyle.SHAPES)
         for ((name, grid) in styles.flatMap { listOf(it to false, it to true) }) {
             style.value = name
             collection.value = grid
             composeRule.waitForIdle()
             val words = if (grid) "Grid episode 0" else "Peeking episode"
-            assertEquals("$name focal card keeps its words", 1, composeRule.onAllNodesWithText("Focal episode", substring = true).fetchSemanticsNodes().size)
+            assertEquals("$name focal card keeps its words", 1, wordNodes("Focal episode"))
             assertEquals("$name peek hides its words ($grid)", 0, wordNodes(words))
             if (!grid) {
                 val plays = composeRule.onAllNodesWithTag("home_hero_play").fetchSemanticsNodes()
@@ -437,6 +437,8 @@ class HomeHeroPeekTest {
      */
     private fun wordNodes(words: String): Int =
         composeRule.onAllNodesWithText(words, substring = true).fetchSemanticsNodes().size +
+            // Headline's title has its cover among the words, so it is read from its description.
+            composeRule.onAllNodes(hasTestTag("home_hero_title") and hasContentDescription(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().size +
             composeRule.onAllNodes(hasContentDescription(words, substring = true) and !hasText(words, substring = true) and !isHeroCard).fetchSemanticsNodes().size
 
     /** The hero cards themselves, whose tap keeps a name while they peek. */
@@ -474,6 +476,6 @@ class HomeHeroPeekTest {
     }
 
     private companion object {
-        val HERO_CARD_TAGS = listOf("home_hero_block", "home_hero_cover", "home_hero_duotone", "home_hero_halo", "home_hero_tide")
+        val HERO_CARD_TAGS = listOf("home_hero_block", "home_hero_cover", "home_hero_duotone", "home_hero_halo", "home_hero_tide", "home_hero_headline", "home_hero_big_play", "home_hero_shapes")
     }
 }

@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // The Block collection's small parts.
+
 package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.background
@@ -6,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -88,15 +91,18 @@ fun HeroGridCard(
     artworkColorFilter: (@Composable (Podcast) -> ColorFilter?)? = null,
 ) {
     val displayItems = items.take(4)
-    // Block cards use the theme's hero roles; Duotone passes its own tones and a filter for each cover.
+    // Block cards use the theme's hero roles; other styles' short cards pass their own tones, and Duotone a filter for each cover.
     val foreground = contentColor.takeOrElse { heroContentColor() }
     val container = containerColor.takeOrElse { heroContainerColor() }
+    val block = blockTiles().takeIf { containerColor == Color.Unspecified }
     Card(
         shape = HomeHeroStyle.CardShape,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = foreground),
+        colors = CardDefaults.cardColors(containerColor = if (block != null) Color.Transparent else container, contentColor = foreground),
         modifier = modifier.boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize(),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Block draws its collections as locked tiles too; a short card keeps the plain rows on one colour.
+            val tiles = block?.takeIf { maxHeight >= ShortHeroHeight }
             // Material's minSize includes an off-screen anchor; visible peeks start at 40dp.
             val minimumPeekWidth = with(LocalDensity.current) { 40.dp.toPx() }
             // In the carousel the reveal also hides the words while the tablet row's edge cuts the card.
@@ -105,53 +111,144 @@ fun HeroGridCard(
             val contentVisible by remember(carouselItemDrawInfo, minimumPeekWidth, reveal) {
                 derivedStateOf { carouselItemDrawInfo == null || contentAlpha() > 0f }
             }
-            Column(
-                Modifier.fillMaxSize().padding(18.dp)
-                    .graphicsLayer { alpha = contentAlpha() }
-                    .then(if (contentVisible) Modifier else Modifier.clearAndSetSemantics {}),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroCollectionHeading(title, foreground, Modifier.weight(1f))
-                    val countDescription = pluralStringResource(R.plurals.home_hero_episode_count, displayItems.size, displayItems.size)
-                    Text(
-                        displayItems.size.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = foreground.copy(alpha = 0.8f),
-                        modifier = Modifier.testTag("home_hero_collection_count").semantics { contentDescription = countDescription },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                HeroCollectionRows(displayItems, foreground, Modifier.weight(1f)) { index, podcast, cellModifier, twoColumns ->
-                    val nowPlaying = HomePlaybackStateLogic.isHeroItemPlaying(
-                        itemEpisodeId = podcast.latestEpisode?.id,
-                        itemPodcastId = podcast.id,
-                        currentPlayingEpisodeId = currentPlayingEpisodeId,
-                        currentPlayingPodcastId = currentPlayingPodcastId,
-                        isPlaying = isPlaying,
-                    )
-                    HeroCollectionRow(
-                        podcast = podcast,
-                        mode = mode,
-                        onClick = onCellClick,
-                        onPlaybackClick = onPlaybackClick,
-                        nowPlaying = nowPlaying,
-                        count = displayItems.size,
-                        tag = "home_hero_collection_$index",
-                        modifier = cellModifier,
-                        twoColumns = twoColumns,
-                        enabled = contentVisible,
-                        foreground = foreground,
-                        artworkColorFilter = artworkColorFilter?.invoke(podcast),
-                    )
+            val fades = Modifier.graphicsLayer { alpha = contentAlpha() }.then(if (contentVisible) Modifier else Modifier.clearAndSetSemantics {})
+            val header: @Composable (Modifier) -> Unit = { HeroGridHeader(title, displayItems.size, foreground, it) }
+            if (tiles != null) {
+                BlockCollection(
+                    items = displayItems,
+                    mode = mode,
+                    tiles = tiles,
+                    playing = HeroPlayingState(currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying),
+                    enabled = contentVisible,
+                    words = fades,
+                    onCellClick = onCellClick,
+                    onPlaybackClick = onPlaybackClick,
+                    header = header,
+                )
+            } else {
+                Column(Modifier.fillMaxSize().background(container).padding(18.dp).then(fades)) {
+                    header(Modifier)
+                    Spacer(Modifier.height(12.dp))
+                    HeroCollectionRows(displayItems, foreground, Modifier.weight(1f)) { index, podcast, cellModifier, twoColumns ->
+                        val nowPlaying = HomePlaybackStateLogic.isHeroItemPlaying(
+                            itemEpisodeId = podcast.latestEpisode?.id,
+                            itemPodcastId = podcast.id,
+                            currentPlayingEpisodeId = currentPlayingEpisodeId,
+                            currentPlayingPodcastId = currentPlayingPodcastId,
+                            isPlaying = isPlaying,
+                        )
+                        HeroCollectionRow(
+                            podcast = podcast,
+                            mode = mode,
+                            onClick = onCellClick,
+                            onPlaybackClick = onPlaybackClick,
+                            nowPlaying = nowPlaying,
+                            count = displayItems.size,
+                            tag = "home_hero_collection_$index",
+                            modifier = cellModifier,
+                            twoColumns = twoColumns,
+                            enabled = contentVisible,
+                            foreground = foreground,
+                            artworkColorFilter = artworkColorFilter?.invoke(podcast),
+                        )
+                    }
                 }
             }
             if (carouselItemDrawInfo != null) {
-                HeroCollectionPeek(title, foreground, carouselItemDrawInfo, minimumPeekWidth, contentVisible, Modifier.align(Alignment.Center).padding(horizontal = 18.dp))
+                HeroCollectionPeek(title, tiles?.onPlay ?: foreground, carouselItemDrawInfo, minimumPeekWidth, contentVisible, Modifier.align(Alignment.Center).padding(horizontal = 18.dp))
                 HeroCollectionPeekCount(displayItems.size, foreground, carouselItemDrawInfo, minimumPeekWidth, contentVisible, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
             }
         }
     }
 }
+
+@Composable
+private fun HeroGridHeader(title: String, count: Int, foreground: Color, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeroCollectionHeading(title, foreground, Modifier.weight(1f))
+        val countDescription = pluralStringResource(R.plurals.home_hero_episode_count, count, count)
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = foreground.copy(alpha = 0.8f),
+            modifier = Modifier.testTag("home_hero_collection_count").semantics { contentDescription = countDescription },
+        )
+    }
+}
+
+/**
+ * Block's collection: the heading's tile over one tile an episode, each with its cover flush at the
+ * start, Play on the cover's corner, then the title over progress and time. The tiles stay while the
+ * card peeks; [words] fades what is on them.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun BlockCollection(
+    items: List<Podcast>,
+    mode: HeroGridMode,
+    tiles: BlockTiles,
+    playing: HeroPlayingState,
+    enabled: Boolean,
+    words: Modifier,
+    onCellClick: (Podcast) -> Unit,
+    onPlaybackClick: (Podcast) -> Unit,
+    header: @Composable (Modifier) -> Unit,
+) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(BlockGap)) {
+        Box(Modifier.fillMaxWidth().clip(BlockTileShape).background(tiles.title).then(words).padding(horizontal = 20.dp, vertical = 14.dp)) { header(Modifier) }
+        HeroTileGrid(items.size, HeroCollectionLayout.Rows, BlockGap, Modifier.weight(1f)) { index, _, cell ->
+            val tile = rememberHeroTile(items[index], index, mode, playing, onCellClick, onPlaybackClick)
+            Box(cell.clip(BlockTileShape).background(tiles.play).then(words)) { BlockEpisode(tile, mode, tiles, items.size, enabled) }
+        }
+    }
+}
+
+@Composable
+private fun BlockEpisode(tile: HeroTile, mode: HeroGridMode, tiles: BlockTiles, count: Int, enabled: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag(tile.tag).expressiveClickable(enabled = enabled, shape = BlockTileShape, onClick = tile.open)) {
+        val art = minOf(maxHeight, maxWidth * 0.4f)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            BlockEpisodeCover(tile, tiles, enabled, Modifier.width(art).fillMaxHeight())
+            Column(Modifier.weight(1f).padding(end = 14.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                HeroTileTitle(tile, tiles.onPlay, if (count <= 2) HeroWideTileSteps else BlockEpisodeSteps, Modifier.weight(1f, fill = false))
+                HeroCollectionMetadata(tile.podcast, mode, tiles.onPlay, tile.playing, tile.tag)
+            }
+        }
+    }
+}
+
+/** Block's covers are Play themselves: the whole cover plays or pauses, with a button in its corner to say so. */
+@Composable
+private fun BlockEpisodeCover(tile: HeroTile, tiles: BlockTiles, enabled: Boolean, modifier: Modifier) {
+    val label = stringResource(if (tile.playing) R.string.home_hero_pause else R.string.home_hero_play)
+    val action = if (tile.podcast.latestEpisode == null) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            contentDescription = label
+            role = Role.Button
+        }.expressiveClickable(enabled = enabled, shape = BlockTileShape, onClick = tile.play)
+    }
+    Box(modifier.testTag("${tile.tag}_artwork").then(action)) {
+        OptimizedImage(
+            url = tile.podcast.imageUrl,
+            fallbackUrls = tile.podcast.artworkUrls(),
+            proxyWidth = 400,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(BlockTileShape),
+        )
+        if (tile.podcast.latestEpisode != null) {
+            Box(Modifier.align(Alignment.BottomEnd).size(CollectionPlayTarget).testTag("${tile.tag}_play"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).background(tiles.title, heroPlayShape(tile.playing, rest = 18.dp, playing = 11.dp)), contentAlignment = Alignment.Center) {
+                    Icon(heroPlayIcon(hasEpisode = true, pause = tile.playing), null, Modifier.size(22.dp), tint = tiles.onTitle)
+                }
+            }
+        }
+    }
+}
+
+private val BlockEpisodeSteps = listOf(HeroTitleStep(17, 20, 2), HeroTitleStep(15, 18, 2), HeroTitleStep(14, 17, 3))
 
 /** The regular header stays in place while the independent vertical preview fades away. */
 @Composable
@@ -327,39 +424,37 @@ private fun HeroCollectionMetadata(podcast: Podcast, mode: HeroGridMode, foregro
     val minutes = HomeHeroStyle.minutes(podcast, resume)
     val showProgress = resume && progress > 0f
     if (!showProgress && minutes == null) return
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val metadataWidth = maxWidth
-        val timeWidth = (metadataWidth - 32.dp).coerceAtLeast(0.dp)
-        Row(
-            Modifier.fillMaxWidth().testTag("${tag}_metadata"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showProgress) {
-                HeroProgress(
-                    progress,
-                    foreground,
-                    foreground.copy(alpha = 0.2f),
-                    modifier = Modifier.weight(1f).testTag("${tag}_progress"),
-                    playing = playing,
-                )
-            }
-            if (minutes != null) {
-                val duration = heroDurationText(minutes)
-                Text(
-                    if (resume) stringResource(R.string.home_hero_remaining, duration) else duration,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    color = foreground.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 12.sp),
-                    modifier = Modifier.widthIn(max = if (showProgress) timeWidth else metadataWidth).testTag("${tag}_time"),
-                )
-            }
+    Row(
+        Modifier.fillMaxWidth().testTag("${tag}_metadata"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showProgress) {
+            HeroProgress(progress, foreground, foreground.copy(alpha = 0.2f), modifier = Modifier.weight(1f).testTag("${tag}_progress"), playing = playing)
         }
+        HeroMetadataTime(heroTimeOptions(podcast, resume), foreground.copy(alpha = 0.85f), "${tag}_time", beside = showProgress)
     }
 }
+
+/**
+ * The time at the end of a collection tile's progress line: the fullest of [times] that leaves the line
+ * [HeroLeastProgress] when it sits [beside] one, and the shortest shrunk to fit, so it isn't cut mid-number.
+ */
+@Composable
+internal fun RowScope.HeroMetadataTime(times: List<String>, color: Color, tag: String, beside: Boolean) {
+    if (times.isEmpty()) return
+    val style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    Box(if (beside) Modifier.heroLeavesProgress() else Modifier.weight(1f)) { HeroFitLine(times, style, color, tag, minSize = 9.sp) }
+}
+
+/** Keeps [HeroLeastProgress] of the row free for the progress line before this one. */
+private fun Modifier.heroLeavesProgress() = layout { measurable, constraints ->
+    val most = (constraints.maxWidth - HeroLeastProgress.roundToPx()).coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+private val HeroLeastProgress = 24.dp
 
 /** Collection rows lower than this (a short hero) show a square cover and one title line. */
 private val CollectionRowCompactHeight = 64.dp

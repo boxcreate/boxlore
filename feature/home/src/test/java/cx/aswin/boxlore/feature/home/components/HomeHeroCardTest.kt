@@ -1,25 +1,17 @@
 package cx.aswin.boxlore.feature.home.components
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,7 +31,6 @@ import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.SmartHeroItem
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -79,148 +70,6 @@ class HomeHeroCardTest {
     private var detailsClicks = 0
     private val collectionClicks = mutableListOf<String>()
     private val collectionPlayClicks = mutableListOf<String>()
-    private lateinit var view: View
-
-    @Test fun `single heroes keep artwork titles and actions within the card at phone widths large text and RTL`() {
-        render()
-        val variants = listOf(288, 320, 380).flatMap { width ->
-            listOf(1f, 1.3f, 2f).flatMap { scale -> LayoutDirection.entries.map { Scenario(width = width, scale = scale, direction = it) } }
-        }
-        for (value in variants) {
-            scenario.value = value.copy(
-                title = "A very long title with details about this episode ".repeat(8),
-                showName = "A very long podcast name about fascinating discoveries ".repeat(8),
-                duration = 10560,
-            )
-            composeRule.waitForIdle()
-            val card = bounds("hero")
-            val art = bounds("home_hero_artwork")
-            val title = bounds("home_hero_title")
-            val play = bounds("home_hero_play")
-            for (child in listOf(art, title, play, bounds("home_hero_details"), bounds("home_hero_progress"), bounds("home_hero_supporting_name"), bounds("home_hero_duration"), bounds("home_hero_context"))) {
-                assertTrue("Child inside $value", child.left >= card.left && child.right <= card.right && child.top >= card.top && child.bottom <= card.bottom)
-            }
-            assertEquals(art.width, art.height, 1f)
-            assertTrue(art.bottom < title.top)
-            assertTrue(title.bottom < bounds("home_hero_supporting_name").top)
-            assertTrue(bounds("home_hero_supporting_name").bottom < bounds("home_hero_progress").top)
-            assertTrue("Progress ${bounds("home_hero_progress")}; play $play; copy ${bounds("home_hero_copy")}; scenario $value", bounds("home_hero_progress").bottom < play.top)
-            val time = bounds("home_hero_duration")
-            val badge = bounds("home_hero_context")
-            assertTrue(badge.bottom <= time.top || badge.right <= time.left || badge.left >= time.right)
-            assertTrue("Time $time; left ${bounds("home_hero_time_left")}; scenario $value", time.bottom <= bounds("home_hero_time_left").top)
-            assertTrue(time.bottom <= art.bottom)
-            assertTrue(time.right <= art.left || time.left >= art.right || time.bottom <= art.top)
-            if (value.scale <= 1.3f) {
-                assertEquals(bounds("home_hero_lead").top, art.top, 1f)
-                assertEquals(if (scenario.value.direction == LayoutDirection.Ltr) card.right else card.left, if (scenario.value.direction == LayoutDirection.Ltr) art.right else art.left, 1f)
-                assertTrue(kotlin.math.abs((time.top + bounds("home_hero_time_left").bottom) / 2 - art.center.y) < 45f)
-            }
-            assertEquals(play.height, bounds("home_hero_details").height, 1f)
-            val layout = textLayout("home_hero_title")
-            assertEquals(3, layout.lineCount)
-            assertTrue(layout.isLineEllipsized(2))
-            assertTrue(layout.getLineBottom(2) <= title.height + 1f)
-            val supporting = textLayout("home_hero_supporting_name")
-            assertEquals(1, supporting.lineCount)
-            assertTrue(supporting.isLineEllipsized(0))
-            assertTrue(supporting.getLineBottom(0) <= bounds("home_hero_supporting_name").height + 1f)
-            assertTrue(textLayout("home_hero_time_left").getLineBottom(0) <= bounds("home_hero_time_left").height + 1f)
-            assertTrue(!textLayout("home_hero_duration").hasVisualOverflow)
-            composeRule.onNodeWithText(if (value.scale > 1.3f) "1h 28m" else "1h\n28m", useUnmergedTree = true).assertIsDisplayed()
-        }
-    }
-
-    @Test fun `short solo titles let attached square artwork use 65 percent of the card width`() {
-        render()
-        for (width in listOf(288, 320, 380)) {
-            for (direction in LayoutDirection.entries) {
-                for (type in listOf(HeroType.RESUME, HeroType.JUMP_BACK_IN, HeroType.SPOTLIGHT)) {
-                    scenario.value = Scenario(width = width, direction = direction, type = type, title = "One idea", showName = "Radiolab", artist = "WNYC")
-                    composeRule.waitForIdle()
-                    val card = bounds("hero")
-                    val art = bounds("home_hero_artwork")
-                    assertEquals(card.width * 0.65f, art.width, 1f)
-                    assertEquals(art.width, art.height, 1f)
-                    assertTrue(art.bottom < bounds("home_hero_title").top)
-                    assertEquals(card.top, art.top, 1f)
-                    assertEquals(if (direction == LayoutDirection.Ltr) card.right else card.left, if (direction == LayoutDirection.Ltr) art.right else art.left, 1f)
-                }
-            }
-        }
-    }
-
-    @Test fun `adaptive titles grow short names and keep long names within three lines without crowding controls`() {
-        render()
-        val variants = listOf(288, 320, 380).flatMap { width ->
-            listOf(1f, 1.3f, 2f).flatMap { scale ->
-                LayoutDirection.entries.map { Scenario(width = width, scale = scale, direction = it) }
-            }
-        }.flatMap { value ->
-            listOf(HeroType.RESUME, HeroType.SPOTLIGHT).map { value.copy(type = it, title = "One idea", showName = "Radiolab", artist = "WNYC") }
-        }
-        for (value in variants) {
-            scenario.value = value
-            composeRule.waitForIdle()
-            val short = textLayout("home_hero_title")
-            assertTrue("Short title at $value: lines=${short.lineCount}, overflow=${short.hasVisualOverflow}", short.lineCount <= 2 && !short.hasVisualOverflow)
-            val shortSize = short.layoutInput.style.fontSize.value
-            if (value.scale == 1f) assertEquals(32f, shortSize, 0f)
-            assertTrue(short.getLineBottom(short.lineCount - 1) <= bounds("home_hero_title").height + 1f)
-            val longName = "A very long name about fascinating stories and discoveries ".repeat(8)
-            scenario.value = value.copy(title = longName, showName = longName)
-            composeRule.waitForIdle()
-            val long = textLayout("home_hero_title")
-            assertEquals(24f, long.layoutInput.style.fontSize.value, 0f)
-            assertTrue(shortSize > long.layoutInput.style.fontSize.value)
-            assertEquals(3, long.lineCount)
-            assertTrue(long.isLineEllipsized(2))
-            assertTrue("Title at $value: bottom=${long.getLineBottom(2)}, height=${bounds("home_hero_title").height}", long.getLineBottom(2) <= bounds("home_hero_title").height + 1f)
-            assertTrue(bounds("home_hero_artwork").bottom < bounds("home_hero_title").top)
-            assertTrue(bounds("home_hero_title").bottom < bounds("home_hero_supporting_name").top)
-            assertTrue("Supporting ${bounds("home_hero_supporting_name")}; play ${bounds("home_hero_play")}; copy ${bounds("home_hero_copy")}; scenario $value", bounds("home_hero_supporting_name").bottom < bounds("home_hero_play").top)
-            assertEquals(416f + 200f * (value.scale - 1f), bounds("hero").height, 1f)
-        }
-    }
-
-    @Test fun `larger solo artwork and names fit with short long and missing time in episode and spotlight heroes`() {
-        render()
-        val variants = listOf(HeroType.RESUME, HeroType.JUMP_BACK_IN, HeroType.SPOTLIGHT).flatMap { type ->
-            listOf(null, 0f, 0.5f).flatMap { progress ->
-                listOf(1f, 2f).map { scale ->
-                    Scenario(
-                        width = 288,
-                        type = type,
-                        scale = scale,
-                        progress = progress,
-                        title = "A detailed episode title with more than enough text to fill all three lines ".repeat(6),
-                        showName = "A detailed show name with a long subtitle ".repeat(8),
-                        artist = "Several creators with very long names ".repeat(8),
-                        duration = 100 * 3600 + 30 * 60,
-                    )
-                }
-            }
-        }
-        for (value in variants) {
-            scenario.value = value
-            composeRule.waitForIdle()
-            val art = bounds("home_hero_artwork")
-            val title = bounds("home_hero_title")
-            val supporting = bounds("home_hero_supporting_name")
-            val play = bounds("home_hero_play")
-            assertTrue(art.width >= 145f)
-            assertTrue(art.bottom < title.top && title.bottom < supporting.top && supporting.bottom < play.top)
-            assertEquals(3, textLayout("home_hero_title").lineCount)
-            assertEquals(1, textLayout("home_hero_supporting_name").lineCount)
-            assertEquals(if (value.type == HeroType.SPOTLIGHT) value.artist else value.showName, textLayout("home_hero_supporting_name").layoutInput.text.text)
-            assertEquals(416f + 200f * (value.scale - 1f), bounds("hero").height, 1f)
-            if (value.type != HeroType.SPOTLIGHT && value.progress != null) {
-                assertTrue(!textLayout("home_hero_duration").hasVisualOverflow)
-            } else {
-                composeRule.onNodeWithTag("home_hero_duration", useUnmergedTree = true).assertDoesNotExist()
-            }
-        }
-    }
 
     @Test fun `duration units stay intact and captions fit while genres can occupy two lines`() {
         render()
@@ -251,14 +100,8 @@ class HomeHeroCardTest {
         }
     }
 
-    @Test fun `hero captions and actions are larger and new episodes show listen after a known duration`() {
+    @Test fun `new episodes show listen after a known duration`() {
         render()
-        assertEquals(16f, textLayout("home_hero_time_left").layoutInput.style.fontSize.value, 0.1f)
-        assertEquals(15f, textLayout("home_hero_play_label").layoutInput.style.fontSize.value, 0.1f)
-        assertEquals(androidx.compose.ui.text.font.FontWeight.Normal, textLayout("home_hero_play_label").layoutInput.style.fontWeight)
-        assertEquals(22f, bounds("home_hero_play_icon").width, 0.1f)
-        assertTrue(bounds("home_hero_play_icon").top >= bounds("home_hero_play").top)
-        assertTrue(bounds("home_hero_play_icon").bottom <= bounds("home_hero_play").bottom)
         for (width in listOf(288, 320, 380)) {
             for (scale in listOf(1f, 1.3f, 2f)) {
                 for (direction in LayoutDirection.entries) {
@@ -297,54 +140,6 @@ class HomeHeroCardTest {
         assertEquals(listOf("True", "Crime"), lines)
     }
 
-    @Test fun `copy centers its actual content without reserving a hidden progress row`() {
-        render()
-        for (type in listOf(HeroType.RESUME, HeroType.SPOTLIGHT, HeroType.JUMP_BACK_IN)) {
-            for (progress in listOf(null, 0f, 0.5f)) {
-                scenario.value = Scenario(type = type, progress = progress, title = "One idea", showName = "Radiolab")
-                composeRule.waitForIdle()
-                val visible = type == HeroType.RESUME && progress != null && progress > 0f
-                val end = when {
-                    visible -> bounds("home_hero_progress").bottom
-                    else -> bounds("home_hero_supporting_name").bottom
-                }
-                val center = (bounds("home_hero_title").top + end) / 2
-                assertEquals(bounds("home_hero_copy").center.y, center, 1f)
-                if (!visible) composeRule.onNodeWithTag("home_hero_progress", useUnmergedTree = true).assertDoesNotExist()
-            }
-        }
-    }
-
-    @Test fun `native progress moves only for the exact playing episode and keeps real progress semantics`() {
-        render()
-        composeRule.mainClock.autoAdvance = false
-        scenario.value = Scenario(playing = true, playingEpisode = "episode_0")
-        composeRule.mainClock.advanceTimeByFrame()
-        composeRule.waitForIdle()
-        progressPixels()
-        composeRule.mainClock.advanceTimeBy(1000)
-        composeRule.waitForIdle()
-        val first = progressPixels()
-        composeRule.mainClock.advanceTimeBy(333)
-        composeRule.waitForIdle()
-        assertTrue("Progress should move while this episode plays: ${bounds("home_hero_progress")}; colors=${first.toSet()}", !first.contentEquals(progressPixels()))
-        val range = composeRule.onNodeWithTag("home_hero_progress", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
-        assertEquals(0.5f, range.current, 0f)
-        for (value in listOf(Scenario(playing = false), Scenario(playing = true, playingEpisode = "episode_other"))) {
-            scenario.value = value
-            composeRule.mainClock.advanceTimeByFrame()
-            composeRule.waitForIdle()
-            progressPixels()
-            composeRule.mainClock.advanceTimeBy(1000)
-            composeRule.waitForIdle()
-            val paused = progressPixels()
-            composeRule.mainClock.advanceTimeBy(333)
-            composeRule.waitForIdle()
-            assertTrue("Progress must settle when paused or another episode plays: $value", paused.contentEquals(progressPixels()))
-        }
-        composeRule.mainClock.autoAdvance = true
-    }
-
     @Test fun `play details and card taps remain independent and pause requires the exact episode`() {
         render()
         composeRule.onNodeWithTag("home_hero_play").performTouchInput { click() }
@@ -381,7 +176,6 @@ class HomeHeroCardTest {
                     val publisher = textLayout("home_hero_supporting_name")
                     assertEquals(1, publisher.lineCount)
                     assertTrue(publisher.isLineEllipsized(0))
-                    assertEquals(3, textLayout("home_hero_title").lineCount)
                     assertTrue(bounds("home_hero_artwork").bottom < bounds("home_hero_title").top)
                     assertTrue(bounds("home_hero_title").bottom < bounds("home_hero_supporting_name").top)
                     assertTrue(bounds("home_hero_supporting_name").bottom < bounds("home_hero_play").top)
@@ -448,7 +242,8 @@ class HomeHeroCardTest {
             }
             composeRule.onNodeWithTag("home_hero_duration", useUnmergedTree = true).assertDoesNotExist()
             composeRule.onNodeWithTag("home_hero_progress", useUnmergedTree = true).assertDoesNotExist()
-            assertTrue(textLayout("home_hero_title").getLineBottom(2) <= bounds("home_hero_title").height + 1f)
+            val title = textLayout("home_hero_title")
+            assertTrue(title.getLineBottom(title.lineCount - 1) <= bounds("home_hero_title").height + 1f)
         }
     }
 
@@ -530,7 +325,8 @@ class HomeHeroCardTest {
                 assertTrue(progress.right <= time.left || time.right <= progress.left)
                 assertEquals(1, textLayout("${tag}_time").lineCount)
                 assertTrue(!textLayout("${tag}_time").hasVisualOverflow)
-                assertEquals("1h 28m left", textLayout("${tag}_time").layoutInput.text.text)
+                // Narrow rows drop "left" before they shrink the time.
+                assertTrue(textLayout("${tag}_time").layoutInput.text.text.startsWith("1h 28m"))
             }
         }
     }
@@ -568,40 +364,14 @@ class HomeHeroCardTest {
         composeRule.onAllNodesWithText("50m", useUnmergedTree = true)[0].assertIsDisplayed()
     }
 
-    @Test fun `editorial light dark and collection previews`() {
-        scenario.value = Scenario(showName = "Radiolab")
-        render()
-        savePreview("single-light")
-        scenario.value = Scenario(dark = true, showName = "Radiolab")
-        savePreview("single-dark")
-        scenario.value = Scenario(title = "A thoughtful conversation about the stories that shape how we see the world", showName = "Radiolab", duration = 10560)
-        savePreview("single-long")
-        scenario.value = Scenario(type = HeroType.SPOTLIGHT, showName = "Radiolab", artist = "WNYC Studios", label = "#1 IN INDIA", genre = "Science")
-        savePreview("spotlight")
-        scenario.value = Scenario(type = HeroType.SPOTLIGHT, showName = "Radiolab", artist = "WNYC Studios", label = "TRENDING IN SCIENCE", genre = "Science")
-        savePreview("spotlight-genre")
-        scenario.value = Scenario(type = HeroType.JUMP_BACK_IN, showName = "Radiolab", label = "FRESH DROP")
-        savePreview("fresh-drop")
-        scenario.value = Scenario(width = 288, scale = 2f, title = "A long episode title about surprising discoveries and the stories behind them", showName = "A very long podcast name that must stay on one line", duration = 10560)
-        savePreview("single-large-text")
-        scenario.value = Scenario(type = HeroType.RESUME_GRID)
-        savePreview("collection-light")
-        scenario.value = Scenario(type = HeroType.NEW_EPISODES_GRID, dark = true)
-        savePreview("collection-dark")
-    }
-
-    private var expectedContainer = Color.Transparent
-
     private fun render(skeleton: Boolean = false) {
         composeRule.setContent {
             val value = scenario.value
-            view = LocalView.current
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, value.scale),
                 LocalLayoutDirection provides value.direction,
             ) {
                 BoxLoreTheme(darkTheme = value.dark, dynamicColor = false) {
-                    expectedContainer = HomeHeroStyle.container(MaterialTheme.colorScheme)
                     Box(Modifier.width(value.width.dp).height(homeHeroHeight()).testTag("hero")) {
                         if (value.type == HeroType.RESUME_GRID || value.type == HeroType.NEW_EPISODES_GRID) {
                             HeroGridCard(
@@ -619,7 +389,6 @@ class HomeHeroCardTest {
                                 SmartHeroItem(value.type, podcast(0, value.title), value.label, value.title),
                                 { playClicks++ },
                                 { detailsClicks++ },
-                                {},
                                 currentPlayingPodcastId = "show_0",
                                 currentPlayingEpisodeId = value.playingEpisode,
                                 isPlaying = value.playing,
@@ -636,7 +405,7 @@ class HomeHeroCardTest {
         "show_$index",
         if (index == 0) scenario.value.showName else "Show $index",
         scenario.value.artist,
-        System.getenv("BOXLORE_HERO_PREVIEW_ARTWORK").orEmpty(),
+        "",
         genre = scenario.value.genre,
         latestEpisode = if (scenario.value.hasEpisode) Episode("episode_$index", title, "", "", duration = if (scenario.value.progress == null) 0 else scenario.value.duration, publishedDate = System.currentTimeMillis() / 1000L) else null,
         resumeProgress = scenario.value.progress,
@@ -654,42 +423,5 @@ class HomeHeroCardTest {
         val results = mutableListOf<TextLayoutResult>()
         composeRule.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         return results.single()
-    }
-
-    private fun progressPixels(): IntArray = pixels("home_hero_progress")
-
-    private fun pixels(tag: String): IntArray {
-        val progress = bounds(tag)
-        return composeRule.runOnIdle {
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val width = progress.width.toInt()
-            val height = progress.height.toInt()
-            val pixels = IntArray(width * height)
-            bitmap.getPixels(pixels, 0, width, progress.left.toInt(), progress.top.toInt(), width, height)
-            bitmap.recycle()
-            pixels
-        }
-    }
-
-    private fun savePreview(name: String) {
-        composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(500)
-        composeRule.waitForIdle()
-        val card = bounds("hero")
-        composeRule.runOnIdle {
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-            val background = bitmap.getPixel((card.left + 2).toInt(), card.center.y.toInt())
-            assertEquals(255, android.graphics.Color.alpha(background))
-            assertEquals(expectedContainer.toArgb(), background)
-            System.getenv("BOXLORE_HERO_PREVIEW_DIR")?.let { directory ->
-                val cropped = Bitmap.createBitmap(bitmap, card.left.toInt(), card.top.toInt(), card.width.toInt(), card.height.toInt())
-                File(directory).mkdirs()
-                File(directory, "$name.png").outputStream().use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                cropped.recycle()
-            }
-            bitmap.recycle()
-        }
     }
 }

@@ -88,7 +88,7 @@ class HomeHorizontalInsetsTest {
         assertEquals("cover start", 0f, cover.left, 0.5f)
         assertEquals("cover end", layout.widthDp, cover.right, 0.5f)
         assertInsideSafeArea("Marquee Play", rect("home_hero_play"), layout)
-        assertInsideSafeArea("Marquee chip", rect("home_hero_marquee_chip"), layout)
+        assertInsideSafeArea("Marquee title", rect("home_hero_title"), layout)
         // The top bar over the cover keeps clear too, and stays tappable.
         assertInsideSafeArea("Marquee wordmark", rect("home_wordmark"), layout)
         assertInsideSafeArea("Marquee Settings", rect("home_settings_button"), layout)
