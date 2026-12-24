@@ -71,12 +71,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 </ul>
 <b>🆕 New:</b>
 <ul align="left">
+<li>Three new looks for the big cards at the top of Home: Headline, Big Play and Shapes. Try them in Settings › Appearance › Home.</li>
 <li>You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.</li>
 </ul>
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.</li>
 <li>The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.</li>
+<li>The other looks for the big Home cards are brighter and easier to read. Play now shows how far you've got and how much is left, and long titles fit better.</li>
 <li>Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.</li>
 <li>The Brief stays on Home after you finish it, so you can play it again.</li>
 <li>On an episode's page, the played button now just says Played and fills in once you've finished the episode.</li>
