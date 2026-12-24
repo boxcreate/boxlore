@@ -7,12 +7,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -64,7 +66,7 @@ internal fun HeadlineHeroCard(
 ) {
     val state = heroCardState(item, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying)
     val tones = rememberHeroTones(state.imageUrl)
-    HeroCardShell(item, "home_hero_headline", tones.field, tones.content, onArrowClick, modifier) {
+    HeroCardShell(item, "home_hero_headline", tones.field, tones.content, onArrowClick, modifier, peekTitle = true) {
         if (maxHeight < ShortHeroHeight) {
             HeroShortBody(item, state, tones, CircleShape, onClick, onArrowClick)
             return@HeroCardShell
@@ -77,7 +79,7 @@ internal fun HeadlineHeroCard(
             HeroActions(
                 pause = state.pause,
                 resume = state.resume,
-                colors = HeroActionColors.filling(tones, state.progress),
+                colors = HeroActionColors.bold(tones, state.progress),
                 item = item,
                 onPlayClick = onClick,
                 onDetailsClick = onArrowClick,
@@ -125,9 +127,12 @@ private fun HeadlineTitle(item: SmartHeroItem, state: HeroCardState, color: Colo
     val title = heroTitle(item).trim()
     val style = heroTitleStyle().copy(letterSpacing = (-0.5).sp)
     if (headlineStandsAlone(title)) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            HeroTitleText(title, color, HeadlineLoneSteps, Modifier.weight(1f, fill = false).heroPeekFade(heroPeekContent()), style)
-            HeroCover(item, state, Modifier.fillMaxWidth().weight(1f).heightIn(max = 170.dp).clip(CircleShape))
+        BoxWithConstraints(modifier) {
+            val titleMost = maxHeight * 0.6f
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                HeroTitleText(title, color, HeadlineLoneSteps, Modifier.heightIn(max = titleMost).heroPeekFade(heroPeekContent()), style)
+                HeroCover(item, state, Modifier.fillMaxWidth().weight(1f).clip(CircleShape))
+            }
         }
         return
     }
@@ -175,7 +180,7 @@ private fun headlinePlaceholder(size: Float) = Placeholder((size * 1.95f).sp, (s
 
 /**
  * Headline's Jump back in and New episodes cards: a band for each episode in its own colour, with its
- * title in heavy type, its time and show, and the cover as a pill under Play.
+ * title in heavy type, its time and show, and the cover in a Material shape of the show's own, no two alike.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -190,8 +195,10 @@ internal fun HeadlineHeroGridCard(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val shown = items.take(4)
+    val shapes = heroShapeIndexes(shown.map { it.id })
     HeroCollectionCard(
-        items,
+        shown,
         title,
         mode,
         onCellClick,
@@ -200,11 +207,11 @@ internal fun HeadlineHeroGridCard(
         tag = "home_hero_headline_collection",
         modifier = modifier,
         layout = HeroCollectionLayout.Rows,
-    ) { tile, _, cell -> HeadlineBand(tile, cell) }
+    ) { tile, _, cell -> HeadlineBand(tile, heroShapeAt(shapes[shown.indexOfFirst { it === tile.podcast }.coerceAtLeast(0)]), cell) }
 }
 
 @Composable
-private fun HeadlineBand(tile: HeroTile, modifier: Modifier) {
+private fun HeadlineBand(tile: HeroTile, coverShape: Shape, modifier: Modifier) {
     val tones = tile.tones
     val peek = heroPeekContent()
     Row(
@@ -222,9 +229,16 @@ private fun HeadlineBand(tile: HeroTile, modifier: Modifier) {
                 minSize = 12.sp,
             )
         }
-        Box(Modifier.width(76.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            HeroTileCover(tile, Modifier.fillMaxWidth().fillMaxHeight().heightIn(max = 96.dp).clip(CircleShape))
-            HeroTilePlay(tile, tones.accent, tones.onAccent, Modifier.align(Alignment.BottomEnd), size = 36.dp)
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val side = minOf(maxHeight, HeadlineBandCover)
+            // Play hangs off the cover's corner, cut out of it, so the artwork stays readable.
+            Box(Modifier.size(side + HeadlinePlayHang, side)) {
+                HeroTileCover(tile, Modifier.size(side).clip(coverShape))
+                Box(Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.heroPeekFade(peek).size(42.dp).background(tones.raised, CircleShape))
+                    HeroTilePlay(tile, tones.accent, tones.onAccent, size = 36.dp)
+                }
+            }
         }
     }
 }
@@ -233,7 +247,9 @@ internal val HeadlineActions = HeroActionLook(height = 64.dp, details = 66.dp, o
 private val HeadlineSpaces = Regex("\\s+")
 private const val HeadlineLongTitle = 60
 private const val HeadlineCoverId = "cover"
-private val HeadlineSteps = listOf(46 to 50, 42 to 46, 38 to 42, 34 to 38, 30 to 34, 27 to 31, 24 to 28, 21 to 25).map { (size, line) -> HeroTitleStep(size, line, 10) }
-private val HeadlineLoneSteps = listOf(64 to 68, 54 to 58, 46 to 50, 38 to 42, 32 to 36, 26 to 30).map { (size, line) -> HeroTitleStep(size, line, 1) } + HeroTitleStep(26, 30, 5)
-private val HeadlineBandSteps = listOf(HeroTitleStep(19, 22, 2), HeroTitleStep(17, 20, 2), HeroTitleStep(15, 18, 3))
+private val HeadlineSteps = listOf(72 to 74, 66 to 68, 60 to 63, 55 to 58, 50 to 54, 46 to 50, 43 to 47, 40 to 44, 37 to 41, 34 to 38, 32 to 36, 30 to 34, 27 to 31, 24 to 28, 21 to 25).map { (size, line) -> HeroTitleStep(size, line, 10) }
+private val HeadlineLoneSteps = listOf(84 to 86, 76 to 79, 70 to 73, 64 to 68, 59 to 63, 54 to 58, 46 to 50, 38 to 42, 32 to 36, 26 to 30).map { (size, line) -> HeroTitleStep(size, line, 1) } + HeroTitleStep(26, 30, 5)
+private val HeadlineBandSteps = listOf(26 to 30, 23 to 27, 21 to 24, 19 to 22, 17 to 20, 15 to 18).map { (size, line) -> HeroTitleStep(size, line, 3) }
+private val HeadlineBandCover = 100.dp
+private val HeadlinePlayHang = 20.dp
 private val HeadlineBandShape = RoundedCornerShape(20.dp)

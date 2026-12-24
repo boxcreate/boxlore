@@ -141,9 +141,25 @@ class HaloHeroCardsTest {
         assertEquals("a bad value never overshoots", 270f, haloProgressAngle(1.4f), 0f)
     }
 
+    @Test fun `a turn eases in and out instead of jerking, and comes to a full stop`() {
+        val starting = easeHaloSpeed(0f, running = true, elapsedNanos = 16_000_000L)
+        assertTrue("$starting", starting > 0f && starting < 0.1f)
+        assertEquals(1f, easeHaloSpeed(0.9f, running = true, elapsedNanos = 1_000_000_000L), 0f)
+        val stopping = easeHaloSpeed(1f, running = false, elapsedNanos = 16_000_000L)
+        assertTrue("$stopping", stopping > 0.9f && stopping < 1f)
+        assertEquals(0f, easeHaloSpeed(0.1f, running = false, elapsedNanos = 1_000_000_000L), 0f)
+    }
+
     @Test fun `the cookie turns one lobe every 2·4 seconds, like the compact player`() {
         assertEquals(HaloLobeTurn / 2, advanceHaloRotation(0f, 1_200_000_000L), 0.0001f)
-        assertEquals(0f, advanceHaloRotation(0f, 2_400_000_000L), 0.0001f)
+        assertEquals(HaloLobeTurn, advanceHaloRotation(0f, 2_400_000_000L), 0.0001f)
+        // It starts over only after a whole circle, so a shape with another number of lobes never snaps.
+        val before = (2 * Math.PI).toFloat() - 0.001f
+        val after = advanceHaloRotation(before, 100_000_000L)
+        assertTrue("$after", after < 0.1f)
+        for (lobes in listOf(HaloLobes, HeroScallopLobes)) {
+            assertEquals(haloCookieRadius(200f, 1.0, before + HaloLobeTurn / 24f, lobes), haloCookieRadius(200f, 1.0, after, lobes), 0.01f)
+        }
         assertEquals(0f, advanceHaloRotation(Float.NaN, 0L), 0f)
         // The ring is the cookie's edge pushed out: a lobe tip reaches the ring radius at the top, half a
         // lobe's turn brings a valley there, and a whole lobe's turn looks the same as none.

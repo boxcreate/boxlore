@@ -25,15 +25,10 @@
     <string name="hero_card_style_marquee_description_tablet">A full-width cover on phones. Tablets show Cover cards instead.</string>
     <string name="hero_card_style_headline">Headline</string>
     <string name="hero_card_style_headline_description">The title in big type, with the cover tucked between the words.</string>
-    <string name="hero_card_style_lineup">Lineup</string>
-    <string name="hero_card_style_lineup_description">The current cover up front, with what\'s next waiting beside it.</string>
     <string name="hero_card_style_big_play">Big Play</string>
     <string name="hero_card_style_big_play_description">A giant Play button with your progress around it.</string>
     <string name="hero_card_style_shapes">Shapes</string>
     <string name="hero_card_style_shapes_description">Every show\'s artwork in its own shape.</string>
-    <!-- Lineup has no card: its color choice only tints the Play button and the time chip. -->
-    <string name="hero_lineup_colors_title">Play color</string>
-    <string name="hero_lineup_colors_footer">Colors Play and the time left. Dark stays neutral. Artwork takes each cover\'s own color. App theme uses your accent color.</string>
     <!-- Shown under the picker when Tide or Halo is chosen: the colour of the card around the artwork. Same choice as Cover's shade. -->
     <string name="hero_card_colors_title">Card color</string>
     <string name="hero_card_colors_footer">Dark keeps cards near black. Artwork takes each cover\'s own color. App theme uses your accent color.</string>

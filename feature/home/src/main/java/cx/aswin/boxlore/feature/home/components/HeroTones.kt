@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkColorTransitionMillis
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkDuotone
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkPalette
@@ -39,6 +40,9 @@ internal fun rememberHeroTones(imageUrl: String?): ArtworkTones {
     return remember(mode, palette, primary, dark) { heroTones(mode, palette, primary, dark) }.eased()
 }
 
+/** Whether a card may ease between two sets: between a light and a dark one the words would vanish on the way. */
+internal fun heroTonesEase(from: ArtworkTones, to: ArtworkTones): Boolean = (from.field.luminance() < 0.5f) == (to.field.luminance() < 0.5f)
+
 @Composable
 private fun ArtworkTones.eased(): ArtworkTones {
     val target = this
@@ -47,6 +51,12 @@ private fun ArtworkTones.eased(): ArtworkTones {
     val fraction = remember { Animatable(1f) }
     LaunchedEffect(target) {
         if (stop == target) return@LaunchedEffect
+        if (!heroTonesEase(stop, target)) {
+            start = target
+            stop = target
+            fraction.snapTo(1f)
+            return@LaunchedEffect
+        }
         start = ArtworkTones.between(start, stop, fraction.value)
         fraction.snapTo(0f)
         stop = target

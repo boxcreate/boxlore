@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Home
@@ -25,11 +26,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.analytics.TrackScreenView
 import cx.aswin.boxlore.core.designsystem.component.NavigationStyle
@@ -289,7 +291,6 @@ private fun heroStyleName(style: String): Int = when (style) {
     HeroCardStyle.HALO -> R.string.hero_card_style_halo
     HeroCardStyle.MARQUEE -> R.string.hero_card_style_marquee
     HeroCardStyle.HEADLINE -> R.string.hero_card_style_headline
-    HeroCardStyle.LINEUP -> R.string.hero_card_style_lineup
     HeroCardStyle.BIG_PLAY -> R.string.hero_card_style_big_play
     HeroCardStyle.SHAPES -> R.string.hero_card_style_shapes
     else -> R.string.hero_card_style_block
@@ -305,13 +306,12 @@ private fun homeSummary(state: AppearanceUiState): UiText {
     )
 }
 
-/** What the colour choice does in each style: Cover's and Marquee's shade, Duotone's tones, Lineup's Play, and the other styles' card. */
+/** What the colour choice does in each style: Cover's and Marquee's shade, Duotone's tones, and the other styles' card. */
 @StringRes
 private fun heroColorsSummary(style: String, colors: String): Int {
     val (dark, theme, artwork) = when (style) {
         HeroCardStyle.COVER, HeroCardStyle.MARQUEE -> Triple(R.string.settings_hero_summary_dark_shade, R.string.settings_hero_summary_theme_shade, R.string.settings_hero_summary_artwork_shade)
         HeroCardStyle.DUOTONE -> Triple(R.string.settings_hero_summary_black_white, R.string.settings_hero_summary_theme_tones, R.string.settings_hero_summary_artwork_tones)
-        HeroCardStyle.LINEUP -> Triple(R.string.settings_hero_summary_neutral_play, R.string.settings_hero_summary_theme_play, R.string.settings_hero_summary_artwork_play)
         else -> Triple(R.string.settings_hero_summary_dark_cards, R.string.settings_hero_summary_theme_color, R.string.settings_hero_summary_artwork_color)
     }
     return when (colors) {
@@ -321,38 +321,42 @@ private fun heroColorsSummary(style: String, colors: String): Int {
     }
 }
 
-/**
- * The picked hero style's look: a live preview of its single and collection cards on top, and that
- * style's own [options] (its colours, Tide's progress line) right beneath, in one card, so each choice reads
- * as part of the style and its effect shows at once. Without a preview it is just the options.
- */
+/** The picked hero style, large: a live preview of its single and collection cards over its [name] and what it is. */
 @Composable
-internal fun AppearanceHeroLookCard(
-    style: String,
-    coverShade: String,
-    heroPreview: AppearanceHeroPreview?,
-    previewHeight: Dp,
-    options: @Composable ColumnScope.() -> Unit,
-) {
-    val description = stringResource(R.string.settings_hero_preview_description, stringResource(heroStyleName(HeroCardStyle.sanitize(style))))
+internal fun AppearanceHeroStage(style: String, name: String, description: String, coverShade: String, heroPreview: AppearanceHeroPreview?) {
+    val picture = stringResource(R.string.settings_hero_preview_description, stringResource(heroStyleName(HeroCardStyle.sanitize(style))))
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (heroPreview != null) {
-                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
+                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = picture }) {
                     SettingsPicture {
-                        Row(Modifier.fillMaxWidth().height(previewHeight).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.widthIn(max = HeroStageWidth).fillMaxWidth().height(HeroStageHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             heroPreview(style, coverShade, false, Modifier.weight(1f).fillMaxHeight())
                             heroPreview(style, coverShade, true, Modifier.weight(1f).fillMaxHeight())
                         }
                     }
                 }
             }
-            Column(
-                Modifier.padding(start = 16.dp, end = 16.dp, top = if (heroPreview != null) 4.dp else 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                content = options,
+            // Screen readers already hear the name from the picked tile.
+            Text(
+                name,
+                Modifier.fillMaxWidth().padding(top = if (heroPreview != null) 14.dp else 0.dp).clearAndSetSemantics {},
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = GoogleSansWeight.bold,
             )
+            Text(description, Modifier.fillMaxWidth().padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+private val HeroStageWidth = 440.dp
+private val HeroStageHeight = 212.dp
+
+/** A hero style's own [options] in one card. */
+@Composable
+internal fun AppearanceLookCard(options: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp), content = options)
     }
 }
 

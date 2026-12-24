@@ -48,9 +48,22 @@ private val ShowShapes = listOf(
 /** Which of the shapes a show gets: always the same one, from its ID alone. */
 internal fun heroShapeIndex(showId: String): Int = showId.hashCode().mod(ShowShapes.size)
 
+/** The shapes of a few shows seen together: each its own, or the next free one when an earlier show has it. */
+internal fun heroShapeIndexes(showIds: List<String>): List<Int> {
+    val taken = mutableListOf<Int>()
+    showIds.forEach { id ->
+        val own = heroShapeIndex(id)
+        taken += ShowShapes.indices.map { (own + it) % ShowShapes.size }.firstOrNull { it !in taken } ?: own
+    }
+    return taken
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun heroShowShape(showId: String): Shape = ShowShapes[heroShapeIndex(showId)].polygon.toShape()
+internal fun heroShapeAt(index: Int): Shape = ShowShapes[index].polygon.toShape()
+
+@Composable
+internal fun heroShowShape(showId: String): Shape = heroShapeAt(heroShapeIndex(showId))
 
 private fun heroShapeTurn(showId: String): Float = ShowShapes[heroShapeIndex(showId)].turn
 
@@ -113,7 +126,8 @@ internal fun ShapesHeroCard(
 
 /** The card's time or reason to be here on a dark pill, filled as far as the listener has got. */
 @Composable
-internal fun HeroFactsPill(item: SmartHeroItem, state: HeroCardState, tones: ArtworkTones, modifier: Modifier, facts: List<String> = heroFacts(item)) {
+private fun HeroFactsPill(item: SmartHeroItem, state: HeroCardState, tones: ArtworkTones, modifier: Modifier) {
+    val facts = heroFacts(item)
     if (facts.isEmpty()) return
     val colors = HeroActionColors.filling(tones, state.progress)
     Box(modifier.heroPeekFade(heroPeekContent()).clip(CircleShape).background(colors.play), contentAlignment = Alignment.Center) {

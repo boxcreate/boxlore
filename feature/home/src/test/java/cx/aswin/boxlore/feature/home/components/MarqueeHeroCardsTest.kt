@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -273,6 +274,37 @@ class MarqueeHeroCardsTest {
         composeRule.onNodeWithText("Episode a").assertDoesNotExist()
         composeRule.onNodeWithTag("home_hero_play").performClick()
         assertEquals(listOf("show-b"), plays)
+    }
+
+    @Test fun `a collection waits while a finger rests on the hero`() {
+        val shows = listOf("a", "b", "c", "d").map(::show)
+        items.value = listOf(SmartHeroItem(HeroType.RESUME_GRID, shows.first(), "", gridItems = shows))
+        composeRule.mainClock.autoAdvance = false
+        render(autoAdvance = true)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { down(center) }
+        // The press reaches the hero before the long wait.
+        letTouchLand()
+        composeRule.mainClock.advanceTimeBy(6_000L)
+        composeRule.onNodeWithText("Jump back in · 1 of 4", substring = true).assertExists()
+        composeRule.onNodeWithTag("home_hero_marquee_hero").performTouchInput { up() }
+        letTouchLand()
+        composeRule.mainClock.advanceTimeBy(5_200L)
+        composeRule.onNodeWithText("Jump back in · 2 of 4", substring = true).assertExists()
+    }
+
+    private fun letTouchLand() = repeat(2) {
+        composeRule.mainClock.advanceTimeBy(50L)
+        composeRule.waitForIdle()
+    }
+
+    @Test fun `small phones keep one up-next cover beside Play`() {
+        for (row in listOf(248f, 280f, 320f, 372f)) {
+            val actions = marqueeActionsWidth(row.dp, waiting = 3, fontScale = 1f).value
+            assertTrue("$row", marqueeUpNextWidths(row - actions - 10f, 3).isNotEmpty())
+        }
+        assertEquals(224.dp, marqueeActionsWidth(248.dp, waiting = 0, fontScale = 1f))
+        assertEquals("large text keeps Play's room", 224.dp, marqueeActionsWidth(248.dp, waiting = 3, fontScale = 2f))
     }
 
     @Test fun `collections advance on their own, pause after a cover is chosen, then carry on`() {

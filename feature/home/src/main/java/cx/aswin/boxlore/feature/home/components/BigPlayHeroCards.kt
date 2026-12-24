@@ -98,8 +98,8 @@ internal fun BigPlayHeroCard(
     val state = heroCardState(item, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying)
     val tones = rememberHeroTones(state.imageUrl)
     val hasEpisode = item.podcast.latestEpisode != null
-    val rotation = rememberHaloRotation(item.podcast.latestEpisode?.id ?: item.podcast.id, running = state.pause)
-    HeroCardShell(item, "home_hero_big_play", tones.field, tones.content, onArrowClick, modifier) {
+    val rotation = rememberHaloRotation(item.podcast.latestEpisode?.id ?: item.podcast.id, running = state.pause, everyFrame = true)
+    HeroCardShell(item, "home_hero_big_play", tones.field, tones.content, onArrowClick, modifier, peekTitle = true) {
         if (maxHeight < ShortHeroHeight) {
             HeroShortBody(item, state, tones, BigPlayArtShape, onClick, onArrowClick)
             return@HeroCardShell
@@ -169,7 +169,7 @@ private fun BigPlayRing(geometry: BigPlayGeometry, progress: HeroProgressState?,
 }
 
 private fun DrawScope.bigPlayRingPath(geometry: BigPlayGeometry, from: Float, sweep: Float, rotation: Float): Path = Path().apply {
-    val steps = sweep.toInt().coerceAtLeast(2) * 2
+    val steps = sweep.toInt().coerceAtLeast(2) * 3
     for (step in 0..steps) {
         val angle = Math.toRadians((from + sweep * step / steps).toDouble())
         val radius = haloCookieRadius(geometry.size, angle, rotation, HeroScallopLobes) + BigPlayRingGap
@@ -179,7 +179,10 @@ private fun DrawScope.bigPlayRingPath(geometry: BigPlayGeometry, from: Float, sw
     }
 }
 
-/** The scalloped button; only its lobes turn, so the glyph stays upright. */
+/**
+ * The scalloped button; only its lobes turn, so the glyph stays upright. The press is clipped to the
+ * circle around the lobes: a still scallop there would cut the turning ones.
+ */
 @Composable
 @Suppress("LongParameterList")
 private fun BigPlayButton(
@@ -199,7 +202,7 @@ private fun BigPlayButton(
                 contentDescription = label
                 role = Role.Button
             }
-            .expressiveClickable(enabled = heroPeekContent().shown, shape = HeroScallop, feedback = ExpressivePressFeedback.Control, onClick = onClick)
+            .expressiveClickable(enabled = heroPeekContent().shown, shape = CircleShape, feedback = ExpressivePressFeedback.Control, onClick = onClick)
             .drawBehind { drawPath(haloCookiePath(size, rotation.value, layoutDirection == LayoutDirection.Rtl, HeroScallopLobes), container) },
         contentAlignment = Alignment.Center,
     ) {
@@ -241,7 +244,7 @@ private fun BigPlayTile(tile: HeroTile, wide: Boolean, modifier: Modifier) {
     val tones = tile.tones
     val peek = heroPeekContent()
     val label = stringResource(if (tile.playing) R.string.home_hero_pause else R.string.home_hero_play)
-    val still = rememberHaloRotation(tile.podcast.latestEpisode?.id ?: tile.podcast.id, running = tile.playing)
+    val rotation = rememberHaloRotation(tile.podcast.latestEpisode?.id ?: tile.podcast.id, running = tile.playing, everyFrame = true)
     BoxWithConstraints(modifier.clip(BigPlayTileShape).background(tones.raised).heroTileOpens(tile, BigPlayTileShape)) {
         val button = minOf(maxHeight * 0.5f, 88.dp)
         // The words end above the button; the button takes only the part of the tile below them.
@@ -257,7 +260,7 @@ private fun BigPlayTile(tile: HeroTile, wide: Boolean, modifier: Modifier) {
                 label = label,
                 hasEpisode = true,
                 pause = tile.playing,
-                rotation = still,
+                rotation = rotation,
                 container = tones.accent,
                 content = tones.onAccent,
                 onClick = tile.play,

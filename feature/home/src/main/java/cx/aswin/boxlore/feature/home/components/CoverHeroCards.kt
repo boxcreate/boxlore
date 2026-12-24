@@ -333,7 +333,7 @@ private fun CoverTileCopy(
                 Row(
                     Modifier.fillMaxWidth().testTag("${tag}_metadata"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(HeroMetadataGap),
                 ) {
                     if (progress != null) {
                         HeroProgress(progress, shade.accent, shade.container, Modifier.weight(1f).testTag("${tag}_progress"), playing = nowPlaying)
@@ -375,7 +375,7 @@ private fun CoverTilePlayback(playing: Boolean, shade: ArtworkShade, enabled: Bo
             .expressiveClickable(enabled = enabled, shape = CircleShape, feedback = ExpressivePressFeedback.Control, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).background(shade.deep, heroPlayShape(playing, rest = 18.dp, playing = 11.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).background(shade.deep, CircleShape), contentAlignment = Alignment.Center) {
             Icon(heroPlayIcon(hasEpisode = true, pause = playing), contentDescription = null, tint = shade.accent, modifier = Modifier.size(22.dp))
         }
     }

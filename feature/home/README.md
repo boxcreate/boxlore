@@ -50,7 +50,6 @@ The carousel shows Resume, then new episodes (newest first, grouped into a colle
 - **Halo** (`HaloHeroCards.kt`): a cover in a progress ring.
 - **Marquee** (`Marquee*.kt`): one full-width card under a frosted top bar, next covers beside Play. Cards advance on their own except while touched, scrolled away, under TalkBack or with animations off.
 - **Headline** (`HeadlineHeroCards.kt`): the title fills the card.
-- **Lineup** (`LineupHero.kt`): full width; next covers narrow beside the current one.
 - **Big Play** (`BigPlayHeroCards.kt`): a scalloped Play fills the corner.
 - **Shapes** (`ShapesHeroCards.kt`): each show keeps one Material shape (`heroShapeIndex`).
 

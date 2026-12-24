@@ -62,6 +62,7 @@ import cx.aswin.boxlore.core.designsystem.theme.cachedArtworkPalette
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.designsystem.theme.loadArtworkPalette
 import cx.aswin.boxlore.core.model.Podcast
+import cx.aswin.boxlore.core.model.artworkUrls
 import cx.aswin.boxlore.feature.home.HeroPromo
 import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.LocalHeroPromoPending
@@ -153,7 +154,7 @@ private fun rememberCoverAverage(imageUrl: String?): Int? {
 }
 
 /** A card further along the hero, shown as a small cover beside Play. */
-internal data class MarqueeNext(val index: Int, val imageUrl: String?, val label: String)
+internal data class MarqueeNext(val index: Int, val imageUrl: String?, val label: String, val fallbacks: List<String?> = emptyList())
 
 /**
  * The Marquee hero: one card at a time across the whole width, from the top of the screen (under the
@@ -179,6 +180,7 @@ internal fun MarqueeHero(
     promo: HeroPromo? = null,
 ) {
     val items = heroItems.list
+    val picks = rememberHeroCollectionPicks()
     key(pages.promoAt) {
     val pager = rememberHeroPagerState(pages)
     val scope = rememberCoroutineScope()
@@ -193,10 +195,11 @@ internal fun MarqueeHero(
     var touches by remember { mutableIntStateOf(0) }
     var holding by remember { mutableStateOf(false) }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
+    val held = holding || dragged
     val halfHeight = with(LocalDensity.current) { heroHeight.toPx() } / 2f
     val onScreen by remember(scroll, halfHeight) { derivedStateOf { scroll() < halfHeight } }
     val settled = pager.settledPage.coerceIn(0, pages.size - 1)
-    val rotate = marqueeShouldRotate(pages.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), holding || dragged, onScreen)
+    val rotate = marqueeShouldRotate(pages.size, LocalMarqueeAutoAdvance.current && rememberMotionAllowed(), held, onScreen)
     // The slide's play length is fixed as the pager settles (or is touched), so its play ending does not restart the wait.
     val playMillis = remember(settled, touches, promo?.plays) { promoPlayMillis(promo) }
     val dwell = marqueePageDwellMillis(items, pages, settled, playMillis)
@@ -249,6 +252,8 @@ internal fun MarqueeHero(
                     currentPlayingPodcastId = playing.podcastId,
                     currentPlayingEpisodeId = playing.episodeId,
                     isPlaying = playing.isPlaying,
+                    held = held,
+                    pick = picks.of(item.type),
                 )
             } else {
                 MarqueeHeroCard(
@@ -324,7 +329,11 @@ internal fun heroUpNext(items: List<SmartHeroItem>, pages: HeroPages, page: Int,
             HeroType.RESUME_GRID, HeroType.NEW_EPISODES_GRID -> item.gridItems.firstOrNull()?.imageUrl
             else -> heroArtworkUrl(item.podcast, showFirst = item.type == HeroType.SPOTLIGHT)
         }
-        MarqueeNext(index, image, stringResource(R.string.home_hero_go_to, name))
+        val fallbacks = when (item.type) {
+            HeroType.RESUME_GRID, HeroType.NEW_EPISODES_GRID -> item.gridItems.firstOrNull()?.artworkUrls().orEmpty()
+            else -> heroArtworkSources(item)
+        }
+        MarqueeNext(index, image, stringResource(R.string.home_hero_go_to, name), fallbacks)
     }
 }
 
@@ -385,11 +394,24 @@ internal fun MarqueeWords(
         name?.invoke()
         HeroWords(heroTitle(item), heroSupportingLine(item), shade.content, shade.softContent, MarqueeTitleSteps, Modifier.weight(1f, fill = false))
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(MarqueeActionsWidth)) { CoverActions(item, state, shade, onPlayClick, onDetailsClick, look = MarqueeActions) }
-            MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f), MarqueeActionsHeight, upNextTag)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val actions = marqueeActionsWidth(maxWidth, upNext.size, LocalDensity.current.fontScale)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(actions)) { CoverActions(item, state, shade, onPlayClick, onDetailsClick, look = MarqueeActions) }
+                MarqueeUpNextCovers(upNext, onUpNext, Modifier.weight(1f), MarqueeActionsHeight, upNextTag)
+            }
         }
     }
+}
+
+/**
+ * How wide Play and details are in a [row]: a little narrower on small phones, so one cover of the [waiting]
+ * fits beside them. Where large text ([fontScale]) needs that room for Play's label, the covers give way.
+ */
+internal fun marqueeActionsWidth(row: Dp, waiting: Int, fontScale: Float): Dp {
+    val beside = row - MarqueeUpNextLead - MarqueeUpNextLeast
+    val least = minOf(MarqueeActionsLeast * fontScale, MarqueeActionsLeastLarge)
+    return if (waiting == 0 || beside < least) MarqueeActionsWidth else minOf(MarqueeActionsWidth, beside)
 }
 
 private val MarqueeTitleSteps = listOf(
@@ -457,11 +479,14 @@ private fun MarqueeUpNextCover(next: MarqueeNext, tag: String, modifier: Modifie
             proxyWidth = 240,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            fallbackUrls = next.fallbacks,
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
+private val MarqueeActionsLeast = 160.dp
+private val MarqueeActionsLeastLarge = 220.dp
 private const val MarqueeUpNextCount = 3
 private const val MarqueeUpNextFirstShare = 0.75f
 private val MarqueeUpNextLeast = 48.dp

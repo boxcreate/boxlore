@@ -20,14 +20,10 @@
     <string name="hero_card_style_marquee_description_tablet">Una portada a todo el ancho en teléfonos. Las tablets muestran tarjetas Portada.</string>
     <string name="hero_card_style_headline">Titular</string>
     <string name="hero_card_style_headline_description">El título en letras grandes, con la portada entre las palabras.</string>
-    <string name="hero_card_style_lineup">Fila</string>
-    <string name="hero_card_style_lineup_description">La portada actual delante y las siguientes esperando al lado.</string>
     <string name="hero_card_style_big_play">Botón gigante</string>
     <string name="hero_card_style_big_play_description">Un botón de reproducir enorme con tu progreso alrededor.</string>
     <string name="hero_card_style_shapes">Formas</string>
     <string name="hero_card_style_shapes_description">La portada de cada podcast con su propia forma.</string>
-    <string name="hero_lineup_colors_title">Color de Reproducir</string>
-    <string name="hero_lineup_colors_footer">Da color a Reproducir y al tiempo restante. Oscuro es neutro. Arte toma el color propio de cada portada. Tema de la app usa tu color de acento.</string>
     <string name="hero_card_colors_title">Color de la tarjeta</string>
     <string name="hero_card_colors_footer">Oscuro mantiene las tarjetas casi negras. Arte toma el color propio de cada una. Tema de la app usa tu color de acento.</string>
     <string name="hero_tide_progress_title">Línea de progreso</string>

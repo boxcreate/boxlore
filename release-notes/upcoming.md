@@ -26,7 +26,7 @@ Announcement title:
 - Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.
 
 ## New
-- Four new looks for the big cards at the top of Home: Headline, Lineup, Big Play and Shapes. Try them in Settings › Appearance › Home.
+- Three new looks for the big cards at the top of Home: Headline, Big Play and Shapes. Try them in Settings › Appearance › Home.
 - You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved

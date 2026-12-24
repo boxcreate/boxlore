@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -120,12 +121,15 @@ internal fun HeroCollectionCard(
             colors = CardDefaults.cardColors(containerColor = card.field, contentColor = card.content),
             modifier = Modifier.boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize().testTag(tag),
         ) {
-            Column(Modifier.fillMaxSize().padding(PaddingValues(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp))) {
-                Box(Modifier.padding(horizontal = 4.dp)) { HeroCollectionHeading(title, display.size, card.softContent) }
-                Spacer(Modifier.height(10.dp))
-                HeroTileGrid(display.size, layout, gap, Modifier.weight(1f)) { index, wide, cell ->
-                    tile(rememberHeroTile(display[index], index, mode, playing, onCellClick, onPlaybackClick), wide, cell)
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(PaddingValues(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp))) {
+                    Box(Modifier.padding(horizontal = 4.dp)) { HeroCollectionHeading(title, display.size, card.softContent) }
+                    Spacer(Modifier.height(10.dp))
+                    HeroTileGrid(display.size, layout, gap, Modifier.weight(1f)) { index, wide, cell ->
+                        tile(rememberHeroTile(display[index], index, mode, playing, onCellClick, onPlaybackClick), wide, cell)
+                    }
                 }
+                HeroPeekLabel(title, display.size, card.field, card.content)
             }
         }
     }
@@ -210,7 +214,7 @@ internal fun HeroTilePlay(tile: HeroTile, container: Color, content: Color, modi
             .expressiveClickable(enabled = peek.shown, shape = CircleShape, feedback = ExpressivePressFeedback.Control, onClick = tile.play),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(size).background(container, heroPlayShape(tile.playing, rest = corner, playing = size * 0.3f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).background(container, RoundedCornerShape(corner)), contentAlignment = Alignment.Center) {
             Icon(heroPlayIcon(hasEpisode = true, pause = tile.playing), null, Modifier.size(size * 0.6f), tint = content)
         }
     }

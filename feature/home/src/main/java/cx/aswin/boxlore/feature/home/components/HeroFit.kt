@@ -41,7 +41,8 @@ internal data class HeroFittedTitle(val style: TextStyle, val maxLines: Int, val
 
 /**
  * The first of [steps] (largest first) at which [text] fits [width] and [maxHeight] whole, without a
- * word cut in two. When none does, the last step, on as many lines as the height holds: the title
+ * word cut in two. A word too long for any of them may be cut, at the largest of the smaller half that
+ * holds the title. When none does, the last step, on as many lines as the height holds: the title
  * then ends with "…", and never pushes Play or the show's name off the card.
  */
 internal fun fitHeroTitle(
@@ -64,6 +65,10 @@ internal fun fitHeroTitle(
     for (step in steps) {
         val result = measured(step, step.lines)
         if (!result.hasVisualOverflow && result.size.height <= maxHeight && !splitsWord(result)) return HeroFittedTitle(style.sized(step), step.lines, cut = false)
+    }
+    for (step in steps.drop(steps.size / 2)) {
+        val result = measured(step, step.lines)
+        if (!result.hasVisualOverflow && result.size.height <= maxHeight) return HeroFittedTitle(style.sized(step), step.lines, cut = false)
     }
     val last = steps.last()
     var lines = last.lines

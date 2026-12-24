@@ -2,6 +2,7 @@ package cx.aswin.boxlore.feature.home.components
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInRoot
@@ -228,6 +230,13 @@ class HomeHeroPeekTest {
             val words = if (grid) "Grid episode 0" else "Peeking episode"
             assertEquals("$name focal card keeps its words", 1, wordNodes("Focal episode"))
             assertEquals("$name peek hides its words ($grid)", 0, wordNodes(words))
+            // Without a picture at its middle, a card says what it is there instead of showing a blank strip.
+            if (grid && name != HeroCardStyle.COVER) composeRule.onNodeWithTag("home_hero_collection_peek", useUnmergedTree = true).assertExists("$name peek")
+            if (!grid && name in setOf(HeroCardStyle.HEADLINE, HeroCardStyle.BIG_PLAY)) {
+                val row = composeRule.onNodeWithTag("carousel").captureToImage().toPixelMap()
+                val middle = (row.width - 30 until row.width - 14).flatMap { x -> (150 until 270).map { y -> row[x, y] } }
+                assertTrue("$name peek shows its title", middle.toSet().size > 1)
+            }
             if (!grid) {
                 val plays = composeRule.onAllNodesWithTag("home_hero_play").fetchSemanticsNodes()
                 assertEquals("$name peek has no Play target: ${plays.map { it.boundsInRoot }}", 1, plays.size)
@@ -237,6 +246,21 @@ class HomeHeroPeekTest {
             assertTrue("$name card shows its words once in place ($grid)", wordNodes(words) > 0)
         }
         assertEquals(0, played)
+    }
+
+    @Test fun `Block's peeking card is solid down to its foot, where its buttons are faded out`() {
+        composeRule.setContent {
+            BoxLoreTheme(dynamicColor = false) {
+                ProvideHeroPeekReveal(info) {
+                    Box(Modifier.width(320.dp).height(416.dp).background(Color.Magenta).testTag("peeking")) {
+                        HeroCard(SmartHeroItem(HeroType.RESUME, Podcast("show", "Radiolab", "Creator", "", latestEpisode = Episode("episode", "Episode", "", "", duration = 3600)), ""), {}, {})
+                    }
+                }
+            }
+        }
+        val card = composeRule.onNodeWithTag("peeking").captureToImage().toPixelMap()
+        val holes = (360 until 412).filter { card[card.width / 2, it] == Color.Magenta }
+        assertTrue("page shows through at $holes", holes.isEmpty())
     }
 
     @Test fun `a peeking or cut Cover collection already shows each tile's shade, so only its words fade in`() {

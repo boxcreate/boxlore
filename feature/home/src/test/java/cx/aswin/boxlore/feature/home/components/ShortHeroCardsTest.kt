@@ -83,7 +83,7 @@ class ShortHeroCardsTest {
             for (height in listOf(240.dp, shortHeroFloor(scale)).distinct()) {
                 STYLES.forEach { current ->
                     show(current, collection = false, scale, height)
-                    failures += singleCardFailures("$current at ${height.value}dp, text ${scale}x", disc = current == HeroCardStyle.LINEUP)
+                    failures += singleCardFailures("$current at ${height.value}dp, text ${scale}x")
                 }
                 failures += collectionsAt(scale, height)
             }
@@ -96,7 +96,7 @@ class ShortHeroCardsTest {
         val failures = mutableListOf<String>()
         for (width in listOf(320.dp, 520.dp)) {
             cardWidth.value = width
-            (STYLES - HeroCardStyle.LINEUP).forEach { current ->
+            STYLES.forEach { current ->
                 show(current, collection = true, scale, height)
                 failures += collectionFailures("$current collection ${width.value}x${height.value}dp, text ${scale}x")
             }
@@ -108,7 +108,7 @@ class ShortHeroCardsTest {
     @Composable
     private fun ShortCard() {
         val idle = HeroPlayingState(null, null, isPlaying = false)
-        if (style.value == HeroCardStyle.LINEUP) LineupPage(item(), {}, {}, idle, emptyList(), {}) else HeroStyleCard(style.value, item(), {}, {}, idle)
+        HeroStyleCard(style.value, item(), {}, {}, idle)
     }
 
     @Composable
@@ -221,7 +221,7 @@ class ShortHeroCardsTest {
         composeRule.waitForIdle()
     }
 
-    private fun singleCardFailures(label: String, disc: Boolean): List<String> {
+    private fun singleCardFailures(label: String): List<String> {
         val failures = mutableListOf<String>()
         val hero = rect("short_hero")
         val play = rect("home_hero_play")
@@ -229,9 +229,7 @@ class ShortHeroCardsTest {
         if (!hero.contains(play)) failures += "$label: Play $play leaves the card $hero"
         val title = rect("home_hero_title")
         if (title.top < hero.top - 0.5f) failures += "$label: the title starts above the card"
-        if (disc) {
-            if (title.overlaps(play)) failures += "$label: the title $title runs under the Play disc $play"
-        } else if (layout("home_hero_play_label")?.hasVisualOverflow != false) {
+        if (layout("home_hero_play_label")?.hasVisualOverflow != false) {
             failures += "$label: the Play label is cut"
         }
         return failures

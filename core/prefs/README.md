@@ -17,7 +17,7 @@ It does not own analytics event storage, playback behaviour, ranking storage, ca
 - `WidgetAppearance`: sanitizes widget chrome (`app` or `system`) and reads it from the fast cache for RemoteViews.
 - `WidgetShowsArtwork`: how the Your Shows widget draws covers (`rounded`, the default, or `shapes`), read from the fast cache by the widget's list factory.
 - `FullPlayerStyle`, `NavigationBlurLevel`, `SubscriptionsTabStyle`: stored values and sanitizers for the full player (`standard`, the default and what unknown values read as, `shapes`, `stack`, `headline`, `stage`, `wheel` or `bunpod`), navigation blur and Subscriptions tab layout.
-- `HeroCardStyle`, `HeroCoverShade`, `HeroTideProgress`: Home hero card style, shared colour choice and Tide ring, with per-style defaults (`HeroCoverShade.forStyle`).
+- `HeroCardStyle`, `HeroCoverShade`, `HeroTideProgress`: Home hero card style, shared colour choice and Tide progress line, with per-style defaults (`HeroCoverShade.forStyle`).
 - `ExploreDefaultTab`, `SubscriptionsDefaultTab`: sanitize default tabs and resolve the pager index when a route names no tab.
 - `BriefingEdition`: Brief edition values (follow app region, Global, India, US, UK) and alias normalization.
 - `DiscoverySection`, `DiscoverySections`: switchable discovery sections; `collectDiscoverySection` loads a section while it is on and cancels or clears it when off.
@@ -106,7 +106,7 @@ Contracts:
 - After an Android backup restore, `hydrateMissingDataStoreFromFastCache` copies cached values only into missing DataStore keys; an existing DataStore choice always wins.
 - Hero choices are cached and hydrated only once picked, so listeners who never picked follow the current default.
 - `theme_brand` holds a named palette, a `#RRGGBB` Material 3 seed, or `exact:#RRGGBB` (primary used as is).
-- `HeroCardStyle` stores Block as `standard` and Cover as `classic`; Tide, Duotone, Halo and Marquee as `tide`, `duotone`, `halo`, `marquee`. `HeroCoverShade.UNSET` means not yet picked.
+- `HeroCardStyle` stores Block as `standard` and Cover as `classic`; the others by name (`tide`, `duotone`, `halo`, `marquee`, `headline`, `big_play`, `shapes`). `HeroCoverShade.UNSET` means not yet picked.
 - `subscription_manual_order`, `subscription_folder_manual_order`, `home_pinned_podcast_ids` and `hidden_podcast_ids` are `PreferenceIdList` strings in `user_preferences`; `hidden_podcast_details` holds each hidden show's title, artwork and alias IDs.
 - `content_languages` holds at most four languages, English first; `content_english_off` applies only while every pick is in `ContentRegions.ENGLISH_OFF_LANGUAGES` ([`:core:model`](../model/README.md)).
 - The Brief discovery section reuses `briefing_dismissed_forever` inverted; turning it on clears `briefing_dismissed_date`. Other sections use `discovery_picked_for_you`, `discovery_because_you_like`, `discovery_curated_rows`, `discovery_more_like_this`.

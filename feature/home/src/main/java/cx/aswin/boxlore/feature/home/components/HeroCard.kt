@@ -102,18 +102,21 @@ fun HeroCard(
                         BlockTitle(item, tiles, Modifier.fillMaxWidth().weight(1f))
                     }
                 }
-                HeroActions(
-                    pause = state.pause,
-                    resume = state.resume,
-                    colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
-                    item = item,
-                    onPlayClick = onClick,
-                    onDetailsClick = onArrowClick,
-                    progress = state.progress,
-                    // The short card has no tile for the time, so Play says it.
-                    withTime = short,
-                    look = if (short) BlockShortActions else BlockActions,
-                )
+                // While the card peeks its buttons are faded out, so a plain tile closes it at the foot.
+                Box(Modifier.heroPeekStandIn(heroPeekContent(), tiles.play, BlockTileCorner)) {
+                    HeroActions(
+                        pause = state.pause,
+                        resume = state.resume,
+                        colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
+                        item = item,
+                        onPlayClick = onClick,
+                        onDetailsClick = onArrowClick,
+                        progress = state.progress,
+                        // The short card has no tile for the time, so Play says it.
+                        withTime = short,
+                        look = if (short) BlockShortActions else BlockActions,
+                    )
+                }
             }
         }
     }
@@ -151,7 +154,8 @@ private fun BlockShortTiles(item: SmartHeroItem, state: HeroCardState, tiles: Bl
 internal val BlockShortHeight = 320.dp
 internal val BlockGap = 4.dp
 internal const val BlockTopShare = 0.475f
-internal val BlockTileShape = RoundedCornerShape(8.dp)
+private val BlockTileCorner = 8.dp
+internal val BlockTileShape = RoundedCornerShape(BlockTileCorner)
 internal val BlockActions = HeroActionLook(height = 68.dp, gap = BlockGap, details = 72.dp, outer = 32.dp, inner = 8.dp, outerTop = 8.dp)
 internal val BlockShortActions = BlockActions.copy(height = 56.dp)
 private val BlockFactsWidth = 104.dp

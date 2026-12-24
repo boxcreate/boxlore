@@ -56,9 +56,6 @@
     <string name="settings_hero_summary_dark_cards">cards escuros</string>
     <string name="settings_hero_summary_theme_color">cor do tema do app</string>
     <string name="settings_hero_summary_artwork_color">cor da arte</string>
-    <string name="settings_hero_summary_neutral_play">botão neutro</string>
-    <string name="settings_hero_summary_theme_play">botão do tema do app</string>
-    <string name="settings_hero_summary_artwork_play">botão da cor da arte</string>
     <!-- Screen-reader text for the hero preview. %1$s is the style name. -->
     <string name="settings_hero_preview_description">Prévia dos cards de destaque %1$s</string>
     <string name="settings_display_mode_system">Sistema</string>

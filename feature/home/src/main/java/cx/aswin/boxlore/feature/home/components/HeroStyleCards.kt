@@ -8,7 +8,7 @@ import cx.aswin.boxlore.core.prefs.HeroCardStyle
 import cx.aswin.boxlore.feature.home.R
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 
-/** The single-episode card of a carousel [style]; styles with their own hero (Marquee, Lineup) are not among them. */
+/** The single-episode card of a carousel [style]; Marquee has its own hero. */
 @Composable
 @Suppress("LongParameterList")
 internal fun HeroStyleCard(

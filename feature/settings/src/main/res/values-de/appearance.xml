@@ -56,9 +56,6 @@
     <string name="settings_hero_summary_dark_cards">dunkle Karten</string>
     <string name="settings_hero_summary_theme_color">Farbe des App-Designs</string>
     <string name="settings_hero_summary_artwork_color">Cover-Farbe</string>
-    <string name="settings_hero_summary_neutral_play">neutraler Play-Button</string>
-    <string name="settings_hero_summary_theme_play">Play-Button im App-Design</string>
-    <string name="settings_hero_summary_artwork_play">Play-Button in Cover-Farbe</string>
     <!-- Screen-reader text for the hero preview. %1$s is the style name. -->
     <string name="settings_hero_preview_description">Vorschau der Hero-Karten %1$s</string>
     <string name="settings_display_mode_system">System</string>

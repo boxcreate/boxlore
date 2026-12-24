@@ -56,9 +56,6 @@
     <string name="settings_hero_summary_dark_cards">dark cards</string>
     <string name="settings_hero_summary_theme_color">app theme color</string>
     <string name="settings_hero_summary_artwork_color">artwork color</string>
-    <string name="settings_hero_summary_neutral_play">neutral Play button</string>
-    <string name="settings_hero_summary_theme_play">app theme Play button</string>
-    <string name="settings_hero_summary_artwork_play">artwork-colored Play button</string>
     <!-- Screen-reader text for the hero preview. %1$s is the style name. -->
     <string name="settings_hero_preview_description">Preview of %1$s hero cards</string>
     <string name="settings_display_mode_system">System</string>

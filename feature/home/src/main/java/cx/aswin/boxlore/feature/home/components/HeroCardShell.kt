@@ -31,7 +31,10 @@ import cx.aswin.boxlore.core.designsystem.layout.boxloreCardWidth
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkTones
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 
-/** A single hero card's outer card: its shape, width, colours, name while peeking and tap to the episode. */
+/**
+ * A single hero card's outer card: its shape, width, colours, name while peeking and tap to the episode.
+ * Styles with no picture at the card's middle show the title there while it peeks ([peekTitle]).
+ */
 @Composable
 @Suppress("LongParameterList")
 internal fun HeroCardShell(
@@ -41,6 +44,7 @@ internal fun HeroCardShell(
     content: Color,
     onOpen: () -> Unit,
     modifier: Modifier,
+    peekTitle: Boolean = false,
     body: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     Card(
@@ -49,7 +53,10 @@ internal fun HeroCardShell(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         modifier = modifier.heroPeekCardLabel(heroPeekContent(), heroTitle(item)).boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize().testTag(tag),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize(), content = body)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            body()
+            if (peekTitle) HeroPeekLabel(heroTitle(item), count = null, container, content)
+        }
     }
 }
 

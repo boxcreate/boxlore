@@ -68,25 +68,6 @@ fun HeroCarousel(
         MarqueeCarousel(heroItems, pages, promo, playing, onPlayClick, onDetailsClick, onArrowClick, onTogglePlayback, maxScrolledIndex, modifier)
         return
     }
-    if (style == HeroCardStyle.LINEUP) {
-        Column(modifier.fillMaxWidth()) {
-            LineupHero(
-                heroItems = heroItems,
-                pages = pages,
-                promo = promo,
-                playing = playing,
-                playAction = { item, position -> heroPlayAction(item, position, playing, onPlayClick, onTogglePlayback) },
-                collectionPlayback = { item, position ->
-                    collectionPlaybackAction(item.type, position, onPlayClick, onTogglePlayback, playing.podcastId, playing.episodeId, playing.isPlaying)
-                },
-                onDetailsClick = onDetailsClick,
-                onArrowClick = onArrowClick,
-                onPageShown = { page -> if (page > maxScrolledIndex.intValue) maxScrolledIndex.intValue = page },
-            )
-            Spacer(Modifier.height(HeroIndicatorStrip))
-        }
-        return
-    }
     key(pages.promoAt) {
     val carouselState = rememberHeroCarouselState(pages, sections, pending)
 

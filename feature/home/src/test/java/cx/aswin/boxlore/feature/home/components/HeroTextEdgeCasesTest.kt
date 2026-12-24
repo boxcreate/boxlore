@@ -115,7 +115,7 @@ class HeroTextEdgeCasesTest {
         render()
         val failures = cases.flatMap { next ->
             show(next)
-            (if (next.collection && next.style !in PICKERS) collectionFailures() else singleFailures()).map { "$next: $it" }
+            (if (next.collection && next.style != HeroCardStyle.MARQUEE) collectionFailures() else singleFailures()).map { "$next: $it" }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
@@ -199,7 +199,6 @@ class HeroTextEdgeCasesTest {
             val title = heroCollectionTitle(HeroGridMode.Resume)
             when (current.style) {
                 HeroCardStyle.MARQUEE -> MarqueeCollectionCard(items, title, HeroGridMode.Resume, false, {}, {}, null, null, false)
-                HeroCardStyle.LINEUP -> LineupCollection(items, title, HeroGridMode.Resume, {}, {}, idle)
                 HeroCardStyle.BLOCK -> HeroGridCard(items, title, HeroGridMode.Resume, {})
                 else -> HeroStyleCollection(current.style, items, HeroGridMode.Resume, {}, {}, idle)
             }
@@ -211,7 +210,6 @@ class HeroTextEdgeCasesTest {
         val next = List(3) { MarqueeNext(it + 1, null, "Next $it") }
         when (current.style) {
             HeroCardStyle.MARQUEE -> MarqueeHeroCard(item, {}, {}, null, null, false, next, {})
-            HeroCardStyle.LINEUP -> LineupPage(item, {}, {}, idle, next.take(2), {})
             else -> HeroStyleCard(current.style, item, {}, {}, idle)
         }
     }
@@ -250,9 +248,6 @@ class HeroTextEdgeCasesTest {
         val UNBROKEN = Words("Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz", "Donaudampfschifffahrtsgesellschaftskapitän", minutes = 634, progress = 0.97f)
         val TINY = Words("Hi", "X", minutes = 0, progress = 0.4f)
         val SPACELESS = Words("深海について知りたかったことのすべてと地図を作る人々そして私たちにとっての意味第三部", "日本語の番組", minutes = 125, progress = 0.5f)
-
-        /** Styles whose collection shows one episode at a time in their single layout. */
-        val PICKERS = setOf(HeroCardStyle.MARQUEE, HeroCardStyle.LINEUP)
 
         /** Styles whose Play is a disc: a text box beside it may touch the disc's square corner. */
         val ROUND_PLAY = setOf(HeroCardStyle.TIDE)

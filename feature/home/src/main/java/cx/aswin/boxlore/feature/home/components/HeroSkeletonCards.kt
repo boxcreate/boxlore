@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +34,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.designsystem.theme.m3Shimmer
 import cx.aswin.boxlore.core.prefs.HeroCardStyle
 
@@ -54,7 +52,6 @@ internal fun HeroSkeletonCard(style: String) {
         HeroCardStyle.TIDE -> TideHeroSkeletonCard(tones)
         HeroCardStyle.MARQUEE -> MarqueeHeroSkeletonCard(tones)
         HeroCardStyle.HEADLINE -> HeadlineHeroSkeletonCard(tones)
-        HeroCardStyle.LINEUP -> LineupHeroSkeleton(tones)
         HeroCardStyle.BIG_PLAY -> BigPlayHeroSkeletonCard(tones)
         HeroCardStyle.SHAPES -> ShapesHeroSkeletonCard(tones)
         else -> BlockHeroSkeletonCard(tones)
@@ -282,45 +279,13 @@ private fun HeadlineHeroSkeletonCard(tones: HeroSkeletonTones) {
         Column(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SkeletonLine(0.45f, 14.dp, tones.base, tones.highlight, Modifier.padding(bottom = 4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SkeletonLine(0.4f, 36.dp, tones.base, tones.highlight)
-                Box(Modifier.size(82.dp, 36.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
+                SkeletonLine(0.4f, 50.dp, tones.base, tones.highlight)
+                Box(Modifier.size(108.dp, 50.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
             }
-            SkeletonLine(0.9f, 36.dp, tones.base, tones.highlight)
-            SkeletonLine(0.75f, 36.dp, tones.base, tones.highlight)
+            SkeletonLine(0.9f, 50.dp, tones.base, tones.highlight)
+            SkeletonLine(0.75f, 50.dp, tones.base, tones.highlight)
         }
         SkeletonActions(tones.base, tones.highlight, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), HeadlineActions)
-    }
-}
-
-/** Lineup: the wide cover and the two waiting beside it, then the chip and words, placed as [LineupPage] places them. */
-@Composable
-private fun LineupHeroSkeleton(tones: HeroSkeletonTones) {
-    val short = heroSkeletonIsShort()
-    val wide = short || LocalBoxloreWindowLayout.current.let { it.usesTabletLayout || heroRowMode(it) == HeroRowMode.Row }
-    val covers: @Composable (Modifier) -> Unit = { size ->
-        Row(size, horizontalArrangement = Arrangement.spacedBy(LineupGap)) {
-            Box(Modifier.weight(218f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, RoundedCornerShape(LineupLeadCorner)))
-            Box(Modifier.weight(86f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, CircleShape))
-            Box(Modifier.weight(60f).fillMaxHeight().m3Shimmer(tones.base, tones.highlight, CircleShape))
-        }
-    }
-    val words: @Composable (Modifier) -> Unit = { size ->
-        Column(size, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(84.dp, 32.dp).m3Shimmer(tones.base, tones.highlight, CircleShape))
-            FullArtworkSkeletonCopy(tones.base, tones.highlight)
-        }
-    }
-    val tag = Modifier.testTag(skeletonTag(HeroCardStyle.LINEUP))
-    if (wide) {
-        Row(tag.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            covers(Modifier.weight(1f).widthIn(max = LineupCoversMost).fillMaxHeight())
-            words(Modifier.weight(1f))
-        }
-    } else {
-        Column(tag.fillMaxSize()) {
-            covers(Modifier.fillMaxWidth().height(LineupCoverHeight))
-            words(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp))
-        }
     }
 }
 

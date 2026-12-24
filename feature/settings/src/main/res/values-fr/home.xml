@@ -25,15 +25,10 @@
     <string name="hero_card_style_marquee_description_tablet">Une pochette pleine largeur sur téléphone. Les tablettes affichent plutôt des cartes Pochette.</string>
     <string name="hero_card_style_headline">Gros titre</string>
     <string name="hero_card_style_headline_description">Le titre en grandes lettres, avec la pochette entre les mots.</string>
-    <string name="hero_card_style_lineup">File</string>
-    <string name="hero_card_style_lineup_description">La pochette du moment devant, les suivantes à côté.</string>
     <string name="hero_card_style_big_play">Grand bouton</string>
     <string name="hero_card_style_big_play_description">Un bouton de lecture géant, entouré de votre progression.</string>
     <string name="hero_card_style_shapes">Formes</string>
     <string name="hero_card_style_shapes_description">La pochette de chaque podcast dans sa propre forme.</string>
-    <!-- Lineup has no card: its color choice only tints the Play button and the time chip. -->
-    <string name="hero_lineup_colors_title">Couleur de Lire</string>
-    <string name="hero_lineup_colors_footer">Colore le bouton Lire et le temps restant. Sombre reste neutre. Illustration reprend la couleur de chaque pochette. Thème de l’appli utilise votre couleur d’accent.</string>
     <!-- Shown under the picker when Tide or Halo is chosen: the colour of the card around the artwork. Same choice as Cover's shade. -->
     <string name="hero_card_colors_title">Couleur de la carte</string>
     <string name="hero_card_colors_footer">Sombre garde les cartes presque noires. Illustration reprend la couleur de chaque pochette. Thème de l’appli utilise votre couleur d’accent.</string>

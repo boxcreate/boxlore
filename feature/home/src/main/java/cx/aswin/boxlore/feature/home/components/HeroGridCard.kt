@@ -5,6 +5,7 @@ package cx.aswin.boxlore.feature.home.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -155,8 +157,10 @@ fun HeroGridCard(
                 }
             }
             if (carouselItemDrawInfo != null) {
-                HeroCollectionPeek(title, tiles?.onPlay ?: foreground, carouselItemDrawInfo, minimumPeekWidth, contentVisible, Modifier.align(Alignment.Center).padding(horizontal = 18.dp))
-                HeroCollectionPeekCount(displayItems.size, foreground, carouselItemDrawInfo, minimumPeekWidth, contentVisible, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
+                HeroPeekTitle(title, tiles?.onPlay ?: foreground, { HeroPeekMotion.peekAlpha(carouselItemDrawInfo.expansion(minimumPeekWidth)) }, contentVisible, Modifier.align(Alignment.Center).padding(horizontal = 18.dp))
+                HeroCollectionPeekCount(displayItems.size, foreground, { HeroPeekMotion.peekAlpha(carouselItemDrawInfo.expansion(minimumPeekWidth)) }, contentVisible, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
+            } else {
+                HeroPeekLabel(title, displayItems.size, container, foreground)
             }
         }
     }
@@ -240,7 +244,7 @@ private fun BlockEpisodeCover(tile: HeroTile, tiles: BlockTiles, enabled: Boolea
         )
         if (tile.podcast.latestEpisode != null) {
             Box(Modifier.align(Alignment.BottomEnd).size(CollectionPlayTarget).testTag("${tile.tag}_play"), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp).background(tiles.title, heroPlayShape(tile.playing, rest = 18.dp, playing = 11.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).background(tiles.title, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(heroPlayIcon(hasEpisode = true, pause = tile.playing), null, Modifier.size(22.dp), tint = tiles.onTitle)
                 }
             }
@@ -264,9 +268,24 @@ private fun HeroCollectionHeading(title: String, foreground: Color, modifier: Mo
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * What a card without a picture at its middle shows while it peeks: its [title] running up a plain
+ * [container], under the number of episodes for a collection. Nothing outside the carousel.
+ */
 @Composable
-private fun HeroCollectionPeek(title: String, foreground: Color, info: CarouselItemDrawInfo?, minimumPeekWidth: Float, contentVisible: Boolean, modifier: Modifier) {
+internal fun BoxScope.HeroPeekLabel(title: String, count: Int?, container: Color, foreground: Color) {
+    val peek = heroPeekContent()
+    val reveal = peek.reveal ?: return
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = reveal.peekAlpha }.background(container))
+    // A single card is already named for screen readers by its own tap.
+    val said = if (count == null) Modifier.clearAndSetSemantics { testTag = "home_hero_peek_title" } else Modifier
+    HeroPeekTitle(title, foreground, { reveal.peekAlpha }, peek.shown, Modifier.align(Alignment.Center).padding(horizontal = 18.dp).then(said))
+    if (count != null) HeroCollectionPeekCount(count, foreground, { reveal.peekAlpha }, peek.shown, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
+}
+
+@Composable
+private fun HeroPeekTitle(title: String, foreground: Color, peekAlpha: () -> Float, contentVisible: Boolean, modifier: Modifier) {
+    val minimumPeekWidth = with(LocalDensity.current) { 40.dp.toPx() }
     val peekInset = with(LocalDensity.current) { 12.dp.toPx() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Text(
@@ -279,7 +298,7 @@ private fun HeroCollectionPeek(title: String, foreground: Color, info: CarouselI
         modifier = modifier.testTag("home_hero_collection_peek")
             .then(if (contentVisible) Modifier.clearAndSetSemantics {} else Modifier.semantics { heading() })
             .graphicsLayer {
-                alpha = HeroPeekMotion.peekAlpha(info.expansion(minimumPeekWidth))
+                alpha = peekAlpha()
                 rotationZ = if (rtl) 90f else -90f
                 scaleX = minOf(1f, (minimumPeekWidth - peekInset).coerceAtLeast(1f) / size.height.coerceAtLeast(1f))
                 scaleY = scaleX
@@ -287,9 +306,8 @@ private fun HeroCollectionPeek(title: String, foreground: Color, info: CarouselI
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HeroCollectionPeekCount(count: Int, foreground: Color, info: CarouselItemDrawInfo, minimumPeekWidth: Float, contentVisible: Boolean, modifier: Modifier) {
+private fun HeroCollectionPeekCount(count: Int, foreground: Color, peekAlpha: () -> Float, contentVisible: Boolean, modifier: Modifier) {
     val description = pluralStringResource(R.plurals.home_hero_episode_count, count, count)
     Text(
         count.toString(),
@@ -297,7 +315,7 @@ private fun HeroCollectionPeekCount(count: Int, foreground: Color, info: Carouse
         color = foreground.copy(alpha = 0.75f),
         modifier = modifier.testTag("home_hero_collection_peek_count")
             .then(if (contentVisible) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = description })
-            .graphicsLayer { alpha = HeroPeekMotion.peekAlpha(info.expansion(minimumPeekWidth)) },
+            .graphicsLayer { alpha = peekAlpha() },
     )
 }
 
@@ -426,7 +444,7 @@ private fun HeroCollectionMetadata(podcast: Podcast, mode: HeroGridMode, foregro
     if (!showProgress && minutes == null) return
     Row(
         Modifier.fillMaxWidth().testTag("${tag}_metadata"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(HeroMetadataGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showProgress) {
@@ -447,14 +465,17 @@ internal fun RowScope.HeroMetadataTime(times: List<String>, color: Color, tag: S
     Box(if (beside) Modifier.heroLeavesProgress() else Modifier.weight(1f)) { HeroFitLine(times, style, color, tag, minSize = 9.sp) }
 }
 
-/** Keeps [HeroLeastProgress] of the row free for the progress line before this one. */
+/** Keeps [HeroLeastProgress] of the row, and the gap after it, free for the progress line before this one. */
 private fun Modifier.heroLeavesProgress() = layout { measurable, constraints ->
-    val most = (constraints.maxWidth - HeroLeastProgress.roundToPx()).coerceAtLeast(0)
+    val most = (constraints.maxWidth - (HeroLeastProgress + HeroMetadataGap).roundToPx()).coerceAtLeast(0)
     val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 private val HeroLeastProgress = 24.dp
+
+/** Between a collection tile's progress line and its time. */
+internal val HeroMetadataGap = 8.dp
 
 /** Collection rows lower than this (a short hero) show a square cover and one title line. */
 private val CollectionRowCompactHeight = 64.dp

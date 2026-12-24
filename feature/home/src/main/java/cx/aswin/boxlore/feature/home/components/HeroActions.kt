@@ -69,6 +69,16 @@ internal data class HeroActionColors(val play: Color, val onPlay: Color, val det
         /** A button that is also the progress bar; without [progress] it is the plain accent one. */
         fun filling(tones: ArtworkTones, progress: HeroProgressState?) =
             if (progress == null) solid(tones) else HeroActionColors(tones.track, tones.onTrack, tones.accent, tones.onAccent, tones.fill)
+
+        /**
+         * The card's loudest button: what is heard steps from the accent towards the card's words, and what
+         * is still to hear towards the card, only as far as the label stays readable.
+         */
+        fun bold(tones: ArtworkTones, progress: HeroProgressState?): HeroActionColors {
+            if (progress == null) return solid(tones)
+            val ahead = (8 downTo 0).map { lerp(tones.accent, tones.field, it * 0.05f) }.first { it == tones.accent || heroContrast(it, tones.onAccent) >= 4.5f }
+            return solid(tones).copy(play = ahead, fill = lerp(tones.accent, tones.content, 0.4f))
+        }
     }
 }
 

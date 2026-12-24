@@ -143,31 +143,48 @@ internal inline fun DrawScope.mirrored(crossinline block: DrawScope.() -> Unit) 
     if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f) { block() } else block()
 }
 
-/** Turns [rotation] on by [elapsedNanos]: one lobe every 2.4 seconds, the compact player's pace. */
-internal fun advanceHaloRotation(rotation: Float, elapsedNanos: Long): Float {
+/**
+ * Turns [rotation] on by [elapsedNanos] at [speed] (1 is one Halo lobe every 2.4 seconds, the compact
+ * player's pace). It starts over only after a full circle, where any number of lobes looks the same.
+ */
+internal fun advanceHaloRotation(rotation: Float, elapsedNanos: Long, speed: Float = 1f): Float {
     val initial = rotation.takeIf { it.isFinite() } ?: 0f
-    val advance = elapsedNanos.coerceAtLeast(0L).toDouble() / 1_000_000_000.0 * HaloLobeTurn / HaloLobeSeconds
-    return ((initial.toDouble() + advance) % HaloLobeTurn).toFloat()
+    val advance = elapsedNanos.coerceAtLeast(0L).toDouble() / 1_000_000_000.0 * speed * HaloLobeTurn / HaloLobeSeconds
+    return ((initial.toDouble() + advance) % (2 * PI)).toFloat()
+}
+
+/** Eases a turn's [speed] towards full or a stop, so shapes never jerk as playback starts or pauses. */
+internal fun easeHaloSpeed(speed: Float, running: Boolean, elapsedNanos: Long): Float {
+    val step = elapsedNanos.coerceAtLeast(0L) / HaloEaseNanos
+    return if (running) (speed + step).coerceAtMost(1f) else (speed - step).coerceAtLeast(0f)
 }
 
 /**
  * The compact player's clock for a Halo cover: while [running], the cookie and its ring turn one lobe
- * every 2.4 seconds at up to 30fps, paused while Home is not on screen. Read it while drawing.
+ * every 2.4 seconds, easing in and out, paused while Home is not on screen and still when motion does
+ * not suit the phone ([rememberMotionAllowed]). Up to 30fps, or every frame when [everyFrame], for
+ * shapes so big that steps would show. Read it while drawing.
  */
 @Composable
-internal fun rememberHaloRotation(key: String, running: Boolean): State<Float> {
+internal fun rememberHaloRotation(key: String, running: Boolean, everyFrame: Boolean = false): State<Float> {
     val rotation = remember(key) { mutableFloatStateOf(0f) }
+    val speed = remember(key) { floatArrayOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(rotation, running, lifecycle) {
-        if (!running) return@LaunchedEffect
+    val allowed = rememberMotionAllowed()
+    LaunchedEffect(rotation, running, allowed, lifecycle) {
+        if (!allowed) speed[0] = 0f
+        if (!allowed || (!running && speed[0] == 0f)) return@LaunchedEffect
+        val least = if (everyFrame) 1L else HaloFrameNanos
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var last = 0L
-            while (isActive) {
+            while (isActive && (running || speed[0] > 0f)) {
                 withFrameNanos { now ->
                     if (last == 0L) {
                         last = now
-                    } else if (now - last >= HaloFrameNanos) {
-                        rotation.floatValue = advanceHaloRotation(rotation.floatValue, (now - last).coerceAtMost(100_000_000L))
+                    } else if (now - last >= least) {
+                        val elapsed = (now - last).coerceAtMost(100_000_000L)
+                        speed[0] = easeHaloSpeed(speed[0], running, elapsed)
+                        rotation.floatValue = advanceHaloRotation(rotation.floatValue, elapsed, speed[0])
                         last = now
                     }
                 }
@@ -179,10 +196,11 @@ internal fun rememberHaloRotation(key: String, running: Boolean): State<Float> {
 
 internal const val HaloLobes = 9
 internal const val HaloCookieDepth = 0.055f
-private const val HaloOutlineSteps = 180
+private const val HaloOutlineSteps = 720
 internal val HaloLobeTurn = (2 * PI / HaloLobes).toFloat()
 private const val HaloLobeSeconds = 2.4
 private const val HaloFrameNanos = 33_333_333L
+private const val HaloEaseNanos = 700_000_000f
 internal const val HaloStrokeWidth = 7f
 private const val HaloRingTop = -90f
 private const val HaloArtShare = 0.6f

@@ -108,7 +108,6 @@ class ScreenViewCoverageTest {
                 "home:feature/home/DebugScreen.kt#DebugScreen" to DEBUG,
                 "home:feature/home/DebugScreenContent.kt#DebugScreenPagerPage" to DEBUG,
                 "home:feature/home/components/MarqueePreview.kt#MarqueePreviewScreen" to DEBUG,
-                "home:feature/home/components/LineupHero.kt#LineupPage" to "one card of Home's hero, not a destination",
                 "info:feature/info/components/EpisodeOptionsSheet.kt#EpisodeOptionsSheet" to UNUSED,
                 "onboarding:feature/onboarding/AiChatOnboardingScreen.kt#AiChatOnboardingScreen" to UNUSED,
                 "onboarding:feature/onboarding/ImportOnboardingScreen.kt#ImportOnboardingScreen" to UNUSED,

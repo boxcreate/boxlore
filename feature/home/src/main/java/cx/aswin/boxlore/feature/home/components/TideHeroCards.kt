@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -247,7 +248,7 @@ private fun DrawScope.tideEdge(mid: Float, amplitude: Float, waves: Float, phase
 /** How Tide's edge shows progress ([HeroTideProgress]): waves by default, or a plain line. */
 val LocalHeroTideProgress = staticCompositionLocalOf { HeroTideProgress.DEFAULT }
 
-/** Play on the panel's edge, ringed in the panel's colour; it squares off while its episode plays. */
+/** Play on the panel's edge, ringed in the panel's colour. */
 @Composable
 @Suppress("LongParameterList")
 private fun TidePlayDisc(label: String, hasEpisode: Boolean, pause: Boolean, tones: ArtworkTones, progress: HeroProgressState?, onClick: () -> Unit) {
@@ -258,7 +259,7 @@ private fun TidePlayDisc(label: String, hasEpisode: Boolean, pause: Boolean, ton
             icon = heroPlayIcon(hasEpisode, pause),
             container = tones.accent,
             content = tones.onAccent,
-            shape = heroPlayShape(pause, rest = 32.dp, playing = 22.dp),
+            shape = CircleShape,
             onClick = onClick,
             modifier = Modifier.size(64.dp).testTag("home_hero_play"),
         )
@@ -299,24 +300,27 @@ internal fun TideHeroGridCard(
             colors = CardDefaults.cardColors(containerColor = card.field, contentColor = card.content),
             modifier = Modifier.boxloreCardWidth(BoxloreCardFamily.Hero).fillMaxSize().testTag("home_hero_tide_collection"),
         ) {
-            Column(Modifier.fillMaxSize()) {
-                val covers: @Composable (Modifier) -> Unit = { size ->
-                    HeroTileGrid(display.size, HeroCollectionLayout.Grid, 0.dp, size) { index, _, cell -> TideTile(tiles[index], timed = square, cell) }
-                }
-                if (square) {
-                    covers(Modifier.weight(1f))
-                } else {
-                    Row(Modifier.weight(TideRowShare).fillMaxWidth()) {
-                        tiles.forEach { TideTile(it, timed = false, Modifier.weight(1f).fillMaxSize()) }
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    val covers: @Composable (Modifier) -> Unit = { size ->
+                        HeroTileGrid(display.size, HeroCollectionLayout.Grid, 0.dp, size) { index, _, cell -> TideTile(tiles[index], timed = square, cell) }
+                    }
+                    if (square) {
+                        covers(Modifier.weight(1f))
+                    } else {
+                        Row(Modifier.weight(TideRowShare).fillMaxWidth()) {
+                            tiles.forEach { TideTile(it, timed = false, Modifier.weight(1f).fillMaxSize()) }
+                        }
+                    }
+                    Column(
+                        (if (square) Modifier else Modifier.weight(1f - TideRowShare)).heroPeekFade(heroPeekContent())
+                            .padding(start = TideInset, end = TideInset, top = 10.dp, bottom = if (square) 18.dp else 10.dp),
+                    ) {
+                        TideCollectionHeading(title, tideCollectionSummary(display, mode == HeroGridMode.Resume), card)
+                        if (!square) tiles.forEach { TideEpisodeRow(it, card, Modifier.weight(1f)) }
                     }
                 }
-                Column(
-                    (if (square) Modifier else Modifier.weight(1f - TideRowShare)).heroPeekFade(heroPeekContent())
-                        .padding(start = TideInset, end = TideInset, top = 10.dp, bottom = if (square) 18.dp else 10.dp),
-                ) {
-                    TideCollectionHeading(title, tideCollectionSummary(display, mode == HeroGridMode.Resume), card)
-                    if (!square) tiles.forEach { TideEpisodeRow(it, card, Modifier.weight(1f)) }
-                }
+                HeroPeekLabel(title, display.size, card.field, card.content)
             }
         }
     }
@@ -358,13 +362,20 @@ private fun TideTile(tile: HeroTile, timed: Boolean, modifier: Modifier) {
     // The square prints no titles, so screen readers get them from the covers, once the card has slid in.
     val named = if (heroPeekContent().shown) Modifier.semantics { contentDescription = tile.title } else Modifier
     val drift = rememberHaloRotation(tile.podcast.latestEpisode?.id ?: tile.podcast.id, running = tile.playing)
+    val straight = HeroTideProgress.sanitize(LocalHeroTideProgress.current) == HeroTideProgress.CIRCLE
     BoxWithConstraints(modifier.clipToBounds().background(tones.field).then(named).heroTileOpens(tile, RoundedCornerShape(0.dp))) {
         HeroTileCover(tile, Modifier.fillMaxWidth().height(maxHeight - TideTileFoot + TideWaveMid))
         val reach = HeroTileTarget / 2
         val center = tile.progress?.let { (maxWidth * it).coerceIn(reach, maxWidth - reach) } ?: (maxWidth - reach)
         Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(TideTileFoot).then(if (tile.progress != null) Modifier.testTag("${tile.tag}_progress") else Modifier)) {
             val waves = if (tile.progress == null) size.width + TideWaveTail.toPx() else center.toPx()
-            mirrored { drawPath(tideEdge(TideWaveMid.toPx(), TideTileAmplitude.toPx(), waves, drift.value / HaloLobeTurn), tones.field) }
+            val mid = TideWaveMid.toPx()
+            mirrored {
+                drawPath(tideEdge(mid, if (straight) 0f else TideTileAmplitude.toPx(), waves, drift.value / HaloLobeTurn), tones.field)
+                if (straight && tile.progress != null) {
+                    drawLine(tones.accent, Offset(0f, mid), Offset(center.toPx(), mid), strokeWidth = TideTileLineWidth.toPx(), cap = StrokeCap.Round)
+                }
+            }
         }
         val edge = maxHeight - TideTileFoot + TideWaveMid
         Box(Modifier.offset(center - TideTileNotch / 2, edge - TideTileNotch / 2).size(TideTileNotch).clip(CircleShape).background(tones.field))
@@ -373,13 +384,13 @@ private fun TideTile(tile: HeroTile, timed: Boolean, modifier: Modifier) {
     }
 }
 
-/** The time takes the wider side of the tile's Play. */
+/** The time takes the wider side of the tile's Play, centred in the foot however large its text is. */
 @Composable
 private fun TideTileTime(tile: HeroTile, color: Color, center: Dp, edge: Dp, width: Dp) {
     val before = center > width / 2
     val start = if (before) 10.dp else center + TideTileNotch / 2 + 2.dp
     val room = (if (before) center - TideTileNotch / 2 - 2.dp else width - 10.dp) - start
-    HeroTileTime(tile, color, Modifier.heroPeekFade(heroPeekContent()).offset(start, edge + 7.dp).width(room.coerceAtLeast(0.dp)))
+    HeroTileTime(tile, color, Modifier.heroPeekFade(heroPeekContent()).offset(start, edge).width(room.coerceAtLeast(0.dp)).height(TideTileFoot - TideWaveMid).wrapContentHeight(unbounded = true))
 }
 
 /** One episode in a two- or three-episode card: its title and time, opening the episode. */
@@ -416,3 +427,4 @@ private const val TideRowShare = 0.4f
 private val TideTileFoot = 40.dp
 private val TideTileNotch = 50.dp
 private val TideTileAmplitude = 4.5.dp
+private val TideTileLineWidth = 4.dp

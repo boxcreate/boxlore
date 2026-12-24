@@ -96,11 +96,6 @@ fun HeroSkeleton(modifier: Modifier = Modifier, promoAt: Int? = null, promoParts
         Box(modifier.fillMaxWidth().height(marqueeHeroHeight()).testTag("home_hero_skeleton")) { card(0) }
         return
     }
-    if (style == HeroCardStyle.LINEUP) {
-        // One page across the row, as Lineup's pager shows.
-        Box(modifier.fillMaxWidth().height(homeHeroHeight()).testTag("home_hero_skeleton")) { card(0) }
-        return
-    }
     if (heroRowMode(window) == HeroRowMode.Row) {
         // Tablets and sideways phones show a row of hero cards as wide as the loaded row draws them: material3's
         // uncontained carousel draws each card one gap wider than [heroTabletItemWidth] asks. Home already

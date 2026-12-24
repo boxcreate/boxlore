@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,7 +24,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -55,15 +57,18 @@ internal fun MarqueeCollectionCard(
     currentPlayingEpisodeId: String?,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    held: Boolean = false,
+    pick: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
 ) {
     val display = items.take(4)
     if (display.isEmpty()) return
-    var selected by rememberSaveable(display.size) { mutableIntStateOf(0) }
     var touches by remember { mutableIntStateOf(0) }
-    val index = selected.coerceIn(0, display.lastIndex)
+    val index = heroPickIndex(display, pick.value)
     val podcast = display[index]
     val allowed = LocalMarqueeAutoAdvance.current && rememberMotionAllowed()
-    MarqueeAutoAdvance(running = allowed && active && display.size > 1, touches = touches) { selected = (selected + 1) % display.size }
+    MarqueeAutoAdvance(running = allowed && active && !held && display.size > 1, touches = touches) {
+        pick.value = heroPickKey(display[(index + 1) % display.size])
+    }
     val look = rememberMarqueeLook(podcast.imageUrl)
     val item = heroCollectionItem(podcast, mode)
     val state = heroCardState(item, currentPlayingPodcastId, currentPlayingEpisodeId, isPlaying)
@@ -82,7 +87,7 @@ internal fun MarqueeCollectionCard(
             onDetailsClick = { onCellClick(podcast) },
             upNext = heroOtherEpisodes(display, index),
             onUpNext = { picked ->
-                selected = picked
+                pick.value = heroPickKey(display[picked])
                 touches++
             },
             modifier = Modifier.align(Alignment.BottomStart),
@@ -90,6 +95,28 @@ internal fun MarqueeCollectionCard(
         )
     }
 }
+
+/**
+ * The episode picked in each of the hero's collections, by its identity, so it stays picked when the list
+ * changes round it. Remembered above the pager, which starts afresh when the campaign slide comes or goes.
+ */
+@Stable
+internal class HeroCollectionPicks(private val resume: MutableState<String?>, private val fresh: MutableState<String?>) {
+    fun of(type: HeroType): MutableState<String?> = if (type == HeroType.RESUME_GRID) resume else fresh
+}
+
+@Composable
+internal fun rememberHeroCollectionPicks(): HeroCollectionPicks {
+    val resume = rememberSaveable { mutableStateOf<String?>(null) }
+    val fresh = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember(resume, fresh) { HeroCollectionPicks(resume, fresh) }
+}
+
+/** What names [podcast]'s episode as a collection's pick. */
+internal fun heroPickKey(podcast: Podcast): String = podcast.latestEpisode?.id ?: podcast.id
+
+/** Where the pick is in [items]; the first when there is none or it has left. */
+internal fun heroPickIndex(items: List<Podcast>, pick: String?): Int = items.indexOfFirst { heroPickKey(it) == pick }.coerceAtLeast(0)
 
 /** A collection's [podcast] as the single card that shows it alone. */
 internal fun heroCollectionItem(podcast: Podcast, mode: HeroGridMode): SmartHeroItem = SmartHeroItem(
@@ -102,7 +129,7 @@ internal fun heroCollectionItem(podcast: Podcast, mode: HeroGridMode): SmartHero
 /** The collection's episodes after [index], wrapping round, by cover and title. */
 internal fun heroOtherEpisodes(items: List<Podcast>, index: Int): List<MarqueeNext> = (1 until items.size).map { step ->
     val at = (index + step) % items.size
-    MarqueeNext(at, items[at].imageUrl, items[at].latestEpisode?.title?.ifEmpty { items[at].title } ?: items[at].title)
+    MarqueeNext(at, items[at].imageUrl, items[at].latestEpisode?.title?.ifEmpty { items[at].title } ?: items[at].title, items[at].artworkUrls())
 }
 
 /** "Jump back in · 1 of 4": the name gives way before the place does. */
@@ -110,7 +137,7 @@ internal fun heroOtherEpisodes(items: List<Podcast>, index: Int): List<MarqueeNe
 internal fun HeroCollectionPlace(title: String, index: Int, count: Int, color: Color, modifier: Modifier = Modifier) {
     val place = stringResource(R.string.home_hero_collection_position, index + 1, count)
     val style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = GoogleSansWeight.bold)
-    HeroFitLine(listOf(stringResource(R.string.home_hero_collection_summary, title, place), title), style, color, "home_hero_collection_position", modifier)
+    HeroFitLine(listOf(stringResource(R.string.home_hero_collection_summary, title, place), place), style, color, "home_hero_collection_position", modifier)
 }
 
 /**

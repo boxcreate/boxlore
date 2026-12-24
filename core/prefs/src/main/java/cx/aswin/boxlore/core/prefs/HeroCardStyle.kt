@@ -11,7 +11,6 @@ import java.util.Locale
  * - [HALO]: a cookie-shaped cover inside a progress ring.
  * - [MARQUEE]: a full-width hero under the top bar, with the next cards' covers beside Play.
  * - [HEADLINE]: the title fills the card, with the cover set among its words.
- * - [LINEUP]: the current cover stands wide, with the next ones narrow beside it.
  * - [BIG_PLAY]: a giant Play button in the card's corner.
  * - [SHAPES]: each show's cover cut into a Material shape of its own.
  *
@@ -29,7 +28,6 @@ object HeroCardStyle {
     const val HALO = "halo"
     const val MARQUEE = "marquee"
     const val HEADLINE = "headline"
-    const val LINEUP = "lineup"
     const val BIG_PLAY = "big_play"
     const val SHAPES = "shapes"
     const val PREF_KEY = "home_hero_card_style"
@@ -37,7 +35,7 @@ object HeroCardStyle {
     /** What listeners who never picked a style see: the full cover, on the Artwork shade ([HeroCoverShade.DEFAULT]). */
     const val DEFAULT = COVER
 
-    val entries = listOf(BLOCK, COVER, TIDE, DUOTONE, HALO, MARQUEE, HEADLINE, LINEUP, BIG_PLAY, SHAPES)
+    val entries = listOf(BLOCK, COVER, TIDE, DUOTONE, HALO, MARQUEE, HEADLINE, BIG_PLAY, SHAPES)
 
     fun sanitize(value: String?): String = value?.trim()?.lowercase(Locale.ROOT)?.takeIf { it in entries } ?: DEFAULT
 
