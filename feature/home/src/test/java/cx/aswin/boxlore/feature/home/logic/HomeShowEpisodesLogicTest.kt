@@ -37,10 +37,12 @@ class HomeShowEpisodesLogicTest {
     // --- Newest first ---
 
     @Test
-    fun `newest first lists unfinished episodes newest at the top`() {
+    fun `newest first lists the latest episode even when played, then unfinished ones newest first`() {
         val list = HomeShowEpisodesLogic.build(newestPool(show(12).asReversed()), completed(12, 10), hideCompleted = true)
 
-        assertEquals(ids(11, 9, 8, 7, 6, 5, 4, 3), ids(list.episodes))
+        assertEquals(ids(12, 11, 9, 8), ids(list.episodes))
+        assertEquals("ep-12", list.latestId)
+        assertNull(list.nextId)
         assertFalse(list.caughtUp)
     }
 
@@ -51,7 +53,8 @@ class HomeShowEpisodesLogicTest {
         val list = HomeShowEpisodesLogic.build(newestPool(episodes), completedRange(1..12), hideCompleted = true)
 
         assertTrue(list.caughtUp)
-        assertEquals(ids(12, 11, 10, 9, 8, 7, 6, 5), ids(list.episodes))
+        assertEquals(ids(12, 11, 10, 9), ids(list.episodes))
+        assertEquals("ep-12", list.latestId)
     }
 
     @Test
@@ -62,7 +65,7 @@ class HomeShowEpisodesLogicTest {
         val list = HomeShowEpisodesLogic.build(newestPool(episodes), completedRange(21..50), hideCompleted = true)
 
         assertFalse(list.caughtUp)
-        assertEquals(ids(20, 19, 18, 17, 16, 15, 14, 13), ids(list.episodes))
+        assertEquals(ids(50, 20, 19, 18), ids(list.episodes))
     }
 
     @Test
@@ -88,10 +91,12 @@ class HomeShowEpisodesLogicTest {
     // --- In order ---
 
     @Test
-    fun `in order lists the episode in progress then the next ones`() {
+    fun `in order lists the latest episode, then the one in progress and the next ones`() {
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = "ep-5"), completedRange(1..4), hideCompleted = true)
 
-        assertEquals(ids(5, 6, 7, 8, 9, 10, 11, 12), ids(list.episodes))
+        assertEquals(ids(20, 5, 6, 7), ids(list.episodes))
+        assertEquals("ep-20", list.latestId)
+        assertEquals("ep-5", list.nextId)
         assertFalse(list.caughtUp)
     }
 
@@ -99,14 +104,15 @@ class HomeShowEpisodesLogicTest {
     fun `in order continues after the last finished episode`() {
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = "ep-4"), completedRange(1..4), hideCompleted = true)
 
-        assertEquals("ep-5", list.episodes.first().id)
+        assertEquals(ids(20, 5, 6, 7), ids(list.episodes))
     }
 
     @Test
     fun `in order starts at the beginning when nothing is played`() {
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = null), emptySet(), hideCompleted = true)
 
-        assertEquals("ep-1", list.episodes.first().id)
+        assertEquals(ids(20, 1, 2, 3), ids(list.episodes))
+        assertEquals("ep-1", list.nextId)
     }
 
     @Test
@@ -116,7 +122,8 @@ class HomeShowEpisodesLogicTest {
         val list = HomeShowEpisodesLogic.build(inOrderPool(episodes, placeId = "ep-20"), completedRange(1..20), hideCompleted = true)
 
         assertTrue(list.caughtUp)
-        assertEquals(ids(20, 19, 18, 17, 16, 15, 14, 13), ids(list.episodes))
+        assertEquals(ids(20, 19, 18, 17), ids(list.episodes))
+        assertNull(list.nextId)
     }
 
     @Test
@@ -124,16 +131,18 @@ class HomeShowEpisodesLogicTest {
         // Finished 1 to 40, then finished episode 2 again: the place by time is ep-2.
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(60), placeId = "ep-2"), completedRange(1..40), hideCompleted = true)
 
-        assertEquals("ep-41", list.episodes.first().id)
+        assertEquals(ids(60, 41, 42, 43), ids(list.episodes))
+        assertEquals("ep-41", list.nextId)
     }
 
     @Test
-    fun `an early episode being replayed leads the list, then the episodes after the furthest one finished`() {
+    fun `an early episode being replayed comes before the episodes after the furthest one finished`() {
         val finished = completedRange(1..40) - "ep-2"
 
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(60), placeId = "ep-2"), finished, hideCompleted = true)
 
-        assertEquals(ids(2, 41, 42), ids(list.episodes).take(3))
+        assertEquals(ids(60, 2, 41, 42), ids(list.episodes))
+        assertEquals("ep-2", list.nextId)
     }
 
     @Test
@@ -142,7 +151,7 @@ class HomeShowEpisodesLogicTest {
 
         val list = HomeShowEpisodesLogic.build(inOrderPool(episodes, placeId = "ep-1"), completed(1), hideCompleted = true)
 
-        assertEquals(ids(2, 4, 5, 6), ids(list.episodes))
+        assertEquals(ids(6, 2, 4, 5), ids(list.episodes))
     }
 
     @Test
@@ -151,14 +160,15 @@ class HomeShowEpisodesLogicTest {
 
         val list = HomeShowEpisodesLogic.build(inOrderPool(episodes, placeId = "ep-1"), completed(1), hideCompleted = true)
 
-        assertEquals(ids(2, 3, 4), ids(list.episodes))
+        assertEquals(ids(4, 2, 3), ids(list.episodes))
     }
 
     @Test
-    fun `in order with hiding off shows two finished episodes before the place`() {
+    fun `in order with hiding off shows one finished episode before the place`() {
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = "ep-10"), completedRange(1..9), hideCompleted = false)
 
-        assertEquals(ids(8, 9, 10, 11, 12, 13, 14, 15), ids(list.episodes))
+        assertEquals(ids(20, 9, 10, 11), ids(list.episodes))
+        assertEquals("ep-10", list.nextId)
     }
 
     @Test
@@ -174,17 +184,67 @@ class HomeShowEpisodesLogicTest {
         assertEquals(ids(3, 2, 1), ids(list.episodes))
     }
 
-    // --- NEW tag ---
+    // --- The latest episode, always first ---
 
     @Test
-    fun `only the show's two newest episodes can carry the NEW tag`() {
-        val episodes = show(30)
-        val newest = episodes.asReversed().take(10)
+    fun `a played latest episode stays first in a show heard in order`() {
+        // Finished out of order: only the newest episodes know it was played, as it isn't in the loaded part.
+        val list =
+            HomeShowEpisodesLogic.build(inOrderPool(show(10), placeId = "ep-3", newest = listOf(episode(20))), completed(1, 2, 20), hideCompleted = true)
+        val played = HomeShowEpisodesLogic.build(newestPool(show(3).asReversed()), completed(3), hideCompleted = true)
 
-        val list = HomeShowEpisodesLogic.build(inOrderPool(episodes, placeId = "ep-5", newest = newest), completedRange(1..4), hideCompleted = true)
+        assertEquals(ids(20, 3, 4, 5), ids(list.episodes))
+        assertEquals(ids(3, 2, 1), ids(played.episodes))
+        assertFalse(played.caughtUp)
+    }
 
-        assertEquals(setOf("ep-30", "ep-29"), list.newestIds)
-        assertTrue(list.episodes.none { it.id in list.newestIds })
+    @Test
+    fun `the latest episode is listed once when it is also the next one`() {
+        val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = "ep-19"), completedRange(1..19), hideCompleted = true)
+
+        assertEquals(ids(20), ids(list.episodes))
+        assertEquals("ep-20", list.latestId)
+        assertEquals("ep-20", list.nextId)
+        assertFalse(list.caughtUp)
+    }
+
+    @Test
+    fun `an archived or trailer latest episode gives its place to the one before it`() {
+        val archived = HomeShowEpisodesLogic.build(inOrderPool(show(9), placeId = "ep-2"), completed(1), hideCompleted = true, dismissedIds = completed(9))
+        val trailer = show(9).map { if (it.id == "ep-9") it.copy(episodeType = "trailer", duration = 60) else it }
+        val skipped = HomeShowEpisodesLogic.build(inOrderPool(trailer, placeId = "ep-2"), completed(1), hideCompleted = true)
+
+        assertEquals(ids(8, 2, 3, 4), ids(archived.episodes))
+        assertEquals(ids(8, 2, 3, 4), ids(skipped.episodes))
+
+        val newestFirst = HomeShowEpisodesLogic.build(newestPool(trailer.asReversed()), completed(9), hideCompleted = true)
+        val caughtUp =
+            listOf(newestPool(trailer.asReversed()), inOrderPool(trailer, placeId = "ep-8"))
+                .map { HomeShowEpisodesLogic.build(it, completedRange(1..9), hideCompleted = true) }
+
+        assertEquals(ids(8, 7, 6, 5), ids(newestFirst.episodes))
+        assertEquals("ep-8", newestFirst.latestId)
+        caughtUp.forEach {
+            assertTrue(it.caughtUp)
+            assertEquals("ep-8", it.latestId)
+            assertEquals("ep-8", it.episodes.first().id)
+        }
+    }
+
+    @Test
+    fun `an unheard latest episode beyond the loaded part shows instead of caught up`() {
+        val list = HomeShowEpisodesLogic.build(inOrderPool(show(5), placeId = "ep-5", newest = listOf(episode(9))), completedRange(1..5), hideCompleted = true)
+
+        assertEquals(ids(9), ids(list.episodes))
+        assertFalse(list.caughtUp)
+    }
+
+    @Test
+    fun `without the newest episodes a show heard in order still lists the next ones`() {
+        val list = HomeShowEpisodesLogic.build(inOrderPool(show(20), placeId = "ep-5", newest = emptyList()), completedRange(1..4), hideCompleted = true)
+
+        assertEquals(ids(5, 6, 7, 8), ids(list.episodes))
+        assertNull(list.latestId)
     }
 
     // --- Listening order ---
@@ -243,7 +303,7 @@ class HomeShowEpisodesLogicTest {
         // ep-5 was heard already; the list and Daily mix agree on ep-6.
         assertEquals("ep-6", next?.id)
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(10), placeId = "ep-4"), completed(1, 2, 3, 5), hideCompleted = true)
-        assertEquals("ep-6", list.episodes.first { it.id != "ep-4" }.id)
+        assertEquals(ids(10, 4, 6, 7), ids(list.episodes))
     }
 
     @Test
@@ -254,7 +314,7 @@ class HomeShowEpisodesLogicTest {
         val list = HomeShowEpisodesLogic.build(inOrderPool(show(60), placeId = "ep-2"), finished, hideCompleted = true)
 
         assertEquals("ep-41", next?.id)
-        assertEquals(next?.id, list.episodes.first().id)
+        assertEquals(next?.id, list.nextId)
     }
 
     @Test

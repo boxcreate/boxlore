@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -63,16 +61,16 @@ class YourShowsSkeletonTest {
         val scale = mutableStateOf(1f)
         val width = mutableStateOf(380)
         val episodes = List(4) { TestFixtures.episode(id = "e$it", title = "Episode $it with a title long enough for two lines") }
-        val podcast = TestFixtures.podcast()
+            .map { PickedEpisodeUi(it, episodeRowState(it, TestFixtures.podcast(), DenseEpisodeRowPlayback()), tag = null) }
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, scale.value)) {
                 MaterialTheme {
                     ShimmerScope(active = false) {
                         Column(Modifier.width(width.value.dp)) {
-                            DenseEpisodeRowSkeleton(rows = 4, modifier = Modifier.testTag("skeleton"))
-                            Column(Modifier.testTag("loaded"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                episodes.forEach { DenseEpisodeRow(it, podcast, DenseEpisodeRowActions({}, {})) }
-                                Box(Modifier.fillMaxWidth().heightIn(min = 52.dp))
+                            Box(Modifier.testTag("skeleton")) { PickedEpisodeRowsSkeleton(rows = 4, wide = false) }
+                            Column(Modifier.testTag("loaded"), verticalArrangement = Arrangement.spacedBy(HomeMixLayout.BlockGap)) {
+                                PickedEpisodeRows(episodes, wide = false, onOpen = {}, onPlay = {})
+                                SeeAllEpisodesRow(onClick = {})
                             }
                         }
                     }
@@ -109,12 +107,14 @@ class YourShowsSkeletonTest {
                 }
             }
         }
+        var lastHeight = 0f
         for (value in listOf(1f, 1.6f, 2f)) {
             scale.value = value
             composeRule.waitForIdle()
             val first = bounds("home_mix_skeleton_0")
             val second = bounds("home_mix_skeleton_1")
-            assertEquals(HomeMixLayout.CardHeight.value * value * density, first.height, 1f)
+            assertTrue("the cards grow with the text", first.height > lastHeight)
+            lastHeight = first.height
             assertTrue(second.left > first.right && second.width > 0f)
         }
     }

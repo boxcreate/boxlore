@@ -103,20 +103,18 @@ fun HeroCard(
                     }
                 }
                 // While the card peeks its buttons are faded out, so a plain tile closes it at the foot.
-                Box(Modifier.heroPeekStandIn(heroPeekContent(), tiles.play, BlockTileCorner)) {
-                    HeroActions(
-                        pause = state.pause,
-                        resume = state.resume,
-                        colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
-                        item = item,
-                        onPlayClick = onClick,
-                        onDetailsClick = onArrowClick,
-                        progress = state.progress,
-                        // The short card has no tile for the time, so Play says it.
-                        withTime = short,
-                        look = if (short) BlockShortActions else BlockActions,
-                    )
-                }
+                HeroActions(
+                    pause = state.pause,
+                    resume = state.resume,
+                    colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
+                    item = item,
+                    onPlayClick = onClick,
+                    onDetailsClick = onArrowClick,
+                    progress = state.progress,
+                    // The short card has no tile for the time, so Play says it.
+                    withTime = short,
+                    look = (if (short) BlockShortActions else BlockActions).copy(standIn = tiles.play),
+                )
             }
         }
     }
@@ -177,7 +175,10 @@ internal fun heroArtworkSources(item: SmartHeroItem): List<String?> =
 @Composable
 internal fun heroTitleStyle() = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 29.sp, fontWeight = GoogleSansWeight.bold, lineBreak = LineBreak.Heading)
 
-internal fun heroTitle(item: SmartHeroItem) = (if (item.type == HeroType.SPOTLIGHT) item.podcast.title else item.description ?: item.podcast.latestEpisode?.title ?: item.podcast.title).replace("+", " ")
+internal fun heroTitle(item: SmartHeroItem): String {
+    val episode = if (item.type == HeroType.SPOTLIGHT) null else item.description ?: item.podcast.latestEpisode?.title
+    return listOfNotNull(episode, item.podcast.title).first().replace("+", " ")
+}
 
 internal fun heroSupportingName(item: SmartHeroItem) =
     (if (item.type == HeroType.SPOTLIGHT) item.podcast.artist else item.podcast.title).replace("+", " ")

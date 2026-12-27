@@ -25,7 +25,6 @@
     <string name="home_hero_show_details">Explorar podcast</string>
     <string name="home_hero_listening_progress">Progresso da escuta</string>
     <string name="home_hero_playing">Tocando</string>
-    <string name="home_hero_new">Novo</string>
     <string name="home_hero_resume_collection">Continue de onde parou</string>
     <string name="home_hero_new_collection">Episódios novos</string>
     <!-- Marquee: a small cover beside Play that moves the hero to that card. The argument is the episode or collection name. -->
@@ -41,7 +40,8 @@
     <string name="home_rss_feed_source">Feed RSS</string>
     <string name="home_mix_daily_title">Mix diário</string>
     <string name="home_mix_offline_title">Mix offline</string>
-    <string name="home_mix_change_mode">Trocar mix</string>
+    <string name="home_mix_daily_short">Diário</string>
+    <string name="home_mix_offline_short">Offline</string>
     <!-- Daily Mix header line: episodes still to hear, then their total listening time, e.g. "6 episodes · 3h 40m". -->
     <plurals name="home_mix_daily_summary">
         <item quantity="one">%1$d episódio · %2$s</item>
@@ -79,7 +79,8 @@
     <string name="home_your_shows_heading">Seus podcasts</string>
     <string name="home_view_library">Ver biblioteca</string>
     <string name="home_shows_mix">Mix</string>
-    <string name="home_shows_next_episodes">Próximos episódios</string>
+    <string name="home_shows_latest_tag">Mais recente</string>
+    <string name="home_shows_next_tag">Próximo</string>
     <string name="home_shows_clear_filter">Limpar filtro de podcast</string>
     <string name="home_shows_open_show">Info do podcast</string>
     <string name="home_shows_see_all_episodes">Ver todos os episódios</string>

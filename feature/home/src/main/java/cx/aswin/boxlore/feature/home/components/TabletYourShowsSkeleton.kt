@@ -6,20 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.layout.boxloreContentWidthDp
@@ -36,16 +32,7 @@ internal fun TabletYourShowsSkeleton(subscribedCount: Int, modifier: Modifier) {
             selectorCount = count,
             background = background,
             selectors = { TabletSelectorSkeletons(subscribedCount, count) },
-            content = {
-                Column(Modifier.padding(top = HomeMixLayout.TopPadding, bottom = HomeMixLayout.BottomPadding)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = HomeMixLayout.ContentInset).height(HomeMixLayout.HeaderHeight), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        TabletShowPlaceholder(Modifier.width(132.dp).height(34.dp))
-                        TabletShowPlaceholder(Modifier.width(88.dp).height(HomeMixLayout.HeaderHeight))
-                    }
-                    Spacer(Modifier.height(HomeMixLayout.HeaderGap))
-                    TabletMixSkeletons()
-                }
-            },
+            content = { HomeMixSkeleton { placeholder, shape -> TabletShowPlaceholder(placeholder, shape) } },
         )
     }
 }
@@ -74,25 +61,8 @@ private fun TabletSelectorSkeletons(subscribedCount: Int, count: Int) {
 }
 
 @Composable
-private fun TabletMixSkeletons() {
-    val layout = LocalYourShowsRailLayout.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(layout.height).clipToBounds()) {
-        if (layout.stacked) {
-            Column(Modifier.padding(horizontal = HomeMixLayout.ContentInset), verticalArrangement = Arrangement.spacedBy(HomeMixLayout.CardGap)) {
-                repeat(3) { TabletShowPlaceholder(Modifier.fillMaxWidth().height(homeMixCardHeight()).testTag("home_mix_skeleton_$it")) }
-            }
-        } else {
-            val cardWidth = HomeMixLayout.railCardWidth(maxWidth)
-            Row(Modifier.padding(horizontal = HomeMixLayout.ContentInset), horizontalArrangement = Arrangement.spacedBy(HomeMixLayout.CardGap)) {
-                repeat(3) { TabletShowPlaceholder(Modifier.width(cardWidth).height(homeMixCardHeight()).testTag("home_mix_skeleton_$it")) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TabletShowPlaceholder(modifier: Modifier) {
-    Box(modifier.m3Shimmer(tabletPlaceholderBase(), tabletPlaceholderHighlight(), RoundedCornerShape(20.dp)))
+private fun TabletShowPlaceholder(modifier: Modifier, shape: Shape = RoundedCornerShape(20.dp)) {
+    Box(modifier.m3Shimmer(tabletPlaceholderBase(), tabletPlaceholderHighlight(), shape))
 }
 
 @Composable

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -253,31 +252,7 @@ fun YourShowsSkeleton(
 
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(homeMixModuleColor())) {
             YourShowsSelectorSkeletons(subscribedCount, baseColor, highlightColor)
-            YourShowsDivider()
-            Column(Modifier.padding(top = HomeMixLayout.TopPadding, bottom = HomeMixLayout.BottomPadding)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = HomeMixLayout.ContentInset).height(HomeMixLayout.HeaderHeight), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    SkeletonBlock(Modifier.width(132.dp).height(34.dp), baseColor = baseColor, highlightColor = highlightColor)
-                    SkeletonBlock(Modifier.width(88.dp).height(HomeMixLayout.HeaderHeight), baseColor = baseColor, highlightColor = highlightColor)
-                }
-                Spacer(Modifier.height(HomeMixLayout.HeaderGap))
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val cardWidth = HomeMixLayout.railCardWidth(maxWidth)
-                    // A plain row, clipped at the edge like the real rail, avoids a lazy layout on cold start.
-                    Row(
-                        Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true)
-                            .padding(horizontal = HomeMixLayout.ContentInset),
-                        horizontalArrangement = Arrangement.spacedBy(HomeMixLayout.CardGap),
-                    ) {
-                        repeat(3) {
-                            Box(
-                                Modifier.width(cardWidth).height(homeMixCardHeight())
-                                    .testTag("home_mix_skeleton_$it")
-                                    .m3Shimmer(baseColor, highlightColor, shape = RoundedCornerShape(24.dp)),
-                            )
-                        }
-                    }
-                }
-            }
+            HomeMixSkeleton { placeholder, shape -> Box(placeholder.m3Shimmer(baseColor, highlightColor, shape = shape)) }
         }
     }
 }

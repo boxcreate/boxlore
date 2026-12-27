@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -246,6 +247,87 @@ class HomeHeroPeekTest {
             assertTrue("$name card shows its words once in place ($grid)", wordNodes(words) > 0)
         }
         assertEquals(0, played)
+    }
+
+    /** The closing card used to slice off Play's round end, so a pill turned into a bar from edge to edge. */
+    @Test fun `Play keeps its whole shape inside the card while the card slides away`() {
+        val style = mutableStateOf(HeroCardStyle.BLOCK)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                BoxLoreTheme(dynamicColor = false) {
+                    ProvideHeroPeekReveal(info) {
+                        Box(Modifier.width(320.dp).height(416.dp)) {
+                            val item = SmartHeroItem(HeroType.RESUME, Podcast("show", "Radiolab", "Creator", "", latestEpisode = Episode("episode", "Episode", "", "", duration = 3600), resumeProgress = 0.4f), "")
+                            HeroStyleCard(style.value, item, {}, {}, HeroPlayingState(null, null, false), Modifier)
+                        }
+                    }
+                }
+            }
+        }
+        val paired = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.HEADLINE)
+        for ((name, layout) in (paired + HeroCardStyle.SHAPES).flatMap { listOf(it to LayoutDirection.Ltr, it to LayoutDirection.Rtl) }) {
+            style.value = name
+            direction.value = layout
+            size.floatValue = 320f
+            composeRule.waitForIdle()
+            val rest = buttonsBounds(name in paired)
+            for (width in listOf(290f, 240f, 200f, 176f)) {
+                size.floatValue = width
+                composeRule.waitForIdle()
+                val cut = (320f - width) / 2f
+                val now = buttonsBounds(name in paired)
+                val label = "$name $layout at $width"
+                if (name in paired || layout == LayoutDirection.Rtl) assertEquals("$label: start inset", rest.left + cut, now.left, 1f)
+                if (name in paired || layout == LayoutDirection.Ltr) assertEquals("$label: end inset", rest.right - cut, now.right, 1f)
+                val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().boundsInRoot
+                assertEquals("$label: height", rest.height, play.height, 1f)
+                assertTrue("$label: Play is ${play.width} wide", play.width >= play.height - 1f)
+            }
+            if (name in paired) assertButtonsLeaveAndReturn("$name $layout", rest)
+        }
+    }
+
+    /** Too narrow for Play and the arrow, the card has faded them out: nothing is left to tap or hear until it is back. */
+    private fun assertButtonsLeaveAndReturn(label: String, rest: Rect) {
+        size.floatValue = 130f
+        composeRule.waitForIdle()
+        val left = listOf("home_hero_play", "home_hero_details").filter { composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("$label: unseen buttons", emptyList<String>(), left)
+        size.floatValue = 320f
+        composeRule.waitForIdle()
+        assertEquals("$label: buttons back", rest, buttonsBounds(paired = true))
+    }
+
+    /** Shapes' Play moves in over the show's name, which must not show behind it. */
+    @Test fun `words before an end button are cut where it has moved in to`() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                ProvideHeroPeekReveal(info) {
+                    Box(Modifier.width(200.dp).height(20.dp).background(Color.White).testTag("words")) {
+                        Box(Modifier.fillMaxSize().heroPeekBeforeEndButton(heroPeekContent()).background(Color.Red))
+                    }
+                }
+            }
+        }
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            direction.value = layout
+            for ((width, cut) in listOf(320f to 0, 240f to 40)) {
+                size.floatValue = width
+                composeRule.waitForIdle()
+                val row = composeRule.onNodeWithTag("words").captureToImage().toPixelMap()
+                val shown = (0 until row.width).filter { row[it, 10] == Color.Red }
+                val expected = if (layout == LayoutDirection.Rtl) cut until 200 else 0 until 200 - cut
+                assertEquals("$layout at $width", expected.toList(), shown)
+            }
+        }
+    }
+
+    /** What Play and, beside it, the details arrow cover together. */
+    private fun buttonsBounds(paired: Boolean): Rect {
+        val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().boundsInRoot
+        if (!paired) return play
+        val details = composeRule.onNodeWithTag("home_hero_details").fetchSemanticsNode().boundsInRoot
+        return Rect(minOf(play.left, details.left), play.top, maxOf(play.right, details.right), play.bottom)
     }
 
     @Test fun `Block's peeking card is solid down to its foot, where its buttons are faded out`() {

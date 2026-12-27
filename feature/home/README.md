@@ -20,9 +20,9 @@ Owns the Home tab: hero carousel, Your shows (pins, Daily and Offline mixes, the
 - The cover picker lists subscriptions. Up to five pinned shows lead in pin order, then ranked order. With more than one show, Mix comes first; with one, that show is selected.
 - Long-pressing a cover opens a Pin / Unpin menu; a sixth pin is refused with a snackbar. Pins go through `UserPreferencesRepository.toggleHomePinnedPodcastId`.
 - The order uses `:core:ranking`'s Your shows score with a small hysteresis (`HomeShowsOrderLogic`). Subscription and pin changes update covers at once without scoring.
-- The mix heading defaults to **Daily Mix**. It becomes a Daily / Offline dropdown only with at least two subscriptions and one unfinished downloaded episode; the choice persists.
+- The mix heading defaults to **Daily Mix**. An Offline block joins it only with at least two subscriptions and one unfinished downloaded episode; tapping a block switches, and the choice persists.
 - Offline lists unfinished downloads newest first, capped, and links to Library Downloads. The header play button queues the selected mix with `PlaybackEntryPoint.HOME_MIXTAPE`.
-- Selecting a show lists its episodes by `HomeShowEpisodesLogic`: unfinished among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest episodes show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
+- Selecting a show lists up to four episodes by `HomeShowEpisodesLogic`: always the latest first, finished or not, then unfinished ones among the newest 50, or for a show heard in order, the one in progress and unfinished ones after the furthest finished (trailers skipped), loaded from the listener's place by `SeriesEpisodesLoader`. With nothing left, the latest episodes show as caught up; a failed load offers Try again (`SelectedShowLoadTransitions`). Daily mix's next in-order episode follows these rules.
 - The selected show's episode list has one writer, the selected-show collector (`observeSelectedPodcast` in `HomeViewModelSelected.kt`). Base Home updates carry the list over (`withSelectedShowFrom`) instead of replacing it.
 - The selected list reloads in place when its feed refreshes (`HomeForegroundSyncLogic`).
 - Serial next-up and catch-up read listening under every ID of a show and episode (`Podcast.listenerShowIds`, `HomeSerialLogic.idInList`, `HomeCatchUpLogic.underEveryId`); see [`docs/EPISODE_IDS.md`](../../docs/EPISODE_IDS.md).
@@ -144,7 +144,7 @@ Hermetic JVM tests in `feature/home/src/test` use fakes from [`:core:testing`](.
 | Area | Tests |
 | :--- | :--- |
 | Ranking budget and order | `HomeRankingBudgetTest`, `HomeShowsOrderLogicTest`, `HomeUiAssemblyLogicTest` |
-| Your shows and mixes | `HomeConnectedRailTest`, `HomeEpisodeListScrollTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
+| Your shows and mixes | `HomeConnectedRailTest`, `JoinedBlocksTest`, `HomeMixModeLogicTest`, `YourShowsSkeletonTest` |
 | Selected show and serials | `HomeShowEpisodesLogicTest`, `SeriesEpisodesLoaderTest`, `SelectedShowLoadTransitionsTest`, `HomeRefreshPresentationLogicTest`, `HomeSelectedPodcastLogicTest`, `HomeSerialLogicTest`, `HomeCatchUpLogicTest` |
 | Hero styles | `*HeroCard*Test`, `BlockHeroColorsTest` |
 | Hero skeletons and carousel | `*HeroSkeleton*Test`, `HeroCarouselEndTest`, `HomeHeroLogicTest`, `HeroPromo*Test`, `HeroPagesTest` |

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,12 +44,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import cx.aswin.boxlore.core.designsystem.theme.ArtworkTones
 import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
@@ -90,6 +92,8 @@ internal data class HeroActionLook(
     val outer: Dp = 28.dp,
     val inner: Dp = 10.dp,
     val outerTop: Dp = outer,
+    /** On a card made of solid tiles, what fills the pair's place while it is faded out on a peeking card. */
+    val standIn: Color? = null,
 )
 
 /**
@@ -120,49 +124,88 @@ internal fun HeroActions(
     val innerEnd by animateDpAsState(if (pause || !hasEpisode) look.outer else look.inner, label = "heroPlayCorner")
     val playShape = RoundedCornerShape(topStart = look.outerTop, bottomStart = look.outer, topEnd = if (hasEpisode) minOf(innerEnd, look.outerTop.coerceAtLeast(look.inner)) else look.outerTop, bottomEnd = innerEnd)
     val detailsShape = RoundedCornerShape(topStart = look.inner, bottomStart = look.inner, topEnd = look.outerTop, bottomEnd = look.outer)
-    val peek = heroPeekContent()
-    Row(modifier.heroPeekFade(peek), horizontalArrangement = Arrangement.spacedBy(look.gap), verticalAlignment = Alignment.CenterVertically) {
-        BoxWithConstraints(
-            Modifier.weight(1f).height(height).testTag("home_hero_play")
-                .semantics {
-                    contentDescription = options.first()
-                    role = Role.Button
-                }
-                .expressiveClickable(enabled = peek.shown, feedback = ExpressivePressFeedback.Control, shape = playShape, onClick = if (hasEpisode) onPlayClick else onDetailsClick)
-                .background(colors.play, playShape).clip(playShape),
+    val detailsWidth = if (hasEpisode) look.gap + look.details else 0.dp
+    BoxWithConstraints(modifier) {
+        val least = height + detailsWidth
+        val peek = heroPeekWindowContent(full = maxWidth, least = least)
+        // Worded for the button at rest: a swipe narrows it without choosing the words again.
+        val room = with(LocalDensity.current) { (maxWidth - detailsWidth - PlayPadding * 2 - PlayIcon - PlayIconGap - 2.dp).roundToPx() }
+        val density = LocalDensity.current
+        val label = remember(options, style, room, density) { firstFittingLabel(options, style, measurer, room) }
+        Row(
+            Modifier.heroPeekWindow(peek, least, look.standIn, look.inner),
+            horizontalArrangement = Arrangement.spacedBy(look.gap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (progress != null) HeroProgressFill(progress.value, colors.fill, Modifier.fillMaxSize())
-            val room = with(LocalDensity.current) { (maxWidth - PlayPadding * 2 - PlayIcon - PlayIconGap - 2.dp).roundToPx() }
-            val density = LocalDensity.current
-            val label = remember(options, style, room, density) { firstFittingLabel(options, style, measurer, room) }
-            Row(
-                Modifier.fillMaxSize().padding(horizontal = PlayPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PlayIconGap, Alignment.CenterHorizontally),
+            Box(
+                Modifier.weight(1f).height(height).testTag("home_hero_play")
+                    .semantics {
+                        contentDescription = options.first()
+                        role = Role.Button
+                    }
+                    .expressiveClickable(enabled = peek.shown, feedback = ExpressivePressFeedback.Control, shape = playShape, onClick = if (hasEpisode) onPlayClick else onDetailsClick)
+                    .background(colors.play, playShape).clip(playShape),
             ) {
-                Icon(heroPlayIcon(hasEpisode, pause), null, Modifier.size(PlayIcon).testTag("home_hero_play_icon"), tint = colors.onPlay)
-                Text(
-                    label,
-                    style = style,
-                    color = colors.onPlay,
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize),
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).testTag("home_hero_play_label"),
-                )
+                if (progress != null) HeroProgressFill(progress.value, colors.fill, Modifier.fillMaxSize())
+                HeroPlayWords(heroPlayIcon(hasEpisode, pause), label, room, style, colors.onPlay)
             }
-        }
-        if (hasEpisode) {
-            HeroDetailsButton(item, colors.details, colors.onDetails, detailsShape, onDetailsClick, Modifier.width(look.details).height(height))
+            if (hasEpisode) {
+                HeroDetailsButton(item, colors.details, colors.onDetails, detailsShape, onDetailsClick, Modifier.width(look.details).height(height), enabled = peek.shown)
+            }
         }
     }
 }
 
-/** The arrow to the episode (or, on Spotlight cards, the show). */
+/**
+ * Play's [icon] and [label], centred. While a swipe narrows the button the words keep the [room] they
+ * have at rest and fade, which leaves the icon in the middle.
+ */
+@Composable
+private fun HeroPlayWords(icon: ImageVector, label: String, room: Int, style: TextStyle, color: Color) {
+    // As small as at normal text, so the largest text settings shrink the word before they cut it.
+    val least = with(LocalDensity.current) { 11.dp.toSp() }
+    Layout(
+        content = {
+            Icon(icon, null, Modifier.size(PlayIcon).testTag("home_hero_play_icon"), tint = color)
+            Text(
+                label,
+                style = style,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = least, maxFontSize = style.fontSize),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("home_hero_play_label"),
+            )
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { (iconMeasurable, wordsMeasurable), constraints ->
+        val drawnIcon = iconMeasurable.measure(Constraints())
+        val words = wordsMeasurable.measure(Constraints(maxWidth = (room + 2.dp.roundToPx()).coerceAtLeast(0)))
+        val gap = PlayIconGap.roundToPx()
+        val group = drawnIcon.width + gap + words.width
+        val gone = ((group + PlayPadding.roundToPx() * 2 - constraints.maxWidth) / WordsFade.toPx()).coerceIn(0f, 1f)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val together = ((constraints.maxWidth - group) / 2).coerceAtLeast(PlayPadding.roundToPx())
+            val start = lerp(together, (constraints.maxWidth - drawnIcon.width) / 2, gone)
+            drawnIcon.placeRelative(start, (constraints.maxHeight - drawnIcon.height) / 2)
+            words.placeRelativeWithLayer(start + drawnIcon.width + gap, (constraints.maxHeight - words.height) / 2) { alpha = 1f - gone }
+        }
+    }
+}
+
+/** The arrow to the episode (or, on Spotlight cards, the show); [enabled] while it can be seen. */
 @Composable
 @Suppress("LongParameterList")
-internal fun HeroDetailsButton(item: SmartHeroItem, container: Color, content: Color, shape: Shape, onClick: () -> Unit, modifier: Modifier) {
+internal fun HeroDetailsButton(
+    item: SmartHeroItem,
+    container: Color,
+    content: Color,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean = heroPeekContent().shown,
+) {
     val label = stringResource(if (item.type == HeroType.SPOTLIGHT) R.string.home_hero_show_details else R.string.home_hero_episode_details)
     Box(
         modifier.testTag("home_hero_details")
@@ -170,7 +213,7 @@ internal fun HeroDetailsButton(item: SmartHeroItem, container: Color, content: C
                 contentDescription = label
                 role = Role.Button
             }
-            .expressiveClickable(enabled = heroPeekContent().shown, feedback = ExpressivePressFeedback.Control, shape = shape, onClick = onClick)
+            .expressiveClickable(enabled = enabled, feedback = ExpressivePressFeedback.Control, shape = shape, onClick = onClick)
             .background(container, shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -249,3 +292,4 @@ private const val HeroLeastFill = 0.05f
 private val PlayPadding = 14.dp
 private val PlayIcon = 22.dp
 private val PlayIconGap = 6.dp
+private val WordsFade = 28.dp

@@ -6,7 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -82,12 +81,11 @@ class HomeFeedTabletGateStateTest {
     private val heroPlayed = mutableListOf<String>()
 
     @Test
-    fun `the Daily Mix rail and its open menu keep their place across the tablet gates`() {
+    fun `the Daily Mix rail keeps its place and Offline stays in reach across the tablet gates`() {
         render()
         composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
         composeRule.runOnIdle { runBlocking { sections.dailyRail.scrollToItem(3) } }
-        click("home_mix_mode_trigger")
-        assertMenuAndRail("start")
+        assertMixAndRail("start")
         val steps = listOf(
             BoxloreTestWindows.W600_H900,
             BoxloreTestWindows.W599_H900,
@@ -99,7 +97,7 @@ class HomeFeedTabletGateStateTest {
         for (layout in steps) {
             window.value = layout
             composeRule.waitForIdle()
-            assertMenuAndRail("${layout.widthDp}x${layout.heightDp}")
+            assertMixAndRail("${layout.widthDp}x${layout.heightDp}")
         }
     }
 
@@ -158,35 +156,25 @@ class HomeFeedTabletGateStateTest {
     }
 
     @Test
-    fun `a selected show's list keeps its scroll across the tablet gates`() {
-        uiState.value = state(selected = podcasts[1].id)
+    fun `a picked show keeps its four episodes in order across the tablet gates`() {
+        uiState.value = state(selected = podcasts[1].id).copy(selectedShowStatus = SelectedShowStatus(latestEpisodeId = "s0"))
         render()
-        composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
-        composeRule.onNodeWithTag("home_filtered_episodes").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 120f) }
-        composeRule.waitForIdle()
-        val scrolled = sections.showListScroll(podcasts[1].id).value
-        assertTrue("the list scrolled", scrolled > 0)
-        for (layout in listOf(BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900, BoxloreTestWindows.GATE_600x480, BoxloreTestWindows.GATE_599x479)) {
+        for (layout in listOf(BoxloreTestWindows.W599_H900, BoxloreTestWindows.W600_H900, BoxloreTestWindows.W599_H900, BoxloreTestWindows.GATE_600x480, BoxloreTestWindows.GATE_599x479, BoxloreTestWindows.TABLET, BoxloreTestWindows.PHONE_LAND)) {
             window.value = layout
             composeRule.waitForIdle()
             composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
-            assertEquals("${layout.widthDp}x${layout.heightDp}", scrolled, sections.showListScroll(podcasts[1].id).value)
-            val shown = composeRule.onNodeWithTag("home_filtered_episodes").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-            assertEquals("${layout.widthDp}x${layout.heightDp}: the list on screen", scrolled.toFloat(), shown, 0.5f)
+            val label = "${layout.widthDp}x${layout.heightDp}"
+            val rows = (0 until 4).map { "home_filtered_episode_s$it" }
+            assertEquals("$label: read in order", rows, rows.sortedWith(compareBy({ position(it).y }, { position(it).x })))
+            assertFalse("$label: more than four episodes", exists("home_filtered_episode_s4"))
+            assertTrue("$label: the latest episode's tag", exists("home_filtered_tag_latest"))
+            assertTrue("$label: See all", exists("home_filtered_see_all"))
         }
-        // A sideways phone caps the list well inside the window (it was almost as tall as the window).
-        window.value = BoxloreTestWindows.PHONE_LAND
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
-        val list = composeRule.onNodeWithTag("home_filtered_episodes").fetchSemanticsNode().boundsInRoot
-        assertTrue("The list is ${list.height}dp tall in a 412dp window", list.height <= 412f * 0.6f + 0.5f)
-        assertEquals("the list's scroll after turning", scrolled, sections.showListScroll(podcasts[1].id).value)
-        // While the show's episodes load, the rows in their place keep to the same cap.
+        // While the show's episodes load, placeholders stand where its rows will be.
         uiState.value = state(selected = podcasts[1].id).copy(selectedPodcastEpisodes = emptyList(), isSelectedPodcastLoading = true)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
-        val loading = composeRule.onNodeWithTag("home_selected_show_loading", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("The loading rows are ${loading.height}dp tall in a 412dp window", loading.height <= 412f * 0.6f + 0.5f)
+        assertTrue(exists("home_selected_show_loading"))
     }
 
     /**
@@ -304,13 +292,12 @@ class HomeFeedTabletGateStateTest {
         assertEquals("Marquee's card after two swipes", 2, sections.heroIndex.intValue)
         composeRule.onNodeWithTag(GRID).performScrollToKey("your_shows")
         composeRule.runOnIdle { runBlocking { sections.dailyRail.scrollToItem(3) } }
-        click("home_mix_mode_trigger")
         for (layout in listOf(BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f), BoxloreTestWindows.PIXEL_FOLD, BoxloreWindowLayout(412f, 900f))) {
             window.value = layout
             composeRule.waitForIdle()
             val label = "${layout.widthDp}x${layout.heightDp}"
             assertEquals("$label: hero card", 2, sections.heroIndex.intValue)
-            assertMenuAndRail(label)
+            assertMixAndRail(label)
             composeRule.onNodeWithTag(GRID).performScrollToKey("hero")
             composeRule.waitForIdle()
             val hero = composeRule.onNodeWithTag(GRID).fetchSemanticsNode().boundsInRoot
@@ -347,11 +334,13 @@ class HomeFeedTabletGateStateTest {
         }
     }
 
-    private fun assertMenuAndRail(label: String) {
-        assertTrue("$label: the mix menu closed", exists("home_mix_menu"))
+    private fun assertMixAndRail(label: String) {
+        assertTrue("$label: the other mix isn't offered", exists("home_mix_switch"))
         assertEquals("$label: the Daily Mix rail moved", 3, sections.dailyRail.firstVisibleItemIndex)
         assertTrue("$label: the rail's fourth card isn't shown", exists("home_mix_episode_daily-3"))
     }
+
+    private fun position(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().single().positionInRoot
 
     private fun exists(tag: String) = composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 

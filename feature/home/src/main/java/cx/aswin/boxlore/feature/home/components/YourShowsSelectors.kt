@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,28 +15,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.model.Podcast
-import cx.aswin.boxlore.feature.home.R
 
 /**
  * Cover tiles are square. Covers sit 10dp apart (gap plus both tiles' padding) and their outer
@@ -190,67 +174,5 @@ private fun ShowSelectorItem(
             modifier = modifier,
             pin = CoverPin(podcast.id in pinnedIds) { onTogglePin(podcast.id) },
         )
-    }
-}
-
-private val TitlePressInset = 6.dp
-
-@Composable
-internal fun SelectedShowHeader(
-    podcast: Podcast,
-    canClear: Boolean,
-    showsNextEpisodes: Boolean = true,
-    onOpenShow: () -> Unit,
-    onClear: () -> Unit,
-) {
-    YourShowsContentHeader(
-        modifier = Modifier.testTag("home_selected_show_header"),
-        lead = {
-            val openLabel = stringResource(R.string.home_shows_open_show)
-            // The name and its sort line also open the show, like the arrow button.
-            Column(
-                // The press shape clips, so the text gets inner room and shifts back onto the 16dp grid.
-                modifier = Modifier
-                    .offset(x = -TitlePressInset)
-                    .expressiveClickable(shape = RoundedCornerShape(12.dp), onClick = onOpenShow)
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Button
-                        onClick(label = openLabel) {
-                            onOpenShow()
-                            true
-                        }
-                    }
-                    .testTag("home_selected_show_title")
-                    .padding(horizontal = TitlePressInset, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                SelectedShowTitle(podcast.title, podcast.isRss || podcast.id.startsWith("rss:"), maxLines = 2, style = YourShowsText.title())
-                // Newest first is the default and needs no label; serial shows say they continue in order,
-                // except once caught up, when the list holds the latest episodes instead.
-                if (podcast.preferredSort == "oldest" && showsNextEpisodes) {
-                    Text(
-                        text = stringResource(R.string.home_shows_next_episodes),
-                        style = YourShowsText.subtitle(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-    ) {
-        FilledTonalIconButton(onClick = onOpenShow, modifier = Modifier.testTag("home_selected_show_info")) {
-            Icon(Icons.Rounded.ChevronRight, stringResource(R.string.home_shows_open_show))
-        }
-        if (canClear) {
-            FilledTonalIconButton(
-                onClick = onClear,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                modifier = Modifier.testTag("home_selected_show_clear"),
-            ) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.home_shows_clear_filter))
-            }
-        }
     }
 }

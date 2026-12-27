@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,8 +50,6 @@ import androidx.compose.ui.unit.sp
 import cx.aswin.boxlore.core.designsystem.components.OptimizedImage
 import cx.aswin.boxlore.core.designsystem.theme.ExpressivePressFeedback
 import cx.aswin.boxlore.core.designsystem.theme.GoogleSansWeight
-import cx.aswin.boxlore.core.designsystem.theme.SkeletonBlock
-import cx.aswin.boxlore.core.designsystem.theme.SkeletonTextLines
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.model.Episode
 import cx.aswin.boxlore.core.model.EpisodeStatus
@@ -60,7 +57,7 @@ import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.feature.home.R
 
 /**
- * One segment of a selected show's connected episode list, styled like the Daily Mix cards and
+ * One segment of a connected episode list, styled like the Daily Mix cards and
  * highlighted in the primary container while it plays. Every row is the same height: the title
  * block always reserves two lines plus one metadata line, and shorter titles centre in it.
  */
@@ -72,7 +69,6 @@ internal fun DenseEpisodeRow(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp),
     playback: DenseEpisodeRowPlayback = DenseEpisodeRowPlayback(),
-    isEligibleForNewTag: Boolean = true,
 ) {
     val rowState = episodeRowState(episode, podcast, playback)
 
@@ -92,9 +88,7 @@ internal fun DenseEpisodeRow(
             Spacer(modifier = Modifier.width(12.dp))
             DenseEpisodeDetails(
                 episode = episode,
-                podcast = podcast,
                 rowState = rowState,
-                isEligibleForNewTag = isEligibleForNewTag,
             )
         }
     }
@@ -112,7 +106,7 @@ internal data class DenseEpisodeRowPlayback(
     val isPlaying: Boolean = false,
 )
 
-private data class DenseEpisodeRowState(
+internal data class DenseEpisodeRowState(
     val status: EpisodeStatus,
     val progress: Float,
     val isCompleted: Boolean,
@@ -120,7 +114,7 @@ private data class DenseEpisodeRowState(
     val isCurrentPlaying: Boolean,
 )
 
-private fun episodeRowState(
+internal fun episodeRowState(
     episode: Episode,
     podcast: Podcast,
     playback: DenseEpisodeRowPlayback,
@@ -204,9 +198,7 @@ private fun DenseEpisodeArtwork(
 @Composable
 private fun RowScope.DenseEpisodeDetails(
     episode: Episode,
-    podcast: Podcast,
     rowState: DenseEpisodeRowState,
-    isEligibleForNewTag: Boolean,
 ) {
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.weight(1f)) {
@@ -227,9 +219,7 @@ private fun RowScope.DenseEpisodeDetails(
             )
             DenseEpisodeMetadataRow(
                 episode = episode,
-                podcast = podcast,
                 rowState = rowState,
-                isEligibleForNewTag = isEligibleForNewTag,
                 inlineBar = !stackedBar,
             )
             if (stackedBar) {
@@ -286,7 +276,7 @@ private fun denseRowDetailsHeight(stackedBar: Boolean): Dp {
 internal fun denseRowStacksProgress(columnWidth: Dp, fontScale: Float): Boolean = columnWidth < 260.dp || fontScale > 1.15f
 
 @Composable
-private fun DenseProgressBar(progress: Float, modifier: Modifier, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+internal fun DenseProgressBar(progress: Float, modifier: Modifier, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest) {
     val progressLabel = stringResource(R.string.home_hero_listening_progress)
     LinearProgressIndicator(
         progress = { progress.coerceIn(0f, 1f) },
@@ -300,57 +290,19 @@ private fun DenseProgressBar(progress: Float, modifier: Modifier, trackColor: Co
 
 private val DenseProgressHeight = 4.dp
 
-/**
- * The selected show's rows while they load: [rows] placeholders with each row's cover, two title
- * lines and the meta line where they will be, then the See all segment, in the same connected
- * shapes, so the list keeps its height when the episodes arrive.
- */
-@Composable
-internal fun DenseEpisodeRowSkeleton(rows: Int, modifier: Modifier = Modifier) {
-    val segments = rows + 1
-    Column(modifier.fillMaxWidth().testTag("home_selected_show_loading"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(rows) { index ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(yourShowsListShape(index, segments)).background(homeMixRestingCardColor())
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SkeletonBlock(Modifier.size(RowArtworkSize), shape = RowArtworkShape)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(
-                    modifier = Modifier.weight(1f).height(denseRowDetailsHeight(stackedBar = false)),
-                    verticalArrangement = Arrangement.spacedBy(RowMetaGap, Alignment.CenterVertically),
-                ) {
-                    SkeletonTextLines(denseRowTitleStyle(), lines = ROW_TITLE_LINES, widths = listOf(0.92f, 0.55f))
-                    SkeletonTextLines(MaterialTheme.typography.bodySmall, lines = 1, widths = listOf(0.4f))
-                }
-            }
-        }
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(yourShowsListShape(rows, segments)).background(MaterialTheme.colorScheme.primaryContainer),
-        )
-    }
-}
-
 /** One line: date, then the length, or the progress bar and time left while in progress. */
 @Composable
 private fun DenseEpisodeMetadataRow(
     episode: Episode,
-    podcast: Podcast,
     rowState: DenseEpisodeRowState,
-    isEligibleForNewTag: Boolean,
     inlineBar: Boolean = true,
 ) {
-    val isNew = isEligibleForNewTag && isNewEpisode(episode, podcast, rowState.status)
     val inProgress = rowState.isInProgress && rowState.progress > 0f
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (isNew) {
-            DenseNewEpisodeBadge()
-        }
         val date = formatRelativeDate(episode.publishedDate)
         // Without the bar beside it, the date gives way first, so the time left stays whole.
         DenseMetaText(date, modifier = (if (inProgress && inlineBar) Modifier else Modifier.weight(1f, fill = false)).testTag("home_dense_row_date"))
@@ -366,28 +318,6 @@ private fun DenseEpisodeMetadataRow(
                 modifier = Modifier.testTag("home_dense_row_time"),
             )
         }
-    }
-}
-
-@Composable
-private fun DenseNewEpisodeBadge() {
-    Box(
-        modifier =
-        Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.home_hero_new),
-            style =
-            MaterialTheme.typography.labelSmall.copy(
-                fontWeight = GoogleSansWeight.bold,
-                fontSize = 10.sp,
-                letterSpacing = 0.4.sp,
-            ),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
     }
 }
 

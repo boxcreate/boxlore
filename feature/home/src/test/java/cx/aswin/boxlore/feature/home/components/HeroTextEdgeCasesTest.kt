@@ -35,6 +35,7 @@ import cx.aswin.boxlore.feature.home.HeroType
 import cx.aswin.boxlore.feature.home.SmartHeroItem
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,6 +108,9 @@ class HeroTextEdgeCasesTest {
             assertEquals("$next", label, layout("home_hero_play_label").layoutInput.text.text)
         }
         show(Case(HeroCardStyle.COVER, LONG, width = 288, scale = 2f))
+        // The card a 320dp phone shows still fits the whole verb at twice the text size.
+        show(Case(HeroCardStyle.COVER, LONG, width = 232, scale = 2f))
+        assertFalse("Resume is cut", cutsShort(composeRule.onNodeWithTag("home_hero_play_label", useUnmergedTree = true).fetchSemanticsNode()))
         val spoken = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
         assertEquals(listOf("Resume · 98h 39m left"), spoken)
     }

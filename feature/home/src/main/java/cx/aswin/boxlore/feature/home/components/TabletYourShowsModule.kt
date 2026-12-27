@@ -35,7 +35,8 @@ import androidx.compose.ui.unit.dp
 import cx.aswin.boxlore.core.designsystem.theme.expressiveClickable
 import cx.aswin.boxlore.core.model.Podcast
 
-internal data class YourShowsRailLayout(val stacked: Boolean = false, val height: androidx.compose.ui.unit.Dp = HomeMixLayout.RailHeight)
+/** [topPadding] is 0 right under the covers, whose own padding already sets the blocks apart. */
+internal data class YourShowsRailLayout(val stacked: Boolean = false, val height: Dp = HomeMixLayout.CardHeight, val topPadding: Dp = 0.dp)
 internal val LocalYourShowsRailLayout = staticCompositionLocalOf { YourShowsRailLayout() }
 internal val LocalYourShowsPickerColumns = staticCompositionLocalOf { 0 }
 
@@ -51,7 +52,6 @@ internal fun YourShowsModuleFrame(sidebar: Boolean, selectorCount: Int, backgrou
     if (!sidebar) {
         Column(background.testTag("home_your_shows_surface")) {
             retainedSelectors()
-            YourShowsDivider()
             retainedContent()
         }
         return
@@ -120,12 +120,14 @@ internal fun sidebarPickerColumns(fit: Int, count: Int): Int {
 
 @Composable
 private fun yourShowsRailLayout(sideBySide: Boolean, selectorCount: Int, pickerWidthPx: Int, halfWidthPx: Int, pickerHeight: Dp): YourShowsRailLayout {
-    if (!sideBySide) return YourShowsRailLayout()
+    val top = HomeMixLayout.ContentInset
+    if (!sideBySide) return YourShowsRailLayout(topPadding = top)
     val stacked = selectorCount > 6 && pickerWidthPx == halfWidthPx
     return YourShowsRailLayout(
         stacked = stacked,
-        height = (pickerHeight - (HomeMixLayout.totalHeight - HomeMixLayout.RailHeight))
-            .coerceAtLeast(if (stacked) homeMixCardHeight() * 2 + HomeMixLayout.CardGap else homeMixCardHeight()),
+        height = (pickerHeight - (top + homeMixHeaderHeight() + HomeMixLayout.BlockGap + HomeMixLayout.BottomPadding))
+            .coerceAtLeast(if (stacked) homeMixCardHeight() * 2 + HomeMixLayout.BlockGap else homeMixCardHeight()),
+        topPadding = top,
     )
 }
 

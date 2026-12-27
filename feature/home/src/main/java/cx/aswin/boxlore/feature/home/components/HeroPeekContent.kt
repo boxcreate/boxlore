@@ -1,6 +1,7 @@
 package cx.aswin.boxlore.feature.home.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.runtime.Composable
@@ -15,17 +16,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * How far a hero card has slid from the peek into place. The cards' words and buttons follow
@@ -50,6 +58,13 @@ internal class HeroPeekReveal(
             val onScreen = visibleFraction?.let { HeroPeekMotion.onScreenAlpha(it.floatValue) } ?: 1f
             return minOf(slide, onScreen)
         }
+
+    /** How far the card has closed in from each side as it slides away; 0 once it is in place. */
+    val sideCut: Float
+        get() = ((info.maxSize - info.size) / 2f).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+
+    /** The alpha of buttons in a [heroPeekWindow] [full] wide and never under [least]: they are gone before the card's words. */
+    fun windowAlpha(full: Float, least: Float, fade: Float): Float = alpha * HeroPeekMotion.windowAlpha(full, sideCut, least, fade)
 
     /** How much of the peek's own sideways label shows, gone well before the words come in. */
     val peekAlpha: Float
@@ -100,17 +115,65 @@ internal fun heroPeekContent(): HeroPeekContent {
     return HeroPeekContent(reveal, shown)
 }
 
+/** As [heroPeekContent], for the buttons of a [heroPeekWindow] [full] wide: not shown once the window has faded them out. */
+@Composable
+internal fun heroPeekWindowContent(full: Dp, least: Dp): HeroPeekContent {
+    val reveal = LocalHeroPeekReveal.current ?: return HeroPeekContent(null, shown = true)
+    val density = LocalDensity.current
+    val shown by remember(reveal, full, least, density) {
+        derivedStateOf { with(density) { reveal.windowAlpha(full.toPx(), least.toPx(), WindowFade.toPx()) } > 0f }
+    }
+    return HeroPeekContent(reveal, shown)
+}
+
 /** Fades words and buttons with the card's reveal and keeps them out of TalkBack while they can't be seen. */
 internal fun Modifier.heroPeekFade(content: HeroPeekContent): Modifier {
     val reveal = content.reveal ?: return this
     return graphicsLayer { alpha = reveal.alpha }.then(if (content.shown) Modifier else Modifier.clearAndSetSemantics {})
 }
 
-/** A solid [color] tile where faded-out buttons leave a hole in the card, going as they come in. */
-internal fun Modifier.heroPeekStandIn(content: HeroPeekContent, color: Color, corner: Dp): Modifier {
+/**
+ * Buttons along the card's foot, no narrower than [least]: as the card closes in from both sides they
+ * narrow with it, so each keeps its whole shape, and they fade out before the card could cut them. A
+ * card made of solid tiles gives the [standIn] colour that fills their place once they are gone.
+ * [content] is their [heroPeekWindowContent].
+ */
+internal fun Modifier.heroPeekWindow(content: HeroPeekContent, least: Dp, standIn: Color? = null, corner: Dp = 0.dp): Modifier {
     val reveal = content.reveal ?: return this
-    return drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx()), alpha = 1f - reveal.alpha) }
+    fun Density.shown(width: Float) = reveal.windowAlpha(width, least.toPx(), WindowFade.toPx())
+    return this
+        .then(if (standIn == null) Modifier else Modifier.drawBehind { drawRoundRect(standIn, cornerRadius = CornerRadius(corner.toPx()), alpha = 1f - shown(size.width)) })
+        .graphicsLayer { alpha = shown(size.width) }
+        .layout { measurable, constraints ->
+            val full = constraints.maxWidth
+            val width = HeroPeekMotion.windowWidth(full, reveal.sideCut, least.roundToPx())
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(full, placeable.height) { placeable.place((full - width) / 2, 0) }
+        }
+        .then(if (content.shown) Modifier else Modifier.clearAndSetSemantics {})
 }
+
+/** A button at the card's end: it moves in with the closing side, which would otherwise cut it. */
+internal fun Modifier.heroPeekEndButton(content: HeroPeekContent): Modifier {
+    val reveal = content.reveal ?: return this
+    return offset { IntOffset(-reveal.sideCut.roundToInt(), 0) }
+}
+
+/** Words before such a button: cut where it has moved in to, so they never show behind it. They don't wrap again mid-swipe. */
+internal fun Modifier.heroPeekBeforeEndButton(content: HeroPeekContent): Modifier {
+    val reveal = content.reveal ?: return this
+    return drawWithContent {
+        val cut = reveal.sideCut.coerceAtMost(size.width)
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        if (cut <= 0f) {
+            drawContent()
+        } else {
+            clipRect(left = if (rtl) cut else 0f, right = if (rtl) size.width else size.width - cut) { this@drawWithContent.drawContent() }
+        }
+    }
+}
+
+private val WindowFade = 24.dp
 
 /**
  * A peeking card's own tap (it opens the episode) keeps a name while its words are hidden from

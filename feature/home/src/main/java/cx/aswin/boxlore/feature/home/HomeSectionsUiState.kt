@@ -1,6 +1,5 @@
 package cx.aswin.boxlore.feature.home
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
@@ -19,8 +18,8 @@ import cx.aswin.boxlore.feature.home.components.HeroPages
 import cx.aswin.boxlore.feature.home.components.HeroSlideMove
 
 /**
- * Where the listener is inside Your shows and the Brief: the Daily and Offline mix rails' scroll, each
- * selected show's episode list scroll, the Brief's hide step and story list, and which menu is open.
+ * Where the listener is inside Your shows and the Brief: the Daily and Offline mix rails' scroll, the
+ * Brief's hide step and story list, and which cover's menu is open.
  * Home's grid swaps its items when a window crosses the tablet size, a foldable opens or closes, or
  * the Brief appears beside Your shows on a tablet, which used to rebuild these sections from scratch.
  * Home holds this above the grid and saves it, so they stay put in both directions and after the
@@ -31,27 +30,17 @@ import cx.aswin.boxlore.feature.home.components.HeroSlideMove
 internal class HomeSectionsUiState(
     val dailyRail: LazyListState,
     val offlineRail: LazyListState,
-    showScroll: Map<String, Int>,
     briefKey: String?,
     briefStep: DailyBriefingCardState,
     briefExpanded: Boolean,
-    mixMenuOpen: Boolean,
     pinMenuShowId: String?,
     heroIndex: Int = 0,
     heroPromoSlot: Int = UnknownPromoSlot,
     heroPromoAtEnd: Boolean = false,
 ) {
-    /** Most recently used last; at most [MaxShowLists] shows, so unsubscribed shows don't pile up. */
-    private val showLists = object : LinkedHashMap<String, ScrollState>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ScrollState>?) = size > MaxShowLists
-    }.apply { showScroll.forEach { (id, offset) -> put(id, ScrollState(offset)) } }
-
     private var briefFor by mutableStateOf(briefKey)
     private var step by mutableStateOf(briefStep)
     private var expanded by mutableStateOf(briefExpanded)
-
-    /** Whether the Daily/Offline mix menu is open. */
-    val mixMenu: MutableState<Boolean> = mutableStateOf(mixMenuOpen)
 
     /**
      * The hero card the listener is on. Marquee's pager (phones) and the carousel (tablets) are
@@ -91,7 +80,7 @@ internal class HomeSectionsUiState(
         val index = Snapshot.withoutReadObservation { heroIndex.intValue }
         val left = Snapshot.withoutReadObservation { leftSlide.value }
         val move = HeroSlideMove(from.takeIf { it >= 0 }, wasAtEnd, promoAt, atEnd)
-        val back = move.to?.takeIf { move.returns && left == (key to index) }
+        val back = if (move.returns && left == (key to index)) move.to else null
         val next = back ?: move.shift(index)
         leftSlide.value = if (back == null && move.sendsAway(index)) lastKey to next else null
         heroIndex.intValue = next
@@ -135,9 +124,6 @@ internal class HomeSectionsUiState(
     /** The show whose Pin/Unpin menu is open, or null. */
     val pinMenu: MutableState<String?> = mutableStateOf(pinMenuShowId)
 
-    /** The scroll of [showId]'s episode list in Your shows. */
-    fun showListScroll(showId: String): ScrollState = showLists.getOrPut(showId) { ScrollState(0) }
-
     /** The Brief's step for the edition [key]; a new edition starts on its normal card. */
     fun briefStep(key: String): DailyBriefingCardState = if (key == briefFor) step else DailyBriefingCardState.NORMAL
 
@@ -162,11 +148,13 @@ internal class HomeSectionsUiState(
     }
 
     companion object {
-        private const val MaxShowLists = 20
+        /** First in the saved list. Saved state can outlive an app update, so an older layout of it is dropped, not misread. */
+        private const val SavedLayout = "joined-shows-1"
+
         const val NoPromoSlot = -1
         const val UnknownPromoSlot = -2
 
-        fun initial() = HomeSectionsUiState(LazyListState(), LazyListState(), emptyMap(), null, DailyBriefingCardState.NORMAL, false, false, null)
+        fun initial() = HomeSectionsUiState(LazyListState(), LazyListState(), null, DailyBriefingCardState.NORMAL, false, null)
 
         /** The Brief's edition key: its region and date. */
         fun briefKey(region: String, date: String) = "$region|$date"
@@ -174,31 +162,27 @@ internal class HomeSectionsUiState(
         val Saver: Saver<HomeSectionsUiState, Any> = Saver(
             save = { state ->
                 arrayListOf<Any?>(
+                    SavedLayout,
                     state.dailyRail.firstVisibleItemIndex, state.dailyRail.firstVisibleItemScrollOffset,
                     state.offlineRail.firstVisibleItemIndex, state.offlineRail.firstVisibleItemScrollOffset,
-                    ArrayList(state.showLists.keys), ArrayList(state.showLists.values.map { it.value }),
-                    state.briefFor, state.step.name, state.expanded, state.mixMenu.value, state.pinMenu.value, state.heroIndex.intValue, state.heroPromoSlot,
+                    state.briefFor, state.step.name, state.expanded, state.pinMenu.value, state.heroIndex.intValue, state.heroPromoSlot,
                     state.promoAtEnd.value,
                 )
             },
             restore = { saved ->
-                @Suppress("UNCHECKED_CAST")
-                val list = saved as List<Any?>
-                val ids = (list[4] as List<*>).filterIsInstance<String>()
-                val offsets = (list[5] as List<*>).filterIsInstance<Int>()
-                HomeSectionsUiState(
-                    dailyRail = LazyListState(list[0] as Int, list[1] as Int),
-                    offlineRail = LazyListState(list[2] as Int, list[3] as Int),
-                    showScroll = ids.zip(offsets).toMap(),
-                    briefKey = list[6] as String?,
-                    briefStep = DailyBriefingCardState.valueOf(list[7] as String),
-                    briefExpanded = list[8] as Boolean,
-                    mixMenuOpen = list[9] as Boolean,
-                    pinMenuShowId = list[10] as String?,
-                    heroIndex = list[11] as Int,
-                    heroPromoSlot = list.getOrNull(12) as? Int ?: UnknownPromoSlot,
-                    heroPromoAtEnd = list.getOrNull(13) as? Boolean ?: false,
-                )
+                (saved as List<*>).takeIf { it.firstOrNull() == SavedLayout }?.let { list ->
+                    HomeSectionsUiState(
+                        dailyRail = LazyListState(list[1] as Int, list[2] as Int),
+                        offlineRail = LazyListState(list[3] as Int, list[4] as Int),
+                        briefKey = list[5] as String?,
+                        briefStep = DailyBriefingCardState.valueOf(list[6] as String),
+                        briefExpanded = list[7] as Boolean,
+                        pinMenuShowId = list[8] as String?,
+                        heroIndex = list[9] as Int,
+                        heroPromoSlot = list[10] as Int,
+                        heroPromoAtEnd = list[11] as Boolean,
+                    )
+                }
             },
         )
     }
