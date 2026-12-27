@@ -77,6 +77,8 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <b>⚡ Improved:</b>
 <ul align="left">
 <li>Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.</li>
+<li>Daily Mix on Home has a new look, with taller episode cards that are easier to read. When you have downloads, Offline sits right beside it, so switching takes one tap.</li>
+<li>Tap a show in Your shows to see its latest episode first, even if you've already played it, with up to three more under it.</li>
 <li>The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.</li>
 <li>The other looks for the big Home cards are brighter and easier to read. Play now shows how far you've got and how much is left, and long titles fit better.</li>
 <li>Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.</li>
