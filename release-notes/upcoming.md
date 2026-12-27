@@ -21,36 +21,9 @@ Release preparation keeps these notes as release-notes/vX.Y.Z.md and empties thi
 Announcement title:
 
 ## Highlights
-- Five new players: Shape board, Stack, Headline, Stage and Wheel. Try them in Settings › Appearance › Player.
-- The boxlore brief has a new look on Home and on its own page. Tap any story on Home to play from there, or open the page to read it.
-- Listening history has a whole new look. See when you listen, your total time and streak, what you play most and what you left unfinished.
 
 ## New
-- Three new looks for the big cards at the top of Home: Headline, Big Play and Shapes. Try them in Settings › Appearance › Home.
-- You can now archive an episode from its own page. Tap the Archive button beside Played, and tap Undo if you change your mind.
 
 ## Improved
-- Your monthly story in Listening history is all new. See what each show was to you, how you listen compared with most people and your biggest day. Your earlier months have one too.
-- Daily Mix on Home has a new look, with taller episode cards that are easier to read. When you have downloads, Offline sits right beside it, so switching takes one tap.
-- Tap a show in Your shows to see its latest episode first, even if you've already played it, with up to three more under it.
-- The strip near the top of Home has a smaller close button, and when there are two, they share one row you can swipe.
-- The other looks for the big Home cards are brighter and easier to read. Play now shows how far you've got and how much is left, and long titles fit better.
-- Starting the Brief is smoother: Listen turns into Pause right away, with previous and next story buttons beside it.
-- The Brief stays on Home after you finish it, so you can play it again.
-- On an episode's page, the played button now just says Played and fills in once you've finished the episode.
-- Moving around boxlore is smoother. Pages always open from the right and go back the way they came, and they follow your finger when you swipe back.
-- Lore has a whole new look: one big question at a time, in its own shape and colours. Swipe up for the next, swipe down to go back, and tap it to flip it over for a hint. The navigation bar and Lore history wear the same colours.
 
 ## Fixed
-- Moving the Brief page's progress bar no longer skips around in another episode that's playing.
-- If you move to another spot while an episode is still loading, it now starts from there instead of jumping back.
-- Episodes you add to the queue now play before the ones boxlore picks for you, so they no longer land in the middle of a story.
-- The mini player no longer covers the buttons on the welcome screen.
-- After you stop casting, Play works right away again. It used to do nothing until you started another episode.
-- When boxlore can't get the latest Home rows, it tries again within minutes instead of waiting a day.
-- In Library, the number on the New Episodes tab no longer counts episodes you've played or archived.
-- On Darknet Diaries' show page, the picture at the top no longer has a black patch beside the flag.
-- In Explore, search results no longer move down while you're reading them when more shows are found.
-- When you open a link to a moment in an episode, it now starts there and keeps playing. Before, it could start somewhere else, keep jumping back, or move the episode you were already playing.
-- Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.
-- Opening boxlore is smoother. The app no longer flashes on the screen while the boxlore logo is still showing.
