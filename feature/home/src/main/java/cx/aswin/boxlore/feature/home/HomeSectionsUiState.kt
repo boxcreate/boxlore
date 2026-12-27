@@ -80,7 +80,7 @@ internal class HomeSectionsUiState(
         val index = Snapshot.withoutReadObservation { heroIndex.intValue }
         val left = Snapshot.withoutReadObservation { leftSlide.value }
         val move = HeroSlideMove(from.takeIf { it >= 0 }, wasAtEnd, promoAt, atEnd)
-        val back = move.to?.takeIf { move.returns && left == (key to index) }
+        val back = if (move.returns && left == (key to index)) move.to else null
         val next = back ?: move.shift(index)
         leftSlide.value = if (back == null && move.sendsAway(index)) lastKey to next else null
         heroIndex.intValue = next

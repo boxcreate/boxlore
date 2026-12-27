@@ -124,15 +124,16 @@ internal fun HeroActions(
     val innerEnd by animateDpAsState(if (pause || !hasEpisode) look.outer else look.inner, label = "heroPlayCorner")
     val playShape = RoundedCornerShape(topStart = look.outerTop, bottomStart = look.outer, topEnd = if (hasEpisode) minOf(innerEnd, look.outerTop.coerceAtLeast(look.inner)) else look.outerTop, bottomEnd = innerEnd)
     val detailsShape = RoundedCornerShape(topStart = look.inner, bottomStart = look.inner, topEnd = look.outerTop, bottomEnd = look.outer)
-    val peek = heroPeekContent()
     val detailsWidth = if (hasEpisode) look.gap + look.details else 0.dp
     BoxWithConstraints(modifier) {
+        val least = height + detailsWidth
+        val peek = heroPeekWindowContent(full = maxWidth, least = least)
         // Worded for the button at rest: a swipe narrows it without choosing the words again.
         val room = with(LocalDensity.current) { (maxWidth - detailsWidth - PlayPadding * 2 - PlayIcon - PlayIconGap - 2.dp).roundToPx() }
         val density = LocalDensity.current
         val label = remember(options, style, room, density) { firstFittingLabel(options, style, measurer, room) }
         Row(
-            Modifier.heroPeekWindow(peek, least = height + detailsWidth, look.standIn, look.inner),
+            Modifier.heroPeekWindow(peek, least, look.standIn, look.inner),
             horizontalArrangement = Arrangement.spacedBy(look.gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -149,7 +150,7 @@ internal fun HeroActions(
                 HeroPlayWords(heroPlayIcon(hasEpisode, pause), label, room, style, colors.onPlay)
             }
             if (hasEpisode) {
-                HeroDetailsButton(item, colors.details, colors.onDetails, detailsShape, onDetailsClick, Modifier.width(look.details).height(height))
+                HeroDetailsButton(item, colors.details, colors.onDetails, detailsShape, onDetailsClick, Modifier.width(look.details).height(height), enabled = peek.shown)
             }
         }
     }
@@ -193,10 +194,18 @@ private fun HeroPlayWords(icon: ImageVector, label: String, room: Int, style: Te
     }
 }
 
-/** The arrow to the episode (or, on Spotlight cards, the show). */
+/** The arrow to the episode (or, on Spotlight cards, the show); [enabled] while it can be seen. */
 @Composable
 @Suppress("LongParameterList")
-internal fun HeroDetailsButton(item: SmartHeroItem, container: Color, content: Color, shape: Shape, onClick: () -> Unit, modifier: Modifier) {
+internal fun HeroDetailsButton(
+    item: SmartHeroItem,
+    container: Color,
+    content: Color,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean = heroPeekContent().shown,
+) {
     val label = stringResource(if (item.type == HeroType.SPOTLIGHT) R.string.home_hero_show_details else R.string.home_hero_episode_details)
     Box(
         modifier.testTag("home_hero_details")
@@ -204,7 +213,7 @@ internal fun HeroDetailsButton(item: SmartHeroItem, container: Color, content: C
                 contentDescription = label
                 role = Role.Button
             }
-            .expressiveClickable(enabled = heroPeekContent().shown, feedback = ExpressivePressFeedback.Control, shape = shape, onClick = onClick)
+            .expressiveClickable(enabled = enabled, feedback = ExpressivePressFeedback.Control, shape = shape, onClick = onClick)
             .background(container, shape),
         contentAlignment = Alignment.Center,
     ) {

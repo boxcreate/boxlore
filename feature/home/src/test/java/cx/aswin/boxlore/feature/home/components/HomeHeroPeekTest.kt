@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -281,6 +282,42 @@ class HomeHeroPeekTest {
                 val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().boundsInRoot
                 assertEquals("$label: height", rest.height, play.height, 1f)
                 assertTrue("$label: Play is ${play.width} wide", play.width >= play.height - 1f)
+            }
+            if (name in paired) assertButtonsLeaveAndReturn("$name $layout", rest)
+        }
+    }
+
+    /** Too narrow for Play and the arrow, the card has faded them out: nothing is left to tap or hear until it is back. */
+    private fun assertButtonsLeaveAndReturn(label: String, rest: Rect) {
+        size.floatValue = 130f
+        composeRule.waitForIdle()
+        val left = listOf("home_hero_play", "home_hero_details").filter { composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("$label: unseen buttons", emptyList<String>(), left)
+        size.floatValue = 320f
+        composeRule.waitForIdle()
+        assertEquals("$label: buttons back", rest, buttonsBounds(paired = true))
+    }
+
+    /** Shapes' Play moves in over the show's name, which must not show behind it. */
+    @Test fun `words before an end button are cut where it has moved in to`() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                ProvideHeroPeekReveal(info) {
+                    Box(Modifier.width(200.dp).height(20.dp).background(Color.White).testTag("words")) {
+                        Box(Modifier.fillMaxSize().heroPeekBeforeEndButton(heroPeekContent()).background(Color.Red))
+                    }
+                }
+            }
+        }
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            direction.value = layout
+            for ((width, cut) in listOf(320f to 0, 240f to 40)) {
+                size.floatValue = width
+                composeRule.waitForIdle()
+                val row = composeRule.onNodeWithTag("words").captureToImage().toPixelMap()
+                val shown = (0 until row.width).filter { row[it, 10] == Color.Red }
+                val expected = if (layout == LayoutDirection.Rtl) cut until 200 else 0 until 200 - cut
+                assertEquals("$layout at $width", expected.toList(), shown)
             }
         }
     }

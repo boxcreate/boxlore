@@ -175,7 +175,10 @@ internal fun heroArtworkSources(item: SmartHeroItem): List<String?> =
 @Composable
 internal fun heroTitleStyle() = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 29.sp, fontWeight = GoogleSansWeight.bold, lineBreak = LineBreak.Heading)
 
-internal fun heroTitle(item: SmartHeroItem) = (if (item.type == HeroType.SPOTLIGHT) item.podcast.title else item.description ?: item.podcast.latestEpisode?.title ?: item.podcast.title).replace("+", " ")
+internal fun heroTitle(item: SmartHeroItem): String {
+    val episode = if (item.type == HeroType.SPOTLIGHT) null else item.description ?: item.podcast.latestEpisode?.title
+    return listOfNotNull(episode, item.podcast.title).first().replace("+", " ")
+}
 
 internal fun heroSupportingName(item: SmartHeroItem) =
     (if (item.type == HeroType.SPOTLIGHT) item.podcast.artist else item.podcast.title).replace("+", " ")

@@ -60,6 +60,7 @@ class JoinedBlocksTest {
         val status: SelectedShowStatus = SelectedShowStatus(),
         val showTitle: String = "A show",
         val finished: String? = null,
+        val started: String? = null,
     )
 
     private val state = mutableStateOf(Scenario())
@@ -125,6 +126,18 @@ class JoinedBlocksTest {
         }
     }
 
+    /** The words and the bar used to get half the line each, which cut the time left beside a bar with room to spare. */
+    @Test fun `a started episode's bar never cuts its time left`() {
+        state.value = Scenario(selected = "show-0", status = SelectedShowStatus(latestEpisodeId = "episode"), started = "episode")
+        render()
+        for ((width, scale) in listOf(288, 337, 412).flatMap { width -> listOf(1f, 1.3f, 2f).map { scale -> width to scale } }) {
+            state.value = state.value.copy(width = width, scale = scale)
+            composeRule.waitForIdle()
+            assertTrue("$width dp at ${scale}x: the time left is cut", !textLayout("home_filtered_meta_episode").isLineEllipsized(0))
+            assertTrue("$width dp at ${scale}x: the bar is squeezed", bounds("home_filtered_progress_episode").width >= 23.5f)
+        }
+    }
+
     private fun assertPickedShowFits(label: String, rtl: Boolean) {
         val header = bounds("home_selected_show_header")
         val name = bounds("home_selected_show_name")
@@ -166,7 +179,12 @@ class JoinedBlocksTest {
             selectedPodcastEpisodes = StableEpisodeList(List(scenario.episodeCount) { episode.copy(id = if (it == 0) episode.id else "selected-$it") }),
             isSelectedPodcastLoading = false,
             isSelectedRssRefreshing = false,
-            episodePlaybackState = StablePlaybackStateMap(scenario.finished?.let { mapOf(it to (EpisodeStatus.COMPLETED to 1f)) } ?: emptyMap()),
+            episodePlaybackState = StablePlaybackStateMap(
+                listOfNotNull(
+                    scenario.finished?.let { it to (EpisodeStatus.COMPLETED to 1f) },
+                    scenario.started?.let { it to (EpisodeStatus.IN_PROGRESS to 0.4f) },
+                ).toMap(),
+            ),
             selectedShowStatus = scenario.status,
             onPodcastSelected = {},
             onPodcastClick = {},

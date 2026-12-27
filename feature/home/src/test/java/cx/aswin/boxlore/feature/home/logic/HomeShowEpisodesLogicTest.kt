@@ -216,6 +216,19 @@ class HomeShowEpisodesLogicTest {
 
         assertEquals(ids(8, 2, 3, 4), ids(archived.episodes))
         assertEquals(ids(8, 2, 3, 4), ids(skipped.episodes))
+
+        val newestFirst = HomeShowEpisodesLogic.build(newestPool(trailer.asReversed()), completed(9), hideCompleted = true)
+        val caughtUp =
+            listOf(newestPool(trailer.asReversed()), inOrderPool(trailer, placeId = "ep-8"))
+                .map { HomeShowEpisodesLogic.build(it, completedRange(1..9), hideCompleted = true) }
+
+        assertEquals(ids(8, 7, 6, 5), ids(newestFirst.episodes))
+        assertEquals("ep-8", newestFirst.latestId)
+        caughtUp.forEach {
+            assertTrue(it.caughtUp)
+            assertEquals("ep-8", it.latestId)
+            assertEquals("ep-8", it.episodes.first().id)
+        }
     }
 
     @Test

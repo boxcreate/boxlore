@@ -132,7 +132,8 @@ private fun PickedEpisodeMeta(row: PickedEpisodeUi, room: Dp) {
                 color = if (state.isCurrentPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).testTag("home_filtered_meta_${row.episode.id}"),
+                // Not weighted: the words take the room [rememberMetaFit] gave them and the bar takes the rest.
+                modifier = Modifier.testTag("home_filtered_meta_${row.episode.id}"),
             )
             if (started && fit.barInline) DenseProgressBar(state.progress, Modifier.weight(1f).widthIn(min = MinBar).testTag("home_filtered_progress_${row.episode.id}"), MaterialTheme.colorScheme.outlineVariant)
         }

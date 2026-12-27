@@ -107,7 +107,7 @@ internal fun ShapesHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HeroSupportingText(heroSupportingName(item), tones.softContent, Modifier.weight(1f), maxLines = 2)
+                HeroSupportingText(heroSupportingName(item), tones.softContent, Modifier.weight(1f).heroPeekBeforeEndButton(peek), maxLines = 2)
                 HeroPlayButton(
                     label = heroActionOptions(item, state.pause, state.resume, withTime = true).first(),
                     icon = heroPlayIcon(hasEpisode, state.pause),

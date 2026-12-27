@@ -32,11 +32,12 @@ internal data class ShowEpisodesList(
  * Which episodes Home lists for a selected show, and which one Daily mix suggests next for a show
  * listened to in order. Both read the listener's place the same way, so they never disagree.
  *
- * The show's latest episode is always the first row, finished or not. The rows after it:
+ * The show's latest episode is always the first row, finished or not; a trailer never takes its place.
+ * The rows after it:
  * - Newest first: unfinished episodes among the newest [NEWEST_POOL_SIZE], newest at the top.
  * - In order: the episode the listener is in the middle of, then the next unfinished episodes after
  *   the furthest one they finished (replaying an early episode doesn't move the list back). Trailers
- *   are skipped, as the latest too.
+ *   are skipped.
  * - When nothing is left, the show's latest episodes, marked as caught up, instead of an empty list.
  */
 internal object HomeShowEpisodesLogic {
@@ -124,7 +125,7 @@ internal object HomeShowEpisodesLogic {
         val newest = pool.episodes
         val unfinished = newest.filter { it.id !in completedIds }
         if (unfinished.isEmpty()) return caughtUp(newest)
-        return latestFirst(newest.first(), if (hideCompleted) unfinished else newest)
+        return latestFirst(latestOf(newest), if (hideCompleted) unfinished else newest)
     }
 
     private fun buildInOrder(
@@ -134,7 +135,7 @@ internal object HomeShowEpisodesLogic {
     ): ShowEpisodesList {
         val episodes = pool.episodes
         val ahead = ahead(episodes, pool.placeId, completedIds)
-        val latest = pool.newest.firstOrNull { !it.isTrailer }
+        val latest = latestOf(pool.newest)
         // A new episode the loaded part of the show doesn't reach yet is still one to hear.
         val latestToHear = latest != null && latest.id !in completedIds && episodes.none { it.id == latest.id }
         if (ahead.isEmpty() && !latestToHear) {
@@ -163,8 +164,9 @@ internal object HomeShowEpisodesLogic {
         return ShowEpisodesList(rows.take(VISIBLE_ROWS), latestId = latest?.id)
     }
 
-    private fun caughtUp(newestFirst: List<Episode>): ShowEpisodesList {
-        val latest = newestFirst.take(VISIBLE_ROWS)
-        return ShowEpisodesList(latest, caughtUp = latest.isNotEmpty(), latestId = latest.firstOrNull()?.id)
-    }
+    private fun caughtUp(newestFirst: List<Episode>): ShowEpisodesList =
+        latestFirst(latestOf(newestFirst), newestFirst).copy(caughtUp = newestFirst.isNotEmpty())
+
+    /** The episode a show calls its latest: never a trailer. */
+    private fun latestOf(newestFirst: List<Episode>): Episode? = newestFirst.firstOrNull { !it.isTrailer }
 }
