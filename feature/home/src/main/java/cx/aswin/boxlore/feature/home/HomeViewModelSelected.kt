@@ -122,7 +122,8 @@ internal fun HomeViewModel.observeSelectedPodcast() {
                         SelectedShowStatus(
                             caughtUp = list.caughtUp,
                             loadFailed = current.loadFailed && list.episodes.isEmpty(),
-                            newestEpisodeIds = list.newestIds,
+                            latestEpisodeId = list.latestId,
+                            nextEpisodeId = list.nextId,
                         ),
                         isSelectedPodcastLoading = current.loading,
                     )

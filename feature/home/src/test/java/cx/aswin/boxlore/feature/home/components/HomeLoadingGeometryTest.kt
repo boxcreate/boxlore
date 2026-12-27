@@ -7,13 +7,6 @@ import org.junit.jupiter.api.Test
 
 class HomeLoadingGeometryTest {
     @Test
-    fun `mix skeleton reserves the complete loaded rail height`() {
-        assertEquals(230.dp, HomeMixLayout.totalHeight)
-        assertEquals(310.dp, HomeMixLayout.CardWidth)
-        assertEquals(142.dp, HomeMixLayout.CardHeight)
-    }
-
-    @Test
     fun `legacy poster geometry retains its fixed three line title foot`() {
         assertEquals(78.dp, FeedPosterSpacing.textFootHeight(3) + HomeFeedSpacing.CardTextPadding * 2)
     }

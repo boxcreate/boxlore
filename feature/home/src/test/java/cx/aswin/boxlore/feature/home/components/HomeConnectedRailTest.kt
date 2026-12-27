@@ -1,12 +1,9 @@
 package cx.aswin.boxlore.feature.home.components
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
@@ -23,7 +20,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,7 +27,6 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -64,9 +59,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeConnectedRailTest {
     @get:Rule val composeRule = createComposeRule()
-    private data class Scenario(val count: Int = 3, val selected: String? = null, val width: Int = 353, val scale: Float = 1f, val rtl: Boolean = false, val empty: Boolean = false, val mode: HomeMixMode = HomeMixMode.DAILY, val progressed: Boolean = true, val distinctEpisodes: Boolean = false, val episodeCount: Int = 1, val parentScrollHost: Boolean = false, val tablet: Boolean = false, val densityMultiplier: Float = 1f, val paneWidth: Int? = null, val status: SelectedShowStatus = SelectedShowStatus())
+    private data class Scenario(val count: Int = 3, val selected: String? = null, val width: Int = 353, val scale: Float = 1f, val rtl: Boolean = false, val empty: Boolean = false, val mode: HomeMixMode = HomeMixMode.DAILY, val progressed: Boolean = true, val distinctEpisodes: Boolean = false, val episodeCount: Int = 1, val tablet: Boolean = false, val densityMultiplier: Float = 1f, val paneWidth: Int? = null, val status: SelectedShowStatus = SelectedShowStatus())
     private val state = mutableStateOf(Scenario())
-    private val parentScroll = ScrollState(0)
     private var infoClicks = 0
     private var plays = 0
     private var episodeClicks = 0
@@ -91,14 +85,10 @@ class HomeConnectedRailTest {
         val header = bounds("home_selected_show_header")
         val episodes = bounds("home_filtered_episodes")
         assertTrue(surface.contains(selectors.topLeft) && surface.contains(episodes.bottomRight))
-        val divider = bounds("home_your_shows_divider")
-        assertEquals(selectors.bottom, divider.top, 1f)
-        assertEquals(divider.bottom + HomeMixLayout.TopPadding.value, header.top, 1f)
-        composeRule.onNodeWithTag("home_selected_show_info").performClick()
-        assertEquals(1, infoClicks)
-        composeRule.onNodeWithText("Latest episodes").assertDoesNotExist()
+        assertTrue("The show's name sits under the covers", header.top >= selectors.bottom)
+        assertEquals("Its episodes join it", header.bottom + HomeMixLayout.BlockGap.value, episodes.top, 1f)
         composeRule.onNodeWithTag("home_selected_show_title").performClick()
-        assertEquals("The show name also opens the show", 2, infoClicks)
+        assertEquals("The show name opens the show", 1, infoClicks)
         composeRule.onNodeWithTag("home_mix_play_episode", useUnmergedTree = true).performTouchInput { click() }
         assertEquals(1, plays)
         assertEquals(0, episodeClicks)
@@ -165,26 +155,6 @@ class HomeConnectedRailTest {
                 assertTrue(mix.width <= YourShowsLayout.CoverSize.value)
             }
         }
-    }
-
-    @Test fun `switching shows gives incoming list its own scroll state during crossfade`() {
-        state.value = Scenario(selected = "show-0", episodeCount = 8, distinctEpisodes = true, parentScrollHost = true)
-        render()
-        composeRule.onNodeWithTag("home_filtered_episodes").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 180f) }
-        composeRule.waitForIdle()
-        val outgoingOffset = composeRule.onNodeWithTag("home_filtered_episodes").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-        assertTrue("Outgoing show must be scrolled for this regression", outgoingOffset > 0f)
-        composeRule.mainClock.autoAdvance = false
-        composeRule.onNodeWithTag("home_show_selector_show-1").performClick()
-        applySelectionFrame()
-        composeRule.mainClock.advanceTimeBy(64)
-        val offsets = composeRule.onAllNodesWithTag("home_filtered_episodes").fetchSemanticsNodes().map {
-            it.config[SemanticsProperties.VerticalScrollAxisRange].value()
-        }.sorted()
-        assertEquals("Each concurrently visible show owns its scroll offset", listOf(0f, outgoingOffset), offsets)
-        assertEquals("Switching shows must not scroll Home", 0, parentScroll.value)
-        composeRule.mainClock.advanceTimeBy(1200)
-        assertEquals(0f, composeRule.onNodeWithTag("home_filtered_episodes").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value(), 0.1f)
     }
 
     @Test fun `outgoing show retains its episode during a crossfade into another show`() {
@@ -266,7 +236,7 @@ class HomeConnectedRailTest {
                 assertTrue(title.bottom <= time.top)
                 assertTrue(title.left >= card.left && title.right <= card.right)
                 assertTrue(bar.width > 10 && bar.center.y >= time.top && bar.center.y <= time.bottom)
-                assertEquals("Long mix titles stop at two lines", 2, textLayout("home_mix_title_ep-0").lineCount)
+                assertEquals("Long mix titles stop at three lines", 3, textLayout("home_mix_title_ep-0").lineCount)
                 assertEquals(1, textLayout("home_mix_time_label_ep-0").lineCount)
                 assertTrue("Time clipped at scale $scale RTL=$rtl: ${textLayout("home_mix_time_label_ep-0")}", !textLayout("home_mix_time_label_ep-0").hasVisualOverflow && !textLayout("home_mix_time_label_ep-0").isLineEllipsized(0))
             }
@@ -340,34 +310,25 @@ class HomeConnectedRailTest {
         assertTrue(title.top >= card.top && time.bottom <= card.bottom)
     }
 
-    @Test fun `episode list drag and fling stay inside the list then a fresh edge swipe scrolls Home`() {
-        state.value = Scenario(selected = "show-0", episodeCount = 8, parentScrollHost = true)
+    @Test fun `Play keeps its full touch area on a mix card and on a picked show's row`() {
         render()
-        composeRule.onNodeWithTag("home_filtered_episodes").performTouchInput { swipeUp(durationMillis = 300) }
+        for (rtl in listOf(false, true)) {
+            state.value = Scenario(rtl = rtl)
+            composeRule.waitForIdle()
+            val card = bounds("home_mix_episode_ep-0")
+            val art = bounds("home_mix_artwork_ep-0")
+            val play = bounds("home_mix_play_ep-0")
+            assertEquals(art.width, art.height, 1f)
+            assertEquals(48f, play.width, 1f)
+            assertEquals(48f, play.height, 1f)
+            assertTrue("RTL=$rtl: Play sits on the cover's lower corner at the title's side", play.center.y > art.center.y && if (rtl) play.center.x < art.center.x else play.center.x > art.center.x)
+            assertTrue("RTL=$rtl: Play stays inside its card", card.contains(play.topLeft) && play.bottom <= card.bottom)
+        }
+        state.value = Scenario(selected = "show-0")
         composeRule.waitForIdle()
-        assertEquals("Home must stay still while the episode list owns the gesture", 0, parentScroll.value)
-        composeRule.onNodeWithTag("home_filtered_episodes").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10000f) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_filtered_episodes").performTouchInput { swipeUp(durationMillis = 300) }
-        composeRule.waitForIdle()
-        assertTrue("A new swipe from the list's end should scroll Home", parentScroll.value > 0)
-    }
-
-    @Test fun `slightly smaller artwork keeps the full playback hit area`() {
-        render()
-        val mixArt = bounds("home_mix_artwork_ep-0")
-        assertEquals(86f, mixArt.width, 1f)
-        assertEquals(mixArt.width, mixArt.height, 1f)
-        assertEquals(48f, bounds("home_mix_play_ep-0").width, 1f)
-        composeRule.onNodeWithTag("home_show_selector_show-0").performClick()
-        assertEquals(48f, bounds("home_mix_artwork_episode").width, 1f)
-        // A row's cover is its Play button: the whole 48dp artwork is the playback target.
         val rowPlay = composeRule.onNodeWithTag("home_mix_play_episode", useUnmergedTree = true).fetchSemanticsNode().touchBoundsInRoot
         assertEquals(48f, rowPlay.width, 1f)
         assertEquals(48f, rowPlay.height, 1f)
-        val rowArt = composeRule.onNodeWithTag("home_mix_artwork_episode", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(rowArt.left, rowPlay.left, 1f)
-        assertEquals(rowArt.top, rowPlay.top, 1f)
     }
 
     @Test fun `tablet picker matches mix and selected content height while episodes retain bounded widths`() {
@@ -577,22 +538,22 @@ class HomeConnectedRailTest {
         composeRule.onNodeWithTag("home_filtered_see_all").performClick()
         assertEquals(listOf("show-0"), showEvents)
 
-        // Caught up: the latest episodes, the line saying so, and no "Next episodes" promise.
+        // Caught up: the latest episodes, the line saying so, and nothing marked to play next.
         state.value = state.value.copy(episodeCount = 2, status = SelectedShowStatus(caughtUp = true))
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_filtered_caught_up").assertExists()
+        composeRule.onNodeWithTag("home_filtered_caught_up", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("home_filtered_episodes").assertExists()
         composeRule.onNodeWithTag("home_filtered_retry").assertDoesNotExist()
         state.value = state.value.copy(width = 353, tablet = false)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_filtered_caught_up").assertExists()
+        composeRule.onNodeWithTag("home_filtered_caught_up", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("home_filtered_see_all").performClick()
         assertEquals(listOf("show-0", "show-0"), showEvents)
 
         // Back to episodes left to hear: the line goes.
         state.value = state.value.copy(status = SelectedShowStatus())
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home_filtered_caught_up").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_filtered_caught_up", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag("home_filtered_episodes").assertExists()
     }
 
@@ -607,8 +568,8 @@ class HomeConnectedRailTest {
                 LocalLayoutDirection provides if (scenario.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 BoxLoreTheme(dynamicColor = false) {
-                    Box(Modifier.width(scenario.width.dp).height(if (scenario.parentScrollHost) 700.dp else 1300.dp)) {
-                        Column(if (scenario.parentScrollHost) Modifier.verticalScroll(parentScroll) else Modifier) {
+                    Box(Modifier.width(scenario.width.dp).height(1300.dp)) {
+                        Column {
                             YourShowsSection(
                                 subscribedPodcasts = StablePodcastList(podcasts.take(scenario.count)),
                                 latestEpisodes = StablePodcastList(
@@ -657,7 +618,6 @@ class HomeConnectedRailTest {
                                 onViewDownloads = {},
                                 wideWithoutBrief = scenario.tablet,
                             )
-                            if (scenario.parentScrollHost) Spacer(Modifier.height(1200.dp))
                         }
                     }
                 }

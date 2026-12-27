@@ -224,7 +224,6 @@ private fun EditorialEpisodeList(row: HomeEditorialRow, playback: PodcastFeedPla
                     currentPlayingEpisodeId = playback.player.currentPlayingEpisodeId,
                     isPlaying = playback.player.isPlaying,
                 ),
-                isEligibleForNewTag = false,
             )
         }
     }

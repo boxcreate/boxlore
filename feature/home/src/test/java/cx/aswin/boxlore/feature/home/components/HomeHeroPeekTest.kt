@@ -248,6 +248,51 @@ class HomeHeroPeekTest {
         assertEquals(0, played)
     }
 
+    /** The closing card used to slice off Play's round end, so a pill turned into a bar from edge to edge. */
+    @Test fun `Play keeps its whole shape inside the card while the card slides away`() {
+        val style = mutableStateOf(HeroCardStyle.BLOCK)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
+                BoxLoreTheme(dynamicColor = false) {
+                    ProvideHeroPeekReveal(info) {
+                        Box(Modifier.width(320.dp).height(416.dp)) {
+                            val item = SmartHeroItem(HeroType.RESUME, Podcast("show", "Radiolab", "Creator", "", latestEpisode = Episode("episode", "Episode", "", "", duration = 3600), resumeProgress = 0.4f), "")
+                            HeroStyleCard(style.value, item, {}, {}, HeroPlayingState(null, null, false), Modifier)
+                        }
+                    }
+                }
+            }
+        }
+        val paired = listOf(HeroCardStyle.BLOCK, HeroCardStyle.COVER, HeroCardStyle.DUOTONE, HeroCardStyle.HALO, HeroCardStyle.HEADLINE)
+        for ((name, layout) in (paired + HeroCardStyle.SHAPES).flatMap { listOf(it to LayoutDirection.Ltr, it to LayoutDirection.Rtl) }) {
+            style.value = name
+            direction.value = layout
+            size.floatValue = 320f
+            composeRule.waitForIdle()
+            val rest = buttonsBounds(name in paired)
+            for (width in listOf(290f, 240f, 200f, 176f)) {
+                size.floatValue = width
+                composeRule.waitForIdle()
+                val cut = (320f - width) / 2f
+                val now = buttonsBounds(name in paired)
+                val label = "$name $layout at $width"
+                if (name in paired || layout == LayoutDirection.Rtl) assertEquals("$label: start inset", rest.left + cut, now.left, 1f)
+                if (name in paired || layout == LayoutDirection.Ltr) assertEquals("$label: end inset", rest.right - cut, now.right, 1f)
+                val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().boundsInRoot
+                assertEquals("$label: height", rest.height, play.height, 1f)
+                assertTrue("$label: Play is ${play.width} wide", play.width >= play.height - 1f)
+            }
+        }
+    }
+
+    /** What Play and, beside it, the details arrow cover together. */
+    private fun buttonsBounds(paired: Boolean): Rect {
+        val play = composeRule.onNodeWithTag("home_hero_play").fetchSemanticsNode().boundsInRoot
+        if (!paired) return play
+        val details = composeRule.onNodeWithTag("home_hero_details").fetchSemanticsNode().boundsInRoot
+        return Rect(minOf(play.left, details.left), play.top, maxOf(play.right, details.right), play.bottom)
+    }
+
     @Test fun `Block's peeking card is solid down to its foot, where its buttons are faded out`() {
         composeRule.setContent {
             BoxLoreTheme(dynamicColor = false) {

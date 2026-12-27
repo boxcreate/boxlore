@@ -115,7 +115,7 @@ internal fun ShapesHeroCard(
                     content = tones.onAccent,
                     shape = heroPlayShape(state.pause, rest = 24.dp, playing = 36.dp),
                     onClick = if (hasEpisode) onClick else onArrowClick,
-                    modifier = Modifier.size(72.dp).testTag("home_hero_play"),
+                    modifier = Modifier.heroPeekEndButton(peek).size(72.dp).testTag("home_hero_play"),
                     iconSize = 36.dp,
                 )
             }

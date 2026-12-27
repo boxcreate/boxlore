@@ -3,20 +3,9 @@ package cx.aswin.boxlore.feature.home.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import cx.aswin.boxlore.core.designsystem.text.currentLocale
-import cx.aswin.boxlore.core.model.Episode
-import cx.aswin.boxlore.core.model.EpisodeStatus
-import cx.aswin.boxlore.core.model.Podcast
 import cx.aswin.boxlore.core.model.text.ListeningTime
 import cx.aswin.boxlore.core.model.text.LocaleFormats
 import cx.aswin.boxlore.feature.home.R
-
-internal fun isNewEpisode(
-    episode: Episode,
-    podcast: Podcast,
-    status: EpisodeStatus,
-): Boolean = status == EpisodeStatus.UNPLAYED &&
-    podcast.subscribedAt > 0L &&
-    episode.publishedDate > (podcast.subscribedAt / 1000L - 7 * 24 * 3600L)
 
 /** The row's length, or its time left while in progress ("1h 5m", "12m left"), in the app language. */
 @Composable

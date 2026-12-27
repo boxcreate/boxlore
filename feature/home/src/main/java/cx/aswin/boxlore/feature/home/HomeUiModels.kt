@@ -30,8 +30,10 @@ data class SelectedShowStatus(
     val caughtUp: Boolean = false,
     /** The last load failed with nothing to show. */
     val loadFailed: Boolean = false,
-    /** The show's two newest episodes, the only ones that can carry the NEW tag. */
-    val newestEpisodeIds: Set<String> = emptySet(),
+    /** The show's latest episode, always the first row. */
+    val latestEpisodeId: String? = null,
+    /** In a show heard in order, the episode to play next. */
+    val nextEpisodeId: String? = null,
 )
 
 enum class HomeEditorialIcon {

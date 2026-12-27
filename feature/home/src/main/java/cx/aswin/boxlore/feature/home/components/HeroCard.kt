@@ -103,20 +103,18 @@ fun HeroCard(
                     }
                 }
                 // While the card peeks its buttons are faded out, so a plain tile closes it at the foot.
-                Box(Modifier.heroPeekStandIn(heroPeekContent(), tiles.play, BlockTileCorner)) {
-                    HeroActions(
-                        pause = state.pause,
-                        resume = state.resume,
-                        colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
-                        item = item,
-                        onPlayClick = onClick,
-                        onDetailsClick = onArrowClick,
-                        progress = state.progress,
-                        // The short card has no tile for the time, so Play says it.
-                        withTime = short,
-                        look = if (short) BlockShortActions else BlockActions,
-                    )
-                }
+                HeroActions(
+                    pause = state.pause,
+                    resume = state.resume,
+                    colors = HeroActionColors(tiles.play, tiles.onPlay, tiles.facts, tiles.onFacts, tiles.fill),
+                    item = item,
+                    onPlayClick = onClick,
+                    onDetailsClick = onArrowClick,
+                    progress = state.progress,
+                    // The short card has no tile for the time, so Play says it.
+                    withTime = short,
+                    look = (if (short) BlockShortActions else BlockActions).copy(standIn = tiles.play),
+                )
             }
         }
     }

@@ -21,7 +21,6 @@
     <string name="home_hero_show_details">Podcast entdecken</string>
     <string name="home_hero_listening_progress">Hörfortschritt</string>
     <string name="home_hero_playing">Läuft</string>
-    <string name="home_hero_new">Neu</string>
     <string name="home_hero_resume_collection">Weiterhören</string>
     <string name="home_hero_new_collection">Neue Folgen</string>
     <string name="home_hero_go_to">Zu %1$s</string>
@@ -34,7 +33,8 @@
     <string name="home_rss_feed_source">RSS-Feed</string>
     <string name="home_mix_daily_title">Täglicher Mix</string>
     <string name="home_mix_offline_title">Offline-Mix</string>
-    <string name="home_mix_change_mode">Mix ändern</string>
+    <string name="home_mix_daily_short">Täglich</string>
+    <string name="home_mix_offline_short">Offline</string>
     <plurals name="home_mix_daily_summary">
         <item quantity="one">%1$d Folge · %2$s</item>
         <item quantity="other">%1$d Folgen · %2$s</item>
@@ -71,7 +71,8 @@
     <string name="home_your_shows_heading">Deine Podcasts</string>
     <string name="home_view_library">Bibliothek ansehen</string>
     <string name="home_shows_mix">Mix</string>
-    <string name="home_shows_next_episodes">Nächste Folgen</string>
+    <string name="home_shows_latest_tag">Neueste</string>
+    <string name="home_shows_next_tag">Nächste</string>
     <string name="home_shows_clear_filter">Podcast-Filter entfernen</string>
     <string name="home_shows_open_show">Podcast-Infos</string>
     <string name="home_shows_see_all_episodes">Alle Folgen ansehen</string>

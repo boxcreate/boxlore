@@ -73,8 +73,8 @@ class HomeRefreshPresentationLogicTest {
     }
 
     @Test
-    fun `base Home updates keep the selected show's caught-up, failed and NEW-tag status`() {
-        val status = SelectedShowStatus(caughtUp = true, loadFailed = true, newestEpisodeIds = setOf("ep-9", "ep-8"))
+    fun `base Home updates keep the selected show's caught-up, failed and tag status`() {
+        val status = SelectedShowStatus(caughtUp = true, loadFailed = true, latestEpisodeId = "ep-9", nextEpisodeId = "ep-4")
         val previous = HomeUiState(heroItems = emptyList(), discoverPodcasts = emptyList(), selectedPodcastId = "show", selectedShowStatus = status)
 
         // A playback-driven rebuild starts from the default status; the collector's status must win.
