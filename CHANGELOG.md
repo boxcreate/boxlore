@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.0.37] - 2026-12-27
+
 ### Added
 - Story line on Home's Brief card: play from a story, previous and next story, heard progress and the full list (`BriefingCardStories`, `HomeBriefPlace`). ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
 - Shared Brief components in `:core:designsystem`: `BriefingHead`, `BriefingPlayControls`, `BriefingStoryBadge`, `BriefingTimeline`, `BriefingProgress` and `rememberBriefingPlayIntent`. ([#1375](https://github.com/boxcreate/boxlore/pull/1375)) <!-- impact:user-impact-high --> <!-- copy:locked -->
@@ -100,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The guards in `:core:testing`, the glossary tests, the database upgrade tests, the shared-host check and the Wear OS and TV build checks declare the files they read, so the build cache no longer reuses their result after those files change. A pull request that changes only module READMEs, the analytics glossary or the hard-coded text baseline now runs the suite. ([#1396](https://github.com/boxcreate/boxlore/pull/1396)) <!-- impact:no-user-impact --> <!-- copy:locked -->
 ### Removed
 - Insights cards for listening type, places, weekdays and milestones ([#1381](https://github.com/boxcreate/boxlore/pull/1381)) <!-- impact:user-impact-medium --> <!-- copy:locked -->
+
 ## [v0.0.36] - 2026-12-13
 
 ### Added

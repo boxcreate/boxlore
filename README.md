@@ -10,7 +10,7 @@
 <!-- download-play:end -->
 &nbsp;&nbsp;
 <!-- download-apk:start -->
-<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.36.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
+<a href="https://github.com/boxcreate/boxlore/releases/latest/download/boxlore-v0.0.37.apk"><img src="docs/images/button_github_v8.svg" width="224" height="60" alt="Download the boxlore APK from GitHub"/></a>
 <!-- download-apk:end -->
 &nbsp;&nbsp;
 <!-- download-obtainium:start -->
@@ -63,6 +63,14 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 ### Upcoming
 
 <!-- release-upcoming:start -->
+New features and improvements for the next release are currently in development.
+<!-- release-upcoming:end -->
+
+
+### What's New · `v0.0.37` · 2026-12-27
+
+<!-- release-whats-new:start -->
+<!-- release-meta: version=v0.0.37 date=2026-12-27 -->
 <b>✨ Highlights:</b>
 <ul align="left">
 <li>Five new players: Shape board, Stack, Headline, Stage and Wheel. Try them in Settings › Appearance › Player.</li>
@@ -101,46 +109,6 @@ Then it stays quiet while you listen. Free, with no app ads and no paywalls.
 <li>When you open a link to a moment in an episode, it now starts there and keeps playing. Before, it could start somewhere else, keep jumping back, or move the episode you were already playing.</li>
 <li>Swiping back from a show to the page you opened it from, like The best of boxlore, no longer flashes a blank screen.</li>
 <li>Opening boxlore is smoother. The app no longer flashes on the screen while the boxlore logo is still showing.</li>
-</ul>
-<!-- release-upcoming:end -->
-
-
-### What's New · `v0.0.36` · 2026-12-13
-
-<!-- release-whats-new:start -->
-<!-- release-meta: version=v0.0.36 date=2026-12-13 -->
-<b>✨ Highlights:</b>
-<ul align="left">
-<li>When nothing is left to play, the player can now close by itself. Turn it on in Settings › Playback › Close player at end of queue.</li>
-<li>boxlore now always notices when you go offline: Downloads tells you, and anything you change syncs as soon as you're back online.</li>
-<li>Messages from boxlore have a new look: a coloured header for each kind of message, a label and big buttons within reach.</li>
-</ul>
-<b>🆕 New:</b>
-<ul align="left">
-<li>boxlore can now ask you a quick poll as a message, and you answer with a single tap.</li>
-</ul>
-<b>⚡ Improved:</b>
-<ul align="left">
-<li>On phones and upright tablets, messages slide up from the bottom; on sideways tablets and half-open foldables they open as a panel in the middle. Steps in a tip show as a numbered list, and tapping outside a message no longer closes it by accident.</li>
-<li>Messages and notifications can now open the player, Echo, a search, more Settings pages, or Feedback with a topic already picked.</li>
-<li>When there's more than one message, they show one after another, never on top of another prompt. Some only appear for a limited time, Not now sets one aside for later, and a message you've closed won't notify you again.</li>
-<li>On Home, the Jump back in and New episodes cards in the Cover style keep each episode's colour as they load instead of flipping it; only the words and buttons fade in.</li>
-<li>On Android TV, Search now finds episodes as well as shows, and you can play one straight from the results.</li>
-<li>Settings › Privacy now ends with a link to the full privacy policy.</li>
-</ul>
-<b>🐛 Fixed:</b>
-<ul align="left">
-<li>A finished episode you close or swipe away no longer comes back to the miniplayer after your library syncs.</li>
-<li>With the player open over Settings or Echo, Back now closes the player first instead of the page underneath.</li>
-<li>On Home and show pages, notices such as Undo no longer hide behind the miniplayer while you're at the top of the page.</li>
-<li>On Home, the time-of-day rows now show in your app language instead of English, and so do the mood chips in Explore's For you.</li>
-<li>On show pages, an episode's picture now lines up with its title and description when both run to two lines.</li>
-<li>On The Daily's show page, pressing and holding the latest episode no longer cuts off its edges, and it's marked as selected like the other episodes.</li>
-<li>Buttons on messages now open the screen they point to, and a button for a screen your version of boxlore doesn't have no longer shows.</li>
-<li>A screen opened from a notification now goes Back to where you were, tapping Home or Library afterwards shows that tab again, and reopening boxlore from Recents no longer opens the screen twice.</li>
-<li>When Google Play can't install an update right now, App updates says so and offers to open Google Play, instead of saying the update needs a newer Android version.</li>
-<li>On a phone turned sideways, the floating navigation bar no longer leaves a blurred patch on the page beside it.</li>
-<li>On Android TV, Home's top card shows the whole cover, covers on Home and in the side menu no longer cut off show names, and the player's progress bar no longer shows a stray dot when an episode has just started.</li>
 </ul>
 <!-- release-whats-new:end -->
 
