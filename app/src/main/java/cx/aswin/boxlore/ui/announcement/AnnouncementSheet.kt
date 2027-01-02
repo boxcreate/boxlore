@@ -2,7 +2,8 @@ package cx.aswin.boxlore.ui.announcement
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -20,22 +21,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import cx.aswin.boxlore.core.designsystem.components.BoxloreDialog
 import cx.aswin.boxlore.core.designsystem.components.BoxloreModalBottomSheet
+import cx.aswin.boxlore.core.designsystem.components.boxloreSheetIsCentered
 import cx.aswin.boxlore.core.designsystem.layout.LocalBoxloreWindowLayout
 import cx.aswin.boxlore.core.prefs.UserPreferencesRepository.Announcement
 import cx.aswin.boxlore.ui.NativeDialogSystemBars
@@ -141,8 +145,9 @@ internal fun AnnouncementSheetFrame(
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
     val windowHeight = LocalBoxloreWindowLayout.current.heightDp.dp
     val picture = parts.imageUrl != null
+    val centered = boxloreSheetIsCentered()
     val wordsRoom = if (allWordsInView) Dp.Infinity else announcementWordsRoom()
-    val measures = remember { AnnouncementMeasures() }
+    val fittedButtons: @Composable (Boolean) -> Unit = { short -> buttons(Modifier.padding(top = if (short) 8.dp else 20.dp), short) }
     BoxloreModalBottomSheet(
         onDismissRequest = setAside,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -150,12 +155,16 @@ internal fun AnnouncementSheetFrame(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = sheetColor,
         dragHandle = { AnnouncementDragHandle() },
+        // The sheet stays below the status bar ([belowTopInset]), so its content never needs padding for it.
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
         // Back and a swipe down still close it; a tap on the dimmed screen doesn't.
         properties = ModalBottomSheetProperties(shouldDismissOnClickOutside = false),
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().testTag(ANNOUNCEMENT_PANEL_TAG)) {
+        // The centred panel already sits inside the system bars.
+        val belowBar = if (centered) Modifier else Modifier.belowTopInset(WindowInsets.safeDrawing)
+        AnnouncementPanel(belowBar.fillMaxWidth(), SHEET_EDGE, buttonRow, words, fittedButtons) { maxHeight, heights ->
             // This panel's own room, not the window's: a half-open fold, the system bars and the buttons have taken theirs.
-            val room = measures.room(maxHeight - SHEET_BOTTOM, wordsRoom, rowDiffers = buttonRow)
+            val room = heights.room(maxHeight - SHEET_BOTTOM, wordsRoom)
             val base = announcementArtBase(parts.kind)
             val fit = announcementFit(room, art = base, minArt = base * ANNOUNCEMENT_HEADER_MIN_SCALE, picture)
             val short = fit.compactButtons
@@ -166,10 +175,10 @@ internal fun AnnouncementSheetFrame(
                     val pictureRoom = announcementPictureRoom(room, fit, windowHeight)
                     if (picture && !fit.pictureAfterWords) AnnouncementPicture(parts, pictureRoom)
                     fit.art?.let { AnnouncementHeader(parts, AnnouncementHeaderMetrics(it, scale = it / base), ringColor = sheetColor) }
-                    Column(measures.words()) { words() }
+                    words()
                     if (picture && fit.pictureAfterWords) AnnouncementPicture(parts, pictureRoom, Modifier.padding(top = 20.dp))
                 }
-                buttons(measures.buttons(short).padding(top = if (short) 8.dp else 20.dp), short)
+                fittedButtons(short)
             }
             if (fit.art != null) {
                 AnnouncementCloseButton(
@@ -195,7 +204,6 @@ private fun AnnouncementFullScreenHost(
     // On tablets the dialog's panel already sits below the system bars.
     val inTabletPanel = LocalBoxloreWindowLayout.current.usesTabletLayout
     val wordsRoom = announcementWordsRoom()
-    val measures = remember { AnnouncementMeasures() }
     BoxloreDialog(
         // Back sets it aside, as Not now does.
         onDismissRequest = closing.later,
@@ -205,15 +213,21 @@ private fun AnnouncementFullScreenHost(
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
     ) {
         NativeDialogSystemBars(surface, dimmed = false)
-        BoxWithConstraints(Modifier.fillMaxSize().background(surface).testTag(ANNOUNCEMENT_PANEL_TAG)) {
+        // Read in here: the insets belong to the dialog's own window.
+        val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        // The words, steps and buttons share one 24dp edge.
+        val words: @Composable () -> Unit = { AnnouncementWords(parts, sides.padding(horizontal = FULL_SCREEN_EDGE)) }
+        val buttonInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+        val buttons: @Composable (Boolean) -> Unit = { short ->
+            val padding = Modifier.padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = if (short) 8.dp else 16.dp, bottom = if (short) SHORT_BOTTOM else 28.dp)
+            AnnouncementButtons(parts.kind, actions, closing, act, buttonInsets.then(padding), short)
+        }
+        AnnouncementPanel(Modifier.fillMaxSize().background(surface), edge = 0.dp, buttonRow = actions.isNotEmpty(), words, buttons) { panelHeight, heights ->
             // On phones the header runs up under the status bar; its art and everything else stay clear of the bars.
             val topInset = if (inTabletPanel) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-            val panelHeight = maxHeight
-            val room = measures.room(panelHeight - topInset, wordsRoom, rowDiffers = actions.isNotEmpty())
+            val room = heights.room(panelHeight - topInset, wordsRoom)
             val picture = parts.imageUrl != null
             val fit = announcementFit(room, announcementFullScreenArt(panelHeight), announcementArtBase(parts.kind) * ANNOUNCEMENT_HEADER_MIN_SCALE, picture, FULL_SCREEN_LABEL_GAP)
-            val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            // The words, steps and buttons share one 24dp edge.
             Column(Modifier.fillMaxSize()) {
                 // A picture, or words with no room for the art, start below the status bar under a row with the label and close icon.
                 if (fit.art == null) {
@@ -223,20 +237,10 @@ private fun AnnouncementFullScreenHost(
                     val pictureRoom = announcementPictureRoom(room, fit, panelHeight, FULL_SCREEN_LABEL_GAP)
                     if (picture && !fit.pictureAfterWords) AnnouncementPicture(parts, pictureRoom, sides.padding(horizontal = FULL_SCREEN_EDGE))
                     fit.art?.let { AnnouncementHeader(parts, announcementFullScreenHeader(parts.kind, it, topInset), ringColor = surface) }
-                    AnnouncementWords(parts, measures.words().then(sides).padding(horizontal = FULL_SCREEN_EDGE))
+                    words()
                     if (picture && fit.pictureAfterWords) AnnouncementPicture(parts, pictureRoom, sides.padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = 20.dp))
                 }
-                val short = fit.compactButtons
-                AnnouncementButtons(
-                    parts.kind,
-                    actions,
-                    closing,
-                    act,
-                    measures.buttons(short)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                        .padding(start = FULL_SCREEN_EDGE, end = FULL_SCREEN_EDGE, top = if (short) 8.dp else 16.dp, bottom = if (short) SHORT_BOTTOM else 28.dp),
-                    short,
-                )
+                buttons(fit.compactButtons)
             }
             // Below the status bar on a phone, like the header's art.
             if (fit.art != null) {
@@ -253,38 +257,59 @@ private fun AnnouncementFullScreenHost(
 }
 
 /**
- * The buttons' heights as last laid out, stacked and in one row, and the words', so a message fits
- * the room its own panel has rather than the window's. Until laid out they count as nothing; the
- * next frame corrects that, inside the sheet's and dialog's enter motion.
+ * Keeps a sheet's content no taller than what fits below the top [insets], wherever the sheet is.
+ * Material's own padding for them follows the sheet's position instead, and the position follows the
+ * content's height: a message whose layout depends on its room would then change both on every frame
+ * and never settle, moving the sheet under a finger that is holding still.
  */
-@Stable
-private class AnnouncementMeasures {
-    private var stacked by mutableStateOf(0.dp)
-    private var row by mutableStateOf(0.dp)
-    private var wordsHeight by mutableStateOf(0.dp)
+private fun Modifier.belowTopInset(insets: WindowInsets): Modifier = layout { measurable, constraints ->
+    val tallest = if (constraints.hasBoundedHeight) (constraints.maxHeight - insets.getTop(this)).coerceAtLeast(constraints.minHeight) else constraints.maxHeight
+    val content = measurable.measure(constraints.copy(maxHeight = tallest))
+    layout(content.width, content.height) { content.place(0, 0) }
+}
 
-    /** Records the height of the buttons it is on, drawn in one row when [compact]. */
-    @Composable
-    fun buttons(compact: Boolean): Modifier {
-        val density = LocalDensity.current
-        return Modifier.onSizeChanged { size ->
-            val height = with(density) { size.height.toDp() }
-            if (compact) row = height else stacked = height
-        }
+/** The heights a message's words and buttons need in its panel, the buttons stacked and in one row. */
+private data class AnnouncementHeights(val words: Dp, val stackedButtons: Dp, val rowButtons: Dp) {
+    /** The room in a panel [height] tall, where the words need their own height up to [wordsRoom]. */
+    fun room(height: Dp, wordsRoom: Dp) = AnnouncementRoom(height, stackedButtons, rowButtons, minOf(words, wordsRoom))
+}
+
+/** What [AnnouncementPanel] composes: the parts it measures, then the message itself. */
+private enum class AnnouncementPanelSlot { Words, StackedButtons, RowButtons, Message }
+
+/**
+ * The panel a message is drawn in. [content] gets the panel's height and the heights the [words] and
+ * [buttons] need, [edge] in from each side, before any of it is laid out, so a message has its final
+ * height from its first frame: a height corrected a frame later would move a sheet that is already
+ * sliding in. The heights come from copies that are measured but never placed, so they can't be seen,
+ * heard or touched. With [buttonRow] false the buttons' row is drawn like their stack.
+ */
+@Composable
+@Suppress("LongParameterList") // The panel's size, side edge, button hint and the three parts it lays out.
+private fun AnnouncementPanel(
+    modifier: Modifier,
+    edge: Dp,
+    buttonRow: Boolean,
+    words: @Composable () -> Unit,
+    buttons: @Composable (compact: Boolean) -> Unit,
+    content: @Composable BoxScope.(height: Dp, heights: AnnouncementHeights) -> Unit,
+) {
+    SubcomposeLayout(modifier.testTag(ANNOUNCEMENT_PANEL_TAG)) { constraints ->
+        val inside = Constraints(maxWidth = (constraints.maxWidth - 2 * edge.roundToPx()).coerceAtLeast(0))
+
+        fun heightOf(slot: AnnouncementPanelSlot, part: @Composable () -> Unit): Dp =
+            subcompose(slot) { Column(Modifier.clearAndSetSemantics {}) { part() } }.single().measure(inside).height.toDp()
+
+        val stacked = heightOf(AnnouncementPanelSlot.StackedButtons) { buttons(false) }
+        val heights = AnnouncementHeights(
+            words = heightOf(AnnouncementPanelSlot.Words, words),
+            stackedButtons = stacked,
+            rowButtons = if (buttonRow) heightOf(AnnouncementPanelSlot.RowButtons) { buttons(true) } else stacked,
+        )
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight.toDp() else Dp.Infinity
+        val message = subcompose(AnnouncementPanelSlot.Message) { Box { content(height, heights) } }.single().measure(constraints)
+        layout(message.width, message.height) { message.place(0, 0) }
     }
-
-    /** Records the height of the words it is on. */
-    @Composable
-    fun words(): Modifier {
-        val density = LocalDensity.current
-        return Modifier.onSizeChanged { size -> wordsHeight = with(density) { size.height.toDp() } }
-    }
-
-    /**
-     * The room in a panel [height] tall, where the words need their own height up to [wordsRoom];
-     * with [rowDiffers] false the buttons' row is drawn like their stack.
-     */
-    fun room(height: Dp, wordsRoom: Dp, rowDiffers: Boolean) = AnnouncementRoom(height, stacked, if (rowDiffers) row else stacked, minOf(wordsHeight, wordsRoom))
 }
 
 /** The most room the words need below the header art or the label row: two title lines and the start of the body. */

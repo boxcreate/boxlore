@@ -150,7 +150,7 @@ class InAppMessageQueueTest {
     /** How the answer's own text was laid out in its button. */
     private fun answerLayout(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onDrawnText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         return layouts.single()
     }
 

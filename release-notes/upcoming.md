@@ -27,3 +27,4 @@ Announcement title:
 ## Improved
 
 ## Fixed
+- Polls and messages hold still while they're open. On some phones, longer ones kept flickering and could close with a small slip of your finger.
