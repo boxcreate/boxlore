@@ -10,10 +10,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -315,7 +318,7 @@ class AnnouncementRenderTest {
 
     /** At least the first line of [text] shows without scrolling. */
     private fun assertStartShown(text: String) {
-        val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        val node = compose.onDrawnText(text).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val firstLine = results.single().getLineBottom(0)
@@ -414,7 +417,7 @@ class AnnouncementRenderTest {
         val label = "Open your whole Library with every show, every episode and every playlist you saved on any of your devices"
         render(tip().copy(actionLabel = label))
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        compose.onDrawnText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val layout = results.single()
         assertTrue("Wraps onto ${layout.lineCount} lines", layout.lineCount > 1)
         (0 until layout.lineCount).forEach { line ->
@@ -767,3 +770,7 @@ class AnnouncementRenderTest {
         assertTrue(blocks.last().text.contains("/pull/1"))
     }
 }
+
+/** [text] as drawn. A message's panel also measures copies of its words and buttons, which are never on screen. */
+internal fun SemanticsNodeInteractionsProvider.onDrawnText(text: String) =
+    onNode(hasText(text) and SemanticsMatcher("is drawn") { it.layoutInfo.isPlaced }, useUnmergedTree = true)
